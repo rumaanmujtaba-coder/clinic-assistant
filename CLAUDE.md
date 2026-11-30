@@ -22,6 +22,9 @@ are absolute. "The project owner" means the person directing this project (Rumaa
    - **Every** outbound patient message, on every channel (chat, web, SMS, voice/TTS), MUST pass
      the **output guard** before it is sent. If the guard fails, errors or is unavailable, the
      message is NOT sent.
+   - **The front desk is never unreachable.** When patient-facing AI messaging stops (guard down,
+     GPU budget exceeded, any fault), the non-AI front-desk paths MUST keep working: web booking,
+     DTMF menu, transfer to a human, and the callback queue.
    - NEVER give a patient a **diagnosis, prescription or medication dose**. No exceptions, no
      override flag, no "just for testing".
 

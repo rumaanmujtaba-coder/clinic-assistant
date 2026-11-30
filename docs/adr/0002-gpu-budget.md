@@ -60,6 +60,10 @@ TODO (owner: Rumaan). Decide the order: which services degrade or unload first. 
 services (the red-flag classifier and the output guard) are last to go. If they can't run, patient
 messaging stops rather than running unguarded (CLAUDE.md rules 1 and 2).
 
+**The front desk is never unreachable** (hard requirement). When patient-facing AI messaging
+stops, the non-AI front-desk paths MUST keep working: web booking, DTMF menu, transfer to a
+human, and the callback queue.
+
 ## Consequences
 
 TODO once the numbers are set.

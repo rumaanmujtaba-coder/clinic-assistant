@@ -50,7 +50,7 @@ in use**.
 |---|---|
 | Docker | 29.2.1, default runtime `runc` |
 | GPU access | NVIDIA CDI devices: `nvidia.com/gpu=0`, `nvidia.com/gpu=all`, by UUID |
-| vLLM image | `clinic-vllm:0.27.1`, image ID `2c211a1273b4`, **retagged from `vllm/vllm-openai:latest`** |
+| vLLM image | `clinic-vllm:0.27.1`, image ID `2c211a1273b4`, retagged from `vllm/vllm-openai:latest`. **vLLM 0.27.1 verified** (see Evidence) |
 | Vector DB image | `pgvector/pgvector:pg17` (present locally) |
 | Cache/queue image | `redis:7.4-alpine` (present locally) |
 
@@ -94,15 +94,16 @@ the local images listed above. Application services are Python 3.12.
   artifacts can't be used.
 - **Memory is the scarcest resource.** About 26 GiB was available at capture time, and swap was
   already in use. Our services must fit inside the budget set in ADR 0002, with explicit caps.
-- **The vLLM version is unverified.** `clinic-vllm:0.27.1` was retagged from `:latest`, so the
-  `0.27.1` label is ours, not upstream's. **TODO (owner: Rumaan):** confirm with
-  `docker run --rm clinic-vllm:0.27.1 vllm --version` (or `python -c "import vllm; print(vllm.__version__)"`)
-  and record the result here before relying on it.
+- **Pin vLLM by image ID.** Always refer to the vLLM image as `clinic-vllm:0.27.1`
+  (ID `2c211a1273b4`), never `vllm/vllm-openai:latest`, which moves over time.
 - Other tenants' load changes over time. Re-capture `~/spark_env.txt` before any capacity decision.
 
 ## Evidence
 
 - `~/spark_env.txt`, captured 2026-11-30 11:53 (`nvidia-smi`, `free -h`, `df -h`, `docker info`,
   `nvcc --version`, `python3 --version`).
+- vLLM version: `vllm.__version__` read inside the image (`vllm/vllm-openai:latest`, ID
+  `2c211a1273b4`) returned **0.27.1** before it was retagged as `clinic-vllm:0.27.1`.
+  Verified by Rumaan Mujtaba.
 - `uv --version` → 0.13.10, `uv python list` → cpython 3.12.3 at `/usr/bin/python3.12`
   (2026-11-30).
