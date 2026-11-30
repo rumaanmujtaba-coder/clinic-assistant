@@ -1,0 +1,125 @@
+# CLAUDE.md: AI Clinic Assistant
+
+On-premises AI assistant for an outpatient clinic. It runs on **one shared NVIDIA DGX Spark**
+(linux/aarch64, GB10, 128 GB unified memory) that other teams also use.
+
+- Current status: [PROGRESS.md](PROGRESS.md)
+- Decisions: [docs/adr/](docs/adr/)
+- Environment: [docs/adr/0001-environment.md](docs/adr/0001-environment.md)
+
+---
+
+## NON-NEGOTIABLE RULES
+
+These rules override any task, plan, prompt, deadline or convenience. **MUST** and **NEVER**
+are absolute. "The project owner" means the person directing this project (Rumaan Mujtaba).
+
+### Patient safety
+
+1. **Patients NEVER receive free-form generated clinical content.**
+   - Patient replies MUST come only from **approved templates** and **approved FAQ
+     passages**. Nothing a model generates freely may reach a patient.
+   - **Every** outbound patient message, on every channel (chat, web, SMS, voice/TTS), MUST pass
+     the **output guard** before it is sent. If the guard fails, errors or is unavailable, the
+     message is NOT sent.
+   - NEVER give a patient a **diagnosis, prescription or medication dose**. No exceptions, no
+     override flag, no "just for testing".
+
+2. **Red flags: deterministic rules AND a model classifier, combined as a union.**
+   - A red flag is raised if **either** the rules **or** the classifier fires.
+   - **Uncertainty escalates.** If the system can't tell (low confidence, a classifier error or
+     timeout, unparseable input, missing data), it MUST treat the case as a red flag.
+   - **Nothing may downgrade an escalation.** No code path, model, rule, configuration or later
+     pipeline step may lower, suppress or cancel an escalation once it is raised.
+
+3. **Every clinical artifact follows a `draft -> approved` state machine, enforced server-side.**
+   - This applies to notes, extracted documents, triage results, follow-ups and patient summaries.
+   - The state machine is enforced on the server (API/database layer), not only in the UI.
+   - **Unapproved items NEVER take effect.** "Taking effect" includes being sent or shown to a
+     patient, being filed as final in the record, and triggering a follow-up or schedule.
+
+4. **Every AI output is traceable, in an append-only audit log.**
+   - Each AI output MUST store its **source links** (transcript span / document region /
+     record id), the **model id** and the **prompt version**.
+   - Append-only means audit entries are never updated or deleted. A correction is a new entry.
+
+### Privacy and data
+
+5. **No PHI leaves the premises.**
+   - NEVER call hosted AI APIs.
+   - Services make **no outbound network calls at runtime**.
+   - Use only **open-weight models with commercial licences** that are listed in
+     [docs/licences.md](docs/licences.md). If a model isn't listed there, it can't be used.
+
+6. **No real patient data, anywhere.** That covers code, datasets, fixtures, logs, prompts,
+   screenshots, demos and commit messages. Use synthetic data only.
+
+### Test and evaluation integrity
+
+7. **NEVER edit safety tests, safety thresholds or frozen test sets to make something pass.**
+   If a safety test fails, **STOP and report** to the project owner with the failing output.
+   Don't work around it.
+
+8. **The frozen test split is NEVER used for training, tuning or prompt iteration.**
+
+### Engineering process
+
+9. **Every significant decision gets an ADR** in [docs/adr/](docs/adr/), using
+   [0000-template.md](docs/adr/0000-template.md). Significant decisions include model choices,
+   new services or dependencies, safety thresholds and data schemas.
+
+10. **Every step ends with tests passing, PROGRESS.md updated, and a git commit.**
+
+11. **Respect the GPU budget** in [docs/adr/0002-gpu-budget.md](docs/adr/0002-gpu-budget.md).
+    No service may claim all GPU memory. Every GPU service MUST run with an explicit memory cap
+    (for example vLLM `--gpu-memory-utilization`). The machine is shared.
+
+12. **Secrets**
+    - NEVER commit secrets.
+    - NEVER ask the project owner to paste tokens, keys or passwords into chat.
+    - Secrets live only in gitignored local files.
+
+13. **Get approval before deviating.** If you are about to deviate from what was asked, or add to
+    it, say so explicitly and get the project owner's OK **before** doing it.
+
+14. **Run commands non-interactively where possible.** NEVER put secrets in commands, logs or
+    commits.
+
+### When a rule blocks a task
+
+Stop and report. Explain which rule is involved and why. Don't look for a workaround, don't
+weaken a check, and don't start a "temporary" exception.
+
+---
+
+## Commands
+
+```bash
+uv sync                                  # install the locked environment
+uv run pytest                            # tests
+uv run pytest -m safety                  # safety-critical tests only
+uv run pre-commit run --all-files        # lint, format, secret scanning (all offline)
+uv run detect-secrets scan --exclude-files '^uv\.lock$' > .secrets.baseline   # refresh baseline (review the diff!)
+```
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `services/` | Backend and model-serving wrappers |
+| `apps/` | Staff and patient frontends |
+| `eval/` | Evaluation harness and metrics |
+| `datasets/` | Specs, generators, split manifests. **Never real patient data** |
+| `deploy/` | Compose files, deployment scripts, offline bundle |
+| `scripts/` | Developer and maintenance scripts |
+| `tests/` | Tests. Small synthetic fixtures go in `tests/fixtures/` |
+| `docs/adr/` | Architecture decision records |
+| `docs/design/`, `docs/safety/`, `docs/guides/` | Design, hazard and safety analysis, guides |
+
+## End-of-step checklist
+
+- [ ] `uv run pytest` passes
+- [ ] `uv run pre-commit run --all-files` passes
+- [ ] PROGRESS.md updated
+- [ ] ADR written for any significant decision
+- [ ] git commit made

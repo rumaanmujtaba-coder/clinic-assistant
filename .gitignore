@@ -1,0 +1,81 @@
+# ---------------------------------------------------------------------------
+# Secrets: NEVER commit (see CLAUDE.md)
+# ---------------------------------------------------------------------------
+.env*
+!.env.example
+*.key
+*.pem
+*.p12
+# Token files: specific names only. Do NOT add a broad *token* glob; it
+# silently drops real source files such as tokenizer.py.
+.hf_token
+*.token
+token.txt
+hf_token*
+
+# ---------------------------------------------------------------------------
+# Model weights and serving artifacts (live outside git, see deploy/)
+# ---------------------------------------------------------------------------
+models/
+weights/
+checkpoints/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.ggml
+*.onnx
+*.engine
+*.plan
+*.trt
+
+# ---------------------------------------------------------------------------
+# Raw audio / images / scans inside datasets/ (generated, never committed)
+# ---------------------------------------------------------------------------
+datasets/**/*.wav
+datasets/**/*.mp3
+datasets/**/*.flac
+datasets/**/*.ogg
+datasets/**/*.opus
+datasets/**/*.m4a
+datasets/**/*.webm
+datasets/**/*.png
+datasets/**/*.jpg
+datasets/**/*.jpeg
+datasets/**/*.tif
+datasets/**/*.tiff
+datasets/**/*.bmp
+datasets/**/*.gif
+datasets/**/*.dcm
+datasets/**/*.pdf
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+
+# ---------------------------------------------------------------------------
+# Node / frontends
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+
+# ---------------------------------------------------------------------------
+# Editors / OS / local runtime
+# ---------------------------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+*.log
+.claude/settings.local.json

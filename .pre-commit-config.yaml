@@ -1,0 +1,64 @@
+# All hooks are local and run from the uv-locked dev environment:
+# nothing is fetched from the network when hooks run.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: trailing-whitespace
+        name: trim trailing whitespace
+        entry: uv run --frozen trailing-whitespace-fixer
+        language: system
+        types: [text]
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+        name: fix end of files
+        entry: uv run --frozen end-of-file-fixer
+        language: system
+        types: [text]
+      - id: check-yaml
+        name: check yaml
+        entry: uv run --frozen check-yaml
+        language: system
+        types: [yaml]
+      - id: check-toml
+        name: check toml
+        entry: uv run --frozen check-toml
+        language: system
+        types: [toml]
+      - id: check-merge-conflict
+        name: check for merge conflicts
+        entry: uv run --frozen check-merge-conflict
+        language: system
+        types: [text]
+      - id: check-added-large-files
+        name: check for added large files (weights, audio, images)
+        entry: uv run --frozen check-added-large-files
+        language: system
+        args: [--maxkb=1024]
+      - id: detect-private-key
+        name: detect private key
+        entry: uv run --frozen detect-private-key
+        language: system
+        types: [text]
+      - id: forbid-secret-files
+        name: forbid secret-named files (.env*, *.key, *.pem, *.p12, token files)
+        entry: "Secret-named file blocked (see CLAUDE.md: never commit secrets). Remove it from the commit."
+        language: fail
+        files: '(^|/)(\.env[^/]*|\.hf_token|token\.txt|hf_token[^/]*|[^/]*\.(token|key|pem|p12))$'
+        exclude: '(^|/)\.env\.example$'
+      - id: detect-secrets
+        name: detect-secrets (content scan against committed baseline)
+        entry: uv run --frozen detect-secrets-hook --baseline .secrets.baseline
+        language: system
+        exclude: '^(\.secrets\.baseline|uv\.lock)$'
