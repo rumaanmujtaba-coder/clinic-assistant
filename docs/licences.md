@@ -37,4 +37,17 @@ Python/JS dependencies are pinned by `uv.lock` (and the frontend lockfiles). Lib
 
 | Library | Licence | Source | Notes |
 |---|---|---|---|
-| silero-vad | mit | PyPI package `silero-vad` (weights bundled in the package) | VAD slot. Not a Hub model: pinned by uv.lock when added (ADR 0003). Not yet a dependency. |
+| silero-vad 5.1.2 | mit | PyPI `silero-vad` (VAD weights bundled in the package) | VAD slot. Pinned by uv.lock when added to a service (ADR 0003). Used in spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| kokoro 0.9.4 | apache-2.0 | PyPI `kokoro` | Kokoro-82M inference code. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| misaki 0.9.4 | apache-2.0 | PyPI `misaki[en]` | Kokoro G2P. Non-English G2P calls espeak-ng. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| espeak-ng 1.50 (apt) | gpl-3.0-or-later | Ubuntu package `espeak-ng` / `libespeak-ng1` | GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| espeakng-loader 0.2.4 | unstated (bundles espeak-ng 1.52: gpl-3.0-or-later) | PyPI `espeakng-loader` (ships libespeak-ng.so + data) | GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| phonemizer-fork 3.3.2 | gpl-3.0-or-later | PyPI `phonemizer-fork` | GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| num2words 0.5.14 | lgpl-2.1 | PyPI `num2words` | LGPL, misaki dependency (number expansion). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| spacy 3.8.18 | mit | PyPI `spacy` | misaki English G2P. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| en_core_web_sm 3.8.0 | mit | spaCy model package (installed at image build) | misaki English G2P. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| curated-transformers 0.1.1 / spacy-curated-transformers 0.3.1 | mit | PyPI | misaki/spaCy dependency. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| loguru 0.7.3 | mit | PyPI `loguru` | Kokoro dependency. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| peft 0.22.0 | apache-2.0 | PyPI `peft` | LoRA adapters (Urdu whisper adapter). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| onnxruntime 1.32.0 | mit | PyPI `onnxruntime` | ONNX inference (Silero/smart-turn option). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| soundfile 0.14.0 | bsd-3-clause | PyPI `soundfile` | Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |

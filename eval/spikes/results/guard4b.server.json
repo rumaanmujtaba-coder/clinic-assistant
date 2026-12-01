@@ -1,0 +1,25 @@
+{
+ "name": "guard4b",
+ "repo": "Qwen/Qwen3Guard-Gen-4B",
+ "revision": "6ec42827da0c1ff11e7a49dc269d2e810d27e108",
+ "image": "clinic-vllm:0.27.1",
+ "cap_gib": 10,
+ "gpu_memory_utilization": 0.0822,
+ "max_model_len": 2048,
+ "max_num_seqs": 8,
+ "extra_vllm_args": "",
+ "startup_s": 168.7,
+ "mem_available_gib": {
+  "before": 35.09,
+  "loaded": 21.77
+ },
+ "pool_taken_gib": 13.32,
+ "gpu_alloc_mib_new_processes": 9923,
+ "swap_used_gib_before": 11.78,
+ "kv_log": [
+  "(EngineCore pid=187) INFO 12-01 08:48:38 [model_runner.py:329] Model loading took 7.55 GiB and 43.123423 seconds",
+  "(EngineCore pid=187) INFO 12-01 08:48:57 [gpu_worker.py:563] Available KV cache memory: 1.64 GiB",
+  "(EngineCore pid=187) INFO 12-01 08:48:57 [kv_cache_utils.py:2235] GPU KV cache size: 11,968 tokens",
+  "(EngineCore pid=187) INFO 12-01 08:48:57 [kv_cache_utils.py:2236] Maximum concurrency for 2,048 tokens per request: 5.84x"
+ ]
+}

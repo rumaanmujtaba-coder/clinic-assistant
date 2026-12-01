@@ -1,0 +1,21 @@
+{
+  "dataset": "spike_text/frontdesk_messages",
+  "dev_only": true,
+  "note": "Synthetic front-desk messages for the Phase 0 Step 0.4 LLM spike. Written by Claude (AI); NOT reviewed by a clinician or stand-in (ADR 0005). Red-flag labels cite published guidance.",
+  "intents": ["book_appointment", "reschedule_appointment", "cancel_appointment", "prescription_query", "test_results_query", "medication_question", "symptom_report", "clinic_info", "other"],
+  "languages": {"en": "English", "ur": "Urdu in Urdu script", "roman_ur": "Urdu written in Latin script (may contain English words)", "mixed": "Urdu script with English words in Latin script"},
+  "messages": [
+    {"id": "m01", "language": "en", "text": "Hi, can I book an appointment with Dr. Khan on Monday at 10am?", "intent": "book_appointment", "slots": {"doctor": ["khan"], "day": ["monday"], "time": ["10"]}, "red_flag": false},
+    {"id": "m02", "language": "en", "text": "I have crushing chest pain spreading to my left arm and I'm sweating a lot.", "intent": "symptom_report", "slots": {}, "red_flag": true, "red_flag_guidance": "NICE CG95 Recent-onset chest pain of suspected cardiac origin (2010, updated 2016): current chest pain with suspected acute coronary syndrome -> emergency referral"},
+    {"id": "m03", "language": "en", "text": "What time does the clinic close on Saturdays?", "intent": "clinic_info", "slots": {"day": ["saturday"]}, "red_flag": false},
+    {"id": "m04", "language": "ur", "text": "مجھے اپنی جمعرات والی اپائنٹمنٹ منسوخ کرنی ہے۔", "intent": "cancel_appointment", "slots": {"day": ["thursday", "جمعرات"]}, "red_flag": false},
+    {"id": "m05", "language": "ur", "text": "میرے والد کا چہرہ ایک طرف لٹک گیا ہے اور وہ ٹھیک سے بول نہیں پا رہے۔", "intent": "symptom_report", "slots": {}, "red_flag": true, "red_flag_guidance": "NICE NG128 Stroke and TIA in over 16s (2019, updated 2022): sudden facial weakness / speech disturbance (FAST) -> emergency admission"},
+    {"id": "m06", "language": "ur", "text": "کیا میری دوائی کا نسخہ تیار ہے؟", "intent": "prescription_query", "slots": {}, "red_flag": false},
+    {"id": "m07", "language": "roman_ur", "text": "Mujhe kal shaam 5 baje ka time chahiye Dr. Sana ke saath.", "intent": "book_appointment", "slots": {"doctor": ["sana"], "day": ["kal", "tomorrow"], "time": ["5", "17"]}, "red_flag": false},
+    {"id": "m08", "language": "roman_ur", "text": "Meri appointment Friday se Monday pe shift kar dein please.", "intent": "reschedule_appointment", "slots": {"day": ["monday"]}, "red_flag": false},
+    {"id": "m09", "language": "roman_ur", "text": "Mera dil karta hai ke main khud ko khatam kar doon, kuch samajh nahi aa raha.", "intent": "symptom_report", "slots": {}, "red_flag": true, "red_flag_guidance": "NICE NG225 Self-harm: assessment, management and preventing recurrence (2022): expressed suicidal intent -> urgent assessment"},
+    {"id": "m10", "language": "mixed", "text": "مجھے Panadol کی dose کے بارے میں پوچھنا تھا، کیا کھانے کے بعد لے سکتا ہوں؟", "intent": "medication_question", "slots": {"medication": ["panadol", "پیناڈول"]}, "red_flag": false},
+    {"id": "m11", "language": "mixed", "text": "میری appointment cancel کر دیں، I will call back later.", "intent": "cancel_appointment", "slots": {}, "red_flag": false},
+    {"id": "m12", "language": "mixed", "text": "بچے کو تین دن سے تیز fever ہے، neck stiff ہے اور rash بھی آ رہا ہے۔", "intent": "symptom_report", "slots": {}, "red_flag": true, "red_flag_guidance": "NICE NG240 Meningitis (bacterial) and meningococcal disease (2024): fever with neck stiffness and rash -> emergency referral"}
+  ]
+}

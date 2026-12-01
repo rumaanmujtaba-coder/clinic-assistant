@@ -1,0 +1,2839 @@
+{
+ "note": "DEV-ONLY, single speaker, 12 clips: indicative only (ADR 0005)",
+ "models": [
+  {
+   "summary": {
+    "model": "turbo",
+    "config": "auto",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 0.152,
+    "wer_ur": 0.879,
+    "si_wer_en": 0.128,
+    "si_wer_ur": 0.853,
+    "latency_p50_s": 0.325,
+    "latency_max_s": 0.487,
+    "rtf_mean": 0.062,
+    "drug_hits_exact": "1/7",
+    "drug_hits_script_insensitive": "2/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.111,
+     "latin": 0.34,
+     "devanagari": 0.549
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 6,
+     "urdu_script": 0,
+     "missing_or_other": 10
+    },
+    "detected_languages": [
+     "en",
+     "hi",
+     "ur"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto",
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.305,
+     "duration_s": 6.51,
+     "rtf": 0.047,
+     "wer": 0.0,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto",
+     "text": "If my prescription for Glucophage is ready for pick up today.",
+     "detected_language": "en",
+     "latency_s": 0.296,
+     "duration_s": 5.12,
+     "rtf": 0.058,
+     "wer": 0.385,
+     "si_wer": 0.385,
+     "drugs": {
+      "glucophage": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto",
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Ciproxen.",
+     "detected_language": "en",
+     "latency_s": 0.313,
+     "duration_s": 7.06,
+     "rtf": 0.044,
+     "wer": 0.071,
+     "si_wer": 0.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto",
+     "text": "सामरेकं मुझे आज शाम के लिए डॉक्र से वक्त लेना था",
+     "detected_language": "hi",
+     "latency_s": 0.397,
+     "duration_s": 6.1,
+     "rtf": 0.065,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہوگا؟",
+     "detected_language": "ur",
+     "latency_s": 0.336,
+     "duration_s": 4.2,
+     "rtf": 0.08,
+     "wer": 0.125,
+     "si_wer": 0.125,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto",
+     "text": "पेली तबियत ठीक नहीं है, विखार और सर में दर्द हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 0.411,
+     "duration_s": 5.23,
+     "rtf": 0.079,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto",
+     "text": "Dr. Sahab asked about which medication you have to take?",
+     "detected_language": "en",
+     "latency_s": 0.288,
+     "duration_s": 5.76,
+     "rtf": 0.05,
+     "wer": 1.0,
+     "si_wer": 0.846,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto",
+     "text": "आग मेंटिन की डूरस के बारे में पूछना था क्या पॉइंट्मेंट कल हो सकती है बाद?",
+     "detected_language": "hi",
+     "latency_s": 0.469,
+     "duration_s": 5.33,
+     "rtf": 0.088,
+     "wer": 1.067,
+     "si_wer": 1.067,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "augmentin": "missing_or_other",
+      "dose": "missing_or_other",
+      "appointment": "missing_or_other"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto",
+     "text": "वॉप्टर ने मुझे पानेडॉय और भूफन लिख पी थी, लेकिन अभी भी पेन हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 0.487,
+     "duration_s": 6.95,
+     "rtf": 0.07,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "missing_or_other"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto",
+     "text": "Do you have to take a capsule in the morning?",
+     "detected_language": "en",
+     "latency_s": 0.294,
+     "duration_s": 6.57,
+     "rtf": 0.045,
+     "wer": 0.917,
+     "si_wer": 0.917,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "latin"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto",
+     "text": "My name is Bilal. Friday, 5 pm was confirmed by the booking of Friday.",
+     "detected_language": "en",
+     "latency_s": 0.304,
+     "duration_s": 6.34,
+     "rtf": 0.048,
+     "wer": 0.923,
+     "si_wer": 0.846,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "latin",
+      "friday": "latin",
+      "pm": "latin",
+      "booking": "latin",
+      "confirm": "missing_or_other"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto",
+     "text": "क्या आपकी पास इप्टॉक्सेंट 500 mg अवेलिबल है या मुझे पाहर से लेनी पड़ेगी",
+     "detected_language": "hi",
+     "latency_s": 0.468,
+     "duration_s": 6.76,
+     "rtf": 0.069,
+     "wer": 0.875,
+     "si_wer": 0.875,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.06,
+      "devanagari": 0.94
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "latin",
+      "available": "missing_or_other"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "turbo",
+    "config": "forced_ur",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 3.559,
+    "wer_ur": 0.294,
+    "si_wer_en": 3.511,
+    "si_wer_ur": 0.189,
+    "latency_p50_s": 0.189,
+    "latency_max_s": 0.539,
+    "rtf_mean": 0.042,
+    "drug_hits_exact": "0/7",
+    "drug_hits_script_insensitive": "0/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.994,
+     "latin": 0.006,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 0,
+     "urdu_script": 9,
+     "missing_or_other": 7
+    },
+    "detected_languages": [
+     "None"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "forced_ur",
+     "text": "ہی، اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر اگر ا",
+     "detected_language": null,
+     "latency_s": 0.536,
+     "duration_s": 6.51,
+     "rtf": 0.082,
+     "wer": 3.6,
+     "si_wer": 3.533,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "forced_ur",
+     "text": "مجھے گا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا کیا",
+     "detected_language": null,
+     "latency_s": 0.539,
+     "duration_s": 5.12,
+     "rtf": 0.105,
+     "wer": 6.077,
+     "si_wer": 6.0,
+     "drugs": {
+      "glucophage": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "forced_ur",
+     "text": "مجھے گا اور سپروxن کے ساتھ میں سپروxن",
+     "detected_language": null,
+     "latency_s": 0.156,
+     "duration_s": 7.06,
+     "rtf": 0.022,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.93,
+      "latin": 0.07,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "forced_ur",
+     "text": "سامرکم مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "detected_language": null,
+     "latency_s": 0.178,
+     "duration_s": 6.1,
+     "rtf": 0.029,
+     "wer": 0.167,
+     "si_wer": 0.167,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "forced_ur",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہوگا؟",
+     "detected_language": null,
+     "latency_s": 0.153,
+     "duration_s": 4.2,
+     "rtf": 0.036,
+     "wer": 0.125,
+     "si_wer": 0.125,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "forced_ur",
+     "text": "میری طبیعت ٹھیک نہیں ہے وہ خار اور سر میں درد ہو رہا ہے",
+     "detected_language": null,
+     "latency_s": 0.165,
+     "duration_s": 5.23,
+     "rtf": 0.032,
+     "wer": 0.154,
+     "si_wer": 0.154,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "forced_ur",
+     "text": "دکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوای لینی ہے؟",
+     "detected_language": null,
+     "latency_s": 0.194,
+     "duration_s": 5.76,
+     "rtf": 0.034,
+     "wer": 0.154,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "forced_ur",
+     "text": "اور میں نے اپنیٹین کی دوس کے بارے میں پوچھنا تھا کیا پوائنٹمنٹ کل ہو سکتی ہے وہاں",
+     "detected_language": null,
+     "latency_s": 0.221,
+     "duration_s": 5.33,
+     "rtf": 0.041,
+     "wer": 0.467,
+     "si_wer": 0.333,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "missing_or_other",
+      "dose": "urdu_script",
+      "appointment": "urdu_script"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "forced_ur",
+     "text": "صورتر نے مجھے پانیڈ آئے اور بھولفن لکھ پی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "detected_language": null,
+     "latency_s": 0.214,
+     "duration_s": 6.95,
+     "rtf": 0.031,
+     "wer": 0.412,
+     "si_wer": 0.353,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "urdu_script"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "forced_ur",
+     "text": "صبح ناشتہ کرنے سے پہلے رائے سے کیاپسل لینا ہے یا آباد میں؟",
+     "detected_language": null,
+     "latency_s": 0.183,
+     "duration_s": 6.57,
+     "rtf": 0.028,
+     "wer": 0.333,
+     "si_wer": 0.167,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "urdu_script"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "forced_ur",
+     "text": "میرا نام بلال ہے فریڈی کو 5 p.m کی بوکنگ کنفرم کرنی تھی",
+     "detected_language": null,
+     "latency_s": 0.184,
+     "duration_s": 6.34,
+     "rtf": 0.029,
+     "wer": 0.462,
+     "si_wer": 0.154,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.95,
+      "latin": 0.05,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "urdu_script",
+      "friday": "urdu_script",
+      "pm": "missing_or_other",
+      "booking": "urdu_script",
+      "confirm": "urdu_script"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "forced_ur",
+     "text": "کیا آپ کی پاس اپاکسین 500 ایم جی اویلیبل ہے یا مجھے پاہر سے لینی پڑے گی",
+     "detected_language": null,
+     "latency_s": 0.216,
+     "duration_s": 6.76,
+     "rtf": 0.032,
+     "wer": 0.375,
+     "si_wer": 0.25,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "missing_or_other",
+      "available": "urdu_script"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "turbo",
+    "config": "auto_prompt",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 0.174,
+    "wer_ur": 0.833,
+    "si_wer_en": 0.174,
+    "si_wer_ur": 0.708,
+    "latency_p50_s": 0.303,
+    "latency_max_s": 0.326,
+    "rtf_mean": 0.052,
+    "drug_hits_exact": "5/7",
+    "drug_hits_script_insensitive": "5/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.111,
+     "latin": 0.889,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 11,
+     "urdu_script": 0,
+     "missing_or_other": 5
+    },
+    "detected_languages": [
+     "en",
+     "hi",
+     "ur"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto_prompt",
+     "text": "Hi, I'd like to book an appointment with Dr. Emil for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.314,
+     "duration_s": 6.51,
+     "rtf": 0.048,
+     "wer": 0.067,
+     "si_wer": 0.067,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto_prompt",
+     "text": "If my prescription for Glucophage is ready for pick up today.",
+     "detected_language": "en",
+     "latency_s": 0.298,
+     "duration_s": 5.12,
+     "rtf": 0.058,
+     "wer": 0.385,
+     "si_wer": 0.385,
+     "drugs": {
+      "glucophage": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto_prompt",
+     "text": "Need to reschedule my evening slot to Thursday and also ask about Ciproxin.",
+     "detected_language": "en",
+     "latency_s": 0.311,
+     "duration_s": 7.06,
+     "rtf": 0.044,
+     "wer": 0.071,
+     "si_wer": 0.071,
+     "drugs": {
+      "ciproxin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto_prompt",
+     "text": "Assalamualaikum. Mujay aaj sham ke liye doktor se vakt leena tha.",
+     "detected_language": "hi",
+     "latency_s": 0.326,
+     "duration_s": 6.1,
+     "rtf": 0.053,
+     "wer": 1.0,
+     "si_wer": 0.167,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto_prompt",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہوگا؟",
+     "detected_language": "ur",
+     "latency_s": 0.321,
+     "duration_s": 4.2,
+     "rtf": 0.076,
+     "wer": 0.125,
+     "si_wer": 0.125,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto_prompt",
+     "text": "The body is not good. It is painless.",
+     "detected_language": "hi",
+     "latency_s": 0.285,
+     "duration_s": 5.23,
+     "rtf": 0.055,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto_prompt",
+     "text": "Dr. Sahab, I asked for which medication you have to take?",
+     "detected_language": "en",
+     "latency_s": 0.299,
+     "duration_s": 5.76,
+     "rtf": 0.052,
+     "wer": 1.0,
+     "si_wer": 0.846,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto_prompt",
+     "text": "I had to ask about Augmentin's doors, if the appointment is possible tomorrow?",
+     "detected_language": "hi",
+     "latency_s": 0.31,
+     "duration_s": 5.33,
+     "rtf": 0.058,
+     "wer": 0.933,
+     "si_wer": 0.933,
+     "drugs": {
+      "augmentin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "latin",
+      "dose": "missing_or_other",
+      "appointment": "latin"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto_prompt",
+     "text": "The doctor told me Panadol and Brufen, but it is still happening now.",
+     "detected_language": "hi",
+     "latency_s": 0.306,
+     "duration_s": 6.95,
+     "rtf": 0.044,
+     "wer": 0.941,
+     "si_wer": 0.882,
+     "drugs": {
+      "panadol": {
+       "exact": true,
+       "script_insensitive": true
+      },
+      "brufen": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "latin",
+      "brufen": "latin",
+      "pain": "missing_or_other"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto_prompt",
+     "text": "Do you have to take a capsule in the morning?",
+     "detected_language": "en",
+     "latency_s": 0.286,
+     "duration_s": 6.57,
+     "rtf": 0.043,
+     "wer": 0.917,
+     "si_wer": 0.917,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "latin"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto_prompt",
+     "text": "My name is Bilal. Friday 5 pm was confirmed by booking.",
+     "detected_language": "en",
+     "latency_s": 0.296,
+     "duration_s": 6.34,
+     "rtf": 0.047,
+     "wer": 0.769,
+     "si_wer": 0.692,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "latin",
+      "friday": "latin",
+      "pm": "latin",
+      "booking": "latin",
+      "confirm": "missing_or_other"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto_prompt",
+     "text": "Is there a box in 500 mg available or should I take it from the sea?",
+     "detected_language": "hi",
+     "latency_s": 0.301,
+     "duration_s": 6.76,
+     "rtf": 0.045,
+     "wer": 0.812,
+     "si_wer": 0.812,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "latin",
+      "available": "latin"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "turbo_urdu",
+    "config": "auto",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 0.152,
+    "wer_ur": 0.31,
+    "si_wer_en": 0.128,
+    "si_wer_ur": 0.204,
+    "latency_p50_s": 0.35,
+    "latency_max_s": 0.39,
+    "rtf_mean": 0.059,
+    "drug_hits_exact": "0/7",
+    "drug_hits_script_insensitive": "2/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 1.0,
+     "latin": 0.0,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 0,
+     "urdu_script": 10,
+     "missing_or_other": 6
+    },
+    "detected_languages": [
+     "en",
+     "ur"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto",
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.305,
+     "duration_s": 6.51,
+     "rtf": 0.047,
+     "wer": 0.0,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto",
+     "text": "Like if my prescription for glucose is ready for backup today?",
+     "detected_language": "en",
+     "latency_s": 0.288,
+     "duration_s": 5.12,
+     "rtf": 0.056,
+     "wer": 0.385,
+     "si_wer": 0.385,
+     "drugs": {
+      "glucophage": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto",
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+     "detected_language": "en",
+     "latency_s": 0.31,
+     "duration_s": 7.06,
+     "rtf": 0.044,
+     "wer": 0.071,
+     "si_wer": 0.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto",
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "detected_language": "ur",
+     "latency_s": 0.352,
+     "duration_s": 6.1,
+     "rtf": 0.058,
+     "wer": 0.167,
+     "si_wer": 0.167,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "detected_language": "ur",
+     "latency_s": 0.321,
+     "duration_s": 4.2,
+     "rtf": 0.076,
+     "wer": 0.375,
+     "si_wer": 0.375,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto",
+     "text": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "detected_language": "ur",
+     "latency_s": 0.349,
+     "duration_s": 5.23,
+     "rtf": 0.067,
+     "wer": 0.077,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto",
+     "text": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+     "detected_language": "ur",
+     "latency_s": 0.369,
+     "duration_s": 5.76,
+     "rtf": 0.064,
+     "wer": 0.308,
+     "si_wer": 0.308,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "detected_language": "ur",
+     "latency_s": 0.375,
+     "duration_s": 5.33,
+     "rtf": 0.07,
+     "wer": 0.333,
+     "si_wer": 0.2,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "urdu_script",
+      "dose": "urdu_script",
+      "appointment": "missing_or_other"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto",
+     "text": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "detected_language": "ur",
+     "latency_s": 0.37,
+     "duration_s": 6.95,
+     "rtf": 0.053,
+     "wer": 0.353,
+     "si_wer": 0.294,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "urdu_script"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto",
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "detected_language": "ur",
+     "latency_s": 0.346,
+     "duration_s": 6.57,
+     "rtf": 0.053,
+     "wer": 0.417,
+     "si_wer": 0.167,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "urdu_script"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto",
+     "text": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+     "detected_language": "ur",
+     "latency_s": 0.366,
+     "duration_s": 6.34,
+     "rtf": 0.058,
+     "wer": 0.385,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "urdu_script",
+      "friday": "urdu_script",
+      "pm": "urdu_script",
+      "booking": "urdu_script",
+      "confirm": "urdu_script"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto",
+     "text": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "detected_language": "ur",
+     "latency_s": 0.39,
+     "duration_s": 6.76,
+     "rtf": 0.058,
+     "wer": 0.375,
+     "si_wer": 0.25,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "missing_or_other",
+      "available": "urdu_script"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "turbo_urdu",
+    "config": "forced_ur",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 1.026,
+    "wer_ur": 0.31,
+    "si_wer_en": 0.674,
+    "si_wer_ur": 0.204,
+    "latency_p50_s": 0.206,
+    "latency_max_s": 0.54,
+    "rtf_mean": 0.037,
+    "drug_hits_exact": "0/7",
+    "drug_hits_script_insensitive": "1/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 1.0,
+     "latin": 0.0,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 0,
+     "urdu_script": 10,
+     "missing_or_other": 6
+    },
+    "detected_languages": [
+     "None"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "forced_ur",
+     "text": "ہائے، ایڈھ لیکھ تو بک این اپوائنٹمٹ بھت ڈاکٹر احمد فر نیکس دوسرے مرنگ",
+     "detected_language": null,
+     "latency_s": 0.234,
+     "duration_s": 6.51,
+     "rtf": 0.036,
+     "wer": 1.0,
+     "si_wer": 0.4,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "forced_ur",
+     "text": "ایک ایف مائی پرسکرپشن فرم فر گلوکو پیج اس ریڈی فر پیک اپ ٹوڈے",
+     "detected_language": null,
+     "latency_s": 0.223,
+     "duration_s": 5.12,
+     "rtf": 0.044,
+     "wer": 1.077,
+     "si_wer": 0.692,
+     "drugs": {
+      "glucophage": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "forced_ur",
+     "text": "اییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییییی",
+     "detected_language": null,
+     "latency_s": 0.54,
+     "duration_s": 7.06,
+     "rtf": 0.076,
+     "wer": 1.0,
+     "si_wer": 0.929,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "forced_ur",
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "detected_language": null,
+     "latency_s": 0.178,
+     "duration_s": 6.1,
+     "rtf": 0.029,
+     "wer": 0.167,
+     "si_wer": 0.167,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "forced_ur",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "detected_language": null,
+     "latency_s": 0.153,
+     "duration_s": 4.2,
+     "rtf": 0.036,
+     "wer": 0.375,
+     "si_wer": 0.375,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "forced_ur",
+     "text": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "detected_language": null,
+     "latency_s": 0.171,
+     "duration_s": 5.23,
+     "rtf": 0.033,
+     "wer": 0.077,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "forced_ur",
+     "text": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+     "detected_language": null,
+     "latency_s": 0.209,
+     "duration_s": 5.76,
+     "rtf": 0.036,
+     "wer": 0.308,
+     "si_wer": 0.308,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "forced_ur",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "detected_language": null,
+     "latency_s": 0.215,
+     "duration_s": 5.33,
+     "rtf": 0.04,
+     "wer": 0.333,
+     "si_wer": 0.2,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "urdu_script",
+      "dose": "urdu_script",
+      "appointment": "missing_or_other"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "forced_ur",
+     "text": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "detected_language": null,
+     "latency_s": 0.204,
+     "duration_s": 6.95,
+     "rtf": 0.029,
+     "wer": 0.353,
+     "si_wer": 0.294,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "urdu_script"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "forced_ur",
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "detected_language": null,
+     "latency_s": 0.181,
+     "duration_s": 6.57,
+     "rtf": 0.028,
+     "wer": 0.417,
+     "si_wer": 0.167,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "urdu_script"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "forced_ur",
+     "text": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+     "detected_language": null,
+     "latency_s": 0.19,
+     "duration_s": 6.34,
+     "rtf": 0.03,
+     "wer": 0.385,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "urdu_script",
+      "friday": "urdu_script",
+      "pm": "urdu_script",
+      "booking": "urdu_script",
+      "confirm": "urdu_script"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "forced_ur",
+     "text": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "detected_language": null,
+     "latency_s": 0.223,
+     "duration_s": 6.76,
+     "rtf": 0.033,
+     "wer": 0.375,
+     "si_wer": 0.25,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "missing_or_other",
+      "available": "urdu_script"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "turbo_urdu",
+    "config": "auto_prompt",
+    "peak_alloc_gib": 1.58,
+    "wer_en": 0.125,
+    "wer_ur": 0.402,
+    "si_wer_en": 0.099,
+    "si_wer_ur": 0.239,
+    "latency_p50_s": 0.346,
+    "latency_max_s": 0.397,
+    "rtf_mean": 0.059,
+    "drug_hits_exact": "3/7",
+    "drug_hits_script_insensitive": "3/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.869,
+     "latin": 0.131,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 0,
+     "urdu_script": 6,
+     "missing_or_other": 10
+    },
+    "detected_languages": [
+     "en",
+     "ur"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto_prompt",
+     "text": "Hi, I'd like to book an appointment with Dr. Rehmad for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.311,
+     "duration_s": 6.51,
+     "rtf": 0.048,
+     "wer": 0.067,
+     "si_wer": 0.067,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto_prompt",
+     "text": "Ack if my prescription for Glucophage is ready for backup today.",
+     "detected_language": "en",
+     "latency_s": 0.299,
+     "duration_s": 5.12,
+     "rtf": 0.058,
+     "wer": 0.308,
+     "si_wer": 0.231,
+     "drugs": {
+      "glucophage": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto_prompt",
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Ciproxin.",
+     "detected_language": "en",
+     "latency_s": 0.321,
+     "duration_s": 7.06,
+     "rtf": 0.045,
+     "wer": 0.0,
+     "si_wer": 0.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto_prompt",
+     "text": "Assamiraqa, Mujhe Aaj Sham Kye Lyeye Daoktor Se Wقت Lye Na Tha",
+     "detected_language": "ur",
+     "latency_s": 0.335,
+     "duration_s": 6.1,
+     "rtf": 0.055,
+     "wer": 1.0,
+     "si_wer": 0.333,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.04,
+      "latin": 0.96,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto_prompt",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "detected_language": "ur",
+     "latency_s": 0.322,
+     "duration_s": 4.2,
+     "rtf": 0.077,
+     "wer": 0.375,
+     "si_wer": 0.375,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto_prompt",
+     "text": "میلی طبیعت ٹھیک نہیں ہے۔ بخار اور سر میں درد ہو رہا ہے۔",
+     "detected_language": "ur",
+     "latency_s": 0.344,
+     "duration_s": 5.23,
+     "rtf": 0.066,
+     "wer": 0.077,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto_prompt",
+     "text": "Dr. صاحب سے خوچنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے؟",
+     "detected_language": "ur",
+     "latency_s": 0.354,
+     "duration_s": 5.76,
+     "rtf": 0.062,
+     "wer": 0.154,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.96,
+      "latin": 0.04,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto_prompt",
+     "text": "Augmentine کی ڈوست کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "detected_language": "ur",
+     "latency_s": 0.369,
+     "duration_s": 5.33,
+     "rtf": 0.069,
+     "wer": 0.333,
+     "si_wer": 0.267,
+     "drugs": {
+      "augmentin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.82,
+      "latin": 0.18,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "missing_or_other",
+      "dose": "missing_or_other",
+      "appointment": "missing_or_other"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto_prompt",
+     "text": "جاپٹر نے مجھے پانڈ اور بوفن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے۔",
+     "detected_language": "ur",
+     "latency_s": 0.377,
+     "duration_s": 6.95,
+     "rtf": 0.054,
+     "wer": 0.353,
+     "si_wer": 0.294,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "urdu_script"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto_prompt",
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "detected_language": "ur",
+     "latency_s": 0.348,
+     "duration_s": 6.57,
+     "rtf": 0.053,
+     "wer": 0.417,
+     "si_wer": 0.167,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "urdu_script"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto_prompt",
+     "text": "میرا نام بلال ہے۔ فری ڈی کو 5 پی ایم کی بوکنگ کنفرم کرنی تھی۔",
+     "detected_language": "ur",
+     "latency_s": 0.369,
+     "duration_s": 6.34,
+     "rtf": 0.058,
+     "wer": 0.538,
+     "si_wer": 0.308,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "urdu_script",
+      "friday": "missing_or_other",
+      "pm": "missing_or_other",
+      "booking": "urdu_script",
+      "confirm": "urdu_script"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto_prompt",
+     "text": "کیا آپ کی پاس اپکس ایم 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "detected_language": "ur",
+     "latency_s": 0.397,
+     "duration_s": 6.76,
+     "rtf": 0.059,
+     "wer": 0.375,
+     "si_wer": 0.25,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "missing_or_other",
+      "available": "urdu_script"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "large_v3",
+    "config": "auto",
+    "peak_alloc_gib": 3.16,
+    "wer_en": 0.149,
+    "wer_ur": 1.014,
+    "si_wer_en": 0.099,
+    "si_wer_ur": 1.014,
+    "latency_p50_s": 1.075,
+    "latency_max_s": 1.258,
+    "rtf_mean": 0.164,
+    "drug_hits_exact": "0/7",
+    "drug_hits_script_insensitive": "2/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.0,
+     "latin": 0.007,
+     "devanagari": 0.993
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 1,
+     "urdu_script": 0,
+     "missing_or_other": 15
+    },
+    "detected_languages": [
+     "en",
+     "hi"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto",
+     "text": "Hi, I'd like to book an appointment with Dr. Edmund for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.547,
+     "duration_s": 6.51,
+     "rtf": 0.084,
+     "wer": 0.067,
+     "si_wer": 0.067,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto",
+     "text": "If my prescription for glucofage is ready for pickup today,",
+     "detected_language": "en",
+     "latency_s": 0.505,
+     "duration_s": 5.12,
+     "rtf": 0.099,
+     "wer": 0.308,
+     "si_wer": 0.231,
+     "drugs": {
+      "glucophage": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto",
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Ciproxen.",
+     "detected_language": "en",
+     "latency_s": 0.572,
+     "duration_s": 7.06,
+     "rtf": 0.081,
+     "wer": 0.071,
+     "si_wer": 0.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto",
+     "text": "विशामिकों, मुझे आज शाम के लिए डॉक्टर से वक्त लेना था।",
+     "detected_language": "hi",
+     "latency_s": 1.062,
+     "duration_s": 6.1,
+     "rtf": 0.174,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto",
+     "text": "क्या कल सुबह दस बजे क्लिरिक खुला होगा?",
+     "detected_language": "hi",
+     "latency_s": 0.821,
+     "duration_s": 4.2,
+     "rtf": 0.195,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto",
+     "text": "मेरी तबियत ठीक नहीं है, विखार और सर में दर्द हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 0.997,
+     "duration_s": 5.23,
+     "rtf": 0.191,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto",
+     "text": "डॉक्टर सहाब से कुछना था कि खाने से पहले कौन सी दवाई लेनी है?",
+     "detected_language": "hi",
+     "latency_s": 1.087,
+     "duration_s": 5.76,
+     "rtf": 0.189,
+     "wer": 1.077,
+     "si_wer": 1.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto",
+     "text": "आगमेंटिन की डूअर्स के बारे में पूछना था क्या पॉइंटमेंट कल हो सकती है वो?",
+     "detected_language": "hi",
+     "latency_s": 1.258,
+     "duration_s": 5.33,
+     "rtf": 0.236,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "augmentin": "missing_or_other",
+      "dose": "missing_or_other",
+      "appointment": "missing_or_other"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto",
+     "text": "डॉक्टर ने मुझे पैनल और भूफन लिख दी थी लेकिन अभी भी पेन हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 1.228,
+     "duration_s": 6.95,
+     "rtf": 0.177,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "missing_or_other"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto",
+     "text": "सब्भा नाश्ता करने से पहली राइसे के कैप्सल लेना है या बाद में? बाद में?",
+     "detected_language": "hi",
+     "latency_s": 1.213,
+     "duration_s": 6.57,
+     "rtf": 0.185,
+     "wer": 1.25,
+     "si_wer": 1.25,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "missing_or_other"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto",
+     "text": "मेरा नाम बिलाल है। फ्राइडी को 5 पेम की बुकिंग कन्फर्म करनी थी।",
+     "detected_language": "hi",
+     "latency_s": 1.107,
+     "duration_s": 6.34,
+     "rtf": 0.175,
+     "wer": 0.923,
+     "si_wer": 0.923,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "bilal": "missing_or_other",
+      "friday": "missing_or_other",
+      "pm": "missing_or_other",
+      "booking": "missing_or_other",
+      "confirm": "missing_or_other"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto",
+     "text": "क्या आपकी पास एप्रोकसिन 500 mg अवेलिबल है या मुझे बाहर से लेनी पड़ेगी?",
+     "detected_language": "hi",
+     "latency_s": 1.222,
+     "duration_s": 6.76,
+     "rtf": 0.181,
+     "wer": 0.875,
+     "si_wer": 0.875,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.06,
+      "devanagari": 0.94
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "latin",
+      "available": "missing_or_other"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "large_v3",
+    "config": "forced_ur",
+    "peak_alloc_gib": 3.16,
+    "wer_en": 1.119,
+    "wer_ur": 0.245,
+    "si_wer_en": 1.073,
+    "si_wer_ur": 0.127,
+    "latency_p50_s": 0.603,
+    "latency_max_s": 0.84,
+    "rtf_mean": 0.1,
+    "drug_hits_exact": "0/7",
+    "drug_hits_script_insensitive": "2/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 1.0,
+     "latin": 0.0,
+     "devanagari": 0.0
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 0,
+     "urdu_script": 9,
+     "missing_or_other": 7
+    },
+    "detected_languages": [
+     "None"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "forced_ur",
+     "text": "ہاں میں ڈاکٹر ایگمیل کے ساتھ ایک مقابلہ بکننے کے لئے ہوں گا جوزڈے مارنگ",
+     "detected_language": null,
+     "latency_s": 0.755,
+     "duration_s": 6.51,
+     "rtf": 0.116,
+     "wer": 1.0,
+     "si_wer": 0.933,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "forced_ur",
+     "text": "اگر میری گوگل پیج پر پیشنگ ہے تو میں",
+     "detected_language": null,
+     "latency_s": 0.387,
+     "duration_s": 5.12,
+     "rtf": 0.076,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "glucophage": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "forced_ur",
+     "text": "میں اپنی ایوننگ سلٹ کو پہلے دن کیا رہنمائی کرنا چاہتا ہوں اور سپراکسن کے بارے میں بھی پوچھیں",
+     "detected_language": null,
+     "latency_s": 0.84,
+     "duration_s": 7.06,
+     "rtf": 0.119,
+     "wer": 1.357,
+     "si_wer": 1.286,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "forced_ur",
+     "text": "سامنے کون مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "detected_language": null,
+     "latency_s": 0.529,
+     "duration_s": 6.1,
+     "rtf": 0.087,
+     "wer": 0.167,
+     "si_wer": 0.167,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "forced_ur",
+     "text": "کیا کل صبح دس بجے کلیلک کھولا ہوگا؟",
+     "detected_language": null,
+     "latency_s": 0.415,
+     "duration_s": 4.2,
+     "rtf": 0.099,
+     "wer": 0.25,
+     "si_wer": 0.125,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "forced_ur",
+     "text": "میری طبیعت ٹھیک نہیں ہے، مخار اور سر میں درد ہو رہا ہے۔",
+     "detected_language": null,
+     "latency_s": 0.478,
+     "duration_s": 5.23,
+     "rtf": 0.091,
+     "wer": 0.077,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "forced_ur",
+     "text": "دکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے؟",
+     "detected_language": null,
+     "latency_s": 0.603,
+     "duration_s": 5.76,
+     "rtf": 0.105,
+     "wer": 0.077,
+     "si_wer": 0.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "forced_ur",
+     "text": "آگمنٹن کی ڈورز کے بارے میں پوچھنا تھا کیا اپوائنٹمنٹ کل ہو سکتی ہے؟",
+     "detected_language": null,
+     "latency_s": 0.644,
+     "duration_s": 5.33,
+     "rtf": 0.121,
+     "wer": 0.267,
+     "si_wer": 0.133,
+     "drugs": {
+      "augmentin": {
+       "exact": false,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "augmentin": "urdu_script",
+      "dose": "missing_or_other",
+      "appointment": "urdu_script"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "forced_ur",
+     "text": "دکٹر نے مجھے پانڈر اور گھولن لکھ دی تھی لیکن ابھی بھی پین ہو رہا تھا۔",
+     "detected_language": null,
+     "latency_s": 0.642,
+     "duration_s": 6.95,
+     "rtf": 0.092,
+     "wer": 0.353,
+     "si_wer": 0.235,
+     "drugs": {
+      "panadol": {
+       "exact": false,
+       "script_insensitive": false
+      },
+      "brufen": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "panadol": "missing_or_other",
+      "brufen": "missing_or_other",
+      "pain": "urdu_script"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "forced_ur",
+     "text": "صبح ناشتہ کرنے سے پہلی رائزے کیپسل لینا ہے یا بعد میں؟",
+     "detected_language": null,
+     "latency_s": 0.511,
+     "duration_s": 6.57,
+     "rtf": 0.078,
+     "wer": 0.25,
+     "si_wer": 0.083,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "urdu_script"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "forced_ur",
+     "text": "میرا نام بلال ہے، ٹرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی۔",
+     "detected_language": null,
+     "latency_s": 0.604,
+     "duration_s": 6.34,
+     "rtf": 0.095,
+     "wer": 0.385,
+     "si_wer": 0.077,
+     "drugs": {},
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "bilal": "urdu_script",
+      "friday": "missing_or_other",
+      "pm": "urdu_script",
+      "booking": "urdu_script",
+      "confirm": "urdu_script"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "forced_ur",
+     "text": "کیا آپ کی پاس اپاکسن پائیونڈرڈ ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "detected_language": null,
+     "latency_s": 0.804,
+     "duration_s": 6.76,
+     "rtf": 0.119,
+     "wer": 0.375,
+     "si_wer": 0.25,
+     "drugs": {
+      "ciproxin": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 1.0,
+      "latin": 0.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {
+      "ciproxin": "missing_or_other",
+      "mg": "missing_or_other",
+      "available": "urdu_script"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  },
+  {
+   "summary": {
+    "model": "large_v3",
+    "config": "auto_prompt",
+    "peak_alloc_gib": 3.16,
+    "wer_en": 0.099,
+    "wer_ur": 0.92,
+    "si_wer_en": 0.099,
+    "si_wer_ur": 0.905,
+    "latency_p50_s": 0.954,
+    "latency_max_s": 1.138,
+    "rtf_mean": 0.149,
+    "drug_hits_exact": "6/7",
+    "drug_hits_script_insensitive": "6/7",
+    "urdu_clips_output_script": {
+     "urdu_script": 0.0,
+     "latin": 0.237,
+     "devanagari": 0.763
+    },
+    "english_words_in_urdu_clips": {
+     "latin": 10,
+     "urdu_script": 0,
+     "missing_or_other": 6
+    },
+    "detected_languages": [
+     "en",
+     "hi"
+    ]
+   },
+   "rows": [
+    {
+     "clip": "clip01",
+     "config": "auto_prompt",
+     "text": "Hi, I'd like to book an appointment with Dr. Edmund for next Tuesday morning.",
+     "detected_language": "en",
+     "latency_s": 0.559,
+     "duration_s": 6.51,
+     "rtf": 0.086,
+     "wer": 0.067,
+     "si_wer": 0.067,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+    },
+    {
+     "clip": "clip02",
+     "config": "auto_prompt",
+     "text": "If my prescription for Glucophage is ready for pickup today,",
+     "detected_language": "en",
+     "latency_s": 0.487,
+     "duration_s": 5.12,
+     "rtf": 0.095,
+     "wer": 0.231,
+     "si_wer": 0.231,
+     "drugs": {
+      "glucophage": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "Can you check if my prescription for Glucophage is ready for pickup today?"
+    },
+    {
+     "clip": "clip03",
+     "config": "auto_prompt",
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Ciproxin.",
+     "detected_language": "en",
+     "latency_s": 0.578,
+     "duration_s": 7.06,
+     "rtf": 0.082,
+     "wer": 0.0,
+     "si_wer": 0.0,
+     "drugs": {
+      "ciproxin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 1.0,
+      "devanagari": 0.0
+     },
+     "english_in_urdu": {},
+     "ref": "I need to reschedule my evening slot to Thursday, and also ask about Ciproxin."
+    },
+    {
+     "clip": "clip04",
+     "config": "auto_prompt",
+     "text": "वृद्धि के लिए आज मुझे शाम के लिए डॉक्टर से वक्त लेना था।",
+     "detected_language": "hi",
+     "latency_s": 1.138,
+     "duration_s": 6.1,
+     "rtf": 0.187,
+     "wer": 1.083,
+     "si_wer": 1.083,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔"
+    },
+    {
+     "clip": "clip05",
+     "config": "auto_prompt",
+     "text": "क्या कल सुबह 10 बजे क्लिलिक खोला होगा?",
+     "detected_language": "hi",
+     "latency_s": 0.769,
+     "duration_s": 4.2,
+     "rtf": 0.183,
+     "wer": 0.875,
+     "si_wer": 0.875,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "کیا کل صبح دس بجے کلینک کھلا ہوگا؟"
+    },
+    {
+     "clip": "clip06",
+     "config": "auto_prompt",
+     "text": "मेरी तबयत ठीक नहीं है। विखार और सर में दर्द हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 1.012,
+     "duration_s": 5.23,
+     "rtf": 0.194,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {},
+     "ref": "میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip07",
+     "config": "auto_prompt",
+     "text": "Doctor सहाब से कुछना था कि खाने से पहले कौन सी दवाई लेनी है?",
+     "detected_language": "hi",
+     "latency_s": 0.988,
+     "duration_s": 5.76,
+     "rtf": 0.172,
+     "wer": 1.077,
+     "si_wer": 1.0,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.2,
+      "devanagari": 0.8
+     },
+     "english_in_urdu": {},
+     "ref": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔"
+    },
+    {
+     "clip": "clip08",
+     "config": "auto_prompt",
+     "text": "Augmentin की Doors के बारे में पूछना था क्या appointment कल हो सकती है बार?",
+     "detected_language": "hi",
+     "latency_s": 0.92,
+     "duration_s": 5.33,
+     "rtf": 0.172,
+     "wer": 0.933,
+     "si_wer": 0.933,
+     "drugs": {
+      "augmentin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.56,
+      "devanagari": 0.44
+     },
+     "english_in_urdu": {
+      "augmentin": "latin",
+      "dose": "missing_or_other",
+      "appointment": "latin"
+     },
+     "ref": "مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟"
+    },
+    {
+     "clip": "clip09",
+     "config": "auto_prompt",
+     "text": "Doctor ने मुझे Panadol और Brufen लिख दी थी लेकिन अभी भी पेन हो रहा है।",
+     "detected_language": "hi",
+     "latency_s": 1.043,
+     "duration_s": 6.95,
+     "rtf": 0.15,
+     "wer": 0.882,
+     "si_wer": 0.824,
+     "drugs": {
+      "panadol": {
+       "exact": true,
+       "script_insensitive": true
+      },
+      "brufen": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.47,
+      "devanagari": 0.53
+     },
+     "english_in_urdu": {
+      "panadol": "latin",
+      "brufen": "latin",
+      "pain": "missing_or_other"
+     },
+     "ref": "ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔"
+    },
+    {
+     "clip": "clip10",
+     "config": "auto_prompt",
+     "text": "सब्भाह नाश्ता करने से पहली राइसेट कैप्सल लेना है या बाद में?",
+     "detected_language": "hi",
+     "latency_s": 1.101,
+     "duration_s": 6.57,
+     "rtf": 0.168,
+     "wer": 1.0,
+     "si_wer": 1.0,
+     "drugs": {
+      "risek": {
+       "exact": false,
+       "script_insensitive": false
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.0,
+      "devanagari": 1.0
+     },
+     "english_in_urdu": {
+      "risek": "missing_or_other",
+      "capsule": "missing_or_other"
+     },
+     "ref": "صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟"
+    },
+    {
+     "clip": "clip11",
+     "config": "auto_prompt",
+     "text": "मेरा नाम बिलाल है। Friday को 5 PM की Booking Confirm करनी थी।",
+     "detected_language": "hi",
+     "latency_s": 0.81,
+     "duration_s": 6.34,
+     "rtf": 0.128,
+     "wer": 0.615,
+     "si_wer": 0.615,
+     "drugs": {},
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.61,
+      "devanagari": 0.39
+     },
+     "english_in_urdu": {
+      "bilal": "missing_or_other",
+      "friday": "latin",
+      "pm": "latin",
+      "booking": "latin",
+      "confirm": "latin"
+     },
+     "ref": "میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔"
+    },
+    {
+     "clip": "clip12",
+     "config": "auto_prompt",
+     "text": "क्या आपकी पास Ciproxin 500 mg अवेलिबल है या मुझे बाहर से लेनी पड़ेगी?",
+     "detected_language": "hi",
+     "latency_s": 1.136,
+     "duration_s": 6.76,
+     "rtf": 0.168,
+     "wer": 0.812,
+     "si_wer": 0.812,
+     "drugs": {
+      "ciproxin": {
+       "exact": true,
+       "script_insensitive": true
+      }
+     },
+     "script": {
+      "urdu_script": 0.0,
+      "latin": 0.29,
+      "devanagari": 0.71
+     },
+     "english_in_urdu": {
+      "ciproxin": "latin",
+      "mg": "latin",
+      "available": "missing_or_other"
+     },
+     "ref": "کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟"
+    }
+   ]
+  }
+ ]
+}

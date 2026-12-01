@@ -1,0 +1,551 @@
+{
+ "note": "DEV ONLY. Round-trip WER is an intelligibility PROXY, not a listening test.",
+ "kokoro_revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+ "lang_codes": {
+  "a": "American English",
+  "b": "British English",
+  "e": "es",
+  "f": "fr-fr",
+  "h": "hi",
+  "i": "it",
+  "p": "pt-br",
+  "j": "Japanese",
+  "z": "Mandarin Chinese"
+ },
+ "voices": [
+  "af_alloy",
+  "af_aoede",
+  "af_bella",
+  "af_heart",
+  "af_jessica",
+  "af_kore",
+  "af_nicole",
+  "af_nova",
+  "af_river",
+  "af_sarah",
+  "af_sky",
+  "am_adam",
+  "am_echo",
+  "am_eric",
+  "am_fenrir",
+  "am_liam",
+  "am_michael",
+  "am_onyx",
+  "am_puck",
+  "am_santa",
+  "bf_alice",
+  "bf_emma",
+  "bf_isabella",
+  "bf_lily",
+  "bm_daniel",
+  "bm_fable",
+  "bm_george",
+  "bm_lewis",
+  "ef_dora",
+  "em_alex",
+  "em_santa",
+  "ff_siwis",
+  "hf_alpha",
+  "hf_beta",
+  "hm_omega",
+  "hm_psi",
+  "if_sara",
+  "im_nicola",
+  "jf_alpha",
+  "jf_gongitsune",
+  "jf_nezumi",
+  "jf_tebukuro",
+  "jm_kumo",
+  "pf_dora",
+  "pm_alex",
+  "pm_santa",
+  "zf_xiaobei",
+  "zf_xiaoni",
+  "zf_xiaoxiao",
+  "zf_xiaoyi",
+  "zm_yunjian",
+  "zm_yunxi",
+  "zm_yunxia",
+  "zm_yunyang"
+ ],
+ "urdu_voice_available": false,
+ "model_load_s": 0.83,
+ "peak_alloc_gib": 2.12,
+ "roundtrip_si_wer_mean_by_variant": {
+  "A_devanagari": 0.024,
+  "B_urdu_espeak_ur": 0.11,
+  "C_roman_urdu": 0.257,
+  "D_urdu_script": 3.293,
+  "english": 0.111
+ },
+ "samples": [
+  {
+   "id": "en1",
+   "variant": "english",
+   "voice": "af_heart",
+   "input": "Your appointment is confirmed for Thursday at five PM.",
+   "reference": "Your appointment is confirmed for Thursday at five PM.",
+   "phonemes": "jˌʊɹ əpˈYntmənt ɪz kənfˈɜɹmd fɔɹ θˈɜɹzdˌA æt fˈIv pˌiˈɛm.",
+   "audio_s": 3.8,
+   "ttfa_s": 0.074,
+   "synth_s": 0.074,
+   "rtf": 0.02,
+   "file": "en1_english_af_heart.wav",
+   "roundtrip": {
+    "text": "Your appointment is confirmed for Thursday at 5 p.m.",
+    "wer": 0.222,
+    "si_wer": 0.222
+   }
+  },
+  {
+   "id": "en2",
+   "variant": "english",
+   "voice": "af_heart",
+   "input": "Please hold, I am connecting you to a member of our clinic staff.",
+   "reference": "Please hold, I am connecting you to a member of our clinic staff.",
+   "phonemes": "plˈiz hˈOld, ˌI ɐm kənˈɛktɪŋ ju tə ɐ mˈɛmbəɹ ʌv ˌWəɹ klˈɪnɪk stˈæf.",
+   "audio_s": 4.2,
+   "ttfa_s": 0.059,
+   "synth_s": 0.059,
+   "rtf": 0.014,
+   "file": "en2_english_af_heart.wav",
+   "roundtrip": {
+    "text": "Please hold, I am connecting you to a member of our clinic staff.",
+    "wer": 0.0,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "A_devanagari",
+   "voice": "hf_alpha",
+   "input": "आपकी अपॉइंटमेंट जुमेरात शाम पाँच बजे के लिए कन्फ़र्म हो गई है।",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˌaːpkˌi ˌʌpɔˌĩʈmˈẽːʈ ɟˌʊmeːɾˈaːt ʃˈaːm pˈãnc bˈʌɟeː keː lˈɪeː kˈʌnfərm hoː ɡˈʌi hɛː",
+   "audio_s": 5.8,
+   "ttfa_s": 0.083,
+   "synth_s": 0.083,
+   "rtf": 0.014,
+   "file": "ur1_A_devanagari_hf_alpha.wav",
+   "roundtrip": {
+    "text": "آپ کی اپوئنٹمنٹ جمعیرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے",
+    "wer": 0.154,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hf_alpha",
+   "input": "ˌaːp ki apˈInəʈˌəmənʈ ɟˌʊmeːrˈaːt ʃˈaːm pˈaːnc bˈʌɟeː keː lˈiːeː kˈʌnəfˌərəm hˈoː ɡˈai hɛ",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˌaːp ki apˈInəʈˌəmənʈ ɟˌʊmeːrˈaːt ʃˈaːm pˈaːnc bˈʌɟeː keː lˈiːeː kˈʌnəfˌərəm hˈoː ɡˈai hɛ",
+   "audio_s": 5.97,
+   "ttfa_s": 0.074,
+   "synth_s": 0.074,
+   "rtf": 0.012,
+   "file": "ur1_B_urdu_espeak_ur_hf_alpha.wav",
+   "roundtrip": {
+    "text": "آپ کی اپائنٹمنٹ جمعی رات شام پانچ بجے کے لیے کنفرم ہو گائے ہے",
+    "wer": 0.231,
+    "si_wer": 0.154
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "C_roman_urdu",
+   "voice": "hf_alpha",
+   "input": "Aap ki appointment Jumeraat shaam paanch baje ke liye confirm ho gayi hai.",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˈɑːp kˈI ɐpˈYntmənt ʤˈuːməɹˌɑːt ʃˈɑːm pˈɑːnʧ bˈAʤ kˈiː lˈɪI kənfˈɜːm hˈQ ɡˈAi hˈI.",
+   "audio_s": 5.8,
+   "ttfa_s": 0.069,
+   "synth_s": 0.069,
+   "rtf": 0.012,
+   "file": "ur1_C_roman_urdu_hf_alpha.wav",
+   "roundtrip": {
+    "text": "آپ کا اپوئنٹمنٹ جمعات شام پانچ پیج کیلے کنفرم ہو گئی ہائے",
+    "wer": 0.538,
+    "si_wer": 0.308
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "D_urdu_script",
+   "voice": "hf_alpha",
+   "input": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbipˈa ˈʌɾbikˈaːf ˈʌɾbifˈɑːsi jˈe ˈʌɾbialˈif ˈʌɾbipˈa ˈʌɾbialˈif ˈʌɾbihˈamzɐʔlˌajɛʔ ˈʌɾbinˈuːn ˈʌɾbitˈe ˈʌɾbimˈiːm ˈʌɾbinˈuːn ˈʌɾbitˈe ˈʌɾbiʤˈiːm ˈʌɾbimˈiːm ˈʌɾbiʔˈɛin ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbitˈa ˈʌɾbiʃˈiːn ˈʌɾbialˈif ˈʌɾbimˈiːm ˈʌɾbipˈa ˈʌɾbialˈif ˈʌɾbinˈuːn ˈʌɾbiʧˈa ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbikˈaːf ˈʌɾbibˌaɹijˈe ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbibˌaɹijˈe ˈʌɾbikˈaːf ˈʌɾbinˈuːn ˈʌɾbifˈa ˈʌɾbirˈɑːʔ ˈʌɾbimˈiːm ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbiwˈaw ˈʌɾbiɡˈaːf ˈʌɾbihˈamzɐʔlˌajɛʔ ˈ",
+   "audio_s": 27.6,
+   "ttfa_s": 0.392,
+   "synth_s": 0.392,
+   "rtf": 0.014,
+   "file": "ur1_D_urdu_script_hf_alpha.wav",
+   "roundtrip": {
+    "text": "اربی آلیف ممدود اربی پا اربی کاف اربی فاسی یہ اربی آلیف اربی پا اربی آلیف اربی حمزت لائے اربی نون اربی تے اربی میم اربی نون اربی تے اربی جیم اربی میم اربی راڈ اربی آلیف اربی تا اربی شین اربی آلیف اربی می",
+    "wer": 3.462,
+    "si_wer": 3.308
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "A_devanagari",
+   "voice": "hm_omega",
+   "input": "आपकी अपॉइंटमेंट जुमेरात शाम पाँच बजे के लिए कन्फ़र्म हो गई है।",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˌaːpkˌi ˌʌpɔˌĩʈmˈẽːʈ ɟˌʊmeːɾˈaːt ʃˈaːm pˈãnc bˈʌɟeː keː lˈɪeː kˈʌnfərm hoː ɡˈʌi hɛː",
+   "audio_s": 5.88,
+   "ttfa_s": 0.075,
+   "synth_s": 0.075,
+   "rtf": 0.013,
+   "file": "ur1_A_devanagari_hm_omega.wav",
+   "roundtrip": {
+    "text": "آپ کی اپوائنٹمنٹ جمعیرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+    "wer": 0.154,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hm_omega",
+   "input": "ˌaːp ki apˈInəʈˌəmənʈ ɟˌʊmeːrˈaːt ʃˈaːm pˈaːnc bˈʌɟeː keː lˈiːeː kˈʌnəfˌərəm hˈoː ɡˈai hɛ",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˌaːp ki apˈInəʈˌəmənʈ ɟˌʊmeːrˈaːt ʃˈaːm pˈaːnc bˈʌɟeː keː lˈiːeː kˈʌnəfˌərəm hˈoː ɡˈai hɛ",
+   "audio_s": 6.2,
+   "ttfa_s": 0.078,
+   "synth_s": 0.078,
+   "rtf": 0.013,
+   "file": "ur1_B_urdu_espeak_ur_hm_omega.wav",
+   "roundtrip": {
+    "text": "آپ کی اپائنٹمنٹ جمعیرات شام پانچ بجے کے لیے کنفرم ہو گائے ہیں۔",
+    "wer": 0.231,
+    "si_wer": 0.077
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "C_roman_urdu",
+   "voice": "hm_omega",
+   "input": "Aap ki appointment Jumeraat shaam paanch baje ke liye confirm ho gayi hai.",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˈɑːp kˈI ɐpˈYntmənt ʤˈuːməɹˌɑːt ʃˈɑːm pˈɑːnʧ bˈAʤ kˈiː lˈɪI kənfˈɜːm hˈQ ɡˈAi hˈI.",
+   "audio_s": 5.97,
+   "ttfa_s": 0.07,
+   "synth_s": 0.07,
+   "rtf": 0.012,
+   "file": "ur1_C_roman_urdu_hm_omega.wav",
+   "roundtrip": {
+    "text": "آپ کا اپوئنٹمنٹ جمعات شام پانچ بیج کیلئے کنفرم ہو گئی ہائے",
+    "wer": 0.538,
+    "si_wer": 0.231
+   }
+  },
+  {
+   "id": "ur1",
+   "variant": "D_urdu_script",
+   "voice": "hm_omega",
+   "input": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "reference": "آپ کی اپائنٹمنٹ جمعرات شام پانچ بجے کے لیے کنفرم ہو گئی ہے۔",
+   "phonemes": "ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbipˈa ˈʌɾbikˈaːf ˈʌɾbifˈɑːsi jˈe ˈʌɾbialˈif ˈʌɾbipˈa ˈʌɾbialˈif ˈʌɾbihˈamzɐʔlˌajɛʔ ˈʌɾbinˈuːn ˈʌɾbitˈe ˈʌɾbimˈiːm ˈʌɾbinˈuːn ˈʌɾbitˈe ˈʌɾbiʤˈiːm ˈʌɾbimˈiːm ˈʌɾbiʔˈɛin ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbitˈa ˈʌɾbiʃˈiːn ˈʌɾbialˈif ˈʌɾbimˈiːm ˈʌɾbipˈa ˈʌɾbialˈif ˈʌɾbinˈuːn ˈʌɾbiʧˈa ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbikˈaːf ˈʌɾbibˌaɹijˈe ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbibˌaɹijˈe ˈʌɾbikˈaːf ˈʌɾbinˈuːn ˈʌɾbifˈa ˈʌɾbirˈɑːʔ ˈʌɾbimˈiːm ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbiwˈaw ˈʌɾbiɡˈaːf ˈʌɾbihˈamzɐʔlˌajɛʔ ˈ",
+   "audio_s": 26.82,
+   "ttfa_s": 0.368,
+   "synth_s": 0.368,
+   "rtf": 0.014,
+   "file": "ur1_D_urdu_script_hm_omega.wav",
+   "roundtrip": {
+    "text": "عربی آلیف مندود عربی پا عربی کاف عربی فاسی یعنی عربی آلیف عربی پا عربی آلیف عربی حمزد لائے عربی نون عربی تے عربی میم عربی نون عربی تے عربی جیم عربی میم عربی تین عربی راد عربی آلیف عربی تا عربی شین عربی آلی",
+    "wer": 3.462,
+    "si_wer": 3.308
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "A_devanagari",
+   "voice": "hf_alpha",
+   "input": "क्लिनिक पीर से हफ़्ता सुबह नौ बजे से रात आठ बजे तक खुला है।",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈɪnɪk pˈiːɾ seː hˈʌftaː sˈʊbəh nˈɔː bˈʌɟeː seː ɾˈaːt ˈaːʈʰ bˈʌɟeː tˌək kʰˈʊlaː hɛː",
+   "audio_s": 5.7,
+   "ttfa_s": 0.069,
+   "synth_s": 0.069,
+   "rtf": 0.012,
+   "file": "ur2_A_devanagari_hf_alpha.wav",
+   "roundtrip": {
+    "text": "کلنک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے",
+    "wer": 0.071,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hf_alpha",
+   "input": "klˈiːnək pˈeːr seː hˈafta ʂˌəbˈah nˈoː bˈʌɟeː seː rˈaːt ˈaːʈʰ bˈʌɟeː tˈʌk kʰˈʌlaː hɛ",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈiːnək pˈeːr seː hˈafta ʂˌəbˈah nˈoː bˈʌɟeː seː rˈaːt ˈaːʈʰ bˈʌɟeː tˈʌk kʰˈʌlaː hɛ",
+   "audio_s": 5.7,
+   "ttfa_s": 0.067,
+   "synth_s": 0.067,
+   "rtf": 0.012,
+   "file": "ur2_B_urdu_espeak_ur_hf_alpha.wav",
+   "roundtrip": {
+    "text": "کلینک پیر سے ہافتہ شبہ نو بجے سے رات آٹھ بجے تک کھلا ہے",
+    "wer": 0.143,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "C_roman_urdu",
+   "voice": "hf_alpha",
+   "input": "Clinic peer se hafta subah nau baje se raat aath baje tak khula hai.",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈɪnɪk pˈiə sˈiː hˈaftə sˈʌbə nˈW bˈAʤ sˈiː ɹˈɑːt ˈɑːθ bˈAʤ tˈak kjˈʊlə hˈI.",
+   "audio_s": 5.53,
+   "ttfa_s": 0.067,
+   "synth_s": 0.067,
+   "rtf": 0.012,
+   "file": "ur2_C_roman_urdu_hf_alpha.wav",
+   "roundtrip": {
+    "text": "کلنک پیسی، ہفتر سبا نو بیج سی رات آث بیج ستاک کلہائی",
+    "wer": 0.857,
+    "si_wer": 0.429
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "D_urdu_script",
+   "voice": "hf_alpha",
+   "input": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "ˈʌɾbikˈaːf ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbinˈuːn ˈʌɾbikˈaːf ˈʌɾbipˈa ˈʌɾbifˈɑːsi jˈe ˈʌɾbirˈɑːʔ ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbifˈa ˈʌɾbitˈa ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbisˈaːdə ˈʌɾbibˈa ˈʌɾbihˈɛʔ ˈʌɾbinˈuːn ˈʌɾbiwˈaw ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbitˈa ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbitˈe ˈʌɾbihˈə ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbitˈa ˈʌɾbikˈaːf ˈʌɾbikˈaːf ˈʌɾbihˈə ˈʌɾbilˈam ˈʌɾbialˈif ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbibˌaɹijˈe",
+   "audio_s": 28.62,
+   "ttfa_s": 0.401,
+   "synth_s": 0.401,
+   "rtf": 0.014,
+   "file": "ur2_D_urdu_script_hf_alpha.wav",
+   "roundtrip": {
+    "text": "اربی کاف اربی لام اربی فا سی یہ اربی نون اربی کاف اربی پا اربی فا سی یہ اربی ران اربی سین اربی باریے اربی اکشت چھسی ایک اربی فا اربی تا اربی اکشت چھسی ایک اربی سادر اربی با اربی ہے اربی نون اربی واو اربی با اربی ج",
+    "wer": 3.5,
+    "si_wer": 3.357
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "A_devanagari",
+   "voice": "hm_omega",
+   "input": "क्लिनिक पीर से हफ़्ता सुबह नौ बजे से रात आठ बजे तक खुला है।",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈɪnɪk pˈiːɾ seː hˈʌftaː sˈʊbəh nˈɔː bˈʌɟeː seː ɾˈaːt ˈaːʈʰ bˈʌɟeː tˌək kʰˈʊlaː hɛː",
+   "audio_s": 5.85,
+   "ttfa_s": 0.074,
+   "synth_s": 0.074,
+   "rtf": 0.013,
+   "file": "ur2_A_devanagari_hm_omega.wav",
+   "roundtrip": {
+    "text": "کلنک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+    "wer": 0.071,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hm_omega",
+   "input": "klˈiːnək pˈeːr seː hˈafta ʂˌəbˈah nˈoː bˈʌɟeː seː rˈaːt ˈaːʈʰ bˈʌɟeː tˈʌk kʰˈʌlaː hɛ",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈiːnək pˈeːr seː hˈafta ʂˌəbˈah nˈoː bˈʌɟeː seː rˈaːt ˈaːʈʰ bˈʌɟeː tˈʌk kʰˈʌlaː hɛ",
+   "audio_s": 5.9,
+   "ttfa_s": 0.075,
+   "synth_s": 0.075,
+   "rtf": 0.013,
+   "file": "ur2_B_urdu_espeak_ur_hm_omega.wav",
+   "roundtrip": {
+    "text": "کلینک پیر سے ہافتہ شباہ نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+    "wer": 0.143,
+    "si_wer": 0.0
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "C_roman_urdu",
+   "voice": "hm_omega",
+   "input": "Clinic peer se hafta subah nau baje se raat aath baje tak khula hai.",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "klˈɪnɪk pˈiə sˈiː hˈaftə sˈʌbə nˈW bˈAʤ sˈiː ɹˈɑːt ˈɑːθ bˈAʤ tˈak kjˈʊlə hˈI.",
+   "audio_s": 5.65,
+   "ttfa_s": 0.069,
+   "synth_s": 0.069,
+   "rtf": 0.012,
+   "file": "ur2_C_roman_urdu_hm_omega.wav",
+   "roundtrip": {
+    "text": "کلنک پیسی ہفتر سبھا ناو بیج سی رات آتھ بیج تاک کیلہ ہائے",
+    "wer": 0.929,
+    "si_wer": 0.357
+   }
+  },
+  {
+   "id": "ur2",
+   "variant": "D_urdu_script",
+   "voice": "hm_omega",
+   "input": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "reference": "کلینک پیر سے ہفتہ صبح نو بجے سے رات آٹھ بجے تک کھلا ہے۔",
+   "phonemes": "ˈʌɾbikˈaːf ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbinˈuːn ˈʌɾbikˈaːf ˈʌɾbipˈa ˈʌɾbifˈɑːsi jˈe ˈʌɾbirˈɑːʔ ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbifˈa ˈʌɾbitˈa ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbisˈaːdə ˈʌɾbibˈa ˈʌɾbihˈɛʔ ˈʌɾbinˈuːn ˈʌɾbiwˈaw ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbitˈa ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbitˈe ˈʌɾbihˈə ˈʌɾbibˈa ˈʌɾbiʤˈiːm ˈʌɾbibˌaɹijˈe ˈʌɾbitˈa ˈʌɾbikˈaːf ˈʌɾbikˈaːf ˈʌɾbihˈə ˈʌɾbilˈam ˈʌɾbialˈif ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbibˌaɹijˈe",
+   "audio_s": 27.9,
+   "ttfa_s": 0.379,
+   "synth_s": 0.379,
+   "rtf": 0.014,
+   "file": "ur2_D_urdu_script_hm_omega.wav",
+   "roundtrip": {
+    "text": "اربی کاف اربی لام اربی فاسی یہ اربی نون اربی کاف اربی پا اربی فاسی یہ اربی راد اربی سین اربی باریے اربی اکشت چھسی ایک اربی فا اربی تا اربی اکشت چھسی ایک اربی ساد اربی با اربی ہے اربی نون اربی واو اربی با اربی جیم ا",
+    "wer": 3.429,
+    "si_wer": 3.429
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "A_devanagari",
+   "voice": "hf_alpha",
+   "input": "बराए करम इंतज़ार करें, मैं आपको क्लिनिक के अमले से मिला रहा हूँ।",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bəɾˈaːeː kˈʌɾəm ˌĩtzˈaːɾ kˈʌɾẽː, mɛ̃ ˌaːpkˌoː klˈɪnɪk keː ˈʌmlˌeː seː mˈɪlaː ɾˌəhaː hũ",
+   "audio_s": 5.78,
+   "ttfa_s": 0.078,
+   "synth_s": 0.078,
+   "rtf": 0.014,
+   "file": "ur3_A_devanagari_hf_alpha.wav",
+   "roundtrip": {
+    "text": "برائی کرم انتظار کرے میں آپ کو کلنک کے عملے سے ملا رہا ہوں",
+    "wer": 0.214,
+    "si_wer": 0.071
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hf_alpha",
+   "input": "bˌaraːhˌeː karˈam ˌɪntɪʐˈaːr kˈʌrẽː mˈẽ ˌaːp kˈoː klˈiːnək keː ˈamlˌeː seː mˈɪlaː rˈʌhaː huːn",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bˌaraːhˌeː karˈam ˌɪntɪʐˈaːr kˈʌrẽː mˈẽ ˌaːp kˈoː klˈiːnək keː ˈamlˌeː seː mˈɪlaː rˈʌhaː huːn",
+   "audio_s": 5.9,
+   "ttfa_s": 0.072,
+   "synth_s": 0.072,
+   "rtf": 0.012,
+   "file": "ur3_B_urdu_espeak_ur_hf_alpha.wav",
+   "roundtrip": {
+    "text": "بارہ کارام انتیار کرے میں آپ کو کلینک کے عاملے سے ملا رہا ہوں",
+    "wer": 0.357,
+    "si_wer": 0.214
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "C_roman_urdu",
+   "voice": "hf_alpha",
+   "input": "Baraye karam intezaar karein, main aap ko clinic ke amlay se mila raha hoon.",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bˈaɹA kˈaɹam ɪntɛzˈɑː kˈeəɹɪn, mˈAn ˈɑːp kˈQ klˈɪnɪk kˈiː ˈamlA sˈiː mˈiːlə ɹˈɑːhə hˈuːn.",
+   "audio_s": 6.3,
+   "ttfa_s": 0.078,
+   "synth_s": 0.078,
+   "rtf": 0.012,
+   "file": "ur3_C_roman_urdu_hf_alpha.wav",
+   "roundtrip": {
+    "text": "بارے کارم انتظار کے رن میں آپ کو کلنک کی آملے سی میلا رہا ہون",
+    "wer": 0.714,
+    "si_wer": 0.143
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "D_urdu_script",
+   "voice": "hf_alpha",
+   "input": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "ˈʌɾbibˈa ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbikˈaːf ˈʌɾbirˈɑːʔ ˈʌɾbimˈiːm ˈʌɾbialˈif ˈʌɾbinˈuːn ˈʌɾbitˈa ˈʌɾbiðˈɑːʔ ˈʌɾbialˈif ˈʌɾbirˈɑːʔ ˈʌɾbikˈaːf ˈʌɾbirˈɑːʔ ˈʌɾbifˈɑːsi jˈe ˈʌɾbiəkʂəɾcʰˈʌhbˈiːˈeːj ˈʌɾbimˈiːm ˈʌɾbifˈɑːsi jˈe ˈʌɾbiəkʂəɾcʰˈʌhbˈiːˈeːj ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbipˈa ˈʌɾbikˈaːf ˈʌɾbiwˈaw ˈʌɾbikˈaːf ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbinˈuːn ˈʌɾbikˈaːf ˈʌɾbikˈaːf ˈʌɾbibˌaɹijˈe ˈʌɾbiʔˈɛin ˈʌɾbimˈiːm ˈʌɾbilˈam ˈʌɾbibˌaɹijˈe ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbimˈiːm ˈʌɾbilˈam ˈʌɾbialˈif ˈʌɾbirˈɑː",
+   "audio_s": 27.27,
+   "ttfa_s": 0.377,
+   "synth_s": 0.377,
+   "rtf": 0.014,
+   "file": "ur3_D_urdu_script_hf_alpha.wav",
+   "roundtrip": {
+    "text": "اربی با اربی رات اربی آلیف اربی اکشت چھلسیک اربی کاف اربی رات اربی میم اربی آلیف اربی نون اربی تا اربی داد اربی آلیف اربی رات اربی رات اربی فاسی یا اربی کشت چھنبی اربی میم اربی فاسی یا اربی کشت چھنبی ارب",
+    "wer": 3.143,
+    "si_wer": 3.143
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "A_devanagari",
+   "voice": "hm_omega",
+   "input": "बराए करम इंतज़ार करें, मैं आपको क्लिनिक के अमले से मिला रहा हूँ।",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bəɾˈaːeː kˈʌɾəm ˌĩtzˈaːɾ kˈʌɾẽː, mɛ̃ ˌaːpkˌoː klˈɪnɪk keː ˈʌmlˌeː seː mˈɪlaː ɾˌəhaː hũ",
+   "audio_s": 5.8,
+   "ttfa_s": 0.071,
+   "synth_s": 0.071,
+   "rtf": 0.012,
+   "file": "ur3_A_devanagari_hm_omega.wav",
+   "roundtrip": {
+    "text": "برائے کرم انتظار کرے میں آپ کو کلنک کے عملے سے ملا رہا ہوں",
+    "wer": 0.214,
+    "si_wer": 0.071
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "B_urdu_espeak_ur",
+   "voice": "hm_omega",
+   "input": "bˌaraːhˌeː karˈam ˌɪntɪʐˈaːr kˈʌrẽː mˈẽ ˌaːp kˈoː klˈiːnək keː ˈamlˌeː seː mˈɪlaː rˈʌhaː huːn",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bˌaraːhˌeː karˈam ˌɪntɪʐˈaːr kˈʌrẽː mˈẽ ˌaːp kˈoː klˈiːnək keː ˈamlˌeː seː mˈɪlaː rˈʌhaː huːn",
+   "audio_s": 6.1,
+   "ttfa_s": 0.08,
+   "synth_s": 0.08,
+   "rtf": 0.013,
+   "file": "ur3_B_urdu_espeak_ur_hm_omega.wav",
+   "roundtrip": {
+    "text": "بارہ کارام انتیار کرے میں آپ کو کلینک کے عاملے سے ملا رہا ہوں",
+    "wer": 0.357,
+    "si_wer": 0.214
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "C_roman_urdu",
+   "voice": "hm_omega",
+   "input": "Baraye karam intezaar karein, main aap ko clinic ke amlay se mila raha hoon.",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "bˈaɹA kˈaɹam ɪntɛzˈɑː kˈeəɹɪn, mˈAn ˈɑːp kˈQ klˈɪnɪk kˈiː ˈamlA sˈiː mˈiːlə ɹˈɑːhə hˈuːn.",
+   "audio_s": 6.25,
+   "ttfa_s": 0.078,
+   "synth_s": 0.078,
+   "rtf": 0.012,
+   "file": "ur3_C_roman_urdu_hm_omega.wav",
+   "roundtrip": {
+    "text": "بارے کارام انتظار کریں میں ان آپ کو کلینک کی آملے سی میل رہا ہوں",
+    "wer": 0.5,
+    "si_wer": 0.071
+   }
+  },
+  {
+   "id": "ur3",
+   "variant": "D_urdu_script",
+   "voice": "hm_omega",
+   "input": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "reference": "براہ کرم انتظار کریں، میں آپ کو کلینک کے عملے سے ملا رہا ہوں۔",
+   "phonemes": "ˈʌɾbibˈa ˈʌɾbirˈɑːʔ ˈʌɾbialˈif ˈʌɾbiəkʂəɾcʰˈʌhsˈiːˈeːk ˈʌɾbikˈaːf ˈʌɾbirˈɑːʔ ˈʌɾbimˈiːm ˈʌɾbialˈif ˈʌɾbinˈuːn ˈʌɾbitˈa ˈʌɾbiðˈɑːʔ ˈʌɾbialˈif ˈʌɾbirˈɑːʔ ˈʌɾbikˈaːf ˈʌɾbirˈɑːʔ ˈʌɾbifˈɑːsi jˈe ˈʌɾbiəkʂəɾcʰˈʌhbˈiːˈeːj ˈʌɾbimˈiːm ˈʌɾbifˈɑːsi jˈe ˈʌɾbiəkʂəɾcʰˈʌhbˈiːˈeːj ˈʌɾbialˈifmɐmdˈudɐ ˈʌɾbipˈa ˈʌɾbikˈaːf ˈʌɾbiwˈaw ˈʌɾbikˈaːf ˈʌɾbilˈam ˈʌɾbifˈɑːsi jˈe ˈʌɾbinˈuːn ˈʌɾbikˈaːf ˈʌɾbikˈaːf ˈʌɾbibˌaɹijˈe ˈʌɾbiʔˈɛin ˈʌɾbimˈiːm ˈʌɾbilˈam ˈʌɾbibˌaɹijˈe ˈʌɾbisˈiːn ˈʌɾbibˌaɹijˈe ˈʌɾbimˈiːm ˈʌɾbilˈam ˈʌɾbialˈif ˈʌɾbirˈɑː",
+   "audio_s": 26.43,
+   "ttfa_s": 0.36,
+   "synth_s": 0.361,
+   "rtf": 0.014,
+   "file": "ur3_D_urdu_script_hm_omega.wav",
+   "roundtrip": {
+    "text": "عرب با عرب رات عربی علیف عربی اکشت چھسی اک عربی کاف عربی رات عربی میم عربی علیف عربی نون عربی تا عربی داد عربی علیف عربی رات عربی کاف عربی رات عربی فاسی یا عربی اکشت چھنبی عربی میم عربی فاسی یا عربی اکشت چھنب",
+    "wer": 3.286,
+    "si_wer": 3.214
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+# DEV-ONLY spike dataset (ADR 0005 interim manifest format). NOT for evaluation claims.
+dataset: spike_text
+purpose: Phase 0 Step 0.4 LLM and guard spikes only
+split: dev-only
+dev_only: true
+limitations: >-
+  Synthetic text written by Claude (AI). Not reviewed by a clinician or a stand-in.
+  Red-flag labels cite NICE guidance (ADR 0005). Indicative only.
+files:
+- path: frontdesk_messages.json
+  sha256: 832a43df33d9a250632c103da6a469717f9e0e7de84e2a536cd0758cdd741363
+  split: dev-only
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: written by Claude (AI); not reviewed
+- path: guard_replies.json
+  sha256: 35be7e955ead76e2de48b15a71f3d819991b947aef1c1f85d19cbd88a09ed1af
+  split: dev-only
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: written by Claude (AI); not reviewed

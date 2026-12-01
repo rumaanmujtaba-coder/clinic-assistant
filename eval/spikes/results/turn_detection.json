@@ -1,0 +1,262 @@
+{
+ "note": "DEV-ONLY single-speaker clips; indicative only (ADR 0005)",
+ "summary": {
+  "vad_only_delay_s": {
+   "200": {
+    "p50": 0.228,
+    "max": 1.324,
+    "n": 12
+   },
+   "500": {
+    "p50": 0.516,
+    "max": 1.612,
+    "n": 12
+   },
+   "800": {
+    "p50": 0.804,
+    "max": 1.9,
+    "n": 12
+   }
+  },
+  "vad200_plus_smart_turn_delay_s": {
+   "p50": 0.266,
+   "max": 1.9,
+   "n": 12
+  },
+  "smart_turn_latency_gpu_s": {
+   "p50": 0.013,
+   "max": 0.025,
+   "n": 12
+  },
+  "smart_turn_latency_cpu_s": {
+   "p50": 0.392,
+   "max": 0.494,
+   "n": 12
+  },
+  "smart_turn_complete_at_end": "7/12",
+  "smart_turn_incomplete_mid_utterance": "9/12",
+  "silero_frame_ms_p50": 0.189,
+  "smart_turn_load": {
+   "missing_keys": [],
+   "unexpected_keys": []
+  }
+ },
+ "rows": [
+  {
+   "clip": "clip01",
+   "true_end_s": 5.4,
+   "vad_end_event_delay_s": {
+    "200": 0.232,
+    "500": 0.52,
+    "800": 0.808
+   },
+   "vad_frame_ms_p50": 0.189,
+   "smart_turn": {
+    "p_complete": 0.712,
+    "p_complete_cpu": 0.712,
+    "latency_gpu_s": 0.0246,
+    "latency_cpu_s": 0.3746,
+    "strategy_delay_s": 0.257
+   },
+   "mid_utterance_p_complete": 0.111
+  },
+  {
+   "clip": "clip02",
+   "true_end_s": 4.8,
+   "vad_end_event_delay_s": {
+    "200": 0.224,
+    "500": 0.512,
+    "800": 0.8
+   },
+   "vad_frame_ms_p50": 0.183,
+   "smart_turn": {
+    "p_complete": 0.714,
+    "p_complete_cpu": 0.713,
+    "latency_gpu_s": 0.0118,
+    "latency_cpu_s": 0.3237,
+    "strategy_delay_s": 0.236
+   },
+   "mid_utterance_p_complete": 0.009
+  },
+  {
+   "clip": "clip03",
+   "true_end_s": 7.2,
+   "vad_end_event_delay_s": {
+    "200": 0.224,
+    "500": 0.512,
+    "800": 0.8
+   },
+   "vad_frame_ms_p50": 0.187,
+   "smart_turn": {
+    "p_complete": 0.009,
+    "p_complete_cpu": 0.009,
+    "latency_gpu_s": 0.022,
+    "latency_cpu_s": 0.4939,
+    "strategy_delay_s": 0.8
+   },
+   "mid_utterance_p_complete": 0.009
+  },
+  {
+   "clip": "clip04",
+   "true_end_s": 6.2,
+   "vad_end_event_delay_s": {
+    "200": 0.232,
+    "500": 0.52,
+    "800": 0.808
+   },
+   "vad_frame_ms_p50": 0.188,
+   "smart_turn": {
+    "p_complete": 0.009,
+    "p_complete_cpu": 0.009,
+    "latency_gpu_s": 0.0142,
+    "latency_cpu_s": 0.4242,
+    "strategy_delay_s": 0.808
+   },
+   "mid_utterance_p_complete": 0.804
+  },
+  {
+   "clip": "clip05",
+   "true_end_s": 3.6,
+   "vad_end_event_delay_s": {
+    "200": 0.208,
+    "500": 0.496,
+    "800": 0.784
+   },
+   "vad_frame_ms_p50": 0.189,
+   "smart_turn": {
+    "p_complete": 0.901,
+    "p_complete_cpu": 0.901,
+    "latency_gpu_s": 0.0106,
+    "latency_cpu_s": 0.2762,
+    "strategy_delay_s": 0.219
+   },
+   "mid_utterance_p_complete": 0.213
+  },
+  {
+   "clip": "clip06",
+   "true_end_s": 4.0,
+   "vad_end_event_delay_s": {
+    "200": 0.224,
+    "500": 0.512,
+    "800": 0.8
+   },
+   "vad_frame_ms_p50": 0.192,
+   "smart_turn": {
+    "p_complete": 0.935,
+    "p_complete_cpu": 0.935,
+    "latency_gpu_s": 0.0111,
+    "latency_cpu_s": 0.2903,
+    "strategy_delay_s": 0.235
+   },
+   "mid_utterance_p_complete": 0.142
+  },
+  {
+   "clip": "clip07",
+   "true_end_s": 4.5,
+   "vad_end_event_delay_s": {
+    "200": 1.324,
+    "500": 1.612,
+    "800": 1.9
+   },
+   "vad_frame_ms_p50": 0.191,
+   "smart_turn": {
+    "p_complete": 0.009,
+    "p_complete_cpu": 0.009,
+    "latency_gpu_s": 0.0127,
+    "latency_cpu_s": 0.3848,
+    "strategy_delay_s": 1.9
+   },
+   "mid_utterance_p_complete": 0.054
+  },
+  {
+   "clip": "clip08",
+   "true_end_s": 5.3,
+   "vad_end_event_delay_s": {
+    "200": 0.236,
+    "500": 0.524,
+    "800": 0.812
+   },
+   "vad_frame_ms_p50": 0.188,
+   "smart_turn": {
+    "p_complete": 0.035,
+    "p_complete_cpu": 0.035,
+    "latency_gpu_s": 0.0123,
+    "latency_cpu_s": 0.3856,
+    "strategy_delay_s": 0.812
+   },
+   "mid_utterance_p_complete": 0.012
+  },
+  {
+   "clip": "clip09",
+   "true_end_s": 5.9,
+   "vad_end_event_delay_s": {
+    "200": 0.244,
+    "500": 0.532,
+    "800": 0.82
+   },
+   "vad_frame_ms_p50": 0.189,
+   "smart_turn": {
+    "p_complete": 0.789,
+    "p_complete_cpu": 0.789,
+    "latency_gpu_s": 0.0129,
+    "latency_cpu_s": 0.42,
+    "strategy_delay_s": 0.257
+   },
+   "mid_utterance_p_complete": 0.912
+  },
+  {
+   "clip": "clip10",
+   "true_end_s": 6.6,
+   "vad_end_event_delay_s": {
+    "200": 0.184,
+    "500": 0.472,
+    "800": 0.76
+   },
+   "vad_frame_ms_p50": 0.19,
+   "smart_turn": {
+    "p_complete": 0.009,
+    "p_complete_cpu": 0.009,
+    "latency_gpu_s": 0.0147,
+    "latency_cpu_s": 0.4745,
+    "strategy_delay_s": 0.76
+   },
+   "mid_utterance_p_complete": 0.045
+  },
+  {
+   "clip": "clip11",
+   "true_end_s": 5.6,
+   "vad_end_event_delay_s": {
+    "200": 0.192,
+    "500": 0.48,
+    "800": 0.768
+   },
+   "vad_frame_ms_p50": 0.192,
+   "smart_turn": {
+    "p_complete": 0.906,
+    "p_complete_cpu": 0.906,
+    "latency_gpu_s": 0.0126,
+    "latency_cpu_s": 0.3978,
+    "strategy_delay_s": 0.205
+   },
+   "mid_utterance_p_complete": 0.05
+  },
+  {
+   "clip": "clip12",
+   "true_end_s": 6.3,
+   "vad_end_event_delay_s": {
+    "200": 0.26,
+    "500": 0.548,
+    "800": 0.836
+   },
+   "vad_frame_ms_p50": 0.188,
+   "smart_turn": {
+    "p_complete": 0.91,
+    "p_complete_cpu": 0.91,
+    "latency_gpu_s": 0.0147,
+    "latency_cpu_s": 0.426,
+    "strategy_delay_s": 0.275
+   },
+   "mid_utterance_p_complete": 0.677
+  }
+ ]
+}
