@@ -1,7 +1,7 @@
 # ADR 0006: Application stack
 
-- **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis; ADR 0010: Valkey 9.0.8
-  pulled and pinned by digest; psycopg 3 used instead of asyncpg, pending owner confirmation)
+- **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis. ADR 0010: Valkey 9.0.8
+  pulled and pinned by digest; **psycopg 3 replaces asyncpg**, owner-confirmed 2026-12-01)
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 
@@ -35,7 +35,7 @@ these constraints:
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Backend | **FastAPI** + Pydantic v2 + SQLAlchemy 2 (async, asyncpg) + Alembic, Python 3.12 | One `backend` service. The turn engine is shared by chat and voice. Pydantic validates all structured LLM output |
+| Backend | **FastAPI** + Pydantic v2 + SQLAlchemy 2 (async, **psycopg 3**; asyncpg replaced, ADR 0010) + Alembic, Python 3.12 | One `backend` service. The turn engine is shared by chat and voice. Pydantic validates all structured LLM output |
 | Database | **Postgres 17 + pgvector** (`pgvector/pgvector:pg17`, present locally) | System of record, FAQ vectors and the **outbox** (durable queue, `FOR UPDATE SKIP LOCKED`). Audit table: the app role has `UPDATE`/`DELETE` revoked, plus a trigger. State transitions go only through `SECURITY DEFINER` functions |
 | Cache / ephemeral | **Valkey** (`valkey/valkey`, linux/arm64, version tag + digest pinned at first pull; the pull needs owner approval) | Drop-in for the Redis protocol. Sessions, locks, takeover pub/sub only. Nothing durable. `maxmemory` set |
 | Web | **One React + Vite + TypeScript app** | Route trees: `/patient` (chat, booking, voice) and `/staff/{frontdesk,clinician,admin}`. Roles enforced by the API, not the router. Static build served by nginx. Self-hosted fonts, no CDN, no analytics |
@@ -46,6 +46,11 @@ these constraints:
 | Deployment | **docker compose**, linux/arm64 images pinned by ID or digest | App and model services on an `internal: true` network. Every service has a memory cap; GPU services also have their fraction (ADR 0002). Healthchecks drive the degradation table in the design doc |
 
 ## Consequences
+
+- **Postgres driver: psycopg 3** (owner decision, 2026-12-01; ADR 0010 §7). One driver covers
+  the async backend, the sync migrations, operator scripts and tests. It is **LGPL-3.0**, used
+  unmodified as a separately installed library (recorded in `docs/licences.md`). asyncpg is not
+  used.
 
 - One language for the backend, voice, worker and eval harness.
 - Durable state lives in Postgres only, so losing Valkey drops live sessions but not queues.

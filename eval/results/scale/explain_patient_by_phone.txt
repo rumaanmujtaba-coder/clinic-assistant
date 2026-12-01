@@ -1,0 +1,10 @@
+-- patient_by_phone (params: sample #0; synthetic data)
+SELECT id, mrn, given_name, family_name, date_of_birth
+          FROM patients WHERE phone = %(phone)s
+
+Index Scan using patients_phone_idx on patients  (cost=0.29..8.31 rows=1 width=44) (actual time=0.003..0.003 rows=1 loops=1)
+  Index Cond: (phone = '+920017898046'::text)
+  Buffers: shared hit=3
+Settings: effective_cache_size = '768MB', work_mem = '8MB', search_path = 'clinic'
+Planning Time: 0.054 ms
+Execution Time: 0.007 ms

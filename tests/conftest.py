@@ -79,6 +79,27 @@ def test_db(settings: Settings, fresh_db) -> str:
     return name
 
 
+@pytest.fixture(scope="session")
+def population_db(settings: Settings, fresh_db, tmp_path_factory) -> str:
+    """A database with the small synthetic population loaded (ADR 0011)."""
+    from datasets.synthetic.generator.core import Generator
+    from datasets.synthetic.generator.load import load
+
+    name = fresh_db("clinic_pop")
+    migrate(settings, name)
+    out = tmp_path_factory.mktemp("population_small")
+    Generator("small").run(out)
+    with psycopg.connect(**settings.conn_kwargs("superuser", name)) as conn:
+        load(conn, out)
+    return name
+
+
+@pytest.fixture
+def population_db_conn(settings: Settings, population_db: str) -> Iterator[psycopg.Connection]:
+    with _connect(settings, "superuser", population_db) as conn:
+        yield conn
+
+
 def _connect(settings: Settings, role: str, db: str, autocommit: bool = True) -> psycopg.Connection:
     return psycopg.connect(
         **settings.conn_kwargs(role, db),  # type: ignore[arg-type]

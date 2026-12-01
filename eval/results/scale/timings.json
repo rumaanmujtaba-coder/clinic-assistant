@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-01",
+  "database": "clinic_scale",
+  "postgres": "17.11 (Debian 17.11-1.pgdg12+2)",
+  "host": "aarch64",
+  "database_size_bytes": 2217432755,
+  "row_counts": {
+    "patients": 50000,
+    "encounters": 500000,
+    "slots": 84352,
+    "appointments": 58098,
+    "results": 505508,
+    "follow_ups": 101905,
+    "note_versions": 500000,
+    "audit_log": 1311172
+  },
+  "method": "1000 distinct params per query after 50 warm-up runs; clinic_app role; prepared statements; client wall time over loopback",
+  "results": {
+    "patient_by_mrn": {
+      "runs": 1000,
+      "p50_ms": 0.06,
+      "p95_ms": 0.232,
+      "p99_ms": 0.394,
+      "max_ms": 1.833,
+      "mean_rows": 1,
+      "target_p95_ms": 50.0,
+      "pass": true
+    },
+    "patient_by_phone": {
+      "runs": 1000,
+      "p50_ms": 0.062,
+      "p95_ms": 0.389,
+      "p99_ms": 0.768,
+      "max_ms": 1.699,
+      "mean_rows": 1,
+      "target_p95_ms": 50.0,
+      "pass": true
+    },
+    "encounter_history": {
+      "runs": 1000,
+      "p50_ms": 1.351,
+      "p95_ms": 7.732,
+      "p99_ms": 15.093,
+      "max_ms": 159.926,
+      "mean_rows": 10.0,
+      "target_p95_ms": 50.0,
+      "pass": true
+    },
+    "provider_day_schedule": {
+      "runs": 1000,
+      "p50_ms": 0.596,
+      "p95_ms": 1.353,
+      "p99_ms": 1.866,
+      "max_ms": 2.566,
+      "mean_rows": 12.6,
+      "target_p95_ms": 50.0,
+      "pass": true
+    },
+    "lab_trend": {
+      "runs": 1000,
+      "p50_ms": 0.461,
+      "p95_ms": 1.062,
+      "p99_ms": 1.43,
+      "max_ms": 2.493,
+      "mean_rows": 3.5,
+      "target_p95_ms": 50.0,
+      "pass": true
+    },
+    "overdue_follow_ups": {
+      "runs": 1000,
+      "p50_ms": 0.736,
+      "p95_ms": 1.226,
+      "p99_ms": 1.317,
+      "max_ms": 1.442,
+      "mean_rows": 100,
+      "target_p95_ms": 50.0,
+      "pass": true
+    }
+  }
+}

@@ -39,6 +39,9 @@ EXPECTED_TABLES = {
     "escalation_resolutions",
     "consents",
     "audit_log",
+    "formulary",
+    "vitals",
+    "medications",
 }
 
 
@@ -69,7 +72,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0001"
+    assert _version(settings, db) == "0003"
 
     command.downgrade(cfg, "base")
     assert _tables(settings, db) == set()

@@ -4,7 +4,8 @@
   Controls are **designed, not implemented** unless the Status column lists them as verified.
 - **Phase 2 (2026-12-01):** H09-C1, H09-C3, H10-C1, H11-C6, H15-C1 and H15-C2 verified (safety
   tests pass; ADR 0010). H15-C2 verified for the chain and `scripts/audit/verify_chain.py`; the
-  scheduled verifier job and off-database head-hash anchoring remain Phase 13.
+  scheduled verifier job and off-database head-hash anchoring remain Phase 13. Known residual
+  risk RR-01 (audit tail truncation) is listed below.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),
@@ -54,6 +55,12 @@ with the reason "implemented in Phase N". Phase numbers are shown as (P*n*).
 | H15 | Audit-log tampering | Application bug or compromised account updates or deletes entries | AI outputs no longer traceable; incidents can't be reconstructed | S3 | L1 | **C1** The app DB role has no UPDATE/DELETE on audit tables (P2)<br>**C2** Entries are hash-chained; a verifier job reports breaks (P13)<br>**C3** An AI output is dropped if its audit write fails (P5) | H15-C1<br>H15-C2<br>H15-C3 | Low | Open: C1 verified (P2); C2 chain + verifier verified (P2), job + anchoring P13 |
 | H16 | GPL component licence risk | Kokoro's G2P chain (espeak-ng, phonemizer-fork, espeakng-loader) is GPL-3.0 | Licence obligations on distribution of the TTS image | S2 | L2 | **C1** GPL chain isolated in the TTS container as a separate process, not linked into project code (P7)<br>**C2** Template audio pre-synthesised; runtime TTS only for dynamic slots (P7)<br>**C3** Image package scan finds no GPL package missing from docs/licences.md (P16) | H16-C1<br>H16-C2<br>H16-C3 | Low | Open: owner confirmation pending |
 | H17 | A safety alert is missed or misread in the UI | Alert colour reused decoratively; colour-only status; dismissible toast; alert buried in a long queue | Staff don't act on a red flag in time | S4 | L2 | **C1** Reserved red-flag colour, always with icon + text; never colour alone (P6)<br>**C2** Red-flag alerts cannot be dismissed without an action (take over, assign, call); audited (P6)<br>**C3** Front-desk queue sorted by urgency; escalations pinned at the top (P6)<br>**C4** An unacknowledged alert re-notifies and escalates after a timeout (P13) | H17-C1<br>H17-C2<br>H17-C3<br>H17-C4 | Low | Open |
+
+## Known residual risks (accepted until the named phase)
+
+| ID | Risk | Hazard | Why it remains | Mitigation now | Closed by |
+|---|---|---|---|---|---|
+| RR-01 | **Audit-log tail truncation is undetectable.** Someone with superuser rights who disables triggers and deletes the newest audit entries leaves a chain that still verifies, because nothing outside the database records the latest hash. | H15 | The hash chain detects edits, middle deletions and re-hashed rows (H15-C2, verified in P2), but the head hash isn't anchored outside the database yet | Service roles can't UPDATE, DELETE or TRUNCATE; triggers block every role; only operators hold the superuser credentials (gitignored `deploy/.env`) | Phase 13: head-hash anchoring outside the database plus the scheduled verifier job (H15-C2) |
 
 ## Rules for this log
 

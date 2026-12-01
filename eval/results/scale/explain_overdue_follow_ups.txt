@@ -1,0 +1,29 @@
+-- overdue_follow_ups (params: sample #0; synthetic data)
+SELECT f.id, f.due_date, f.kind, f.state, pt.mrn, pt.given_name, pt.family_name,
+               (f.due_date < %(today)s::date) AS overdue
+          FROM follow_ups f
+          JOIN patients pt ON pt.id = f.patient_id
+         WHERE f.state IN ('approved', 'scheduled') AND f.due_date < %(today)s::date + 7
+         ORDER BY f.due_date
+         LIMIT 100
+
+Limit  (cost=0.59..245.01 rows=100 width=60) (actual time=0.016..0.428 rows=100 loops=1)
+  Buffers: shared hit=835
+  ->  Nested Loop  (cost=0.59..40307.83 rows=16491 width=60) (actual time=0.015..0.423 rows=100 loops=1)
+        Buffers: shared hit=835
+        ->  Index Scan using follow_ups_open_due_idx on follow_ups f  (cost=0.29..32055.06 rows=16491 width=51) (actual time=0.006..0.228 rows=100 loops=1)
+              Index Cond: (due_date < '2026-11-24'::date)
+              Buffers: shared hit=535
+        ->  Memoize  (cost=0.30..0.63 rows=1 width=40) (actual time=0.002..0.002 rows=1 loops=100)
+              Cache Key: f.patient_id
+              Cache Mode: logical
+              Hits: 0  Misses: 100  Evictions: 0  Overflows: 0  Memory Usage: 15kB
+              Buffers: shared hit=300
+              ->  Index Scan using patients_pkey on patients pt  (cost=0.29..0.62 rows=1 width=40) (actual time=0.001..0.001 rows=1 loops=100)
+                    Index Cond: (id = f.patient_id)
+                    Buffers: shared hit=300
+Settings: effective_cache_size = '768MB', work_mem = '8MB', search_path = 'clinic'
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.114 ms
+Execution Time: 0.456 ms

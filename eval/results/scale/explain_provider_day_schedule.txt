@@ -1,0 +1,38 @@
+-- provider_day_schedule (params: sample #0; synthetic data)
+SELECT s.starts_at, s.status, a.id AS appointment_id, a.status AS appointment_status,
+               pt.mrn, pt.given_name, pt.family_name
+          FROM slots s
+          LEFT JOIN appointments a ON a.slot_id = s.id AND a.status <> 'cancelled'
+          LEFT JOIN patients pt ON pt.id = a.patient_id
+         WHERE s.provider_id = %(provider_id)s
+           AND s.starts_at >= %(day)s::date::timestamp AT TIME ZONE 'Asia/Karachi'
+           AND s.starts_at < (%(day)s::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi'
+         ORDER BY s.starts_at
+
+Sort  (cost=192.67..192.70 rows=15 width=62) (actual time=0.105..0.106 rows=16 loops=1)
+  Sort Key: s.starts_at
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=96
+  ->  Nested Loop Left Join  (cost=5.31..192.37 rows=15 width=62) (actual time=0.038..0.098 rows=16 loops=1)
+        Buffers: shared hit=96
+        ->  Nested Loop Left Join  (cost=5.02..186.30 rows=15 width=54) (actual time=0.031..0.065 rows=16 loops=1)
+              Buffers: shared hit=63
+              ->  Bitmap Heap Scan on slots s  (cost=4.61..59.63 rows=15 width=30) (actual time=0.022..0.023 rows=16 loops=1)
+                    Recheck Cond: ((provider_id = '01a39e33-e761-40a9-be57-62e10b7e9511'::uuid) AND (starts_at >= '2026-11-02 19:00:00+00'::timestamp with time zone) AND (starts_at < '2026-11-03 19:00:00+00'::timestamp with time zone))
+                    Heap Blocks: exact=1
+                    Buffers: shared hit=4
+                    ->  Bitmap Index Scan on slots_provider_id_starts_at_key  (cost=0.00..4.61 rows=15 width=0) (actual time=0.004..0.005 rows=16 loops=1)
+                          Index Cond: ((provider_id = '01a39e33-e761-40a9-be57-62e10b7e9511'::uuid) AND (starts_at >= '2026-11-02 19:00:00+00'::timestamp with time zone) AND (starts_at < '2026-11-03 19:00:00+00'::timestamp with time zone))
+                          Buffers: shared hit=3
+              ->  Index Scan using appointments_slot_idx on appointments a  (cost=0.41..8.43 rows=1 width=56) (actual time=0.002..0.002 rows=1 loops=16)
+                    Index Cond: (slot_id = s.id)
+                    Filter: (status <> 'cancelled'::text)
+                    Buffers: shared hit=59
+        ->  Index Scan using patients_pkey on patients pt  (cost=0.29..0.40 rows=1 width=40) (actual time=0.002..0.002 rows=1 loops=16)
+              Index Cond: (id = a.patient_id)
+              Buffers: shared hit=33
+Settings: effective_cache_size = '768MB', work_mem = '8MB', search_path = 'clinic'
+Planning:
+  Buffers: shared hit=34
+Planning Time: 0.306 ms
+Execution Time: 0.135 ms

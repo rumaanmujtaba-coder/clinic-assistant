@@ -1,6 +1,7 @@
 # ADR 0010: Data platform core (Postgres schema, DB-enforced approvals, audit chain, auth)
 
-- **Status:** Accepted (one item awaits owner confirmation: the psycopg driver, see Decision §7)
+- **Status:** Accepted. psycopg 3 confirmed by the owner (2026-12-01); backend image build
+  approved (2026-12-01)
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 
@@ -174,7 +175,7 @@ deferred to Phase 5.
   any other value. The access log records route templates, never raw paths or query strings.
   Third-party loggers that print URLs (`httpx`, `httpx2`, `httpcore`, `uvicorn.access`) are
   silenced.
-- **Driver: psycopg 3 instead of asyncpg (deviation from ADR 0006; owner to confirm).**
+- **Driver: psycopg 3 instead of asyncpg (owner-confirmed 2026-12-01; ADR 0006 amended).**
   - Why: one driver covers async (backend), sync (Alembic, operator scripts) and tests.
   - Cost: psycopg is **LGPL-3.0**. It's used unmodified as an installed library (recorded in
     `docs/licences.md`).

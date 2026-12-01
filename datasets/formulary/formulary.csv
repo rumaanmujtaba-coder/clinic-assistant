@@ -1,0 +1,173 @@
+id,generic_name,generic_name_ur,brand_names,brand_names_ur,drug_class,form,strengths,route
+F001,paracetamol,پیراسیٹامول,Panadol;Calpol,پیناڈول;کیلپول,analgesic,tablet,500 mg;665 mg,oral
+F002,ibuprofen,آئبوپروفین,Brufen,بروفین,nsaid,tablet,200 mg;400 mg;600 mg,oral
+F003,mefenamic acid,میفینامک ایسڈ,Ponstan,پونسٹان,nsaid,tablet,250 mg;500 mg,oral
+F004,diclofenac sodium,ڈائیکلوفینک سوڈیم,Voren,وورین,nsaid,tablet,50 mg;75 mg,oral
+F005,naproxen,نیپروکسین,Synflex,سنفلیکس,nsaid,tablet,275 mg;550 mg,oral
+F006,aspirin,اسپرین,Disprin,ڈسپرین,analgesic,tablet,300 mg,oral
+F007,aspirin (low dose),اسپرین کم مقدار,Loprin,لوپرین,antiplatelet,tablet,75 mg;150 mg,oral
+F008,tramadol,ٹراماڈول,Tramal,ٹرامل,opioid analgesic,capsule,50 mg,oral
+F009,ketorolac,کیٹورولیک,Toradol,ٹوراڈول,nsaid,injection,30 mg/ml,injection
+F010,amoxicillin,اموکسیسلین,Amoxil,اموکسل,antibiotic,capsule,250 mg;500 mg,oral
+F011,co-amoxiclav,کو اموکسی کلاو,Augmentin,آگمینٹن,antibiotic,tablet,375 mg;625 mg;1 g,oral
+F012,cephradine,سیفراڈین,Velosef,ویلوسیف,antibiotic,capsule,250 mg;500 mg,oral
+F013,cefixime,سیفکسیم,Cefspan,سیفسپین,antibiotic,capsule,400 mg,oral
+F014,cefuroxime,سیفیوروکسیم,Zinnat,زنیٹ,antibiotic,tablet,250 mg;500 mg,oral
+F015,ceftriaxone,سیفٹرائیکسون,Rocephin,روسیفن,antibiotic,injection,500 mg;1 g,injection
+F016,azithromycin,ایزیتھرومائسن,Azomax,ازومیکس,antibiotic,tablet,250 mg;500 mg,oral
+F017,clarithromycin,کلیریتھرومائسن,Klaricid,کلیریسڈ,antibiotic,tablet,250 mg;500 mg,oral
+F018,erythromycin,اریتھرومائسن,Erythrocin,اریتھروسن,antibiotic,tablet,250 mg;500 mg,oral
+F019,ciprofloxacin,سپروفلوکساسن,Ciproxin;Novidat,سپروکسن;نوویڈیٹ,antibiotic,tablet,250 mg;500 mg,oral
+F020,levofloxacin,لیووفلوکساسن,Leflox;Tavanic,لیفلوکس;ٹیوانک,antibiotic,tablet,250 mg;500 mg,oral
+F021,moxifloxacin,موکسی فلوکساسن,Avelox,ایویلوکس,antibiotic,tablet,400 mg,oral
+F022,metronidazole,میٹرونیڈازول,Flagyl,فلیجل,antibiotic,tablet,200 mg;400 mg,oral
+F023,doxycycline,ڈاکسی سائکلین,Vibramycin,وائبرامائسن,antibiotic,capsule,100 mg,oral
+F024,nitrofurantoin,نائٹروفیورنٹوئن,Furadantin,فیوراڈینٹن,antibiotic,capsule,50 mg;100 mg,oral
+F025,co-trimoxazole,کو ٹرائی موکسازول,Septran,سیپٹران,antibiotic,tablet,480 mg;960 mg,oral
+F026,fosfomycin,فاسفومائسن,Monurol,مونورول,antibiotic,granules,3 g,oral
+F027,clindamycin,کلنڈامائسن,Dalacin C,ڈالاسن سی,antibiotic,capsule,150 mg;300 mg,oral
+F028,flucloxacillin,فلوکلوکساسلن,,,antibiotic,capsule,250 mg;500 mg,oral
+F029,isoniazid,آئسونیازڈ,,,antituberculosis,tablet,100 mg;300 mg,oral
+F030,rifampicin,رفیمپیسن,Rimactane,ریمیکٹین,antituberculosis,capsule,150 mg;300 mg;450 mg,oral
+F031,ethambutol,ایتھیمبیوٹول,Myambutol,مائیمبیوٹول,antituberculosis,tablet,400 mg,oral
+F032,pyrazinamide,پائرازینامائیڈ,,,antituberculosis,tablet,500 mg,oral
+F033,fluconazole,فلوکونازول,Diflucan,ڈائفلوکن,antifungal,capsule,50 mg;150 mg;200 mg,oral
+F034,clotrimazole,کلوٹریمازول,Canesten,کینسٹن,antifungal,cream,1%,topical
+F035,terbinafine,ٹربینافین,Lamisil,لیمسل,antifungal,tablet,250 mg,oral
+F036,nystatin,نسٹاٹن,Mycostatin,مائیکوسٹیٹن,antifungal,suspension,100000 units/ml,oral
+F037,acyclovir,ایسائیکلوویر,Zovirax,زووریکس,antiviral,tablet,200 mg;400 mg;800 mg,oral
+F038,oseltamivir,اوسیلٹامیویر,Tamiflu,ٹیمی فلو,antiviral,capsule,75 mg,oral
+F039,sofosbuvir,سوفوسبوویر,Sovaldi,سووالڈی,antiviral,tablet,400 mg,oral
+F040,daclatasvir,ڈیکلاٹاسویر,Daklinza,ڈاکلنزا,antiviral,tablet,60 mg,oral
+F041,tenofovir,ٹینوفوویر,Viread,وائریڈ,antiviral,tablet,300 mg,oral
+F042,artemether-lumefantrine,آرٹیمیتھر لیومیفینٹرین,Coartem,کوآرٹیم,antimalarial,tablet,20/120 mg,oral
+F043,chloroquine,کلوروکوئن,,,antimalarial,tablet,250 mg,oral
+F044,primaquine,پرائماکوئن,,,antimalarial,tablet,7.5 mg;15 mg,oral
+F045,albendazole,البینڈازول,Zentel,زینٹل,anthelmintic,tablet,400 mg,oral
+F046,mebendazole,میبینڈازول,Vermox,ورموکس,anthelmintic,tablet,100 mg,oral
+F047,omeprazole,اومیپرازول,Risek;Losec,رائسیک;لوسیک,proton pump inhibitor,capsule,20 mg;40 mg,oral
+F048,esomeprazole,ایسومیپرازول,Nexum;Nexium,نیکسم;نیکسیئم,proton pump inhibitor,capsule,20 mg;40 mg,oral
+F049,pantoprazole,پینٹوپرازول,,,proton pump inhibitor,tablet,20 mg;40 mg,oral
+F050,famotidine,فیموٹیڈین,Pepcid,پیپسڈ,h2 antagonist,tablet,20 mg;40 mg,oral
+F051,domperidone,ڈومپیریڈون,Motilium,موٹیلیم,antiemetic,tablet,10 mg,oral
+F052,metoclopramide,میٹوکلوپرامائیڈ,Maxolon,میکسولون,antiemetic,tablet,10 mg,oral
+F053,ondansetron,اونڈانسیٹرون,Zofran,زوفران,antiemetic,tablet,4 mg;8 mg,oral
+F054,dimenhydrinate,ڈائمین ہائیڈرینیٹ,Gravinate,گریوینیٹ,antiemetic,tablet,50 mg,oral
+F055,loperamide,لوپیرامائیڈ,Imodium,امیوڈیم,antidiarrhoeal,capsule,2 mg,oral
+F056,oral rehydration salts,او آر ایس,,,rehydration,sachet,standard sachet,oral
+F057,lactulose,لیکٹولوز,Duphalac,ڈوفالیک,laxative,syrup,3.35 g/5 ml,oral
+F058,ispaghula husk,اسپغول,,,laxative,powder,3.5 g,oral
+F059,bisacodyl,بائساکوڈل,Dulcolax,ڈلکولیکس,laxative,tablet,5 mg,oral
+F060,hyoscine butylbromide,ہائیوسین بیوٹائل برومائیڈ,Buscopan,بسکوپین,antispasmodic,tablet,10 mg,oral
+F061,mebeverine,میبیورین,Colofac,کولوفیک,antispasmodic,tablet,135 mg,oral
+F062,simethicone,سائمیتھیکون,,,antiflatulent,tablet,40 mg,oral
+F063,ursodeoxycholic acid,ارسوڈی آکسی کولک ایسڈ,,,hepatobiliary,tablet,250 mg;500 mg,oral
+F064,zinc sulfate,زنک سلفیٹ,,,mineral,syrup,20 mg/5 ml,oral
+F065,amlodipine,ایملوڈپین,Norvasc,نارواسک,calcium channel blocker,tablet,5 mg;10 mg,oral
+F066,nifedipine,نیفیڈیپین,Adalat,ایڈالیٹ,calcium channel blocker,tablet,10 mg;20 mg;30 mg,oral
+F067,atenolol,ایٹینولول,Tenormin,ٹینورمن,beta blocker,tablet,25 mg;50 mg;100 mg,oral
+F068,bisoprolol,بائسوپرولول,Concor,کونکور,beta blocker,tablet,2.5 mg;5 mg;10 mg,oral
+F069,metoprolol,میٹوپرولول,Lopressor,لوپریسر,beta blocker,tablet,25 mg;50 mg;100 mg,oral
+F070,propranolol,پروپرانولول,Inderal,انڈرال,beta blocker,tablet,10 mg;40 mg,oral
+F071,carvedilol,کارویڈیلول,Dilatrend,ڈائلاٹرینڈ,beta blocker,tablet,6.25 mg;12.5 mg;25 mg,oral
+F072,losartan,لوسارٹن,Cozaar,کوزار,angiotensin receptor blocker,tablet,25 mg;50 mg;100 mg,oral
+F073,valsartan,والسارٹن,Diovan,ڈائیووان,angiotensin receptor blocker,tablet,80 mg;160 mg,oral
+F074,telmisartan,ٹیلمیسارٹن,Micardis,مائیکارڈس,angiotensin receptor blocker,tablet,40 mg;80 mg,oral
+F075,captopril,کیپٹوپرل,Capoten,کیپوٹین,ace inhibitor,tablet,25 mg,oral
+F076,enalapril,اینالاپرل,Renitec,رینیٹیک,ace inhibitor,tablet,5 mg;10 mg;20 mg,oral
+F077,ramipril,رامیپرل,Tritace,ٹرائٹیس,ace inhibitor,capsule,2.5 mg;5 mg;10 mg,oral
+F078,perindopril,پیرنڈوپرل,Coversyl,کوورسل,ace inhibitor,tablet,4 mg;8 mg,oral
+F079,lisinopril,لائسینوپرل,Zestril,زیسٹرل,ace inhibitor,tablet,5 mg;10 mg;20 mg,oral
+F080,hydrochlorothiazide,ہائیڈروکلوروتھیازائیڈ,,,diuretic,tablet,12.5 mg;25 mg,oral
+F081,indapamide,انڈاپامائیڈ,Natrilix,نیٹریلکس,diuretic,tablet,1.5 mg;2.5 mg,oral
+F082,furosemide,فیوروسیمائیڈ,Lasix,لیسکس,diuretic,tablet,20 mg;40 mg,oral
+F083,spironolactone,اسپائرونولیکٹون,Aldactone,ایلڈیکٹون,diuretic,tablet,25 mg;100 mg,oral
+F084,atorvastatin,ایٹوروسٹیٹن,Lipitor;Lipiget,لپیٹر;لپیگیٹ,statin,tablet,10 mg;20 mg;40 mg,oral
+F085,rosuvastatin,روسووسٹیٹن,Crestor,کریسٹر,statin,tablet,5 mg;10 mg;20 mg,oral
+F086,simvastatin,سمواسٹیٹن,Zocor,زوکور,statin,tablet,10 mg;20 mg;40 mg,oral
+F087,clopidogrel,کلوپیڈوگریل,Plavix,پلیوکس,antiplatelet,tablet,75 mg,oral
+F088,warfarin,وارفرین,,,anticoagulant,tablet,1 mg;3 mg;5 mg,oral
+F089,rivaroxaban,ریواروکسابان,Xarelto,زیریلٹو,anticoagulant,tablet,10 mg;15 mg;20 mg,oral
+F090,isosorbide mononitrate,آئسوسوربائیڈ مونونائٹریٹ,,,nitrate,tablet,20 mg;60 mg,oral
+F091,glyceryl trinitrate,گلیسرل ٹرائی نائٹریٹ,Angised,اینجیسڈ,nitrate,sublingual tablet,0.5 mg,sublingual
+F092,digoxin,ڈائیگوکسن,Lanoxin,لینوکسن,antiarrhythmic,tablet,0.25 mg,oral
+F093,amiodarone,ایمیوڈیرون,Cordarone,کورڈیرون,antiarrhythmic,tablet,200 mg,oral
+F094,enoxaparin,اینوکساپیرن,Clexane,کلیکسین,anticoagulant,injection,40 mg;60 mg,injection
+F095,metformin,میٹفارمن,Glucophage,گلوکوفیج,antidiabetic,tablet,500 mg;850 mg;1000 mg,oral
+F096,glimepiride,گلیمیپرائیڈ,Amaryl;Getryl,ایماریل;گیٹرل,antidiabetic,tablet,1 mg;2 mg;3 mg;4 mg,oral
+F097,gliclazide,گلیکلازائیڈ,Diamicron,ڈائمکرون,antidiabetic,tablet,30 mg;80 mg,oral
+F098,glibenclamide,گلائبینکلامائیڈ,Daonil,ڈاؤنل,antidiabetic,tablet,5 mg,oral
+F099,sitagliptin,سیٹاگلپٹن,Januvia,جانوویا,antidiabetic,tablet,25 mg;50 mg;100 mg,oral
+F100,sitagliptin-metformin,سیٹاگلپٹن میٹفارمن,Janumet,جانومیٹ,antidiabetic,tablet,50/500 mg;50/1000 mg,oral
+F101,vildagliptin,ولڈاگلپٹن,Galvus,گالوس,antidiabetic,tablet,50 mg,oral
+F102,vildagliptin-metformin,ولڈاگلپٹن میٹفارمن,Galvus Met,گالوس میٹ,antidiabetic,tablet,50/500 mg;50/850 mg;50/1000 mg,oral
+F103,empagliflozin,ایمپاگلیفلوزن,Jardiance,جارڈیئنس,antidiabetic,tablet,10 mg;25 mg,oral
+F104,dapagliflozin,ڈاپاگلیفلوزن,Forxiga,فورزیگا,antidiabetic,tablet,5 mg;10 mg,oral
+F105,pioglitazone,پائیوگلیٹازون,,,antidiabetic,tablet,15 mg;30 mg,oral
+F106,insulin glargine,انسولین گلارجین,Lantus,لینٹس,insulin,injection,100 units/ml,injection
+F107,insulin regular,انسولین ریگولر,Humulin R,ہیومولن آر,insulin,injection,100 units/ml,injection
+F108,insulin isophane,انسولین آئسوفین,Humulin N,ہیومولن این,insulin,injection,100 units/ml,injection
+F109,insulin premixed 70/30,انسولین مکسڈ,Mixtard 30,مکسٹارڈ تھرٹی,insulin,injection,100 units/ml,injection
+F110,levothyroxine,لیووتھائیروکسن,Euthyrox,یوتھائیروکس,thyroid,tablet,25 mcg;50 mcg;100 mcg,oral
+F111,carbimazole,کاربیمازول,Neo-Mercazole,نیو مرکازول,antithyroid,tablet,5 mg,oral
+F112,prednisolone,پریڈنیسولون,Deltacortril,ڈیلٹاکورٹرل,corticosteroid,tablet,5 mg,oral
+F113,dexamethasone,ڈیکسامیتھاسون,Decadron,ڈیکاڈران,corticosteroid,tablet,0.5 mg;4 mg,oral
+F114,hydrocortisone,ہائیڈروکورٹیسون,Solu-Cortef,سولو کورٹیف,corticosteroid,injection,100 mg,injection
+F115,salbutamol,سالبیوٹامول,Ventolin,وینٹولن,bronchodilator,inhaler,100 mcg/dose,inhaled
+F116,budesonide-formoterol,بیوڈیسونائیڈ فارموٹیرول,Symbicort,سمبیکورٹ,inhaled corticosteroid combination,inhaler,160/4.5 mcg,inhaled
+F117,fluticasone-salmeterol,فلوٹیکاسون سالمیٹرول,Seretide,سیریٹائیڈ,inhaled corticosteroid combination,inhaler,25/125 mcg;25/250 mcg,inhaled
+F118,tiotropium,ٹائیوٹروپیم,Spiriva,اسپائریوا,bronchodilator,inhaler,18 mcg,inhaled
+F119,ipratropium,آئپراٹروپیم,Atrovent,ایٹرووینٹ,bronchodilator,inhaler,20 mcg/dose,inhaled
+F120,montelukast,مونٹیلوکاسٹ,Singulair;Montiget,سنگولیئر;مونٹیگیٹ,leukotriene antagonist,tablet,4 mg;5 mg;10 mg,oral
+F121,cetirizine,سیٹیریزین,Zyrtec,زرٹیک,antihistamine,tablet,10 mg,oral
+F122,levocetirizine,لیووسیٹیریزین,Xyzal,زائزال,antihistamine,tablet,5 mg,oral
+F123,loratadine,لوراٹاڈین,Softin,سوفٹن,antihistamine,tablet,10 mg,oral
+F124,fexofenadine,فیکسوفیناڈین,Telfast,ٹیلفاسٹ,antihistamine,tablet,120 mg;180 mg,oral
+F125,chlorphenamine,کلورفینامین,Piriton,پیریٹن,antihistamine,tablet,4 mg,oral
+F126,pheniramine,فینیرامین,Avil,ایول,antihistamine,tablet,25 mg,oral
+F127,dextromethorphan,ڈیکسٹرومیتھورفن,,,antitussive,syrup,15 mg/5 ml,oral
+F128,ambroxol,ایمبروکسول,Mucosolvan,میوکوسولوان,mucolytic,syrup,15 mg/5 ml,oral
+F129,fluticasone nasal,فلوٹیکاسون ناک اسپرے,Flixonase,فلکسونیز,nasal corticosteroid,nasal spray,50 mcg/dose,nasal
+F130,xylometazoline,زائلومیٹازولین,Otrivin,اوٹریوین,decongestant,nasal spray,0.1%,nasal
+F131,sertraline,سرٹرالین,Zoloft,زولوفٹ,antidepressant,tablet,50 mg;100 mg,oral
+F132,escitalopram,ایسیٹالوپرام,Cipralex,سپرالیکس,antidepressant,tablet,10 mg;20 mg,oral
+F133,fluoxetine,فلوکسیٹین,Prozac,پروزیک,antidepressant,capsule,20 mg,oral
+F134,amitriptyline,ایمیٹرپٹلین,Tryptanol,ٹرپٹانول,antidepressant,tablet,10 mg;25 mg,oral
+F135,mirtazapine,مرٹازاپین,Remeron,ریمیرون,antidepressant,tablet,15 mg;30 mg,oral
+F136,alprazolam,الپرازولام,Xanax,زینیکس,benzodiazepine,tablet,0.25 mg;0.5 mg,oral
+F137,clonazepam,کلونازیپام,Rivotril,ریووٹرل,benzodiazepine,tablet,0.5 mg;2 mg,oral
+F138,diazepam,ڈائیازیپام,Valium,ویلیم,benzodiazepine,tablet,2 mg;5 mg;10 mg,oral
+F139,risperidone,رسپیریڈون,Risperdal,رسپرڈال,antipsychotic,tablet,1 mg;2 mg,oral
+F140,quetiapine,کوئٹیاپین,Seroquel,سیروکوئل,antipsychotic,tablet,25 mg;100 mg;200 mg,oral
+F141,olanzapine,اولانزاپین,Zyprexa,زائپریکسا,antipsychotic,tablet,5 mg;10 mg,oral
+F142,carbamazepine,کاربامازیپین,Tegretol,ٹیگریٹول,antiepileptic,tablet,200 mg,oral
+F143,sodium valproate,سوڈیم ویلپروایٹ,Epival,ایپیول,antiepileptic,tablet,250 mg;500 mg,oral
+F144,levetiracetam,لیویٹیراسیٹم,Keppra,کیپرا,antiepileptic,tablet,250 mg;500 mg,oral
+F145,phenytoin,فینیٹوئن,Epanutin,ایپانیوٹن,antiepileptic,capsule,100 mg,oral
+F146,pregabalin,پریگابالن,Lyrica,لیریکا,neuropathic pain,capsule,50 mg;75 mg;150 mg,oral
+F147,gabapentin,گاباپینٹن,Neurontin,نیورونٹن,neuropathic pain,capsule,100 mg;300 mg,oral
+F148,sumatriptan,سوماٹرپٹن,Imigran,امیگران,antimigraine,tablet,50 mg,oral
+F149,betahistine,بیٹاہسٹین,Serc,سرک,antivertigo,tablet,8 mg;16 mg,oral
+F150,cinnarizine,سنارزین,Stugeron,اسٹیوجیرون,antivertigo,tablet,25 mg,oral
+F151,tamsulosin,ٹیمسولوسن,Flomax,فلومیکس,alpha blocker,capsule,0.4 mg,oral
+F152,finasteride,فیناسٹیرائیڈ,Proscar,پروسکار,5-alpha reductase inhibitor,tablet,5 mg,oral
+F153,folic acid,فولک ایسڈ,,,vitamin,tablet,5 mg,oral
+F154,ferrous sulfate,فیرس سلفیٹ,,,iron supplement,tablet,200 mg,oral
+F155,calcium carbonate with colecalciferol,کیلشیم وٹامن ڈی,,,mineral,tablet,500 mg/400 IU,oral
+F156,colecalciferol,وٹامن ڈی تھری,,,vitamin,capsule,50000 IU,oral
+F157,cyanocobalamin,سائیانوکوبالامن,,,vitamin,injection,1000 mcg/ml,injection
+F158,allopurinol,ایلوپیورینول,Zyloric,زائلورک,antigout,tablet,100 mg;300 mg,oral
+F159,colchicine,کولچیسن,,,antigout,tablet,0.5 mg,oral
+F160,hydroxychloroquine,ہائیڈروکسی کلوروکوئن,Plaquenil,پلاکوینل,dmard,tablet,200 mg,oral
+F161,methotrexate,میتھوٹریکسیٹ,,,dmard,tablet,2.5 mg,oral
+F162,tizanidine,ٹیزانیڈین,Sirdalud,سرڈالوڈ,muscle relaxant,tablet,2 mg;4 mg,oral
+F163,alendronate,ایلینڈرونیٹ,Fosamax,فوسامیکس,bisphosphonate,tablet,70 mg,oral
+F164,betamethasone valerate,بیٹامیتھاسون,Betnovate,بیٹنوویٹ,topical corticosteroid,cream,0.1%,topical
+F165,fusidic acid,فیوسیڈک ایسڈ,Fucidin,فیوسیڈن,topical antibiotic,cream,2%,topical
+F166,mupirocin,میوپیروسن,Bactroban,بیکٹروبین,topical antibiotic,ointment,2%,topical
+F167,permethrin,پرمیتھرن,,,scabicide,cream,5%,topical
+F168,tobramycin eye drops,ٹوبرامائسن آئی ڈراپس,Tobrex,ٹوبریکس,ophthalmic antibiotic,eye drops,0.3%,ophthalmic
+F169,chloramphenicol eye drops,کلورامفینیکول آئی ڈراپس,,,ophthalmic antibiotic,eye drops,0.5%,ophthalmic
+F170,timolol eye drops,ٹیمولول آئی ڈراپس,Timoptol,ٹیموپٹول,antiglaucoma,eye drops,0.5%,ophthalmic
+F171,lidocaine,لڈوکین,Xylocaine,زائلوکین,local anaesthetic,injection,1%;2%,injection
+F172,adrenaline,ایڈرینالین,,,emergency,injection,1 mg/ml,injection

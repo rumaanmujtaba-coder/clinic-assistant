@@ -427,9 +427,9 @@ libraries:
 - name: psycopg 3.3 (psycopg, psycopg-binary)
   licence: lgpl-3.0-only
   source: PyPI `psycopg[binary]`, pinned by uv.lock
-  notes: 'Postgres driver for the backend, migrations and scripts (ADR 0010; deviates from asyncpg in ADR
-    0006, owner to confirm). LGPL: used unmodified as a separately installed library, not vendored or modified.
-    psycopg-binary bundles libpq (PostgreSQL License) and OpenSSL (Apache-2.0).'
+  notes: 'Postgres driver for the backend, migrations, scripts and tests. OWNER-CONFIRMED 2026-12-01 (ADR
+    0010, ADR 0006 amended; replaces asyncpg). LGPL-3.0: used unmodified as a separately installed library,
+    not vendored or modified. psycopg-binary bundles libpq (PostgreSQL License) and OpenSSL (Apache-2.0).'
 - name: FastAPI / Starlette / Pydantic / pydantic-settings / SQLAlchemy / Alembic / argon2-cffi / redis-py
   licence: mit
   source: PyPI, pinned by uv.lock

@@ -135,6 +135,46 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     - Confirm psycopg 3 (LGPL-3.0, unmodified) instead of asyncpg (ADR 0006 → ADR 0010 §7).
     - Approve the first backend image build (it downloads `uv` and the wheels).
 
+- [x] 2.2 Synthetic population + scale check (part 2), ADR 0011
+  - Owner decisions (2026-12-01):
+    - psycopg 3 confirmed (LGPL-3.0, unmodified): `docs/licences.md`, ADR 0006 amended.
+    - Backend image build approved and done: `clinic-backend:dev`, arm64. `/health` OK;
+      151 MiB of 768 MiB.
+    - Audit tail truncation recorded as residual risk RR-01 in the hazard log, until Phase 13.
+  - Generator `datasets/synthetic/generator`:
+    - deterministic and seeded; `--size small` (1k / 10k) or `full` (50k / 500k)
+    - invented Pakistani names in English and Urdu
+    - fake phone, CNIC and MRN patterns enforced by CHECK; city/area addresses only
+    - providers, 8-week schedules and slots, appointments (completed, no-show, cancelled,
+      booked), waitlist
+    - encounters with complaint, vitals, notes, prescriptions, labs (some pending), referrals
+      and follow-ups (some overdue)
+  - Formulary: 172 entries in `datasets/formulary/formulary.csv`, marked synthetic and
+    unverified.
+  - Approvals go through `clinic.seed_transition`: operator-only, runs through every
+    constraint, records approver and timestamp, writes one audit entry per row.
+  - Migrations 0002 (population support) and 0003 (indexes).
+  - Full load (50k / 500k): generation 23 s, load 162 s, **2,115 MiB** on disk, audit chain
+    intact (1.31M rows).
+  - Scale check, p95 over 1,000 runs each:
+    - MRN 0.23 ms
+    - phone 0.39 ms
+    - encounter history 7.7 ms (max 160 ms)
+    - provider day schedule 1.4 ms
+    - lab trend 1.1 ms
+    - overdue follow-ups 1.2 ms
+
+    All are under 50 ms. Results in `eval/results/scale/`.
+  - Peak memory: Postgres at its 1,536 MiB cap (page cache; no OOM); Valkey 10 MiB; loader
+    341 MiB.
+  - The dev database `clinic` now holds the small population. `clinic_scale` holds the full one.
+  - Tests: 212 passed, 62 skipped. New tests cover determinism, the real-ID pattern scan with
+    a positive control, the formulary, referential integrity after load (16 checks) and the
+    seed-path guards.
+  - Note: a container on the current bridge network can still reach the internet (verified
+    with a probe; the service makes no such calls). That's expected until Phase 16 (H11-C1).
+- **Phase 2 complete.**
+
 ## Phase 3: Datasets & eval harness
 
 ## Phase 4: Model serving

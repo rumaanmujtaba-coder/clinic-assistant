@@ -1,0 +1,10 @@
+-- patient_by_mrn (params: sample #0; synthetic data)
+SELECT id, mrn, given_name, family_name, date_of_birth, phone
+          FROM patients WHERE mrn = %(mrn)s
+
+Index Scan using patients_mrn_key on patients  (cost=0.29..8.31 rows=1 width=58) (actual time=0.005..0.005 rows=1 loops=1)
+  Index Cond: (mrn = 'SYN-0015926'::text)
+  Buffers: shared hit=3
+Settings: effective_cache_size = '768MB', work_mem = '8MB', search_path = 'clinic'
+Planning Time: 0.038 ms
+Execution Time: 0.008 ms

@@ -1,0 +1,12 @@
+-- lab_trend (params: sample #0; synthetic data)
+SELECT observed_at, value_numeric, unit, ref_low, ref_high, abnormal_flag, state
+          FROM results
+         WHERE patient_id = %(patient_id)s AND code = %(code)s
+         ORDER BY observed_at
+
+Index Scan using results_patient_code_observed_idx on results  (cost=0.42..12.46 rows=2 width=42) (actual time=0.015..0.020 rows=2 loops=1)
+  Index Cond: ((patient_id = '21b92765-5e36-4db2-80d4-82b7f9977efc'::uuid) AND (code = 'hb'::text))
+  Buffers: shared hit=8
+Settings: effective_cache_size = '768MB', work_mem = '8MB', search_path = 'clinic'
+Planning Time: 0.061 ms
+Execution Time: 0.028 ms
