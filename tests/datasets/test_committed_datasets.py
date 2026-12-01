@@ -66,6 +66,8 @@ RECORD_KEYS = {
     "reviewed_by",
     "reviewer_role",
     "review_date",
+    "review_decision",
+    "review_comment",
 }
 
 
