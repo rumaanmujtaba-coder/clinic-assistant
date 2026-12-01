@@ -77,7 +77,7 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 - [x] 1.3 Hazard log: `docs/safety/hazard-log.md`, H01 to H17, 68 controls. `tests/safety/`:
   one skipped `@pytest.mark.safety` placeholder per control.
   - **Safety tests still to implement (all 68), by phase:**
-    - P2: H09-C1, H09-C3, H10-C1, H11-C6, H15-C1
+    - P2: H09-C1, H09-C3, H10-C1, H11-C6, H15-C1 (**done**, plus H15-C2 early; see Phase 2)
     - P3: H01-C4
     - P4: H11-C2, H14-C1, H14-C2, H14-C3
     - P5: H01-C1, H01-C2, H01-C3, H02-C3, H03-C2, H03-C3, H03-C4, H03-C5, H03-C6, H04-C1,
@@ -89,7 +89,7 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     - P9: H05-C3, H07-C1, H07-C2, H08-C2
     - P10: H03-C7, H08-C1, H08-C3
     - P11: H06-C1, H06-C2
-    - P13: H14-C4, H15-C2, H17-C4
+    - P13: H14-C4, H15-C2 (scheduled job + head-hash anchoring), H17-C4
     - P16: H11-C1, H11-C7, H13-C2, H16-C3
     - P17: H01-C5, H02-C4, H03-C8, H06-C3, H07-C3, H08-C4
 - [x] 1.4 UI guidelines: `docs/design/ui-guidelines.md` (tokens for both modes, AA contrast
@@ -98,6 +98,42 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 - **Phase 1 complete.**
 
 ## Phase 2: Data platform
+- [x] 2.1 Data platform core (part 1), ADR 0010
+  - `deploy/compose.yaml`:
+    - `clinic-postgres`: pgvector pg17, pinned by digest, `127.0.0.1:25432`, 1536 MiB
+    - `clinic-valkey`: 9.0.8-alpine, pulled with owner approval, pinned by digest,
+      `127.0.0.1:26379`, 256 MiB
+    - `clinic-backend`: `app` profile, 768 MiB, image not built yet
+    - Total 2.5 GiB of the 4 GiB line. Named volumes. Secrets in the gitignored `deploy/.env`;
+      `.env.example` committed.
+  - `services/api`: FastAPI with `/health` (DB + Valkey), settings, async DB session as
+    `clinic_app`, SQL-first Alembic migration `0001`.
+  - Schema: 30 tables in schema `clinic`. Every patient row is `synthetic = true` with an MRN
+    `SYN-…` (CHECK).
+  - `draft → approved` enforced in Postgres for 8 artifact types:
+    - CHECK constraints: an effective state needs an approver and a timestamp
+    - the `artifact_guard` trigger: legal transitions only; lifecycle columns writable only
+      through SECURITY DEFINER functions that resolve the actor from a session token; approved
+      content immutable
+    - effect-point re-checks: outbox, mock SMS, gate, document filing
+  - Escalations are append-only. Only an active clinician resolves one, with a reason, as a new
+    row.
+  - Audit log: INSERT-only for the service roles, plus a hash chain.
+    `scripts/audit/verify_chain.py` re-derives the chain independently.
+  - Auth: argon2id, opaque session tokens (only their SHA-256 is stored), RBAC across five
+    roles. `scripts/db/seed_users.py` writes generated passwords only to `deploy/.env`.
+  - Logs carry ids, hashes and codes only (H11-C6). This step found and fixed an `httpx2` logger
+    that printed request URLs, query strings included.
+  - Tests: 176 passed, 62 skipped (placeholders for later phases). Safety: 13 passed (H09-C1,
+    H09-C3 ×8 artifacts, H10-C1, H11-C6, H15-C1, H15-C2). Hazard-log statuses updated.
+  - Peak memory: Postgres 175 MiB, Valkey 9 MiB (cgroup `memory.peak`), backend process
+    132 MiB (`VmHWM`).
+  - The superuser password was rotated after a driver error echoed the connection string into
+    the local session output. The value never reached a file, commit or log. Connections now
+    use keyword arguments.
+  - **Open (owner):**
+    - Confirm psycopg 3 (LGPL-3.0, unmodified) instead of asyncpg (ADR 0006 → ADR 0010 §7).
+    - Approve the first backend image build (it downloads `uv` and the wheels).
 
 ## Phase 3: Datasets & eval harness
 

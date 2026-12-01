@@ -412,11 +412,29 @@ libraries:
   licence: bsd-3-clause
   source: PyPI `soundfile`
   notes: Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.
-- name: Valkey (container image `valkey/valkey`)
+- name: Valkey 9.0.8 (container image `valkey/valkey:9.0.8-alpine`)
   licence: bsd-3-clause
-  source: Docker Hub `valkey/valkey`, linux/arm64; version tag and digest pinned at first pull
+  source: Docker Hub `valkey/valkey@sha256:139d21c97b1a956e42e29b1e4ede4752a6ff52d1a0db9ef0ff4954a570f23976`
+    (linux/arm64)
   notes: 'ADR 0006 (amended 2026-12-01): replaces Redis 7.4 (RSALv2/SSPLv1). Ephemeral state only (sessions,
-    locks, pub/sub). Not pulled yet; the pull needs owner approval.'
+    locks, pub/sub). Pulled 2026-12-01 with owner approval; pinned by tag and digest in deploy/compose.yaml
+    (ADR 0010).'
+- name: pgvector + PostgreSQL 17 (container image `pgvector/pgvector:pg17`)
+  licence: postgresql
+  source: Docker Hub `pgvector/pgvector@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f`
+    (linux/arm64)
+  notes: System of record (ADR 0006, ADR 0010). Pinned by digest in deploy/compose.yaml.
+- name: psycopg 3.3 (psycopg, psycopg-binary)
+  licence: lgpl-3.0-only
+  source: PyPI `psycopg[binary]`, pinned by uv.lock
+  notes: 'Postgres driver for the backend, migrations and scripts (ADR 0010; deviates from asyncpg in ADR
+    0006, owner to confirm). LGPL: used unmodified as a separately installed library, not vendored or modified.
+    psycopg-binary bundles libpq (PostgreSQL License) and OpenSSL (Apache-2.0).'
+- name: FastAPI / Starlette / Pydantic / pydantic-settings / SQLAlchemy / Alembic / argon2-cffi / redis-py
+  licence: mit
+  source: PyPI, pinned by uv.lock
+  notes: Backend runtime (ADR 0006, ADR 0010). redis-py speaks the Valkey protocol. uvicorn is bsd-3-clause;
+    httpx (tests only) is bsd-3-clause.
 - name: Noto Nastaliq Urdu (font)
   licence: ofl-1.1
   source: Google Noto fonts project (notofonts), vendored into the web app

@@ -1,6 +1,7 @@
 # ADR 0006: Application stack
 
-- **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis)
+- **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis; ADR 0010: Valkey 9.0.8
+  pulled and pinned by digest; psycopg 3 used instead of asyncpg, pending owner confirmation)
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 

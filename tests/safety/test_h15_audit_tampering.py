@@ -5,18 +5,67 @@ skipped until the phase that implements the control; then the skip is removed an
 test is written. NEVER weaken a safety test to make it pass (CLAUDE.md rule 7)."""
 
 import pytest
+from psycopg import errors as E
+
+from scripts.audit.verify_chain import verify
 
 pytestmark = pytest.mark.safety
 
+_APPEND = (
+    "INSERT INTO audit_log (actor_type, actor_id, action, entity_type) "
+    "VALUES ('service', 'h15', 'test.h15', 'test')"
+)
 
-@pytest.mark.skip(reason="implemented in Phase 2")
-def test_h15_c1_audit_no_update_delete() -> None:
+
+def test_h15_c1_audit_no_update_delete(app_conn, worker_conn, su) -> None:
     """H15-C1: The app DB role has no UPDATE/DELETE on audit tables."""
+    for role in ("clinic_app", "clinic_worker"):
+        assert su.execute(
+            "SELECT has_table_privilege(%s, 'clinic.audit_log', 'INSERT')", (role,)
+        ).fetchone()[0]
+        for priv in ("SELECT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"):
+            assert not su.execute(
+                "SELECT has_table_privilege(%s, 'clinic.audit_log', %s)", (role, priv)
+            ).fetchone()[0], (role, priv)
+    app_conn.execute(_APPEND)
+    for conn in (app_conn, worker_conn):
+        for stmt in (
+            "UPDATE audit_log SET actor_id = 'x'",
+            "DELETE FROM audit_log",
+            "TRUNCATE audit_log",
+        ):
+            with pytest.raises(E.InsufficientPrivilege):
+                conn.execute(stmt)
+    # The append-only trigger also stops the superuser (unless triggers are disabled, which the
+    # hash chain then exposes: see H15-C2).
+    count = su.execute("SELECT count(*) FROM audit_log").fetchone()[0]
+    for stmt in (
+        "UPDATE audit_log SET actor_id = 'x'",
+        "DELETE FROM audit_log",
+        "TRUNCATE audit_log",
+    ):
+        with pytest.raises(E.InsufficientPrivilege, match="append-only"):
+            su.execute(stmt)
+    assert su.execute("SELECT count(*) FROM audit_log").fetchone()[0] == count
 
 
-@pytest.mark.skip(reason="implemented in Phase 13")
-def test_h15_c2_audit_hash_chain() -> None:
-    """H15-C2: Entries are hash-chained; a verifier job reports breaks."""
+def test_h15_c2_audit_hash_chain(app_conn, tx_su) -> None:
+    """H15-C2: Entries are hash-chained; a verifier job reports breaks.
+
+    Verified in P2: the chain and scripts/audit/verify_chain.py. The scheduled verifier job and
+    off-database anchoring of the head hash are Phase 13."""
+    for _ in range(3):
+        app_conn.execute(_APPEND)
+    count, breaks = verify(tx_su)
+    assert count >= 3 and breaks == []
+    # Tamper as the superuser with triggers disabled; the verifier must report it.
+    tx_su.execute("SET LOCAL session_replication_role = replica")
+    last = tx_su.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
+    tx_su.execute("UPDATE audit_log SET actor_id = 'forged' WHERE seq = %s", (last - 1,))
+    tx_su.execute("DELETE FROM audit_log WHERE seq = %s", (last - 2,))
+    found = {(b.seq, b.kind) for b in verify(tx_su)[1]}
+    assert (last - 1, "hash") in found  # edited row
+    assert (last - 1, "gap") in found and (last - 1, "prev_hash") in found  # deleted row
 
 
 @pytest.mark.skip(reason="implemented in Phase 5")

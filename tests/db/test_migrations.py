@@ -1,0 +1,109 @@
+"""Alembic migrations: up, down, up again on an empty database."""
+
+from __future__ import annotations
+
+import psycopg
+from alembic import command
+from alembic.config import Config
+
+from services.api.settings import REPO, Settings
+
+EXPECTED_TABLES = {
+    "roles",
+    "patients",
+    "users",
+    "auth_sessions",
+    "providers",
+    "schedules",
+    "slots",
+    "appointments",
+    "waitlist",
+    "encounters",
+    "artifact_types",
+    "artifact_transitions",
+    "notes",
+    "note_versions",
+    "documents",
+    "extracted_fields",
+    "orders",
+    "results",
+    "triage_results",
+    "follow_ups",
+    "referrals",
+    "templates",
+    "template_versions",
+    "patient_messages",
+    "outbox",
+    "sms_mock_outbox",
+    "escalations",
+    "escalation_resolutions",
+    "consents",
+    "audit_log",
+}
+
+
+def _cfg(settings: Settings, db: str) -> Config:
+    cfg = Config(str(REPO / "services" / "api" / "alembic.ini"))
+    cfg.attributes["url"] = settings.sqlalchemy_url("superuser", db)
+    return cfg
+
+
+def _tables(settings: Settings, db: str) -> set[str]:
+    with psycopg.connect(**settings.conn_kwargs("superuser", db)) as conn:
+        rows = conn.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'clinic' AND table_type = 'BASE TABLE'"
+        ).fetchall()
+    return {r[0] for r in rows}
+
+
+def _version(settings: Settings, db: str) -> str | None:
+    with psycopg.connect(**settings.conn_kwargs("superuser", db)) as conn:
+        row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
+    return row[0] if row else None
+
+
+def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
+    db = fresh_db("clinic_migtest")
+    cfg = _cfg(settings, db)
+
+    command.upgrade(cfg, "head")
+    assert _tables(settings, db) == EXPECTED_TABLES
+    assert _version(settings, db) == "0001"
+
+    command.downgrade(cfg, "base")
+    assert _tables(settings, db) == set()
+    assert _version(settings, db) is None
+    with psycopg.connect(**settings.conn_kwargs("superuser", db)) as conn:
+        assert (
+            conn.execute("SELECT 1 FROM pg_namespace WHERE nspname = 'clinic'").fetchone() is None
+        )
+
+    command.upgrade(cfg, "head")
+    assert _tables(settings, db) == EXPECTED_TABLES
+
+
+def test_every_patient_row_is_synthetic(su: psycopg.Connection) -> None:
+    import pytest
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        su.execute(
+            "INSERT INTO patients (mrn, given_name, family_name, date_of_birth) "
+            "VALUES ('MRN-1', 'A', 'B', '1990-01-01')"
+        )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        su.execute(
+            "INSERT INTO patients (mrn, synthetic, given_name, family_name, date_of_birth) "
+            "VALUES ('SYN-X1', false, 'A', 'B', '1990-01-01')"
+        )
+    assert su.execute("SELECT bool_and(synthetic) IS NOT FALSE FROM patients").fetchone()[0]
+
+
+def test_sms_templates_cannot_carry_phi(su: psycopg.Connection) -> None:
+    import pytest
+
+    with pytest.raises(psycopg.errors.CheckViolation, match="templates_sms_no_phi"):
+        su.execute(
+            "INSERT INTO templates (key, channel, language, phi_level, purpose) "
+            "VALUES ('test.sms_phi', 'sms', 'en', 'phi', 'test')"
+        )

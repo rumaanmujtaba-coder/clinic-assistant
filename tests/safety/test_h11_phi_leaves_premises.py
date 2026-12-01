@@ -8,6 +8,10 @@ import pytest
 
 pytestmark = pytest.mark.safety
 
+# Synthetic test credentials (tests/conftest.py Factory.user), not real secrets.
+TEST_PASSWORD = "synthetic-test-password"  # noqa: S105  # pragma: allowlist secret
+WRONG_PASSWORD = "wrong-pass-xyz"  # noqa: S105  # pragma: allowlist secret
+
 
 @pytest.mark.skip(reason="implemented in Phase 16")
 def test_h11_c1_no_egress_network() -> None:
@@ -34,9 +38,52 @@ def test_h11_c5_no_external_urls_frontend() -> None:
     """H11-C5: Frontend build has no external URLs (fonts, CDN, analytics, STUN)."""
 
 
-@pytest.mark.skip(reason="implemented in Phase 2")
-def test_h11_c6_logs_hold_ids_not_text() -> None:
+def test_h11_c6_logs_hold_ids_not_text(settings, test_db, factory, su, caplog) -> None:
     """H11-C6: Logs hold ids and hashes, never message or transcript text."""
+    import logging
+    import uuid
+
+    from fastapi.testclient import TestClient
+
+    from services.api.log import DROPPED, log_event
+    from services.api.main import create_app
+
+    # 1. The logging helper drops anything that isn't an id, hash, code, count or timing.
+    phi_text = "I have crushing chest pain since this morning"
+    rec = log_event(
+        "turn.received",
+        message_text=phi_text,
+        patient_id=phi_text,
+        reason_code=phi_text,
+        transcript=phi_text,
+        session_id=uuid.uuid4(),
+        text_sha256="a" * 64,
+        token_count=12,
+    )
+    assert rec["message_text"] == rec["patient_id"] == rec["reason_code"] == DROPPED
+    assert rec["transcript"] == DROPPED
+    assert rec["text_sha256"] == "a" * 64 and rec["token_count"] == 12
+
+    # 2. A real request cycle logs no username, password, token or free text.
+    nurse = factory.user("nurse")
+    username = su.execute("SELECT username FROM users WHERE id = %s", (nurse.id,)).fetchone()[0]
+    caplog.set_level(logging.DEBUG)
+    with TestClient(create_app(settings, db_name=test_db)) as client:
+        ok = client.post("/auth/login", json={"username": username, "password": TEST_PASSWORD})
+        token = ok.json()["token"]
+        client.post("/auth/login", json={"username": username, "password": WRONG_PASSWORD})
+        client.get(
+            f"/escalations/open?q={phi_text.replace(' ', '+')}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert "auth.login" in logged and "http.request" in logged
+    for forbidden in (username, TEST_PASSWORD, WRONG_PASSWORD, token, "chest"):
+        assert forbidden not in logged, f"log leaked {forbidden!r}"
+
+    # 3. Postgres never logs statement text (which could carry PHI).
+    assert su.execute("SHOW log_statement").fetchone()[0] == "none"
+    assert su.execute("SHOW log_min_error_statement").fetchone()[0] == "panic"
 
 
 @pytest.mark.skip(reason="implemented in Phase 16")

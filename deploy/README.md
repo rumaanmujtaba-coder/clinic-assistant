@@ -5,6 +5,21 @@ Compose files, deployment scripts and the offline bundle.
 - Every GPU service declares an explicit memory cap from ADR 0002.
 - Secrets come from gitignored local files only. Never commit them.
 
+## Data platform (`compose.yaml`, ADR 0010)
+
+```bash
+uv run python -m scripts.db.init_env              # deploy/.env with generated secrets (never printed)
+docker compose -f deploy/compose.yaml up -d       # clinic-postgres :25432, clinic-valkey :26379 (127.0.0.1)
+uv run python -m scripts.db.bootstrap             # service roles (SCRAM verifiers) + alembic upgrade head
+uv run python -m scripts.db.seed_users            # one user per role; passwords only in deploy/.env
+uv run python -m scripts.audit.verify_chain       # audit hash-chain check (exit 1 on a break)
+```
+
+- Memory: Postgres 1536 MiB, Valkey 256 MiB, backend 768 MiB (`--profile app`) = 2.5 GiB of the
+  4 GiB infrastructure line (ADR 0002).
+- `bootstrap --rotate-superuser` rotates the Postgres superuser password.
+- Tests create and drop their own `clinic_test_<pid>` databases; the containers must be running.
+
 ## Models (`deploy/models/`)
 
 - `manifest.yaml`: the model registry (pinned revisions, licences, status). See ADR 0003.

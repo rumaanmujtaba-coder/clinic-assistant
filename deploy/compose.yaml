@@ -1,0 +1,128 @@
+# Clinic Assistant: data platform (Phase 2). ADR 0006 (stack), ADR 0010 (data platform).
+#
+#   cp deploy/.env.example deploy/.env    # or: uv run python -m scripts.db.init_env
+#   docker compose -f deploy/compose.yaml up -d
+#
+# Shared machine rules (ADR 0002):
+# - every container has an explicit mem_limit; Postgres + Valkey + backend = 2.5 GiB of the
+#   4 GiB infrastructure line (the rest is reserved for the worker, nginx and frontends);
+# - ports bind to 127.0.0.1 only, on non-default ports (other teams run Postgres/Redis here);
+# - images are pinned by tag AND digest (linux/arm64).
+# Secrets come only from the gitignored deploy/.env (template: deploy/.env.example).
+
+name: clinic
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+    container_name: clinic-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:?set in deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in deploy/.env}
+      POSTGRES_DB: ${CLINIC_DB_NAME:-clinic}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --encoding=UTF8 --locale=C.UTF-8"
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+      - -c
+      - password_encryption=scram-sha-256
+      # H11-C6: never log statement text (it can carry PHI); errors log without the statement.
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_error_statement=panic
+    ports:
+      - "127.0.0.1:${CLINIC_DB_PORT:-25432}:5432"
+    volumes:
+      - clinic-pgdata:/var/lib/postgresql/data
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    shm_size: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [clinic-data]
+
+  valkey:
+    image: valkey/valkey:9.0.8-alpine@sha256:139d21c97b1a956e42e29b1e4ede4752a6ff52d1a0db9ef0ff4954a570f23976
+    container_name: clinic-valkey
+    restart: unless-stopped
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?set in deploy/.env}
+    # The password is written to a tmpfs config file by the shell builtin printf, so it never
+    # appears in any process argv (CLAUDE.md rule 14).
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        umask 077 &&
+        printf 'requirepass "%s"\n' "$$VALKEY_PASSWORD" > /run/valkey/auth.conf &&
+        exec valkey-server /etc/valkey/valkey.conf --include /run/valkey/auth.conf
+    ports:
+      - "127.0.0.1:${VALKEY_PORT:-26379}:6379"
+    volumes:
+      - clinic-valkey:/data
+      - ./valkey/valkey.conf:/etc/valkey/valkey.conf:ro
+    tmpfs:
+      - /run/valkey:mode=0700,uid=999,gid=1000
+    user: "999:1000"
+    mem_limit: 256m
+    memswap_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "VALKEYCLI_AUTH=\"$$VALKEY_PASSWORD\" valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [clinic-data]
+
+  # Backend (FastAPI). Built from the local python:3.12 image; not started by default until
+  # the app phases need it: `docker compose -f deploy/compose.yaml --profile app up -d`.
+  backend:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    image: clinic-backend:dev
+    container_name: clinic-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CLINIC_DB_HOST: clinic-postgres
+      CLINIC_DB_PORT: "5432"
+      CLINIC_VALKEY_HOST: clinic-valkey
+      CLINIC_VALKEY_PORT: "6379"
+      HF_HUB_OFFLINE: "1"
+    ports:
+      - "127.0.0.1:${CLINIC_API_PORT:-28080}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    mem_limit: 768m
+    memswap_limit: 768m
+    networks: [clinic-data]
+
+volumes:
+  clinic-pgdata:
+    name: clinic-pgdata
+  clinic-valkey:
+    name: clinic-valkey
+
+# Published dev ports need a non-internal network. Phase 16 moves app and model services onto an
+# `internal: true` network with nginx as the only ingress (ADR 0006, H11-C1).
+networks:
+  clinic-data:
+    name: clinic-data
