@@ -19,7 +19,11 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - No model is `selected` yet; promotion happens after 0.4 feasibility checks.
 - [ ] 0.4 Model feasibility checks
 - [ ] 0.5 Voice latency budget
-- [ ] 0.6 Clinician sign-off arrangement
+- [x] 0.6 Clinician sign-off arrangement
+  - **No real clinician is available** (owner, 2026-12-01). ADR 0005: manifests record `reviewed_by`,
+    `reviewer_role` (clinician | stand-in) and `review_date`. Stand-in reviews are labelled as such
+    everywhere. Red-flag and triage labels cite published guidance (WHO/NICE). Every eval report
+    states the missing clinician sign-off as a limitation.
 
 ## Phase 1: Design & hazards
 

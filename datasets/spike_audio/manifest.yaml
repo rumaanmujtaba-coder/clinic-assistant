@@ -1,0 +1,111 @@
+# DEV-ONLY spike dataset (ADR 0005 interim manifest format). NOT for evaluation claims.
+dataset: spike_audio
+purpose: Phase 0 Step 0.4/0.5 feasibility spikes (ASR, turn detection, latency) only
+split: dev-only
+dev_only: true
+speakers: 1  # single speaker: all 12 clips recorded by the project owner
+limitations: >-
+  Single speaker, 12 clips, one recording device. ASR and latency numbers from this set are
+  indicative only and must not be reported as accuracy results. No patient data: scripted
+  front-desk utterances. Raw audio (.m4a) and derived wav/ are gitignored; hashes identify them.
+references:
+  file: transcripts.txt
+  convention: Urdu words in Urdu script, English words in Latin script (docs/design/urdu-script-convention.md)
+  written_by: project owner (the speaker)
+files:
+- path: clip01.m4a
+  sha256: 3c4cf7be758a348ffc45c5d05c040843820855c2d800b7b44c0fc9ef8e0785b0
+  split: dev-only
+  duration_s: 6.51
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip02.m4a
+  sha256: 69c1cff0540491e6251e15f16e23d6ddf0e34ad322d5ff7641af5cf624fb8ff2
+  split: dev-only
+  duration_s: 5.12
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip03.m4a
+  sha256: 965e443652c619c76674902fa18b06eec9cfa6560eb2f8079086dc3c442db746
+  split: dev-only
+  duration_s: 7.09
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip04.m4a
+  sha256: ac241b047e9a7bae5a0215d06bb93d8f5b302d39283515f8c46f499631b1c081
+  split: dev-only
+  duration_s: 6.11
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip05.m4a
+  sha256: 546618b0cfee9c188c81961067dea2810a2d1bc11e620881f35bf6f08bd6fb6c
+  split: dev-only
+  duration_s: 4.23
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip06.m4a
+  sha256: 890b3bf1b90e5309cac7310e980bcbf0def89eea420bbb5ad3c36455152cfe9d
+  split: dev-only
+  duration_s: 5.26
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip07.m4a
+  sha256: 6c892b713752dbea95aa870011295103809359fd380374ac8c5128bf09ea05f7
+  split: dev-only
+  duration_s: 5.80
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip08.m4a
+  sha256: 8814d2770d045bce215afa858eda60e93d16a398b927359e0cb0ee67005d6a6d
+  split: dev-only
+  duration_s: 5.34
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip09.m4a
+  sha256: 308e78037a82b6d191f4f623741f742af53d373d03e53350ddb7ca09d315cdd6
+  split: dev-only
+  duration_s: 6.95
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip10.m4a
+  sha256: cbe17dde503c83629182f40c302d394dc3105d3a4e39cefca2b3d7b5c6d72a27
+  split: dev-only
+  duration_s: 6.57
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip11.m4a
+  sha256: 44d75e1aab40a529371f6c384c3594c9151ee749751b9ec5339b71c930209c4b
+  split: dev-only
+  duration_s: 6.36
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed
+- path: clip12.m4a
+  sha256: a4bed1c2d092001e8f9b50e76e2dd2c5826991ea1b3b9e2d4f290d7a39c97795
+  split: dev-only
+  duration_s: 6.76
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+  notes: reference written by the speaker; not independently reviewed

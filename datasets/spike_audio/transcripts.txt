@@ -1,0 +1,12 @@
+clip01.m4a|Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.
+clip02.m4a|Can you check if my prescription for Glucophage is ready for pickup today?
+clip03.m4a|I need to reschedule my evening slot to Thursday, and also ask about Ciproxin.
+clip04.m4a|السلام علیکم، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔
+clip05.m4a|کیا کل صبح دس بجے کلینک کھلا ہوگا؟
+clip06.m4a|میری طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔
+clip07.m4a|ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔
+clip08.m4a|مجھے Augmentin کی dose کے بارے میں پوچھنا تھا، کیا appointment کل ہو سکتی ہے؟
+clip09.m4a|ڈاکٹر نے مجھے Panadol اور Brufen لکھ کے دی تھی، لیکن ابھی بھی pain ہو رہا ہے۔
+clip10.m4a|صبح ناشتہ کرنے سے پہلے Risek capsule لینا ہے یا بعد میں؟
+clip11.m4a|میرا نام Bilal ہے، Friday کو five PM کی booking confirm کرنی تھی۔
+clip12.m4a|کیا آپ کے پاس Ciproxin five hundred mg available ہے، یا مجھے باہر سے لینی پڑے گی؟

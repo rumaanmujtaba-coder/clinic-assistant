@@ -15,13 +15,21 @@ Dataset specs, synthetic data generators, and split manifests.
    | `relative path` | Path relative to the dataset folder |
    | `sha256` | SHA-256 of the file contents |
    | `split` | Which split the file belongs to (split names defined in the dataset spec) |
-   | `signed_off` | `yes` / `no`: whether the item has been reviewed and signed off |
+   | `reviewed_by` | Name of the reviewer (empty if not reviewed) |
+   | `reviewer_role` | `clinician` or `stand-in` (empty if not reviewed) |
+   | `review_date` | Date of the review (empty if not reviewed) |
 
    The manifest makes two things provable even though the files themselves are not in git:
    - **Frozen test sets are frozen.** Any change to a frozen-test file changes its hash.
    - **No leakage.** No hash may appear in more than one split.
 
-4. **Frozen test splits** are never used for training, tuning or prompt iteration (CLAUDE.md
+4. **No clinician is available (ADR 0005).**
+   - Stand-in reviews are labelled as such everywhere and are never described as clinical sign-off.
+   - Red-flag and triage labels must cite published clinical guidance (for example WHO or NICE
+     red-flag criteria): the guideline, its section or criterion, and its version or date.
+   - Every evaluation report states the missing clinician sign-off as a limitation.
+
+5. **Frozen test splits** are never used for training, tuning or prompt iteration (CLAUDE.md
    rule 8), and their manifest entries are never edited to make something pass (rule 7).
 
 ## Small test fixtures
