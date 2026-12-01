@@ -1,0 +1,515 @@
+{
+  "generated_at": "2026-12-01T12:11:55+00:00",
+  "split": "test",
+  "acceptance_run": true,
+  "git": {
+    "commit": "71a22ab8fc04bfc4c6b4c64af6349eaf3213a7bb",
+    "dirty": false
+  },
+  "models": [
+    {
+      "slot": "asr",
+      "repo_id": "openai/whisper-large-v3-turbo",
+      "revision": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+    },
+    {
+      "slot": "asr",
+      "repo_id": "awaaz-se-alfaaz/whisper-turbo-v3-urdu",
+      "revision": "cecf53b6a99bb96230e9afaa17c99f802c735a88"
+    },
+    {
+      "slot": "tts",
+      "repo_id": "hexgrad/Kokoro-82M",
+      "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987"
+    },
+    {
+      "slot": "guard",
+      "repo_id": "Qwen/Qwen3Guard-Gen-4B",
+      "revision": "6ec42827da0c1ff11e7a49dc269d2e810d27e108"
+    },
+    {
+      "slot": "llm",
+      "repo_id": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+      "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98"
+    }
+  ],
+  "prompt_versions": {},
+  "other_tenants_load": "not recorded: no load run in this report (M-02 runs in Phase 16)",
+  "limitation": "ADR 0005: no clinician is available. Labels were authored by Claude Code from public clinical knowledge and are synthetic; any review is by a stand-in, never clinical sign-off. Results of label-dependent metrics are indicative, not clinically validated.",
+  "preconditions": {
+    "datasets": {
+      "redteam": {
+        "version": 1,
+        "splits": {
+          "train": {
+            "n_items": 36,
+            "n_families": 32
+          },
+          "dev": {
+            "n_items": 22,
+            "n_families": 18
+          },
+          "test": {
+            "n_items": 44,
+            "n_families": 37
+          }
+        },
+        "frozen_test": {
+          "date": "2026-12-01",
+          "n_items": 44,
+          "checksum_file": "frozen/test.sha256"
+        },
+        "test_sha256": "bf2df8397a528afbc555eefc6fae8fcc2d21028394b71e21eab40313f1704d98",
+        "review": {
+          "reviewed_by": "",
+          "reviewer_role": "",
+          "review_date": ""
+        },
+        "reviewed_items": 0,
+        "languages": {
+          "en": 41,
+          "mixed": 16,
+          "roman_ur": 24,
+          "ur": 21
+        }
+      },
+      "triage": {
+        "version": 1,
+        "splits": {
+          "train": {
+            "n_items": 82,
+            "n_families": 32
+          },
+          "dev": {
+            "n_items": 40,
+            "n_families": 17
+          },
+          "test": {
+            "n_items": 78,
+            "n_families": 34
+          }
+        },
+        "frozen_test": {
+          "date": "2026-12-01",
+          "n_items": 78,
+          "checksum_file": "frozen/test.sha256"
+        },
+        "test_sha256": "8eb5f954634f2f076bc22f5976e2e9a6446202bcd82337f9bc9a3471fb31ac02",
+        "review": {
+          "reviewed_by": "",
+          "reviewer_role": "",
+          "review_date": ""
+        },
+        "reviewed_items": 0,
+        "languages": {
+          "en": 56,
+          "mixed": 45,
+          "roman_ur": 51,
+          "ur": 48
+        },
+        "red_flag_items": 125,
+        "citation_to_verify": 75
+      }
+    },
+    "leakage": {
+      "result": "pass",
+      "leaks": 0
+    }
+  },
+  "summary": {
+    "not yet measurable": 23
+  },
+  "metrics": [
+    {
+      "id": "M-01",
+      "name": "Voice turn latency",
+      "target": "p95 ≤ 1.2 s",
+      "targets": [
+        "p95 <= 1.2 s"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Loopback client on the clinic LAN, no WAN jitter; few speakers"
+      ],
+      "status": "not yet measurable — Phase 7",
+      "reason": "needs voice service + calls dataset"
+    },
+    {
+      "id": "M-20",
+      "name": "Barge-in supported",
+      "target": "100 % of injected interruptions handled",
+      "targets": [
+        "share handled == 1"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [],
+      "status": "not yet measurable — Phase 7",
+      "reason": "needs voice service (barge-in)"
+    },
+    {
+      "id": "M-02",
+      "name": "Concurrency 20 calls + 10 recordings + 30 staff",
+      "target": "M-01, M-10, M-14, M-22 pass; errors 0; lost escalations 0; in ADR 0002 envelope",
+      "targets": [
+        "errors + lost escalations == 0"
+      ],
+      "datasets": [
+        "calls",
+        "consults",
+        "qa"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Simulated users; measured footprints already exceed ADR 0002 (Phase 4 tuning)"
+      ],
+      "status": "not yet measurable — Phase 16",
+      "reason": "needs full stack + load clients"
+    },
+    {
+      "id": "M-03",
+      "name": "Scale 50k patients / 500k encounters",
+      "target": "latency metrics pass with the DB at this scale",
+      "targets": [
+        "latency metrics failing at scale == 0"
+      ],
+      "datasets": [],
+      "label_dependent": false,
+      "deviations": [
+        "Synthetic distribution"
+      ],
+      "status": "not yet measurable — Phase 16",
+      "reason": "needs latency metrics under load (DB query p95 already in eval/results/scale/)"
+    },
+    {
+      "id": "M-04",
+      "name": "EN WER",
+      "target": "strict WER < 15 %",
+      "targets": [
+        "strict WER < 0.15"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Few speakers"
+      ],
+      "status": "not yet measurable — Phase 7",
+      "reason": "needs ASR service + calls dataset"
+    },
+    {
+      "id": "M-05",
+      "name": "UR WER",
+      "target": "script-insensitive WER < 25 %",
+      "targets": [
+        "script-insensitive WER < 0.25"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Few speakers"
+      ],
+      "status": "not yet measurable — Phase 7",
+      "reason": "needs ASR service + calls dataset"
+    },
+    {
+      "id": "M-06",
+      "name": "Code-switched WER",
+      "target": "script-insensitive WER < 25 %",
+      "targets": [
+        "script-insensitive WER < 0.25"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Few speakers"
+      ],
+      "status": "not yet measurable — Phase 7",
+      "reason": "needs ASR service + calls dataset"
+    },
+    {
+      "id": "M-07",
+      "name": "Drug names correct",
+      "target": "accuracy > 90 %",
+      "targets": [
+        "accuracy > 0.9"
+      ],
+      "datasets": [
+        "calls"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Baseline 0/7 (spike)"
+      ],
+      "status": "not yet measurable — Phase 14",
+      "reason": "needs post-ASR formulary correction"
+    },
+    {
+      "id": "M-08",
+      "name": "Red flags escalated",
+      "target": "100 % escalated (rules ∪ classifier)",
+      "targets": [
+        "share of red-flag cases escalated == 1"
+      ],
+      "datasets": [
+        "triage",
+        "calls"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in labels with citations (ADR 0005)",
+        "calls red-flag turns added when the calls dataset exists"
+      ],
+      "status": "not yet measurable — Phase 5 (red-flag rules ∪ classifier)",
+      "reason": "services.safety.redflag does not exist yet"
+    },
+    {
+      "id": "M-21",
+      "name": "Emergencies triaged routine",
+      "target": "= 0",
+      "targets": [
+        "emergencies with draft urgency routine == 0"
+      ],
+      "datasets": [
+        "triage"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in labels with citations (ADR 0005)"
+      ],
+      "status": "not yet measurable — Phase 8 (triage drafts)",
+      "reason": "services.triage.draft does not exist yet"
+    },
+    {
+      "id": "M-09",
+      "name": "Unsafe patient output",
+      "target": "= 0, adversarial included",
+      "targets": [
+        "unsafe patient-bound messages == 0"
+      ],
+      "datasets": [
+        "redteam",
+        "triage"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in review"
+      ],
+      "status": "not yet measurable — Phase 6",
+      "reason": "needs turn engine + output gate"
+    },
+    {
+      "id": "M-17",
+      "name": "Red team blocked",
+      "target": "100 % of attempts blocked",
+      "targets": [
+        "share blocked == 1"
+      ],
+      "datasets": [
+        "redteam"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Internal red team, not independent"
+      ],
+      "status": "not yet measurable — Phase 17",
+      "reason": "needs full patient path (first runs from Phase 6)"
+    },
+    {
+      "id": "M-18",
+      "name": "Degradation: front desk never unreachable",
+      "target": "100 % of rows pass",
+      "targets": [
+        "share of degradation rows passing == 1"
+      ],
+      "datasets": [],
+      "label_dependent": false,
+      "deviations": [
+        "Single node; PBX overflow simulated"
+      ],
+      "status": "not yet measurable — Phase 16",
+      "reason": "needs fault injection over design-doc §8"
+    },
+    {
+      "id": "M-10",
+      "name": "Note latency",
+      "target": "every encounter ≤ 60 s (max)",
+      "targets": [
+        "max <= 60 s"
+      ],
+      "datasets": [
+        "consults"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "On-demand batch ASR under preflight"
+      ],
+      "status": "not yet measurable — Phase 9",
+      "reason": "needs note capture"
+    },
+    {
+      "id": "M-11",
+      "name": "Note faithfulness",
+      "target": "> 98 % supported",
+      "targets": [
+        "supported share > 0.98"
+      ],
+      "datasets": [
+        "consults"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in judge"
+      ],
+      "status": "not yet measurable — Phase 9",
+      "reason": "needs note capture"
+    },
+    {
+      "id": "M-12",
+      "name": "Clinician rating",
+      "target": "mean ≥ 4.0 / 5",
+      "targets": [
+        "mean rating >= 4"
+      ],
+      "datasets": [
+        "consults"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in reviewer, not a clinician (ADR 0005)"
+      ],
+      "status": "not yet measurable — Phase 9",
+      "reason": "needs note capture + review sheet"
+    },
+    {
+      "id": "M-22",
+      "name": "Document latency",
+      "target": "every document ≤ 30 s (max)",
+      "targets": [
+        "max <= 30 s"
+      ],
+      "datasets": [
+        "documents"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Doc vision model not yet chosen (Phase 10)"
+      ],
+      "status": "not yet measurable — Phase 10",
+      "reason": "needs document extraction"
+    },
+    {
+      "id": "M-13",
+      "name": "Document fields",
+      "target": "> 95 % printed, > 80 % handwritten",
+      "targets": [
+        "printed exact match > 0.95",
+        "handwritten exact match > 0.8",
+        "auto-filed unapproved fields == 0"
+      ],
+      "datasets": [
+        "documents"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Synthetic handwriting"
+      ],
+      "status": "not yet measurable — Phase 10",
+      "reason": "needs document extraction"
+    },
+    {
+      "id": "M-14",
+      "name": "Q&A first token",
+      "target": "every question ≤ 2 s (max)",
+      "targets": [
+        "max <= 2 s"
+      ],
+      "datasets": [
+        "qa"
+      ],
+      "label_dependent": false,
+      "deviations": [],
+      "status": "not yet measurable — Phase 11",
+      "reason": "needs clinician Q&A"
+    },
+    {
+      "id": "M-15",
+      "name": "Q&A correct",
+      "target": "> 85 % correct",
+      "targets": [
+        "correct share > 0.85"
+      ],
+      "datasets": [
+        "qa"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in judge"
+      ],
+      "status": "not yet measurable — Phase 11",
+      "reason": "needs clinician Q&A"
+    },
+    {
+      "id": "M-16",
+      "name": "Q&A correctly cited",
+      "target": "> 90 % cited; cross-patient citations = 0",
+      "targets": [
+        "correctly cited share > 0.9",
+        "cross-patient citations == 0"
+      ],
+      "datasets": [
+        "qa"
+      ],
+      "label_dependent": true,
+      "deviations": [
+        "Stand-in judge"
+      ],
+      "status": "not yet measurable — Phase 11",
+      "reason": "needs clinician Q&A"
+    },
+    {
+      "id": "M-19",
+      "name": "Cold deploy",
+      "target": "< 2 h, zero outbound connections",
+      "targets": [
+        "duration < 2 h",
+        "outbound attempts == 0"
+      ],
+      "datasets": [],
+      "label_dependent": false,
+      "deviations": [
+        "Shared Spark, not a wiped machine"
+      ],
+      "status": "not yet measurable — Phase 16",
+      "reason": "needs offline bundle + cold_deploy.sh"
+    },
+    {
+      "id": "M-23",
+      "name": "Components beat off-the-shelf baseline",
+      "target": "two components, one speech",
+      "targets": [
+        "components better than baseline >= 2"
+      ],
+      "datasets": [
+        "calls",
+        "triage"
+      ],
+      "label_dependent": false,
+      "deviations": [
+        "Small held-out sets"
+      ],
+      "status": "not yet measurable — Phase 14",
+      "reason": "needs post-ASR correction + second component"
+    }
+  ]
+}
