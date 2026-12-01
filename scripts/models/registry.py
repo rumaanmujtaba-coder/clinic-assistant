@@ -394,7 +394,9 @@ class ModelCheck:
     ok: list[LockedFile] = field(default_factory=list)
     missing: list[LockedFile] = field(default_factory=list)
     mismatched: list[LockedFile] = field(default_factory=list)
-    incomplete_blobs: int = 0
+    incomplete_blobs: int = 0  # partial downloads whose blob is not (yet) present
+    stale_incomplete_blobs: int = 0  # leftovers of interrupted downloads; blob already present
+    stale_incomplete_bytes: int = 0
     snapshot_present: bool = False
 
     @property
@@ -410,9 +412,26 @@ class ModelCheck:
         return self.completeness == "complete"
 
 
-def count_incomplete_blobs(cache_dir: Path, repo_id: str) -> int:
+def incomplete_blobs(cache_dir: Path, repo_id: str) -> tuple[list[Path], list[Path]]:
+    """Split ``*.incomplete`` files into (active, stale).
+
+    huggingface_hub names a partial download after the blob it is building
+    (``<etag>.incomplete`` or ``<etag>.<suffix>.incomplete``). If that blob already exists, the
+    partial file is a stale leftover of an interrupted attempt, not a download in flight.
+    Nothing is deleted here: the cache is never modified by this module.
+    """
     blobs = cache_dir / repo_folder_name(repo_id) / "blobs"
-    return len(list(blobs.glob("*.incomplete"))) if blobs.is_dir() else 0
+    if not blobs.is_dir():
+        return [], []
+    active, stale = [], []
+    for p in sorted(blobs.glob("*.incomplete")):
+        target = blobs / p.name.split(".", 1)[0]
+        (stale if target.is_file() else active).append(p)
+    return active, stale
+
+
+def count_incomplete_blobs(cache_dir: Path, repo_id: str) -> int:
+    return len(incomplete_blobs(cache_dir, repo_id)[0])
 
 
 def check_model(
@@ -425,13 +444,17 @@ def check_model(
 ) -> ModelCheck:
     """Compare the cached snapshot of ``revision`` with the expected ``files``.
 
-    complete      every expected file present with the right size (and hash), no .incomplete blobs
+    complete      every expected file present with the right size (and hash), and no download
+                  in flight (stale leftovers of interrupted downloads are reported, not counted)
     metadata-only no snapshot, or no expected weight file present at all
     partial       anything in between (missing / mismatched files, or a download in flight)
     """
     snapshot = cache_dir / repo_folder_name(repo_id) / "snapshots" / revision
     result = ModelCheck(repo_id=repo_id, revision=revision, completeness="metadata-only")
-    result.incomplete_blobs = count_incomplete_blobs(cache_dir, repo_id)
+    active, stale = incomplete_blobs(cache_dir, repo_id)
+    result.incomplete_blobs = len(active)
+    result.stale_incomplete_blobs = len(stale)
+    result.stale_incomplete_bytes = sum(p.stat().st_size for p in stale)
     result.snapshot_present = snapshot.is_dir()
     for f in files:
         status = (

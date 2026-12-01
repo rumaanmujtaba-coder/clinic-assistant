@@ -47,6 +47,18 @@ def test_incomplete_blob_is_partial(hub) -> None:
     assert check.incomplete_blobs == 1
 
 
+def test_stale_incomplete_blob_does_not_block_complete(hub) -> None:
+    locked = hub.make_repo("org/stale", FILES)
+    blobs = hub.cache / reg.repo_folder_name("org/stale") / "blobs"
+    existing = next(p for p in blobs.iterdir() if not p.name.endswith(".incomplete"))
+    leftover = blobs / f"{existing.name}.d9654664.incomplete"
+    leftover.write_bytes(b"partial")
+    check = reg.check_model(hub.cache, "org/stale", REV, locked)
+    assert check.completeness == "complete"
+    assert (check.incomplete_blobs, check.stale_incomplete_blobs) == (0, 1)
+    assert leftover.exists()  # never deleted
+
+
 def test_config_only_snapshot_is_metadata_only(hub) -> None:
     locked = hub.make_repo("org/meta", FILES, present={"config.json"})
     assert reg.check_model(hub.cache, "org/meta", REV, locked).completeness == "metadata-only"

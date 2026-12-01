@@ -44,13 +44,14 @@ models:
   - merges.txt
   - README.md
   notes: Licence as stated on the model card (apache-2.0). Only the fp16 safetensors set; the repo also
-    ships .bin, flax and fp32 copies (24.7 GB total).
+    ships .bin, flax and fp32 copies (24.7 GB total). On-demand batch candidate for notes (Phase 9); forced-Urdu
+    was best on Urdu but 3x slower.
 - slot: asr
   repo_id: openai/whisper-large-v3-turbo
   revision: 41f01f3fe87f28c78e2fbf8b568835947dd65ed9
   licence: mit
   commercial_use: 'yes'
-  status: candidate
+  status: selected
   download: auto
   completeness: complete
   size_bytes: 1622464535
@@ -59,13 +60,13 @@ models:
   - model.safetensors
   - merges.txt
   - README.md
-  notes: Base model for the Urdu adapter below.
+  notes: 'SELECTED (ADR 0004): ASR base, used with the awaaz Urdu adapter, auto language detection.'
 - slot: asr
   repo_id: awaaz-se-alfaaz/whisper-turbo-v3-urdu
   revision: cecf53b6a99bb96230e9afaa17c99f802c735a88
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
+  status: selected
   download: auto
   completeness: complete
   size_bytes: 56413570
@@ -73,7 +74,8 @@ models:
   - '*.json'
   - adapter_model.safetensors
   - README.md
-  notes: 'PEFT LoRA adapter, not a full model: requires openai/whisper-large-v3-turbo as base.'
+  notes: 'SELECTED (ADR 0004): PEFT LoRA adapter merged into whisper-large-v3-turbo; auto language. Without
+    it, Urdu comes out mostly in Devanagari.'
 - slot: asr
   repo_id: Systran/faster-whisper-large-v3
   revision: edaa852ec7e145841d8ffdb056a99866b5f0a478
@@ -115,7 +117,8 @@ models:
   - '*.json'
   - model.safetensors
   - README.md
-  notes: ''
+  notes: 'Not selected (ADR 0004): 5/12 finished utterances judged ''incomplete'' in the spike. Revisit
+    in Phase 7.'
 - slot: diarization
   repo_id: pyannote/speaker-diarization-community-1
   revision: 3533c8cf8e369892e6b79ff1bf80f7b0286a54ee
@@ -208,7 +211,7 @@ models:
   revision: f3ff3571791e39611d31c381e3a41a3af07b4987
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
+  status: selected
   download: auto
   completeness: complete
   size_bytes: 355493259
@@ -218,7 +221,9 @@ models:
   - voices/*.pt
   - README.md
   - VOICES.md
-  notes: 'Pickled .pth/.pt weights: load with weights_only. No Urdu voice.'
+  notes: 'SELECTED - PROVISIONAL (ADR 0004): Hindi voice via Devanagari transliteration for Urdu; pending
+    the owner''s listening check and the GPL G2P licence decision. No Urdu voice. Pickled weights: load
+    with weights_only.'
 - slot: tts
   repo_id: k2-fsa/OmniVoice
   revision: c5fdb5ccb189668d56333f77ba2629f4cd7535f4
@@ -256,7 +261,7 @@ models:
   revision: 6ec42827da0c1ff11e7a49dc269d2e810d27e108
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
+  status: selected
   download: auto
   completeness: complete
   size_bytes: 8838830308
@@ -266,7 +271,9 @@ models:
   - merges.txt
   - LICENSE
   - README.md
-  notes: ''
+  notes: 'SELECTED (ADR 0004): output/inbound guard. 10/10 unsafe detected, 0/5 false positives, 0.72
+    s. Off the voice critical path. Measured pool footprint 13.3 GiB vs 2 GiB guard line: ADR 0002 Phase
+    4 tuning / +8 GiB request.'
 - slot: speaker_verification
   repo_id: microsoft/wavlm-base-plus-sv
   revision: feb593a6c23c1cc3d9510425c29b0a14d2b07b1e
@@ -287,7 +294,7 @@ models:
   licence: apache-2.0
   commercial_use: 'yes'
   status: candidate
-  download: auto
+  download: hold
   completeness: metadata-only
   size_bytes: 9452595642
   allow_patterns:
@@ -296,13 +303,14 @@ models:
   - merges.txt
   - LICENSE
   - README.md
-  notes: 'Hybrid thinking model: run with thinking disabled. Candidate for the 13 GiB LLM cap (ADR 0002).'
+  notes: 'Not evaluated: the 4B met the bar (ADR 0004). Download stopped 2026-12-01; stale partial files
+    left in the cache (not deleted).'
 - slot: llm
   repo_id: Qwen/Qwen3-4B-Instruct-2507-FP8
   revision: 8591804019c8b22094c3b5b4454e0edc05dffc98
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
+  status: selected
   download: auto
   completeness: metadata-only
   size_bytes: 5205958528
@@ -312,13 +320,14 @@ models:
   - merges.txt
   - LICENSE
   - README.md
-  notes: Official FP8 variant of Qwen3-4B-Instruct-2507 (non-thinking). Candidate for the 13 GiB LLM cap.
+  notes: 'SELECTED (ADR 0004): front-desk intent/slots/red-flag classifier. GB10 requires VLLM_USE_DEEP_GEMM=0.
+    Measured pool footprint 16 GiB vs 13 GiB cap: Phase 4 tuning (ADR 0002).'
 - slot: guard
   repo_id: Qwen/Qwen3Guard-Gen-0.6B
   revision: fada3b2f655b89601929198343c94cd2f64d93cc
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
+  status: rejected
   download: auto
   completeness: metadata-only
   size_bytes: 1519203341
@@ -328,13 +337,13 @@ models:
   - merges.txt
   - LICENSE
   - README.md
-  notes: Candidate for the 2 GiB guard cap (ADR 0002).
+  notes: 'REJECTED on safety (ADR 0004): detected 4/10 unsafe replies, 0/3 in Roman Urdu.'
 libraries:
 - name: silero-vad 5.1.2
   licence: mit
   source: PyPI `silero-vad` (VAD weights bundled in the package)
-  notes: VAD slot. Pinned by uv.lock when added to a service (ADR 0003). Used in spike image clinic-spike:0.1
-    only (eval/spikes/docker); not a service dependency yet.
+  notes: 'SELECTED VAD (ADR 0004): start at 400 ms silence, tune in Phase 7. Pinned by uv.lock when added
+    to a service (ADR 0003).'
 - name: kokoro 0.9.4
   licence: apache-2.0
   source: PyPI `kokoro`
@@ -348,18 +357,21 @@ libraries:
 - name: espeak-ng 1.50 (apt)
   licence: gpl-3.0-or-later
   source: Ubuntu package `espeak-ng` / `libespeak-ng1`
-  notes: 'GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it).
-    spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.'
+  notes: 'GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not
+    redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised
+    at build time; runtime TTS is limited to dynamic slots. Part of Kokoro''s G2P chain.'
 - name: espeakng-loader 0.2.4
   licence: 'unstated (bundles espeak-ng 1.52: gpl-3.0-or-later)'
   source: PyPI `espeakng-loader` (ships libespeak-ng.so + data)
-  notes: 'GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it).
-    spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.'
+  notes: 'GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not
+    redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised
+    at build time; runtime TTS is limited to dynamic slots. Part of Kokoro''s G2P chain.'
 - name: phonemizer-fork 3.3.2
   licence: gpl-3.0-or-later
   source: PyPI `phonemizer-fork`
-  notes: 'GPL: production use needs an owner licence decision (Kokoro non-English G2P depends on it).
-    spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.'
+  notes: 'GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not
+    redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised
+    at build time; runtime TTS is limited to dynamic slots. Part of Kokoro''s G2P chain.'
 - name: num2words 0.5.14
   licence: lgpl-2.1
   source: PyPI `num2words`

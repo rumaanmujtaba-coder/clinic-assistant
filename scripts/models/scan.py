@@ -144,6 +144,11 @@ def format_report(reports: list[FolderReport]) -> str:
                 notes.append("missing: " + shown + (f" (+{more} more)" if more > 0 else ""))
             if r.subset.incomplete_blobs:
                 notes.append(f"{r.subset.incomplete_blobs} .incomplete blob(s)")
+            if r.subset.stale_incomplete_blobs:
+                notes.append(
+                    f"{r.subset.stale_incomplete_blobs} stale partial file(s), "
+                    f"{reg.human_bytes(r.subset.stale_incomplete_bytes)}"
+                )
             if not r.subset.snapshot_present:
                 notes.append("refs only, no snapshot")
         lines.append(

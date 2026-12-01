@@ -144,7 +144,19 @@ def slot_hits(expected: dict, predicted: dict) -> tuple[int, int]:
     return hits, len(expected)
 
 
-async def quality(thinking_off: bool) -> dict:
+def structured(compact: bool) -> dict:
+    """Constrain output to SCHEMA. compact=True forbids optional whitespace (fewer tokens)."""
+    if compact:
+        return {"structured_outputs": {"json": SCHEMA, "disable_any_whitespace": True}}
+    return {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "frontdesk", "schema": SCHEMA},
+        }
+    }
+
+
+async def quality(thinking_off: bool, compact: bool = False) -> dict:
     data = json.loads(DATA.read_text(encoding="utf-8"))
     system = build_classifier_prompt(data)
     rows = []
@@ -158,10 +170,7 @@ async def quality(thinking_off: bool) -> dict:
                 ],
                 "max_tokens": 200,
                 "temperature": 0,
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {"name": "frontdesk", "schema": SCHEMA},
-                },
+                **structured(compact),
                 **extra_body(thinking_off),
             }
             t0 = time.perf_counter()
@@ -227,13 +236,15 @@ async def main() -> None:
     ap.add_argument("--name", required=True)
     ap.add_argument("--thinking-off", action="store_true")
     ap.add_argument("--rounds", type=int, default=3)
+    ap.add_argument("--compact", action="store_true", help="whitespace-free structured JSON")
     args = ap.parse_args()
     result = {
         "name": args.name,
         "thinking_disabled": args.thinking_off,
         "dataset_note": "DEV-ONLY synthetic messages written by Claude; not reviewed (ADR 0005)",
         "perf": await perf(args.thinking_off, args.rounds),
-        "quality": await quality(args.thinking_off),
+        "compact_json": args.compact,
+        "quality": await quality(args.thinking_off, args.compact),
     }
     RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / f"llm_{args.name}.json"

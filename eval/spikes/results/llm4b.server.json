@@ -1,0 +1,26 @@
+{
+ "name": "llm4b",
+ "repo": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+ "revision": "8591804019c8b22094c3b5b4454e0edc05dffc98",
+ "image": "clinic-vllm:0.27.1",
+ "cap_gib": 13,
+ "gpu_memory_utilization": 0.1068,
+ "max_model_len": 4096,
+ "max_num_seqs": 20,
+ "extra_vllm_args": "",
+ "extra_docker_args": "-e VLLM_USE_DEEP_GEMM=0",
+ "startup_s": 143.2,
+ "mem_available_gib": {
+  "before": 35.19,
+  "loaded": 19.12
+ },
+ "pool_taken_gib": 16.07,
+ "gpu_alloc_mib_new_processes": 11949,
+ "swap_used_gib_before": 11.78,
+ "kv_log": [
+  "(EngineCore pid=238) INFO 12-01 09:50:53 [model_runner.py:329] Model loading took 4.27 GiB and 19.011736 seconds",
+  "(EngineCore pid=238) INFO 12-01 09:51:16 [gpu_worker.py:563] Available KV cache memory: 6.85 GiB",
+  "(EngineCore pid=238) INFO 12-01 09:51:16 [kv_cache_utils.py:2235] GPU KV cache size: 49,840 tokens",
+  "(EngineCore pid=238) INFO 12-01 09:51:16 [kv_cache_utils.py:2236] Maximum concurrency for 4,096 tokens per request: 12.17x"
+ ]
+}

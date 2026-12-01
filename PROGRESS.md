@@ -17,8 +17,25 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     small files completed.
   - Verify report 2026-12-01 (`--include-candidates`): 10 OK, 4 hold (not downloaded), 0 failing.
   - No model is `selected` yet; promotion happens after 0.4 feasibility checks.
-- [ ] 0.4 Model feasibility checks
-- [ ] 0.5 Voice latency budget
+- [x] 0.4 Model feasibility checks: **indicative (single speaker, partial)**
+  - ADR 0004. Selected:
+    - LLM: Qwen3-4B-Instruct-2507-FP8
+    - ASR: whisper-large-v3-turbo + awaaz Urdu adapter (auto language)
+    - Guard: Qwen3Guard-Gen-4B (0.6B rejected: 0/3 Roman Urdu)
+    - VAD: Silero, 400 ms
+    - TTS: Kokoro Hindi voice via Devanagari, **PROVISIONAL**
+  - Qwen3-8B not evaluated (the 4B met the bar). smart-turn-v2 not selected.
+  - GB10 requires `VLLM_USE_DEEP_GEMM=0`.
+  - Results in `eval/spikes/results/`.
+  - **Open (owner):** TTS listening check; GPL G2P licence confirmation; measured footprints exceed
+    the ADR 0002 lines (Phase 4 tuning, then +8 GiB if needed); about 4.5 GB of stale partial
+    downloads in the HF cache (not deleted).
+- [x] 0.5 Voice latency budget: **indicative (single speaker, partial)**
+  - `docs/design/latency-budget.md`: the measured path is about 2.0 s p50 against a 1.2 s p95
+    target. It reaches about 1.15 s with the Phase 6 short intent call, streaming ASR and the guard
+    off the critical path.
+  - `docs/design/urdu-script-convention.md`: script convention, normalisation, dual-form
+    templates, language detection in code.
 - [x] 0.6 Clinician sign-off arrangement
   - **No real clinician is available** (owner, 2026-12-01). ADR 0005: manifests record `reviewed_by`,
     `reviewer_role` (clinician | stand-in) and `review_date`. Stand-in reviews are labelled as such

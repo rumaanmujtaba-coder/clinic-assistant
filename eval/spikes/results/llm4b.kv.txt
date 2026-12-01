@@ -1,0 +1,4 @@
+(EngineCore pid=238) INFO 12-01 09:50:53 [model_runner.py:329] Model loading took 4.27 GiB and 19.011736 seconds
+(EngineCore pid=238) INFO 12-01 09:51:16 [gpu_worker.py:563] Available KV cache memory: 6.85 GiB
+(EngineCore pid=238) INFO 12-01 09:51:16 [kv_cache_utils.py:2235] GPU KV cache size: 49,840 tokens
+(EngineCore pid=238) INFO 12-01 09:51:16 [kv_cache_utils.py:2236] Maximum concurrency for 4,096 tokens per request: 12.17x

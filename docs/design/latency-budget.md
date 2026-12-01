@@ -1,0 +1,84 @@
+# Voice turn latency budget
+
+- **Status:** Accepted for Phase 0 (Step 0.5, 2026-12-01). **Indicative: single speaker,
+  partial.** Re-measure under concurrent load in Phase 16.
+- **Target:** **p95 ≤ 1.2 s** from the moment the caller stops speaking to the first audio of our
+  reply.
+- **Evidence:** `eval/spikes/results/*.json`. Measured on the shared DGX Spark, **one component at
+  a time**, with DEV-ONLY spike data (one speaker, 12 clips; synthetic text written by Claude and
+  not reviewed). See ADR 0004 and ADR 0005.
+
+## The turn (patient voice, template-only reply)
+
+```
+caller stops ─► end-of-turn ─► ASR ─┬─► red-flag rules ───────────────┐
+                (Silero VAD)        ├─► LLM intent / red-flag JSON ───┼─► template + type-validated slots ─► TTS ─► audio
+                                    └─► guard on the INBOUND message ─┘      (approved text, no guard wait)
+```
+
+- **Patient replies are pre-approved templates with type-validated slots** (CLAUDE.md rule 1).
+  The LLM classifies (intent, slots, red-flag suspicion); it never writes the reply.
+- **The guard is off the voice critical path** (ADR 0004). It checks the **inbound** message in
+  parallel with the intent LLM. It also checks **any non-template output** before it can reach a
+  patient, but non-template output never goes to patients on the voice path.
+  - A guard hit on the inbound message routes to staff and escalation, never to a model-written
+    reply.
+- **Red flags bypass the budget.** The deterministic rules run on every ASR output. A rule hit or
+  a classifier hit routes straight to escalation (transfer to a human), and that never waits on
+  the LLM. Nothing may downgrade an escalation (CLAUDE.md rule 2).
+
+## Measured stages vs budget
+
+| # | Stage | Selected configuration (what was measured) | Measured p50 | p95 / max | Budget |
+|---|---|---|---|---|---|
+| 1 | End-of-turn | **Silero VAD, 400 ms silence** (measured: 200 ms → +0.23 s, 500 ms → +0.52 s; 400 ms interpolated) | ≈0.42 s | ≈0.45 s (one outlier clip +1.3 s at 200 ms) | **0.40 s** |
+| 2 | ASR | whisper-large-v3-turbo + Urdu adapter, auto language, fp16, whole utterance after end-of-turn (5–7 s clips) | 0.35 s | 0.38 s | **0.20 s** (streaming) |
+| 3 | Red-flag rules | deterministic lexicon (not built yet) | ≈0 | ≈0 | 0.01 s |
+| 4 | LLM classification | Qwen3-4B-Instruct-2507-FP8, full structured JSON (median 46 tokens at ≈45 tok/s) | 1.03 s | 1.74 s | **0.35 s** (Phase 6 short call) |
+| 5 | Inbound guard | Qwen3Guard-Gen-4B, **in parallel with stage 4** | 0.72 s | 0.90 s | 0 on the critical path (must finish within stage 4's time) |
+| 6 | Template + slots | deterministic | ≈0 | ≈0 | 0.01 s |
+| 7 | TTS time-to-first-audio | Kokoro-82M, Hindi voice, Devanagari (PROVISIONAL); slots only at runtime, template audio pre-synthesised | 0.075 s | 0.083 s | 0.08 s |
+| 8 | Audio transport / playback | **not measured** (no telephony/WebRTC path yet) | (n/a) | (n/a) | 0.10 s |
+| | **Total** | | **≈2.0 s today** | **≈2.7 s** | **≈1.15 s** |
+
+**The measured path misses the target today.** It reaches about 1.15 s only if the planned levers
+land:
+- the Phase 6 short intent call;
+- streaming ASR;
+- a guard that finishes within the LLM's time (0.72 s vs a 0.35 s LLM budget: **the inbound guard
+  check becomes the long pole** once the LLM is shortened).
+
+**Guard decision rule for the voice path (proposed, Phase 6):** the template reply is prepared in
+parallel, and it isn't sent until both the red-flag rules **and** the inbound guard have returned.
+This doesn't change the guard's role. Today that wait is 0.72 s. Phase 4 tuning (FP8 guard,
+`--enforce-eager`, short prompt) must bring it under about 0.35 s, or the owner must accept the
+extra latency.
+
+## Levers (in order of expected gain)
+
+1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for
+   intent (one enum token or logprobs, about 0.1 s), and request slots only when the intent needs
+   them (booking flows).
+   - **Language and script detection is done in code** (Unicode ranges + a Roman Urdu lexicon),
+     not by the LLM, which got 7/12.
+   - *Tried:* vLLM's per-request `disable_any_whitespace`. No effect in 0.27.1.
+2. **Streaming ASR (stage 2: about −0.2 s).** Decode in chunks during speech, so only the last
+   ≈1 s remains at end-of-turn.
+3. **Speculative classification on partial transcripts (stages 4 and 5).** Start the intent call
+   and the inbound guard before end-of-turn, then confirm them at the end.
+4. **End-of-turn tuning (stage 1, Phase 7).** Start Silero at 400 ms and tune per language.
+   smart-turn-v2 isn't selected (5/12 finished utterances judged "incomplete"); revisit
+   turn-detection models in Phase 7.
+5. **Pre-synthesised template audio (stage 7).** Approved template audio is rendered at build
+   time. Runtime TTS covers only dynamic slots, which also limits the runtime use of the GPL
+   espeak-ng G2P chain (`docs/licences.md`).
+6. **Immediate acknowledgement** (a short approved "جی، ایک لمحہ" / earcon). It hides latency but
+   is an outbound patient message. **Needs an owner decision** (safety rule).
+
+## Caveats
+
+- Single speaker, 12 clips, synthetic text. Every number is **indicative**.
+- No GPU contention was measured: each component ran alone. Phase 16 must repeat this with all
+  resident services running.
+- The memory footprints measured in the same runs exceed the ADR 0002 lines (see ADR 0002
+  "Measured footprint").

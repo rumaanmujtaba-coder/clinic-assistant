@@ -117,6 +117,11 @@ def verify(
                 )
             if check.incomplete_blobs:
                 notes.append(f"{check.incomplete_blobs} .incomplete blob(s): download in flight?")
+            if check.stale_incomplete_blobs:
+                notes.append(
+                    f"{check.stale_incomplete_blobs} stale partial file(s), "
+                    f"{reg.human_bytes(check.stale_incomplete_bytes)} (not deleted)"
+                )
             failed = result != "OK"
         if entry.status == "selected" and (failed or not allowed):
             failures += 1

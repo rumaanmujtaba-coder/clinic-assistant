@@ -122,6 +122,44 @@ callback queue. They MUST NOT depend on any GPU service.
 - **Phase 13:** our own exporter and dashboard. We don't depend on other teams' Prometheus/Grafana.
 - Re-survey before Phase 4 (model serving) and before any cap change.
 
+## Measured footprint (Step 0.4, 2026-12-01)
+
+The declared envelope **stays at 28 GiB**. The spike measurements show that the per-service lines
+don't hold as configured:
+
+| Service (vLLM 0.27.1) | Cap set | GPU allocation (`nvidia-smi`) | Taken from the pool (MemAvailable drop) |
+|---|---|---|---|
+| LLM Qwen3-4B-Instruct-2507-FP8 (selected) | 13 GiB | 11.7 GiB | **16.1 GiB** |
+| Guard Qwen3Guard-Gen-4B (selected) | 10 GiB | 9.7 GiB | **13.3 GiB** |
+| Guard Qwen3Guard-Gen-0.6B (rejected) | 2 GiB | 2.6 GiB | **6.1 GiB** |
+
+- **Each vLLM server takes about 3.5–4 GiB beyond its GPU cap**: the API server process, Python,
+  compile workers and the CUDA context's host side. On unified memory, that comes out of the same
+  pool. `--gpu-memory-utilization` doesn't bound it.
+- **The LLM's measured footprint is 16 GiB** against a 13 GiB line.
+- With the selected 4B guard, LLM + guard alone come to about **29.4 GiB**, already more than the
+  28 GiB envelope.
+- **Swap grew** from 11.78 to 12.53 GiB during one LLM run, against the "no swap growth" rule. The
+  cause is unconfirmed: it could have been our server or another tenant.
+- Two quick attempts to cut the overhead at the 2 GiB guard cap failed to start: single-process
+  mode (`VLLM_ENABLE_V1_MULTIPROCESSING=0`) left only 0.06 GiB for KV cache, and the eager-mode
+  attempt wasn't diagnosed within the time box.
+
+### Phase 4 tuning to fit
+
+Apply these, then re-measure the pool footprint of every resident service together:
+
+1. `--enforce-eager` (no torch.compile workers, no CUDA graphs)
+2. `--kv-cache-dtype fp8`
+3. `--max-model-len 4096` (or lower where the task allows)
+4. A lower `--max-num-seqs`, sized to the measured concurrency
+5. An **FP8 guard**, if an official build exists (needs a licence check and a download decision)
+6. **CPU-side inference for small models** (VAD, turn detection, possibly embeddings and
+   reranking) where it avoids a CUDA context
+
+**If the tuned services still exceed 28 GiB, request +8 GiB from the owner.** Until then, the
+selected services can't all be resident at once.
+
 ## Consequences
 
 - The 30B LLM is off the table for now. LLM quality must come from an 8B or 4B model plus tight

@@ -19,6 +19,7 @@ container="spike-$name"
 headroom=6
 total=121.7
 extra_args=${EXTRA_VLLM_ARGS:-}
+extra_docker=${EXTRA_DOCKER_ARGS:-}  # e.g. "-e VLLM_USE_DEEP_GEMM=0" (DeepGEMM FP8 fails on GB10)
 
 mem_avail() { awk '/MemAvailable/ {printf "%.2f", $2/1048576}' /proc/meminfo; }
 swap_used() { awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END {printf "%.2f", (t-f)/1048576}' /proc/meminfo; }
@@ -42,7 +43,7 @@ avail_before=$(mem_avail)
 swap_before=$(swap_used)
 t0=$(date +%s.%N)
 # shellcheck disable=SC2086
-docker run -d --rm --name "$container" --gpus all --network none --shm-size 2g \
+docker run -d --rm --name "$container" --gpus all --network none --shm-size 2g $extra_docker \
   -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e HF_DATASETS_OFFLINE=1 \
   -v "$HOME/.cache/huggingface/hub:/root/.cache/huggingface/hub:ro" \
   -v "$here:/spikes" -v "$root/datasets/spike_text:/data:ro" \
@@ -80,7 +81,7 @@ import json, sys
 json.dump({
     "name": "$name", "repo": "$repo", "revision": "$rev", "image": "clinic-vllm:0.27.1",
     "cap_gib": $cap, "gpu_memory_utilization": $util, "max_model_len": $maxlen,
-    "max_num_seqs": $maxseqs, "extra_vllm_args": "$extra_args",
+    "max_num_seqs": $maxseqs, "extra_vllm_args": "$extra_args", "extra_docker_args": "$extra_docker",
     "startup_s": round($t1 - $t0, 1),
     "mem_available_gib": {"before": $avail_before, "loaded": $avail_loaded},
     "pool_taken_gib": round($avail_before - $avail_loaded, 2),
