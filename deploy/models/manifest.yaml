@@ -28,7 +28,7 @@ models:
   commercial_use: 'yes'
   status: candidate
   download: auto
-  completeness: partial
+  completeness: complete
   size_bytes: 3091541593
   allow_patterns:
   - model.safetensors
@@ -140,7 +140,7 @@ models:
   commercial_use: 'yes'
   status: candidate
   download: auto
-  completeness: partial
+  completeness: complete
   size_bytes: 2295435813
   allow_patterns:
   - pytorch_model.bin
@@ -224,7 +224,7 @@ models:
   revision: c5fdb5ccb189668d56333f77ba2629f4cd7535f4
   licence: unknown
   commercial_use: unknown
-  status: candidate
+  status: rejected
   download: auto
   completeness: complete
   size_bytes: 3267467171
@@ -235,8 +235,8 @@ models:
   - README.md
   - audio_tokenizer/LICENSE
   - audio_tokenizer/README.md
-  notes: 'Licence unknown: no licence on the model card. For project owner review; blocked by fetch until
-    resolved. Cached revision is older than Hub HEAD (3fc979d1cd72).'
+  notes: 'REJECTED (owner decision 2026-12-01): no licence on the model card, so no defensible licence_override.
+    Cached revision is older than Hub HEAD (3fc979d1cd72).'
 - slot: tts
   repo_id: facebook/mms-tts-urd-script_arabic
   revision: 4c4f53d52e4f0b40cb8e7f36dcef66a2a73619c5
@@ -258,7 +258,7 @@ models:
   commercial_use: 'yes'
   status: candidate
   download: auto
-  completeness: partial
+  completeness: complete
   size_bytes: 8838830308
   allow_patterns:
   - '*.json'

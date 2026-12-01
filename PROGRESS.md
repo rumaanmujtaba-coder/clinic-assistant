@@ -7,13 +7,11 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 - [ ] 0.2 Environment + GPU budget ADR
 - [x] 0.3 Model registry + licence register
   - `deploy/models/manifest.yaml` (17 entries), lock files, `scripts/models/{scan,fetch,licence_report}.py`,
-    ADR 0003, generated `docs/licences.md`. Verify report of 2026-12-01 (`--include-candidates`):
-    9 OK, 3 partial, 4 hold, OmniVoice licence-BLOCKED.
-  - **Open (owner):** Qwen3Guard-Gen-4B is missing shard `model-00002-of-00003.safetensors` (4.0 GB):
-    the earlier `hf download` ended without it. Completing it needs `--allow-large` and your approval.
-  - **Open (owner):** OmniVoice has no licence on its card. Decide: reject, or add a `licence_override`.
-  - Small completions available with no approval needed (<1 GB): whisper-large-v3 `README.md` (22 KB),
-    bge-m3 `colbert_linear.pt` + `sparse_linear.pt` (2.1 MB). Not run yet.
+    ADR 0003, generated `docs/licences.md`.
+  - Owner decisions 2026-12-01: OmniVoice REJECTED (no licence on card); Qwen3Guard-Gen-4B missing
+    shard completed with `--allow-large` (approved, that model only); bge-m3 and whisper-large-v3
+    small files completed.
+  - Verify report 2026-12-01 (`--include-candidates`): 10 OK, 4 hold (not downloaded), 0 failing.
   - No model is `selected` yet; promotion happens after 0.4 feasibility checks.
 - [ ] 0.4 Model feasibility checks
 - [ ] 0.5 Voice latency budget

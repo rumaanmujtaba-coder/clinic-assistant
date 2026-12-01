@@ -35,7 +35,18 @@ def test_report_has_models_and_libraries_sections() -> None:
     text = licence_report.render(reg.load_manifest())
     assert "## Models" in text and "## Libraries" in text
     assert "silero-vad" in text
-    assert "**BLOCKED**" in text  # OmniVoice: licence unknown
+
+
+def test_report_marks_unlicensed_candidate_blocked() -> None:
+    from tests.models.conftest import entry_dict
+
+    manifest = reg.parse_manifest(
+        {
+            "schema_version": 1,
+            "models": [entry_dict("org/nolicence", licence="unknown", status="candidate")],
+        }
+    )
+    assert "**BLOCKED**" in licence_report.render(manifest)
 
 
 def test_lock_files_contain_only_checksums() -> None:
