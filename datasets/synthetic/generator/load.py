@@ -1,7 +1,8 @@
 """Bulk-load a generated population with COPY, then apply state steps via seed_transition.
 
 Every row passes the normal CHECK constraints and triggers (nothing is disabled). Approvals,
-issuing and scheduling go through clinic.seed_transition (migration 0002), which records the
+issuing and scheduling go through clinic.seed_transition (the seed profile, ADR 0010 §9;
+never present in production), which records the
 approver and timestamp and writes one audit_log entry per row.
 """
 

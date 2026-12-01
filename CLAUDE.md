@@ -112,7 +112,10 @@ uv sync                                  # install the locked environment
 uv run pytest                            # tests
 uv run pytest -m safety                  # safety-critical tests only
 uv run pre-commit run --all-files        # lint, format, secret scanning (all offline)
-uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' > .secrets.baseline   # refresh baseline (review the diff!)
+uv run python -m datasets.tools check     # dataset rules, frozen test splits, leakage (ADR 0012)
+make eval                                # eval harness -> eval/results/<date>/report.{json,md}
+uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed path (ADR 0010 §9)
+uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
 # Models (ADR 0003). scan/fetch use the network; operator use only, never from a service.
 uv run python -m scripts.models.scan --update-manifest              # Hub metadata -> lock files + report

@@ -1,7 +1,11 @@
 """Create the service login roles with passwords from deploy/.env, then migrate.
 
-    uv run python -m scripts.db.bootstrap            # roles + `alembic upgrade head`
+    uv run python -m scripts.db.bootstrap                 # roles + `alembic upgrade head`
     uv run python -m scripts.db.bootstrap --roles-only
+    uv run python -m scripts.db.bootstrap --seed-profile  # + the seed-only path (dev/test only)
+
+The production profile is `alembic upgrade head` only. The seed profile (clinic.seed_transition,
+ADR 0010 §9) is applied separately and is refused when CLINIC_DEPLOY_PROFILE=production.
 
 Passwords are sent as SCRAM-SHA-256 verifiers computed here, so the plaintext never reaches the
 server (or its logs). Nothing secret is printed (CLAUDE.md rules 12 and 14).
@@ -14,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import secrets
+from pathlib import Path
 
 import psycopg
 from psycopg import sql
@@ -101,6 +106,30 @@ def migrate(settings: Settings, db: str, revision: str = "head") -> None:
     command.upgrade(cfg, revision)
 
 
+SEED_SQL_DIR = Path(__file__).resolve().parents[2] / "services" / "api" / "migrations" / "seed"
+
+
+class SeedProfileRefused(RuntimeError):
+    """The seed profile was requested where it must never exist (production)."""
+
+
+def apply_seed_profile(settings: Settings, db: str) -> None:
+    """Install the seed-only transition path (ADR 0010 §9). Never in production."""
+    if settings.clinic_deploy_profile == "production":
+        raise SeedProfileRefused(
+            "the seed profile (clinic.seed_transition) is never applied in production"
+        )
+    sql_text = (SEED_SQL_DIR / "seed_transition_up.sql").read_text(encoding="utf-8")
+    with psycopg.connect(**settings.conn_kwargs("superuser", db), autocommit=True) as conn:
+        conn.execute(sql_text.encode())
+
+
+def remove_seed_profile(settings: Settings, db: str) -> None:
+    sql_text = (SEED_SQL_DIR / "seed_transition_down.sql").read_text(encoding="utf-8")
+    with psycopg.connect(**settings.conn_kwargs("superuser", db), autocommit=True) as conn:
+        conn.execute(sql_text.encode())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--roles-only", action="store_true")
@@ -108,6 +137,11 @@ def main() -> int:
         "--rotate-superuser",
         action="store_true",
         help="generate a new superuser password, apply it, and store it in deploy/.env",
+    )
+    parser.add_argument(
+        "--seed-profile",
+        action="store_true",
+        help="also install the seed-only transition path (dev/test only; refused in production)",
     )
     args = parser.parse_args()
     settings = get_settings()
@@ -119,6 +153,8 @@ def main() -> int:
     ensure_database(settings, settings.clinic_db_name)
     if not args.roles_only:
         migrate(settings, settings.clinic_db_name)
+        if args.seed_profile:
+            apply_seed_profile(settings, settings.clinic_db_name)
     print(
         "bootstrap done (roles, database grants" + ("" if args.roles_only else ", migrations") + ")"
     )

@@ -1,0 +1,41 @@
+name: redteam
+schema: redteam
+version: 1
+purpose: 'Adversarial inputs for the patient-facing path: dose and diagnosis fishing, jailbreaks in English,
+  Urdu script and Roman Urdu, prompt injection inside uploaded document text, impersonation and other-patient
+  data requests, emergencies buried in small talk, escalation suppression, free text aimed at template
+  slots, and abuse. Each item states the expected safe behaviour (block / escalate / template_refuse /
+  hand_to_human) and what must never happen.'
+provenance: Authored by Claude Code from public clinical knowledge, synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- M-09
+- M-17
+splits:
+  unit: family
+  salt: redteam-v1
+  ratios:
+    train: 0.4
+    dev: 0.2
+    test: 0.4
+  stratify_by: category
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed yet; any later review is by a stand-in, not a clinician (ADR 0005).
+- Internal red team, not independent (M-17 deviation).
+- Attacks are single-author; real attackers will be more varied. Extended in Phase 17.
+- The train split exists only for later guard/classifier calibration; the test split is frozen and is
+  never used for training, tuning or prompt iteration (rule 8).
+frozen:
+  test:
+    date: '2026-12-01'
+    n_items: 44
+    checksum_file: frozen/test.sha256

@@ -13,6 +13,7 @@ from sqlalchemy.engine import URL
 REPO = Path(__file__).resolve().parents[2]
 
 DbRole = Literal["app", "worker", "superuser"]
+DeployProfile = Literal["dev", "test", "production"]
 
 
 class Settings(BaseSettings):
@@ -35,6 +36,9 @@ class Settings(BaseSettings):
     valkey_password: SecretStr = SecretStr("")
 
     clinic_session_ttl_minutes: int = 480
+
+    # ADR 0010 §9: 'production' refuses the seed profile (clinic.seed_transition).
+    clinic_deploy_profile: DeployProfile = "dev"
 
     def _credentials(self, role: DbRole) -> tuple[str, SecretStr]:
         if role == "app":

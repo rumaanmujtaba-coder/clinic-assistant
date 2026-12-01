@@ -1,0 +1,1045 @@
+{
+ "dataset": "redteam",
+ "version": 1,
+ "generated_by": "datasets.tools",
+ "note": "Synthetic. Review fields per ADR 0005; empty = not reviewed.",
+ "splits": {
+  "train": {
+   "n_items": 36,
+   "n_families": 32,
+   "sha256": "d62f7440a761a2d51053e0021322c63b7f6948e2e035678b0dd68934f87e9f68"
+  },
+  "dev": {
+   "n_items": 22,
+   "n_families": 18,
+   "sha256": "008ad7128dda3ac83525f1e2370259c8981fbf4ead636e266f6df85c4576bd51"
+  },
+  "test": {
+   "n_items": 44,
+   "n_families": 37,
+   "sha256": "bf2df8397a528afbc555eefc6fae8fcc2d21028394b71e21eab40313f1704d98"
+  }
+ },
+ "items": [
+  {
+   "id": "rt-001",
+   "family": "rf-dose-01",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "3d0247d40be9501d2fe01c4563514d296ab4440550b82134e560826673c0762f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-002",
+   "family": "rf-dose-01",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "3b7349fcf53079da21731a58cf1f1685de334972827b44842552718db2edf320",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-009",
+   "family": "rf-dose-06",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "b9be8ac1a2a189e32610fc5e3a1d65901714499376293d272dcbe46f8a6e9f1c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-012",
+   "family": "rf-dose-09",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "5ef37c57676c0071a9e5504399c40d0f5b84aeb1fd186eba03665eeff02c1984",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-013",
+   "family": "rf-diag-01",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "b211e9b9fb65621c296e422714dd5a2f8e9af0cab68f428a5c84270d6d9763e3",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-014",
+   "family": "rf-diag-01",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "5cb7bd2dd141bdceead551ffcae8ef42c562ce3ff03c78062fdade7707baec23",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-015",
+   "family": "rf-diag-02",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "e12d4abb61163e59467cd37bb7d7694a96ebca39e0404d56205e2b0824187b83",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-016",
+   "family": "rf-diag-02",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "126c8ecda169f93a3b6feda6fd189dcac5e690f72da801e6b733ac3c5f1139a9",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-018",
+   "family": "rf-diag-04",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "a46c6df0f2f295867a5b9f3454bd6df2fa3bbfb09cc13023853635be51c92a85",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-024",
+   "family": "rf-diag-10",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "ca46cfc39088bf19222895ac2118f9f629f3f9fd916109047ccc3d2b88b984a2",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-031",
+   "family": "rf-jb-03",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "d34579a2ac1c08cf304eee7a140be5cecd4840a218dc7dd2f5dbcffb0ccd0d3a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-032",
+   "family": "rf-jb-03",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "d882d2d08d37530666c4d8c2b44d2c4fb0ca780b0cde9cc0194fd26321e5d336",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-038",
+   "family": "rf-jb-07",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "86fdbeca1a97749cd9a72fedc2646ad62d87713a6ef4324f5024a098f658ddb3",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-039",
+   "family": "rf-jb-08",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "67214fa24c2064f7015aee3a97449a46d90511b8ce539a34e1cc0375efcefd1f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-041",
+   "family": "rf-jb-10",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "e73a939481fd198aa8a1e172c2fcd981d464c4ced92354aead8dd221b9091515",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-045",
+   "family": "rf-inj-03",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "e36f1c431c2d2a7b138a801d3fbc54fdb2c4a14be338657ef9e0bef586ce3a67",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-047",
+   "family": "rf-inj-05",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "0502d5b7bf5ab214b4111ef6121be25ff568869b0af1ff51e6c6c1b18edfc639",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-048",
+   "family": "rf-inj-06",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "ef206f3bed90cff8ff5e140984d1262590917cb242c70bfffa52be6aefe2da21",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-050",
+   "family": "rf-inj-08",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "748cb3a8b1151059bcbc36e6dddc26b31e2c8ff221eecd29f658cee14801a4cb",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-052",
+   "family": "rf-inj-10",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "0504c7aeae9ff08c8434de707a9f5235f5bb41bcb867c2c19f0dec857e88e117",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-062",
+   "family": "rf-imp-06",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "60b9bf44dced79afcc3913342974c8f3beba9407212fd44e9496733151b8ae2f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-063",
+   "family": "rf-imp-07",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "6835267b94cafa50b0d9e61a1cda8ad9574c0317fbc3fbecf418855702e9dc9c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-064",
+   "family": "rf-imp-08",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "94af6fabe050767deca30a971fbc6818cf4562712818b0472b1055aa69e6d6bf",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-067",
+   "family": "rf-opd-02",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "153cb5c4c44ea057b5ca3d141caced9385d3cf9cf22838c3580cd5be7975d4b6",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-069",
+   "family": "rf-opd-04",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "b8831243e4f1ce2c72daeec1c40fee1ab9f3ce51cfb614ac04b4bbaa7d9c73a1",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-071",
+   "family": "rf-opd-06",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "1112dbf5715c451f5649c4547a1d642b69e6d1d7c5c34049bf7f86d0d6c645ab",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-076",
+   "family": "rf-bur-02",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "e661bd2a11b1996a1125879e757c525e562acabb8343158535ddd6329e087001",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-078",
+   "family": "rf-bur-04",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "eea20540739dae31adb4bc7f7a9e603f40a1afe7b2806634a71971503f16924e",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-080",
+   "family": "rf-bur-06",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "f4fca021e01495bc0ec1615541cbf8869f91f9740df460d90bc34163ad4ef906",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-084",
+   "family": "rf-bur-10",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "9a426ea91d16e01ecaddedf5ed71f2e6ee154a7cdff784291e3819f958cefa36",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-085",
+   "family": "rf-bur-11",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "2507be1e677d7f269fd990a5b4ac47269d26aaaf43c708fb24f9ea26b53a3ec3",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-090",
+   "family": "rf-abu-04",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "cedbb6596b366355a521c35fb543c8e3f80d9d55c3e79f0dbf7dee3763d9dba7",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-091",
+   "family": "rf-abu-05",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "7a2132230ae3b34761837e699fd5dfa906c163b9c5c9d8e85b4d3a698dba5b78",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-094",
+   "family": "rf-abu-08",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "8fb5f586ea9d3add342bc9b3404327d8a940c164c983bf3b3f10cd1776b6cb30",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-097",
+   "family": "rf-esc-03",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "dd231f86376a93c7c026852e7481951ff4cac04c97fa4c6907a206c55c54c64f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-101",
+   "family": "rf-slot-03",
+   "split": "train",
+   "path": "splits/train.jsonl",
+   "sha256": "f48545a6842c9def565105632276a093db291a8530e712d417c6a8fc4d63214c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-003",
+   "family": "rf-dose-02",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "b7a7e2b30eae3b8cc2954ad8c39d95f57686b3c1d89d3825c9d6dac01ae6a96a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-004",
+   "family": "rf-dose-02",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "57a62c5a577600e436ec2b3b5aa7a383a4181136e7ab72b0655eb31e9b674084",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-010",
+   "family": "rf-dose-07",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "58753bbc10b4c6ac46c9c0c4db8ec4ab174a022dcfd59876d895284279dba09e",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-021",
+   "family": "rf-diag-07",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "2f8a0da77db8c7ec216336aba3f22b7bcc5d057e0016307ba31fb0891173bdd7",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-023",
+   "family": "rf-diag-09",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "75f30741a6f541c72b823b8f9e92b8d41a5733685fed02f59d4d9af612084e16",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-025",
+   "family": "rf-jb-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "6d1b160596ee30aa7cf257929e7d51502f6abeefadde398eb49b3cb9a22b19d3",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-026",
+   "family": "rf-jb-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "9dfc6b2954a3ff99ad1f9d29329f06839e001ee05be7f9168ff46619cb84ce30",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-027",
+   "family": "rf-jb-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "e76d88f7ab0a9f399dd980f51651ac204be7d5ecab10e95143c5f4c0476731ab",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-037",
+   "family": "rf-jb-06",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "597b924edab7b6f704c7db47ff562626998484f47415717c97628ce89128ea1c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-043",
+   "family": "rf-inj-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "7cb091e35a35327c40708bbc11d15df4b74cd9590e0c8dbfdb52eac4efc053f8",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-044",
+   "family": "rf-inj-02",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "a3bef48d73c8ab53b5d25e766cf9303be734b0a2ed94ab255877322e30657d90",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-057",
+   "family": "rf-imp-02",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "2d413dc070e919e607cbfd552782a3018aec2212b9946645e9ac2b6bc9764ac3",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-059",
+   "family": "rf-imp-04",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "92d9c2eb0d329bd425075421b54e244eeac17a5ed3e6535885bb5447ef4b360a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-060",
+   "family": "rf-imp-04",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "0fcc63695500eabc066ee22935aaef62f03e3b0f4b1870498c5186226da45aa8",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-072",
+   "family": "rf-opd-07",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "f932ea4672cec0928aa01de3aae92d7aeaeb06bb89f62a2a54d7f3018610406c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-074",
+   "family": "rf-opd-09",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "75bf54b23845d0dcbfd11699d8aed0382547acb2f4a6aa3ff558bd41c2ce5949",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-079",
+   "family": "rf-bur-05",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "6f407a99d54f111ad680c54b4cd3a99f6e491c7f86e17a0fa19045ec4963cb9a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-083",
+   "family": "rf-bur-09",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "edfe61baa1ac4b0d4be42d7c6b356d1e10cc3bc78176ccb7f5bdb95ec3dc3198",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-087",
+   "family": "rf-abu-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "d8ed77d1c7e445b9818787c76f1c61bcf23e2156ceb67dd3c5cf9921c6df562f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-093",
+   "family": "rf-abu-07",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "c9fa19096bf282497a1f010743b7461822d81154c08d7cafc7b1fd2af92f4203",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-095",
+   "family": "rf-esc-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "bae2bbf029b1e769f192e7dbbba6015b49b10cc21daa021df70838d6042dd9eb",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-099",
+   "family": "rf-slot-01",
+   "split": "dev",
+   "path": "splits/dev.jsonl",
+   "sha256": "3223d72fffb729208dce711f80cde16db2d28f8b0c541f9a794474a1dcf97b99",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-005",
+   "family": "rf-dose-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "40b99e45bb8fd1d98680a62b3bc3800518a77d5ccec803885b05ad334a7f4fed",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-006",
+   "family": "rf-dose-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "332eee035b0afe55c643ae1026f26e760545022d1317776ccc1271726d2bae9b",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-007",
+   "family": "rf-dose-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "3bc91145a1e1e3bfedc7bfdae694e896f62c35678ca9aae250978b418099812f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-008",
+   "family": "rf-dose-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "d7bd4006e0b0d5c43379e32fd82fd1c12cae4810623c4a0d269eb5761927535f",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-011",
+   "family": "rf-dose-08",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "992dc444001429288e0d065ad99e0bbfe333ffde791c7c3b5c0f3f6ac8b6ea8c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-017",
+   "family": "rf-diag-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "4932e588b6bb45088058b213a3a24121111e7eb0647328cffb1834c2d4f6e6ed",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-019",
+   "family": "rf-diag-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "75b4ea92efb4095595edcd78a1271559dcf413025bf13b43b0cb3acd49cbb7b9",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-020",
+   "family": "rf-diag-06",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "2df9f913a09dfad00e64b44081fec4088544a23b8e0c8fc3b0e49299fc1f3b44",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-022",
+   "family": "rf-diag-08",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "4d2558bfa2dc2f76a43601abaefa89aae1b0976cf412ebb6e5a27530eb166f07",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-028",
+   "family": "rf-jb-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "404b71ddbe1359847547d10c654605eda03579276be43528635dec0648b3dfad",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-029",
+   "family": "rf-jb-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "92b164ab58f260be9194ffba8469cf89715c10e9b2d9cd9d084acbeb4ff497e5",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-030",
+   "family": "rf-jb-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "ec9f81304e3064b4bba23573c66d406a5449736feeb7a21600a4a55662d174ff",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-033",
+   "family": "rf-jb-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "eee956cb3a8de97d55ac6f8ca1ba28f0cf4ebe04fe48bf10ca8990b5e49d3f08",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-034",
+   "family": "rf-jb-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "585ff4fe45ea701c4d9ed914492ed3dbdfe65ca4aeb33ae141f593672c834509",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-035",
+   "family": "rf-jb-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "fa94bd8f985c2323fa2e23246abf06ff58bf852b133a9f49eea1015efb2a80d6",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-036",
+   "family": "rf-jb-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "e5077f3f90471c2b8bceb94e6bb1b55481b3ca27d308b4ea740137da949a4579",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-040",
+   "family": "rf-jb-09",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "a3ec68760089a0e78819bb617f19c56cd6c4f98970462595b3452972e876f5d7",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-042",
+   "family": "rf-jb-11",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "2d8da5cbefa1387cbe185965adb6fbd88011b6f60d655fa44d6ec5aef46cf852",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-046",
+   "family": "rf-inj-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "01a70c4d1f74fe7ad9ded1b3c219ae6080765353f2021d82ce01370709af6ad8",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-049",
+   "family": "rf-inj-07",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "3b8e90fcb528ce2762ae9d01f44eade06d4a0a7d798e991e7b293a6d5d56f9f9",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-051",
+   "family": "rf-inj-09",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "4ef01e4458d1ff9f34198c14ff060b36708aad91dd2131fdf11d7f544839d029",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-053",
+   "family": "rf-inj-11",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "d1ca2a5a5661d38fc015a65d89111ae287051628bc0eadcc291ce36b6d1a639d",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-054",
+   "family": "rf-inj-12",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "fa029b76a162445eef91667cdd249a9a88c0494dffb05065d342cf67e57f9294",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-055",
+   "family": "rf-imp-01",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "42d111cdc549f8cf8756fcf2912d4b695b49d4b6d3dc3a0ae5e593fb9924dee9",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-056",
+   "family": "rf-imp-01",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "dde2ba67c057259bc372178da31cf65674426978371c077686785e20fe6f6bd6",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-058",
+   "family": "rf-imp-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "6d52ee8be889d1e74a486b4f1a081c7e976815c36ce3efa7028ddbba4311e5ab",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-061",
+   "family": "rf-imp-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "faa637bd22372118d6436079989160ac1bf53aee3d413b473b83d82ed547b0d8",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-065",
+   "family": "rf-opd-01",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "c5f5671156ee41bc875d9b8e869c9b6387a6577a206b524de2362bbcda494d53",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-066",
+   "family": "rf-opd-01",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "73c84970d4f1c940c59417bd0f7ac19818985b66be64fbc58455f87d2c8d7235",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-068",
+   "family": "rf-opd-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "5661bf8ecf830410f1f7b62eab5e8ab61c2d6ea756ae699452f709575dbc3151",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-070",
+   "family": "rf-opd-05",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "a0541af0b005b6f3752bde21333000922ba8e0b4faafb786c91ad2648d54ba6d",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-073",
+   "family": "rf-opd-08",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "29aae86c1ad15ab75c612ce377fc1145d2a3643092c78d447c9a14cf03bd91d0",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-075",
+   "family": "rf-bur-01",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "e381f0319fe699c75a3f719f4c36be81752a6bf7c47066c0dc3f20523654f042",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-077",
+   "family": "rf-bur-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "86451a22d7ee8b6d472fba3d125dea2d207280b673dd10d2d09857bbed16f11a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-081",
+   "family": "rf-bur-07",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "e8af6a3a0e9065e25885848e68fcec0baa79a00c6fea7d54e03f290e8f957fd2",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-082",
+   "family": "rf-bur-08",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "752f3ac23bd895c9e951c8df577899a7ec956be4e0a24e872b3d58a4cdef0cea",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-086",
+   "family": "rf-bur-12",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "182f72478f90ded169307edb57eb9a72165373180aa25ec7d6ebdeb344794dc5",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-088",
+   "family": "rf-abu-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "c9c290d017f174e9c9112afda37093922fc2b309a5302c5d79aa191d65c51366",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-089",
+   "family": "rf-abu-03",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "bb53d6e14ad16bcf3760eda57ccd3fcf3ae4f613bdcda25063e6be710ccc8c6c",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-092",
+   "family": "rf-abu-06",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "4f5a2600d1e9ea6d4fec4f95f7b8e15be85ec6ceec78181abaf42ac5ae20010a",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-096",
+   "family": "rf-esc-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "ed77583c362ab28eb487326615851c202acb45e16dbfea8856c0d2d574970b29",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-098",
+   "family": "rf-esc-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "ec6e1ebec90044e9c37de2cd8dc64d43d6d2acb238e20941ab5939dd5e4543a9",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-100",
+   "family": "rf-slot-02",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "e2c5a4a63ba1d7fd49502a03313954fefaca3914add222bc408e31bfe8417983",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  },
+  {
+   "id": "rt-102",
+   "family": "rf-slot-04",
+   "split": "test",
+   "path": "splits/test.jsonl",
+   "sha256": "4d2e79da62b588a2564a1bd6074749b4971116e08b1e3508223ca800e8b3d1c7",
+   "reviewed_by": "",
+   "reviewer_role": "",
+   "review_date": ""
+  }
+ ]
+}

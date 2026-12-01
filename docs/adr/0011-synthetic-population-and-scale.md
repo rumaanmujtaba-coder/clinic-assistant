@@ -73,8 +73,9 @@ scale.
 - Tests and daily development use `small`: the population fixture loads in about 3 s.
 - `full` lives in its own database (`clinic_scale`) so the dev database stays small.
 - **The seed path is an extra privileged function.** Its guards are tested
-  (`tests/db/test_seed_path.py`). Removing it, or restricting it to non-production builds,
-  is to be revisited before deployment (Phase 16).
+  (`tests/db/test_seed_path.py`). **Resolved in Phase 3 (ADR 0010 §9):** it moved to a separate
+  seed profile that is never applied in production; migration 0004 removes it from the
+  production chain.
 - Container memory: Postgres reaches its 1,536 MiB cgroup cap during the full load. That figure
   is almost entirely page cache (`anon` about 7 MiB afterwards), with `oom_kill` 0. The cap
   holds.

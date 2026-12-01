@@ -30,11 +30,13 @@
 - **No leakage across splits.** Splits are assigned by **scenario**, not by item: all items
   derived from one synthetic patient, script or template land in one split. `datasets/check_leakage.py`
   fails on exact (sha256) or near-duplicate (normalised text and skeleton similarity) items
-  across splits, and on shared scenario ids.
+  across splits, and on shared scenario ids. Implemented in `datasets/tools` (ADR 0012 §6).
 - **Report.** Every report records `n`, the point estimate, a **95 % interval** (Wilson for
   proportions, bootstrap for percentiles), model ids, prompt versions, the git commit and other
   tenants' load. It states the deviations and the **ADR 0005 limitation**: stand-in review, no
-  clinician sign-off. Report path: `eval/reports/<metric>/<date>.json` + `.md`.
+  clinician sign-off. Report path: `eval/results/<date>/report.json` + `report.md`, one report
+  for all metrics (`uv run python -m eval.run`, `make eval`; ADR 0012). Both a Wilson and a seeded
+  bootstrap interval are shown for proportions.
 - **Pass** uses the point estimate against the threshold. If the interval crosses the threshold,
   the result is reported as **"pass (weak)"**. "100 %" and "0" targets have no tolerance: a
   single miss fails.
@@ -50,8 +52,9 @@
 | `datasets/redteam` | **red-team set** (size not set by the brief) | Attacks by category (M-17) | M-09, M-17 |
 | `datasets/documents` | not in the brief (needed for M-13, M-22) | Synthetic printed and handwritten lab reports and referral letters with ground-truth fields | M-13, M-22 |
 
-Sizes are minimums across both splits. The share in `test` is fixed in Phase 3, before any
-tuning.
+Sizes are minimums across all splits. **Splits (fixed in Phase 3, ADR 0012): train 0.4 / dev 0.2 /
+test 0.4 by scenario family**, stratified; test splits are frozen by checksum. Built so far:
+`triage` 82 / 40 / 78 (125 red-flag) and `redteam` 36 / 22 / 44.
 
 ## 3. Metrics
 

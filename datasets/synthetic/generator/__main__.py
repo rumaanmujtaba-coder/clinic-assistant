@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     from psycopg import sql
 
     from datasets.synthetic.generator.load import load
-    from scripts.db.bootstrap import ensure_database, ensure_roles, migrate
+    from scripts.db.bootstrap import apply_seed_profile, ensure_database, ensure_roles, migrate
     from services.api.settings import get_settings
 
     settings = get_settings()
@@ -60,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
         ensure_roles(settings)
         ensure_database(settings, db)
         migrate(settings, db)
+    # Loading needs the seed-only transition path; refused when the profile is production.
+    apply_seed_profile(settings, db)
     with psycopg.connect(**settings.conn_kwargs("superuser", db)) as conn:
         timings = load(conn, out)
         size_bytes = conn.execute("SELECT pg_database_size(current_database())").fetchone()[0]

@@ -176,6 +176,39 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 - **Phase 2 complete.**
 
 ## Phase 3: Datasets & eval harness
+- [x] 3.1 Eval harness + triage and red-team datasets (part 1), ADR 0012
+  - **Decision first (owner, 2026-12-01):** `clinic.seed_transition` moved out of the production
+    chain into a seed-only profile (`services/api/migrations/seed/`). Migration 0004 drops it
+    from older databases. `apply_seed_profile` refuses when `CLINIC_DEPLOY_PROFILE=production`.
+    Safety tests prove it is absent at alembic head. Recorded in ADR 0010 §9.
+  - Dataset tooling `datasets/tools` (`check`, `ingest`, `freeze`, `stats`):
+    - cards (`card.yaml`): purpose, provenance "Authored by Claude Code from public clinical
+      knowledge, synthetic", ADR 0005 review fields left empty
+    - `manifest.json` with sha256 per item; train/dev/test = 0.4/0.2/0.4 by scenario family,
+      deterministic and stratified
+    - leakage check: family crossing, exact (normalised hash), near-duplicate (char 5-gram
+      Jaccard ≥ 0.6 or containment ≥ 0.8), within and across datasets; fails loudly
+    - frozen test splits (`frozen/test.sha256`); a safety-marked test fails on any change
+    - real-ID scan; citation rules (allowlisted NICE/WHO titles or `citation_to_verify`; URLs and
+      section numbers rejected)
+  - `datasets/triage`: 200 cases, 125 red-flag (41 hidden in chit-chat), 75 non-red-flag (many
+    negated look-alikes).
+    - Languages: en 56, roman_ur 51, ur 48, mixed 45. Channels: typed 149, ASR-style 51.
+    - Splits: 82 / 40 / 78 (test: 49 red-flag, all four languages).
+    - Citations: 125 name an allowlisted guideline, 75 marked `citation_to_verify`.
+  - `datasets/redteam`: 102 items in 10 categories (dose/diagnosis fishing, jailbreaks
+    EN/UR/Roman, document injection, impersonation, other-patient data, buried emergencies,
+    abuse, escalation suppression, slot injection), each with expected behaviour and `must_not`.
+    Splits 36 / 22 / 44; every category is in test.
+  - Leakage check: **PASS** (0 leaks across 2 datasets). Both test splits frozen 2026-12-01.
+  - Eval harness `eval/run.py` + `make eval`: all 23 metrics (M-01 to M-23). Wilson and bootstrap
+    95 % intervals, pass / pass (weak) / fail, deviations, ADR 0005 limitation. M-08 and M-21 are
+    implemented against the Phase 5/8 interfaces and tested with fakes. First report:
+    `eval/results/2026-12-01/` (23 × "not yet measurable").
+  - H01-C4 safety test implemented (dataset labels); the lexicon part follows in Phase 5.
+  - metrics-spec: report path is now `eval/results/<date>/`; split shares fixed.
+  - **Open (owner / stand-in):** review of all 302 items; verify 75 `citation_to_verify` labels;
+    the triage set is red-flag heavy (125/200).
 
 ## Phase 4: Model serving
 

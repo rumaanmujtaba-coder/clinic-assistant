@@ -1,7 +1,8 @@
 # ADR 0010: Data platform core (Postgres schema, DB-enforced approvals, audit chain, auth)
 
 - **Status:** Accepted. psycopg 3 confirmed by the owner (2026-12-01); backend image build
-  approved (2026-12-01)
+  approved (2026-12-01). Amended 2026-12-01 (Phase 3): §9, the seed-only path is a separate
+  profile, never applied in production
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 
@@ -199,6 +200,35 @@ Constraints:
 - **No PHI in SMS:** an SMS template must have `phi_level = 'none'` (CHECK, ADR 0008).
 - **No cross-patient links:** composite foreign keys tie note versions and extracted fields to
   the same `patient_id` as their parent (H05).
+
+### 9. Seed-only path is a separate profile (amendment, Phase 3, owner decision 2026-12-01)
+
+`clinic.seed_transition` (ADR 0011) bulk-approves artifacts for the synthetic population. It is
+operator-only, but it is still a second privileged approval path next to `clinic_transition`.
+**It must not exist in a production database at all.**
+
+- **Production profile = `alembic upgrade head`, nothing else.** No file of the migration chain
+  (`services/api/migrations/sql/`, `versions/`) creates the function. Migration `0002` no longer
+  contains it; the new migration **`0004`** drops it from databases migrated before the split.
+  `0004` down is a no-op: the chain never re-creates it.
+- **Seed profile** = `services/api/migrations/seed/seed_transition_up.sql` (idempotent,
+  `CREATE OR REPLACE`; `seed_transition_down.sql` removes it). Applied only by
+  `scripts.db.bootstrap.apply_seed_profile` (`--seed-profile` flag), by the population generator
+  before loading, and by the test fixtures for dev/test databases.
+- **Refused in production.** `CLINIC_DEPLOY_PROFILE` (`dev` | `test` | `production`, default
+  `dev`, in `deploy/.env`). `apply_seed_profile` raises `SeedProfileRefused` before connecting
+  when it is `production`.
+- **Tests** (`tests/db/test_seed_profile.py`, safety-marked):
+  - static: no production-chain file creates `seed_transition`; only the seed file does
+  - dynamic: a fresh database migrated to head has no `clinic.seed_transition`; applying the
+    profile adds it, removing it takes it away
+  - production profile refuses the seed profile
+  - a pre-split database (at `0003` with the function) loses it at `0004`
+- Unchanged: the function's guards and grants (no EXECUTE for any service role,
+  `tests/db/test_seed_path.py`).
+- **Not yet:** the production profile setting is checked in Python only. A database-level marker
+  (refuse to install on a database tagged production) can be added in Phase 16 with the deploy
+  scripts.
 
 ## Consequences
 

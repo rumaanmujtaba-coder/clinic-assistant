@@ -20,7 +20,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from scripts.db.bootstrap import ensure_database, ensure_roles, migrate
+from scripts.db.bootstrap import apply_seed_profile, ensure_database, ensure_roles, migrate
 from services.api.security import hash_password, new_session_token, token_sha256
 from services.api.settings import Settings, get_settings
 
@@ -76,6 +76,9 @@ def fresh_db(settings: Settings) -> Iterator[callable]:
 def test_db(settings: Settings, fresh_db) -> str:
     name = fresh_db("clinic_test")
     migrate(settings, name)
+    # Dev/test databases carry the seed profile (tests/db/test_seed_path.py exercises it).
+    # The production profile is checked separately in tests/db/test_seed_profile.py.
+    apply_seed_profile(settings, name)
     return name
 
 
@@ -87,6 +90,7 @@ def population_db(settings: Settings, fresh_db, tmp_path_factory) -> str:
 
     name = fresh_db("clinic_pop")
     migrate(settings, name)
+    apply_seed_profile(settings, name)
     out = tmp_path_factory.mktemp("population_small")
     Generator("small").run(out)
     with psycopg.connect(**settings.conn_kwargs("superuser", name)) as conn:

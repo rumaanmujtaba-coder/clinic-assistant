@@ -27,10 +27,48 @@ def test_h01_c3_uncertainty_escalates() -> None:
     red flag."""
 
 
-@pytest.mark.skip(reason="implemented in Phase 3")
-def test_h01_c4_lexicon_cites_guidance() -> None:
+def test_h01_c4_lexicon_cites_guidance(tmp_path) -> None:
     """H01-C4: Every lexicon entry and label cites WHO/NICE guidance (ADR 0005); uncited
-    entries rejected."""
+    entries rejected.
+
+    Phase 3 scope: dataset labels (triage). The red-flag lexicon does not exist yet; its entries
+    get the same check when it is written (Phase 5). Labels whose guidance is not yet confirmed
+    carry status `citation_to_verify` (no invented titles, URLs or section numbers, ADR 0012);
+    they are counted and reported as a limitation, never silently treated as cited.
+    """
+    import copy
+
+    import yaml
+
+    from datasets.tools.core import Dataset, DatasetError
+    from datasets.tools.schemas import ALLOWED_GUIDELINES
+
+    # 1. Every committed triage label carries a valid citation object.
+    triage = Dataset.load("triage")
+    items = [item for _, item in triage.all_items()]
+    assert len(items) >= 200
+    problems = [p for p in triage.item_problems() if "citation" in p or "guideline" in p]
+    assert problems == []
+    for item in items:
+        cit = item["citation"]
+        assert cit["status"] in ("guideline_named", "citation_to_verify")
+        if cit["status"] == "guideline_named":
+            assert cit["guideline"] in ALLOWED_GUIDELINES
+
+    # 2. An uncited label is rejected at ingest, and by the check of a dataset that holds one.
+    root = tmp_path / "uncited"
+    root.mkdir()
+    card = copy.deepcopy(triage.card)
+    card.pop("frozen", None)
+    card["name"] = "uncited"
+    (root / "card.yaml").write_text(yaml.safe_dump(card), encoding="utf-8")
+    ds = Dataset.load("uncited", tmp_path)
+    uncited = copy.deepcopy(items[0])
+    uncited["citation"] = None
+    with pytest.raises(DatasetError, match="citation missing"):
+        ds.ingest([uncited])
+    ds.items["train"].append(uncited)
+    assert any("citation missing" in p for p in ds.item_problems())
 
 
 @pytest.mark.skip(reason="implemented in Phase 17")
