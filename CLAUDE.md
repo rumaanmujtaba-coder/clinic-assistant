@@ -82,8 +82,7 @@ are absolute. "The project owner" means the person directing this project (Rumaa
     - NEVER ask the project owner to paste tokens, keys or passwords into chat.
     - Secrets live only in gitignored local files.
 
-13. **Get approval before deviating.** If you are about to deviate from what was asked, or add to
-    it, say so explicitly and get the project owner's OK **before** doing it.
+13. **Get approval before deviating.** Ask first only for high-stakes decisions.
 
 14. **Run commands non-interactively where possible.** NEVER put secrets in commands, logs or
     commits.

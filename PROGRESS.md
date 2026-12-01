@@ -4,7 +4,11 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 
 ## Phase 0: Foundations
 - [x] 0.1 Repo scaffold
-- [ ] 0.2 Environment + GPU budget ADR
+- [x] 0.2 Environment + GPU budget ADR
+  - ADR 0002 declared 2026-12-01: "Now" envelope 28 GiB (LLM 13, guard 2, ASR 3, embed+rerank 4,
+    voice 2, infra 4), at least 6 GiB headroom, no swap growth. The 30B LLM is an upgrade path only if
+    about 50 GiB is freed. Calling the other team's qwen3-30b service is rejected. Caps to be adjusted
+    after the 0.4 measurements (owner decision).
 - [x] 0.3 Model registry + licence register
   - `deploy/models/manifest.yaml` (17 entries), lock files, `scripts/models/{scan,fetch,licence_report}.py`,
     ADR 0003, generated `docs/licences.md`.

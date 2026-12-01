@@ -1,75 +1,145 @@
 # ADR 0002: GPU / unified-memory budget
 
-- **Status:** Proposed. **Numbers are TODO (owner: Rumaan)**
-- **Date:** 2026-11-30
-- **Deciders:** Rumaan Mujtaba
+- **Status:** Declared; owner notified
+- **Date:** 2026-12-01
+- **Deciders:** Rumaan Mujtaba (caps to be adjusted after the Step 0.4 measurements)
 
 ## Context
 
-The DGX Spark has 128 GB of unified memory (121 GiB visible to the OS), and CPU and GPU share it.
-The machine is **shared with other projects**. At capture time (ADR 0001), other tenants' GPU
-processes held about 68 GiB, only about 26 GiB was available, and swap was already in use. A
-service that claims "all" GPU memory would starve both the other tenants and our own services.
-CLAUDE.md rule 11 requires every service to stay within this budget.
+The DGX Spark has 128 GB of unified memory, of which 121.7 GiB is visible to the OS. CPU and GPU
+share it. **Everything we run counts against the same pool:** model servers, Postgres, Redis, the
+backend and the frontends. The machine is shared with other teams, and their workloads are
+already running.
+
+### Survey (2026-12-01, read-only)
+
+| Measure | Value |
+|---|---|
+| Visible unified memory | 121.7 GiB |
+| Used | 86.5 GiB |
+| Available (MemAvailable, incl. reclaimable page cache) | **35.2 GiB** |
+| Free (excluding cache) | 9.2 GiB |
+| Swap used | **12.7 of 16 GiB** (8.4 GiB on 2026-11-30), so the machine is already under pressure |
+| GPU allocations by other tenants (`nvidia-smi`) | 68.2 GiB |
+
+Other tenants' largest consumers:
+
+| Workload | GPU memory |
+|---|---|
+| `qwen3-30b` container (vLLM, `Qwen3-30B-A3B-Instruct-2507-FP8`, LAN-exposed on :8103) | 37.2 GiB |
+| `kainat-whisper` (vLLM whisper-large-v3, `--gpu-memory-utilization 0.08`) | 10.0 GiB |
+| Two small vLLM engines (likely `qwen-embed` / `qwen-rerank`) | 5.2 + 5.8 GiB |
+| `speech_voice_platform` (host process) | 6.7 GiB |
+| `mip-speech-service` | 4.5 GiB |
+| Host-side containers of the `kainat-*`, `mip-*` and `aiops-*` stacks | about 10 GiB in total |
+
+**Key observation for enforcement.** `docker stats` reports the `qwen3-30b` container at 1.18 GiB,
+while its vLLM EngineCore holds 37.2 GiB. **GPU allocations are not charged to the container
+memory cgroup**, so container memory limits alone cannot cap GPU memory.
+
+Realistically free for us: 35.2 GiB available minus at least 6 GiB of headroom, which is about
+29 GiB.
 
 ## Options considered
 
-1. **Fixed per-service caps** set in this ADR and enforced through each runtime's memory flag.
-2. Dynamic loading and unloading of models on demand.
-3. One large shared model serving every task.
-
-TODO (owner: Rumaan): fill in pros and cons once the model feasibility checks (Phase 0.4) are done.
+1. **The original target of about 77–80 GiB**, with the 30B LLM resident (about 45 GiB). This
+   doesn't fit: it needs about 50 GiB released by other tenants.
+2. **Call the other team's running `qwen3-30b` service. Rejected.**
+   - It's another team's service on a floating image (`vllm/vllm-openai`), so it can't be pinned
+     (ADR 0003).
+   - Its configuration, revision and lifetime are outside our control.
+   - Prompts containing PHI could reach that team's logging pipeline (`aiops` Alloy/Loki is
+     running on the host).
+   - Our audit trail (CLAUDE.md rule 4) couldn't vouch for which model produced an output.
+3. **A declared "Now" envelope of about 28 GiB with smaller models** (chosen). The 30B LLM becomes
+   an upgrade path.
 
 ## Decision
 
-### Total pool
+### Declared envelope: 28 GiB, at least 6 GiB headroom, no swap growth
 
-| Item | GiB |
-|---|---|
-| Physical unified memory visible to the OS | 121 |
-| Reserved for other tenants | **TODO** |
-| Reserved for OS, Docker, Postgres/pgvector, Redis and app processes | **TODO** |
-| Headroom (no swap under normal load) | **TODO** |
-| **Clinic Assistant GPU budget** | **TODO** |
+| Service | Model (manifest) | Cap (GiB) | Enforcement | Residency |
+|---|---|---|---|---|
+| LLM incl. KV cache | Qwen3-8B-FP8 or Qwen3-4B-Instruct-2507 (chosen in ADR 0004) | **13** | vLLM `--gpu-memory-utilization 0.106` + bounded `--max-model-len` / `--max-num-seqs` | resident |
+| Guard (output guard) | Qwen3Guard-Gen-0.6B | **2** | vLLM `--gpu-memory-utilization 0.016` + bounded context and sequences | resident, **last to unload** |
+| ASR | whisper-large-v3-turbo + awaaz Urdu adapter | **3** | `torch.cuda.set_per_process_memory_fraction` (or a vLLM fraction if served by vLLM) | resident |
+| Embed + rerank | bge-m3 + bge-reranker-v2-m3 | **4** | per-process memory fraction | resident |
+| TTS / VAD / turn detection / diarization | Kokoro-82M, Silero VAD, smart-turn-v2, pyannote community-1 | **2** | per-process memory fraction | resident |
+| Postgres / Redis / backend / frontends | (none) | **4** | container `mem_limit` (host memory) | resident |
+| **Total** | | **28** | | |
 
-### Per-service allocation
+The vLLM fraction is computed as `cap_GiB / 121.7`, because vLLM takes `--gpu-memory-utilization`
+as a fraction of **total** device memory, not of our budget.
 
-| Service | Model (see licences.md) | Weights (GiB) | KV cache / activations (GiB) | Hard cap (flag + value) | Max concurrency | Always loaded? |
-|---|---|---|---|---|---|---|
-| LLM (chat / notes / Q&A) | TODO | TODO | TODO | `--gpu-memory-utilization` TODO | TODO | TODO |
-| ASR (speech-to-text) | TODO | TODO | TODO | TODO | TODO | TODO |
-| TTS (text-to-speech) | TODO | TODO | TODO | TODO | TODO | TODO |
-| Embeddings | TODO | TODO | TODO | TODO | TODO | TODO |
-| Red-flag / guard classifier | TODO | TODO | TODO | TODO | TODO | TODO (must be always on) |
-| OCR / document extraction | TODO | TODO | TODO | TODO | TODO | TODO |
-| **Total** | | | | **TODO, at most the budget above** | | |
+**On demand only.** These run outside the resident envelope, and only when the preflight check
+passes:
+- whisper-large-v3 batch transcription (for notes)
+- the document vision model (Phase 10, not yet chosen)
 
-## Enforcement
+They start only if MemAvailable is at least their cap plus 6 GiB of headroom, and they are stopped
+when their job finishes.
 
-- Every GPU service declares its cap in `deploy/` compose files. A service with no cap is a
-  failing review.
-- vLLM: `--gpu-memory-utilization` is a fraction of the **whole** GPU, not of our budget. It MUST
-  be computed from this table (TODO: formula and values).
-- Other runtimes: TODO (for example a per-process memory fraction, or container memory limits).
-- Startup check: TODO (for example refuse to start if free memory < cap + headroom).
-- Monitoring: TODO (Phase 13, admin and observability).
+**Upgrade path: Qwen3-30B-A3B-Instruct-2507-FP8** (about 45 GiB incl. KV cache). This happens
+**only if the owner arranges for about 50 GiB to be freed** by other tenants. It needs a revised
+ADR and a fresh survey.
 
-## When the budget is exceeded
+### Enforcement
 
-TODO (owner: Rumaan). Decide the order: which services degrade or unload first. Safety-critical
-services (the red-flag classifier and the output guard) are last to go. If they can't run, patient
-messaging stops rather than running unguarded (CLAUDE.md rules 1 and 2).
+1. **vLLM services** use `--gpu-memory-utilization = cap / 121.7`, plus `--max-model-len` and
+   `--max-num-seqs` so the KV cache can't grow past the cap.
+2. **Other PyTorch services** call `torch.cuda.set_per_process_memory_fraction(cap / total)` at
+   process start.
+3. **Containers** get `mem_limit` for host-side memory. This doesn't cover GPU allocations (see the
+   survey).
+4. **Startup preflight.** Every model service refuses to start if `MemAvailable < cap + 6 GiB`, and
+   logs why.
+5. **Review rule.** A compose service without an explicit cap is a failing review.
 
-**The front desk is never unreachable** (hard requirement). When patient-facing AI messaging
-stops, the non-AI front-desk paths MUST keep working: web booking, DTMF menu, transfer to a
-human, and the callback queue.
+### Priority under pressure (unload first → last)
+
+1. Document vision (on demand)
+2. whisper-large-v3 batch (on demand)
+3. LLM staff features (notes, Q&A, summaries)
+4. Embed + rerank
+5. TTS and voice extras (diarization, turn detection)
+6. **Output guard and red-flag classifier, last.** If they can't run, patient-facing AI messaging
+   stops rather than going out unguarded (CLAUDE.md rules 1 and 2).
+
+**The front desk is never unreachable** (hard requirement). When patient-facing AI messaging stops,
+the non-AI front-desk paths MUST keep working: web booking, DTMF menu, transfer to a human, and the
+callback queue. They MUST NOT depend on any GPU service.
+
+### Monitoring
+
+- **Now:** sample these every minute:
+  - `nvidia-smi --query-compute-apps=pid,process_name,used_memory`
+  - `/proc/meminfo` (MemAvailable, SwapFree)
+  - each service's own allocation
+- **Alerts:**
+  - MemAvailable < 8 GiB
+  - swap use growing over 15 minutes
+  - any service above 95 % of its cap
+- **Phase 13:** our own exporter and dashboard. We don't depend on other teams' Prometheus/Grafana.
+- Re-survey before Phase 4 (model serving) and before any cap change.
 
 ## Consequences
 
-TODO once the numbers are set.
+- The 30B LLM is off the table for now. LLM quality must come from an 8B or 4B model plus tight
+  prompting and structured output. Step 0.4 measures whether that's acceptable.
+- The output guard gets only 2 GiB. If Qwen3Guard-Gen-0.6B isn't good enough, moving to the 4B
+  guard costs about 8 GiB more and needs a budget change. That's an owner decision.
+- Everything must be stopped cleanly. A leaked dev server breaks the envelope for everyone.
+- Caps are provisional until the Step 0.4 measurements. Any change to a number is an owner
+  decision (CLAUDE.md rule 13).
 
 ## Evidence
 
-- ADR 0001: capture of 2026-11-30, about 26 GiB available and about 68 GiB held by other
-  tenants.
-- TODO: measured peak memory per service, from the Phase 0.4 feasibility checks.
+- Survey commands (2026-12-01):
+  - `free -b`
+  - `grep -E 'Mem|Swap' /proc/meminfo`
+  - `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv`
+  - `docker ps -a`
+  - `docker stats --no-stream`
+  - `ps -eo pid,user,rss,comm,args --sort=-rss`
+- ADR 0001 (2026-11-30 capture): 68 GiB GPU held by other tenants, 26 GiB available, 8.4 GiB swap.
+- Step 0.4 spike measurements: `eval/spikes/results/` and ADR 0004.
