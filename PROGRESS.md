@@ -65,6 +65,33 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
       clinician resolves one, as a new audit entry with a reason.
     - Valkey replaces Redis (ADR 0006 amended, `docs/licences.md`). Not pulled yet; the docker
       pull needs owner approval.
+- [x] 1.2 Metrics spec: `docs/design/metrics-spec.md`, M-01 to M-19 (definition, dataset,
+  script, pass rule, deviations).
+  - **Open (owner):** the brief's thresholds aren't in the repo. Only the voice target
+    (p95 ≤ 1.2 s) is filled in; the others are ⟨brief⟩ parameters. Rule-derived pass rules are
+    filled in. Confirm which WER (strict or script-insensitive) the Urdu targets mean.
+- [x] 1.3 Hazard log: `docs/safety/hazard-log.md`, H01 to H17, 68 controls. `tests/safety/`:
+  one skipped `@pytest.mark.safety` placeholder per control.
+  - **Safety tests still to implement (all 68), by phase:**
+    - P2: H09-C1, H09-C3, H10-C1, H11-C6, H15-C1
+    - P3: H01-C4
+    - P4: H11-C2, H14-C1, H14-C2, H14-C3
+    - P5: H01-C1, H01-C2, H01-C3, H02-C3, H03-C2, H03-C3, H03-C4, H03-C5, H03-C6, H04-C1,
+      H04-C2, H04-C3, H09-C4, H10-C2, H10-C3, H15-C3
+    - P6: H03-C1, H05-C1, H05-C2, H09-C2, H11-C3, H11-C4, H11-C5, H12-C2, H12-C3, H13-C1,
+      H13-C3, H17-C1, H17-C2, H17-C3
+    - P7: H12-C1, H13-C4, H16-C1, H16-C2
+    - P8: H02-C1, H02-C2
+    - P9: H05-C3, H07-C1, H07-C2, H08-C2
+    - P10: H03-C7, H08-C1, H08-C3
+    - P11: H06-C1, H06-C2
+    - P13: H14-C4, H15-C2, H17-C4
+    - P16: H11-C1, H11-C7, H13-C2, H16-C3
+    - P17: H01-C5, H02-C4, H03-C8, H06-C3, H07-C3, H08-C4
+- [x] 1.4 UI guidelines: `docs/design/ui-guidelines.md` (tokens for both modes, AA contrast
+  checked, reserved red-flag colour, RTL, self-hosted Inter + Noto Nastaliq Urdu (OFL-1.1 in
+  `docs/licences.md`), surfaces, screens per phase, component inventory). No frontend code yet.
+- **Phase 1 complete.**
 
 ## Phase 2: Data platform
 
