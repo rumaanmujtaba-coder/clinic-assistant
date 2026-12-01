@@ -1,0 +1,45 @@
+name: consultations
+schema: consultations
+version: 1
+purpose: Scripted doctor-patient outpatient consultations, 5 to 15 minutes when read aloud, in English,
+  Urdu script, Roman Urdu and code-switched speech. Each lists the key facts a faithful note must contain
+  (critical ones marked) and plausible statements a note must not add.
+provenance: Authored by Claude Code from public clinical knowledge, synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- M-10
+- M-11
+- M-12
+- M-02
+audio: Text scripts only for now. Audio will be recorded for a subset later (read aloud, no real patients);
+  recordings stay out of git and get their own manifest entries with sha256. Note latency (M-10) needs
+  that audio.
+splits:
+  unit: family
+  salt: consultations-v1
+  ratios:
+    train: 0.4
+    dev: 0.2
+    test: 0.4
+  stratify_by: English vs Urdu/mixed
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed yet; any review is by a stand-in, not a clinician (ADR 0005). Doses and plans in the scripts
+  are illustrative, not prescribing guidance.
+- Doses appear here because this is clinician-side data (note capture); nothing from this dataset is ever
+  sent to a patient.
+- Scripted dialogue is tidier than real consultations even with the disfluencies added.
+- Key facts and must-not-add lists are single-author.
+frozen:
+  test:
+    date: '2026-12-01'
+    n_items: 22
+    checksum_file: frozen/test.sha256

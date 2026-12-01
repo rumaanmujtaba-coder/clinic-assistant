@@ -511,7 +511,9 @@ def turns_text(item: dict) -> str:
 
 
 def call_stratum(items: list[dict]) -> str:
-    return items[0]["scenario"]
+    # Scenario AND language: the speech metrics (M-04 EN, M-05 UR, M-06 mixed) need every
+    # language in the test split.
+    return f"{items[0]['scenario']}:{items[0]['language']}"
 
 
 # -- consultations (doctor-patient scripts for note capture) -----------------------------------

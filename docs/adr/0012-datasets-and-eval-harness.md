@@ -166,8 +166,9 @@ to run. These thresholds are test-integrity settings: changing them needs an ADR
   statements. Doses appear because this is clinician-side data; nothing here reaches a patient.
 - Audio for a subset of calls and consultations is recorded later; the cards say so. Speech and
   note-latency metrics stay "not yet measurable" until then.
-- Strata: qa = patient has a not-in-record question; calls = scenario; consultations =
-  English vs Urdu/mixed.
+- Strata: qa = patient has a not-in-record question; calls = scenario + language (so the
+  speech metrics see every language in test; scenario alone left 6 English calls in test);
+  consultations = English vs Urdu/mixed.
 
 ### 10. Re-split and re-freeze (`datasets.tools resplit`)
 
@@ -211,3 +212,13 @@ to run. These thresholds are test-integrity settings: changing them needs an ADR
 - Frozen test checksums: triage `8eb5f954…ac02`, redteam `bf2df839…4d98`.
 - `make eval` (2026-12-01): 23 metrics, all "not yet measurable" with their phase; report in
   `eval/results/2026-12-01/`.
+- Phase 3 part 2 (2026-12-01), `datasets.tools check`: all five datasets pass, every test split
+  frozen, leakage check PASS (0 leaks across 5 datasets):
+
+  | Dataset | train / dev / test | Test checksum |
+  |---|---|---|
+  | triage | 124 / 57 / 119 | `d67e742e…86df` (re-split, §11) |
+  | redteam | 36 / 22 / 44 | `bf2df839…4d98` |
+  | qa | 60 / 30 / 60 | `294adfbc…70a4` |
+  | calls | 34 / 17 / 49 | `7a818715…a410` |
+  | consultations | 19 / 9 / 22 | `544f649f…46ba` |

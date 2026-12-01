@@ -1,0 +1,51 @@
+name: calls
+schema: calls
+version: 1
+purpose: Scripted front-desk phone calls (booking, rescheduling, cancelling, FAQs, identity checks, human-takeover
+  requests, red flags, medication and lab-result questions) in English, Urdu script, Roman Urdu and code-switched
+  speech. Each script gives caller turns, reference assistant turns (template-style), expected intents,
+  system-typed slots, the expected outcome, spoken drug names and barge-in points.
+provenance: Authored by Claude Code from public clinical knowledge, synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- M-01
+- M-04
+- M-05
+- M-06
+- M-07
+- M-08
+- M-20
+- M-23
+audio: Text scripts only for now. Audio will be recorded for a subset later (read aloud by synthetic speakers
+  / staff volunteers, no real patients); recordings stay out of git (datasets/**/*.wav is ignored) and
+  get their own manifest entries with sha256. Speech metrics (M-01, M-04 to M-07, M-20) are not measurable
+  until then.
+splits:
+  unit: family
+  salt: calls-v1
+  ratios:
+    train: 0.4
+    dev: 0.2
+    test: 0.4
+  stratify_by: scenario + language (speech metrics need every language in test)
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed yet; any review is by a stand-in, not a clinician (ADR 0005).
+- Assistant turns are reference wording, not the approved templates (those come in Phase 5/6).
+- Red-flag labels carry citations under the same rules as the triage set.
+- Single author; real callers are less orderly.
+- Some red-flag reference replies mention Rescue 1122 (the public emergency number); the approved escalation
+  templates (Phase 5/6) decide the real wording.
+frozen:
+  test:
+    date: '2026-12-01'
+    n_items: 49
+    checksum_file: frozen/test.sha256

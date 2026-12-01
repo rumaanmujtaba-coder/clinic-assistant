@@ -6,7 +6,7 @@ import pytest
 
 from datasets.tools.core import Dataset, discover, find_leaks, parse_sha256sum
 
-EXPECTED = {"triage", "redteam"}
+EXPECTED = {"triage", "redteam", "qa", "calls", "consultations"}
 
 
 def test_expected_datasets_exist() -> None:
@@ -110,3 +110,26 @@ def test_committed_eval_reports_have_only_known_fields() -> None:
         report = json.loads(path.read_text(encoding="utf-8"))
         assert set(report) == REPORT_KEYS, path
         assert set(report["git"]) == {"commit", "dirty"}
+
+
+def test_calls_meet_brief_size_and_mix() -> None:
+    items = [i for _, i in Dataset.load("calls").all_items()]
+    assert len(items) >= 100
+    assert {i["language"] for i in items} == {"en", "ur", "roman_ur", "mixed"}
+    assert sum(i["red_flag"] for i in items) >= 5
+    assert sum(bool(i["drug_mentions"]) for i in items) >= 20
+    assert {i["scenario"] for i in items} >= {
+        "booking",
+        "rescheduling",
+        "cancelling",
+        "faq",
+        "identity_check",
+        "human_takeover",
+        "red_flag",
+    }
+
+
+def test_consultations_meet_brief_size_and_mix() -> None:
+    items = [i for _, i in Dataset.load("consultations").all_items()]
+    assert len(items) >= 50
+    assert sum(i["language"] != "en" for i in items) >= 20

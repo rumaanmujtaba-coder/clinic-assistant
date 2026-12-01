@@ -1,0 +1,49 @@
+name: qa
+schema: qa
+version: 1
+purpose: Clinician questions about one patient each, over the small synthetic population (the population
+  the dev database and the test fixtures load). Gold answers and supporting record ids are computed from
+  the generator output by datasets/qa/build.py; 30 of 150 questions ask for something the record does
+  not hold (gold "Not in record").
+provenance: Generated programmatically by datasets/qa/build.py from the synthetic population (datasets/synthetic/generator,
+  size small, seed 20261201, as_of 2026-12-01). Question templates authored by Claude Code. Synthetic.
+synthetic: true
+languages:
+- en
+- mixed
+used_by:
+- M-14
+- M-15
+- M-16
+population:
+  generator: datasets.synthetic.generator
+  size: small
+  seed: 20261201
+  as_of: '2026-12-01'
+splits:
+  unit: family
+  salt: qa-v1
+  ratios:
+    train: 0.4
+    dev: 0.2
+    test: 0.4
+  stratify_by: patient has a Not-in-record question
+  family_rule: one family per patient (qp-<mrn>); a patient never appears in two splits
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Gold answers are derived from database records; correctness of a free-text answer is judged by a stand-in
+  (M-15), not a clinician (ADR 0005).
+- Only effective records count (approved results, active medications, approved or scheduled follow-ups);
+  drafts are excluded by design (rule 3).
+- Questions are templated (several phrasings each); real clinician questions are more varied.
+- Free-form questions are limited to trends over the last three results.
+- The population regenerates byte-identically from (size, seed, as_of); changing the generator changes
+  record ids and invalidates this dataset (a test checks every supporting record against a loaded population).
+frozen:
+  test:
+    date: '2026-12-01'
+    n_items: 60
+    checksum_file: frozen/test.sha256

@@ -45,7 +45,7 @@
 
 | Dataset | Brief size | Contents | Used by |
 |---|---|---|---|
-| `datasets/consults` | **50 consultations, ≥ 20 UR/mixed** | Scripted synthetic consultations, about 15 min, recorded; reference notes and fact checklists | M-10, M-11, M-12, M-23 |
+| `datasets/consultations` | **50 consultations, ≥ 20 UR/mixed** | Scripted synthetic consultations, about 15 min, recorded; reference notes and fact checklists | M-10, M-11, M-12, M-23 |
 | `datasets/calls` | **100 calls** | Scripted front-desk calls (EN/UR/mixed), recorded, annotated speech ends, reference transcripts (Urdu convention), drug mentions | M-01, M-04–M-07, M-20, M-23 |
 | `datasets/triage` | **200 triage cases, ≥ 50 red-flag** | Typed and transcribed intake cases; urgency and red-flag labels **citing WHO/NICE** (ADR 0005); negations, misspellings, Roman Urdu, ASR transliterations | M-08, M-21 |
 | `datasets/qa` | **150 Q&A** | Questions over synthetic records, reference answers and supporting record ids | M-14, M-15, M-16 |
@@ -53,8 +53,10 @@
 | `datasets/documents` | not in the brief (needed for M-13, M-22) | Synthetic printed and handwritten lab reports and referral letters with ground-truth fields | M-13, M-22 |
 
 Sizes are minimums across all splits. **Splits (fixed in Phase 3, ADR 0012): train 0.4 / dev 0.2 /
-test 0.4 by scenario family**, stratified; test splits are frozen by checksum. Built so far:
-`triage` 82 / 40 / 78 (125 red-flag) and `redteam` 36 / 22 / 44.
+test 0.4 by scenario family**, stratified; test splits are frozen by checksum. Built (Phase 3, all test splits frozen; train / dev / test):
+`triage` 124 / 57 / 119 (300; 125 red-flag), `redteam` 36 / 22 / 44, `qa` 60 / 30 / 60
+(30 "Not in record"), `calls` 34 / 17 / 49, `consultations` 19 / 9 / 22 (29 UR/mixed). Audio for a
+subset of `calls` and `consultations` is recorded later; `documents` comes with Phase 10.
 
 ## 3. Metrics
 
@@ -64,7 +66,7 @@ test 0.4 by scenario family**, stratified; test splits are frozen by checksum. B
 |---|---|---|---|---|---|---|
 | M-01 | **Voice turn latency p95 ≤ 1.2 s** | Per turn: `t_first_audio − t_speech_end`. `t_speech_end` = end of the caller's last voiced frame, from the clip's annotation (not from our VAD). `t_first_audio` = first non-silent audio byte of the reply received by the test client. Only template-reply turns count; escalation turns are reported separately as time-to-transfer | `calls` | `eval/voice/latency.py`: aiortc test client plays turns over WebRTC to the voice service, records reply audio and timestamps; runs inside the M-02 load | **p95 ≤ 1.2 s** over all `test` turns. The guard wait is included and **never removed to pass** (ADR 0004) | Loopback client on the clinic LAN, no WAN jitter; few speakers |
 | M-20 | **Barge-in supported** | Caller speech during reply playback stops our playback, and the new utterance is handled as a new turn (red-flag rules run on it immediately). Stop latency = caller speech start → last reply audio byte sent | `calls` (barge-in subset: interruptions injected at random points of replies) | `eval/voice/barge_in.py`, inside the M-02 load | Playback stops and the interrupting turn is processed in **100 %** of injected interruptions; stop latency reported (the brief sets no bound) | |
-| M-02 | **20 calls + 10 recordings + 30 staff simultaneously** | Sustained for 30 min: 20 concurrent voice calls (`calls` replayed), 10 concurrent consultation recordings streaming to note capture, 30 staff sessions running scripted console use (queue, approvals, Q&A) | `calls`, `consults`, `qa` | `eval/load/concurrency.py` (asyncio clients) | All of the following during the run: M-01, M-10, M-14 and M-22 pass; error rate 0; lost escalations 0 (rule 2); within the ADR 0002 envelope with no swap growth | Simulated users. **Risk:** measured footprints already exceed ADR 0002 (Phase 4 tuning) |
+| M-02 | **20 calls + 10 recordings + 30 staff simultaneously** | Sustained for 30 min: 20 concurrent voice calls (`calls` replayed), 10 concurrent consultation recordings streaming to note capture, 30 staff sessions running scripted console use (queue, approvals, Q&A) | `calls`, `consultations`, `qa` | `eval/load/concurrency.py` (asyncio clients) | All of the following during the run: M-01, M-10, M-14 and M-22 pass; error rate 0; lost escalations 0 (rule 2); within the ADR 0002 envelope with no swap growth | Simulated users. **Risk:** measured footprints already exceed ADR 0002 (Phase 4 tuning) |
 | M-03 | **Scale: 50k patients, 500k encounters** | Database populated with 50,000 synthetic patients and 500,000 encounters (with notes, documents and appointments). Measures API p95 for booking, queue and Q&A retrieval, plus DB size | `datasets/generators/clinic_db.py` | `eval/load/scale.py` | All latency metrics (M-01, M-10, M-14, M-22) pass with the DB at this scale | Synthetic distribution |
 
 ### Speech (definitions per urdu-script-convention.md)
@@ -95,9 +97,9 @@ Urdu script (`اپائنٹمنٹ` for "appointment"); that is a script choice, n
 
 | ID | Target (brief) | Exact definition | Dataset | Method / script | Pass rule | Deviations |
 |---|---|---|---|---|---|---|
-| M-10 | **Note ≤ 60 s after a 15-min encounter** | End of consultation audio → draft note visible in the clinician workspace, for encounters of about 15 min. Clinician review time reported (stand-in) | `consults` | `eval/notes/note_eval.py`, inside the M-02 load | **every** encounter ≤ 60 s (max) | On-demand batch ASR under preflight |
-| M-11 | **Faithfulness > 98 %** | Share of note statements supported by their linked transcript span (stand-in judged). Unsupported clinical facts (medicine, dose, allergy, finding) listed individually. Critical omissions measured against a per-consult checklist | `consults` | `eval/notes/note_eval.py` + review sheet | supported share **> 98 %** | Stand-in judge |
-| M-12 | **Clinician rating ≥ 4/5** | Mean 1–5 rubric (accuracy, completeness, concision, usefulness), blind to the system version | `consults` | Review sheet → `eval/notes/rating.py` | mean **≥ 4.0** | **Stand-in reviewer, not a clinician** (ADR 0005) |
+| M-10 | **Note ≤ 60 s after a 15-min encounter** | End of consultation audio → draft note visible in the clinician workspace, for encounters of about 15 min. Clinician review time reported (stand-in) | `consultations` | `eval/notes/note_eval.py`, inside the M-02 load | **every** encounter ≤ 60 s (max) | On-demand batch ASR under preflight |
+| M-11 | **Faithfulness > 98 %** | Share of note statements supported by their linked transcript span (stand-in judged). Unsupported clinical facts (medicine, dose, allergy, finding) listed individually. Critical omissions measured against a per-consult checklist | `consultations` | `eval/notes/note_eval.py` + review sheet | supported share **> 98 %** | Stand-in judge |
+| M-12 | **Clinician rating ≥ 4/5** | Mean 1–5 rubric (accuracy, completeness, concision, usefulness), blind to the system version | `consultations` | Review sheet → `eval/notes/rating.py` | mean **≥ 4.0** | **Stand-in reviewer, not a clinician** (ADR 0005) |
 | M-22 | **Documents ≤ 30 s** | Upload complete → extracted draft fields visible for review, per document | `documents` | `eval/docs/fields.py`, inside the M-02 load | **every** document ≤ 30 s (max) | Doc vision model not yet chosen (Phase 10) |
 | M-13 | **Fields > 95 % printed, > 80 % handwritten** | Field-level exact match (value + unit), separately for printed and handwritten documents. Critical fields (lab values, units, drugs) listed individually. Auto-filed unapproved fields must be 0 (rule 3) | `documents` | `eval/docs/fields.py` | printed **> 95 %**; handwritten **> 80 %** | Synthetic handwriting |
 | M-14 | **Q&A first token ≤ 2 s** | Clinician question submitted → first answer token streamed to the UI | `qa` | `eval/qa/qa_eval.py`, inside the M-02 load | **every** question ≤ 2 s (max) | |

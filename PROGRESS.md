@@ -223,6 +223,30 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - **C.** `scripts.db.bootstrap` run: the dev database `clinic` is at migration 0004 and no
     longer has `clinic.seed_transition`. (`clinic_scale` not touched.)
 
+- [x] 3.2 Q&A, calls and consultations datasets (part 2), ADR 0012 §9–§10
+  - `datasets/qa`: 150 questions about 50 patients of the small population (seed 20261201,
+    as_of 2026-12-01). Gold answers and supporting record ids are computed by `datasets/qa/build.py`
+    from effective records only (approved results, active meds, approved/scheduled follow-ups).
+    30 (20 %) are "Not in record". One family per patient; a question names exactly one MRN.
+    `tests/datasets/test_qa_dataset.py` checks every supporting record against a loaded population.
+    Language: en 125, code-switched 25. Splits 60 / 30 / 60.
+  - `datasets/calls`: 100 call scripts in 74 families: booking 20, faq 14, rescheduling 12,
+    red flag 12, cancelling 10, identity 10, human takeover 10, medication question 6, lab result
+    6. Languages: en 29, roman_ur 25, mixed 24, ur 22; 28 mention drugs. Slots must be
+    system-typed (free text rejected). Stratified by scenario + language: 34 / 17 / 49.
+  - `datasets/consultations`: 50 scripts (736–1,275 words, 5–10 min read aloud), 29 UR/mixed
+    (mixed 14, roman_ur 8, ur 7), 17–24 key facts each (critical flagged), 7–8 must-not-add
+    each. Splits 19 / 9 / 22.
+  - Calls and consultation cards state that audio comes later for a subset.
+  - All five datasets: cards, manifests, family splits, frozen test splits. Leakage check
+    **PASS** (0 leaks across 5 datasets, within and across datasets).
+  - `make eval`: every metric "not yet measurable — Phase N"; dataset integrity PASS. Report in
+    `eval/results/2026-12-01/` (overwrites the part 1 report of the same day; git keeps both).
+- **Phase 3 complete.**
+  - **Open (owner / stand-in):** fill in `datasets/review/triage_test_redflags.csv`; review the
+    other datasets; 161 of 300 triage and 2 of 12 red-flag call citations are `citation_to_verify`; record audio for
+    a subset of calls and consultations.
+
 ## Phase 4: Model serving
 
 ## Phase 5: Safety core
