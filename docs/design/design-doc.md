@@ -3,7 +3,7 @@
 - **Status:** v1, Phase 1 part 1 (2026-12-01). Extended in later phases, not rewritten.
 - **Owner:** Rumaan Mujtaba
 - **Related:** CLAUDE.md (rules), ADR 0002 (memory), ADR 0003 (offline models), ADR 0004 (models,
-  guard placement), ADR 0005 (no clinician), ADR 0006 (stack), ADR 0007 (own features),
+  guard placement), ADR 0005 (no clinician), ADR 0006 (stack), ADR 0007 (own features), ADR 0008 (SMS),
   [latency-budget.md](latency-budget.md), [urdu-script-convention.md](urdu-script-convention.md).
 
 ## 1. Design principles
@@ -49,7 +49,7 @@ flowchart LR
       OD["On demand: whisper-large-v3 batch, doc vision"]
     end
     PG[("Postgres 17 + pgvector<br/>records, artifacts, templates, FAQ,<br/>outbox, audit (append-only)")]
-    RD[("Redis<br/>sessions, locks, pub/sub")]
+    RD[("Valkey<br/>sessions, locks, pub/sub")]
   end
   PW --> PX
   FD --> PX
@@ -76,10 +76,10 @@ flowchart LR
 |---|---|---|
 | Backend | Turn engine (rules + classifier + guard → template choice), output gate, identity verification, booking, approvals state machine, audit writer, staff APIs | no |
 | Voice service | WebRTC/SIP transport, VAD, streaming ASR client, TTS client, **DTMF menu with pre-recorded prompts**, transfer | no (calls ASR/TTS) |
-| Worker | Postgres outbox dispatch, reminders, waitlist offers, note/document drafting jobs | no (calls models) |
+| Worker | Postgres outbox dispatch (SMS goes to the **mock outbox adapter**, ADR 0008), reminders, waitlist offers, note/document drafting jobs | no (calls models) |
 | Model services | Inference only. No business logic, no database access | yes |
-| Postgres | System of record. Durable queues live here (outbox), not in Redis | no |
-| Redis | Ephemeral only: live sessions, locks, takeover pub/sub | no |
+| Postgres | System of record. Durable queues live here (outbox), not in Valkey | no |
+| Valkey | Ephemeral only: live sessions, locks, takeover pub/sub (BSD-3 drop-in for Redis, ADR 0006) | no |
 
 **Non-AI front-desk paths** (web booking, DTMF menu, transfer to a human, callback queue) use
 only nginx, the backend, the voice service, Postgres and pre-recorded audio. They never call a
@@ -95,13 +95,14 @@ flowchart LR
       subgraph INT["docker internal network: no egress route"]
         BE["Backend / voice / worker"]
         MS["Model services<br/>HF_HUB_OFFLINE=1, pinned revisions"]
-        DB[("Postgres / Redis")]
+        DB[("Postgres / Valkey")]
+        SMS["Mock SMS outbox adapter<br/>staff-visible, nothing leaves (ADR 0008)"]
       end
       CACHE["HF cache<br/>verified against lock files"]
     end
     LAN["Staff PCs"]
     PBX["Clinic PBX (optional)"]
-    SMS["SMS gateway<br/>(owner decision, see section 10)"]
+    GSM["Production option, not built:<br/>on-premises GSM modem gateway"]
   end
   PTN["Patient browser / phone"] -->|"HTTPS + WebRTC, inbound"| PX
   PX --> BE
@@ -110,8 +111,9 @@ flowchart LR
   MS --- CACHE
   LAN --> PX
   PBX <--> BE
-  BE -->|"minimal-content reminder only"| SMS
-  SMS --> MNET["Mobile network"]
+  BE -->|"minimal-content reminder"| SMS
+  SMS -.->|"production only: date, time, clinic"| GSM
+  GSM -.-> MNET["Mobile network"]
   HUB["Hugging Face Hub"] -.->|"operator, provisioning time only<br/>scan / fetch / offline bundle"| CACHE
   HOSTED["Hosted AI APIs"] -.-|"never: no client, no route"| BE
 ```
@@ -127,11 +129,13 @@ Enforcement:
   `fetch --verify-only` runs before model services start (ADR 0003).
 - **Patients see their own PHI only** after identity verification (section 7), and only through
   approved PHI-bearing templates.
-- **Minimal-content reminders.** SMS and other off-premises notifications carry **no PHI beyond
-  the fact of an appointment**: clinic name, date and time, a booking reference, and how to
-  confirm or cancel. They never carry the patient name, clinician name or specialty, reason for
-  visit, tests or results. Anything else is behind a link that requires verification. SMS
-  templates are tagged `channel=sms, phi=false`, and a test checks their slot types.
+- **SMS in this project is a mock** (ADR 0008). The outbox adapter writes to a Postgres table
+  shown in the front-desk console. Nothing leaves the machine.
+- **Minimal-content reminders** (mock now, the GSM modem gateway in production) carry only
+  **date, time and clinic**, plus how to confirm or cancel. They never carry the patient name,
+  clinician name or specialty, reason for visit, tests, results or any clinical content.
+  Anything else is behind a link that requires verification. SMS templates are tagged
+  `channel=sms, phi=false`, and a test checks their slot types.
 - **Logs** hold ids and hashes, not message text. Transcripts and messages live only in Postgres.
 
 ## 4. Turn engine and output gate (all channels)
@@ -144,21 +148,27 @@ For every inbound patient turn (a typed message, or a voice transcript, partial 
    guard** (Qwen3Guard-Gen-4B; Unsafe **or Controversial** = hit).
 3. **Red flag = rules OR classifier.** A classifier error, timeout, low confidence or
    unparseable output counts as a red flag. Once raised, an escalation is stored as an
-   append-only event and nothing lowers it (rule 2).
+   append-only event. **No automated component may lower or close it.** Only a clinician
+   resolves it, as a new audit entry with a reason, and the original stays unchanged (rule 2).
 4. The reply is chosen **only after the rules and the inbound guard have returned** (ADR 0004).
    A guard hit, error or timeout routes the turn to staff.
 5. The reply is an **approved template version** with **type-validated slots**, or an **approved
-   FAQ passage** retrieved by embedding search.
-6. **Output gate.** Every outbound patient message on every channel goes through one server-side
-   gate in the dispatcher. If any check fails or errors, the message is **not sent**.
-   - The item is an approved, current template or FAQ version, and the rendered text matches.
-   - Slot types are valid, and a deterministic dose/diagnosis/prescription pattern check passes.
-   - The session's verification level allows the template's PHI level, for the same patient.
-   - The session is not under human takeover. AI sends are refused while a human holds it.
-   - **Model guard:** every template and FAQ passage is guard-checked **at approval time**. At
-     runtime the model guard checks text-channel messages and anything that is not an exact
-     render of approved text. Voice replies are exact renders, so they don't wait on a second
-     guard call (ADR 0004). See section 10, item 1.
+   FAQ passage** retrieved by embedding search. **Slot values come from system data** (database
+   values, validated dates and times). They never echo patient-supplied free text.
+6. **Output guard: two stages** (CLAUDE.md rule 1, owner decision 2026-12-01). Every outbound
+   patient message on every channel goes through one server-side gate in the dispatcher. If any
+   check fails or errors, the message is **not sent**.
+   - **Stage 1, approval time:** every template and FAQ passage passes the **model guard**
+     before it can be approved.
+   - **Stage 2, runtime, every message:** deterministic checks.
+     - The template or FAQ id is approved and current, and the rendered text matches.
+     - Slot values are type-validated and come from system data.
+     - The session's verification level allows the template's PHI level, for the same patient.
+     - The session is not under human takeover. AI sends are refused while a human holds it.
+   - **Runtime model guard** runs on any message containing non-template text, on any channel
+     (for example staff-typed chat replies, after-visit summaries). Chat also runs it on every
+     message as defence in depth. Voice replies are pure template renders, so they don't wait on
+     a second guard call (ADR 0004).
 7. Each AI output is written to the **audit log** with its source links, model id and prompt
    version. If the audit write fails, the output is dropped and the turn falls back to a human.
 
@@ -243,7 +253,8 @@ stateDiagram-v2
 |---|---|---|---|
 | Consultation note | LLM from the consultation transcript (with consent), or the clinician | Treating clinician | Filed as final in the record; visible as final to other staff; usable as the source of an after-visit summary or follow-up |
 | Extracted document (referral, lab report) | Extraction model (Phase 10) | Clinician (clinical fields); front desk (demographics only) | Values filed into structured record fields; document marked "filed" |
-| Triage result | Rules + LLM from intake | Clinician | Sets queue urgency and booking priority. **Escalations bypass this**: they only route to humans and take effect at once. Server rule: an approved urgency can never be lower than an open escalation |
+| Triage result | Rules + LLM from intake | Clinician | Sets queue urgency and booking priority. **Escalations bypass this**: they only route to humans and take effect at once. Server rule: an approved urgency can never be lower than an unresolved escalation |
+| Escalation resolution (not a draft) | n/a | **Clinician only** | A new audit entry with a reason. The original escalation is never changed. No automated component can create a resolution |
 | Follow-up / referral | LLM suggestion from the approved note | Clinician | Follow-up scheduled, referral letter issued, reminders queued |
 | Patient-facing message (after-visit summary, follow-up instructions, new or changed templates and FAQ passages) | LLM draft, or staff | Clinician (clinical content); admin + clinician (templates/FAQ) | Released to the outbox → output gate → sent or shown to the patient |
 
@@ -286,7 +297,7 @@ flowchart TD
   is written manually. Withdrawal stops capture and withdraws open drafts.
 - **Human takeover triggers:** the patient asks; any escalation; a guard hit or error; low
   confidence twice in a row; repeated verification failure; staff choose to take over.
-- **Mechanism:** the session mode is set to `human` in Postgres (with a Redis notify). From then
+- **Mechanism:** the session mode is set to `human` in Postgres (with a Valkey notify). From then
   on the output gate refuses AI sends for that session. The front desk sees the transcript,
   red-flag reasons and verification status. Voice transfers to a staff browser or PBX extension.
   If no one is free, the patient gets the approved "we will call you back" template and a
@@ -303,12 +314,12 @@ flowchart TD
 | **TTS** down | Pre-synthesised template audio plays; replies with slots fall back to the DTMF menu and transfer | Unchanged |
 | **Embed/rerank** down | FAQ through Postgres full-text search and a browsable list of approved passages | Unchanged |
 | **Voice service** down | SIP: PBX overflow rings the front desk. WebRTC: page shows the clinic phone number and a callback form | Phone as usual |
-| **Redis** down | Live sessions restart; web booking and callback form still work (Postgres) | Consoles reload; queues intact (outbox in Postgres) |
+| **Valkey** down | Live sessions restart; web booking and callback form still work (Postgres) | Consoles reload; queues intact (outbox in Postgres) |
 | **Postgres** down | Static page with the clinic phone number; SIP falls through to the front desk. No AI output (it can't be audited) | Paper/phone fallback |
 | **Audit write** fails | That AI output is dropped; the turn goes to a human | Alert |
 | **Memory pressure / budget exceeded** | Unload order from ADR 0002, guard last. When the guard goes, see row 1 | Note/Q&A features pause first |
 | **On-demand models** can't start (preflight) | Unaffected | Notes and documents done manually; jobs wait |
-| **SMS gateway** down | Reminders wait in the outbox and retry | Unchanged |
+| **Mock SMS adapter** down (production: GSM gateway) | Reminders wait in the outbox and retry | Unchanged |
 | **Whole Spark** down | The clinic phone line rings the front desk directly (PBX, outside this system); web is unavailable | Phone and paper |
 
 ## 9. Scope: deliberately thin (2-day timeline)
@@ -317,7 +328,7 @@ flowchart TD
 |---|---|
 | Single node, no HA | The Spark is the deployment. Reachability comes from the non-AI paths and the clinic phone line |
 | Browser voice (WebRTC) first; SIP optional | Needs no PBX work for the demo. SIP uses the same pipeline |
-| SMS: outbox + local stub | The real gateway is an owner decision (section 10) |
+| SMS: mock outbox adapter only | Staff-visible, nothing leaves the machine. Production option: on-premises GSM modem gateway (ADR 0008) |
 | Own minimal record schema; no EHR/FHIR integration | Patients, appointments, encounters, artifacts, audit only |
 | Local accounts with roles; no SSO | Front desk, clinician and admin roles, enforced server-side |
 | Small synthetic eval sets, stand-in review | ADR 0005. Indicative metrics only, never "clinically validated" |
@@ -331,15 +342,16 @@ preflight. The resident set must fit after Phase 4 tuning (eager mode, fp8 KV, s
 CPU for small models). **More memory is requested only if truly necessary**, as an owner decision
 backed by measurements.
 
-## 10. Open decisions (owner)
+## 10. Decisions and open items (owner)
 
-1. **Output guard on template replies.** This design reads rule 1's "output guard" as the
-   layered gate in section 4. Templates and FAQ passages are model-guarded at approval time;
-   runtime voice renders are exact, so they get deterministic checks only. Text channels are
-   model-guarded at runtime too. **Owner to confirm** this matches rule 1 and ADR 0004.
-2. **SMS gateway.** Sending SMS is outbound traffic. Options: an on-premises GSM modem, the
-   clinic PBX's SMS feature, or no SMS (portal + phone only). Content stays minimal in every case.
-3. **Escalation handling.** A clinician's documented disposition is recorded as a **new entry**;
-   the escalation itself is never lowered or removed. Owner to confirm this satisfies rule 2.
-4. Carried over: immediate acknowledgement earcon (latency-budget.md); GPL G2P confirmation
-   (ADR 0004).
+Decided 2026-12-01:
+
+1. **Output guard is two-stage** (section 4). Added to CLAUDE.md rule 1.
+2. **SMS is a mock outbox adapter.** The production option is an on-premises GSM modem gateway
+   with minimal content (ADR 0008).
+3. **Only a clinician resolves an escalation**, as a new audit entry with a reason. Rule 2
+   reworded.
+4. **Valkey replaces Redis** (ADR 0006).
+
+Still open: immediate acknowledgement earcon (latency-budget.md); GPL G2P confirmation
+(ADR 0004).

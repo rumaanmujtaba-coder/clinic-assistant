@@ -40,7 +40,8 @@ loosening any safety rule**. Patients get approved content only (rule 1), clinic
     sent.
   - **Delivery** goes through the outbox → output gate (deterministic dose/diagnosis check +
     model guard): in the patient portal after identity verification, or printed at checkout. An
-    SMS says only "your visit summary is ready" (minimal content).
+    SMS (mock outbox, ADR 0008) says only "your visit summary is ready", with no clinical
+    content.
 - **Evaluation** (synthetic notes, Phase 3 split rules; the frozen split is never used for prompt
   iteration):
   1. **Unsupported-claim rate:** sentences with no supporting note span. Target 0.
@@ -61,7 +62,7 @@ loosening any safety rule**. Patients get approved content only (rule 1), clinic
     Priority comes **only from approved triage results**. Open escalations are never deprioritised.
   - **Offers use approved minimal-content templates** ("A slot is free at the clinic on Tue
     10:30. Reply 1 to take it within 15 min"), sent to one patient at a time with a hold timer.
-  - **Acceptance must be structured**: a button in a verified web session, the SMS keyword `1`,
+  - **Acceptance must be structured**: a button in a verified web session, the SMS keyword `1` (mock outbox),
     or DTMF `1`. Free-text replies go through the normal turn engine (red-flag rules run first).
     Anything other than a confident accept goes to the front desk.
   - First valid accept wins; a unique constraint on the slot prevents double booking. A decline
@@ -73,14 +74,14 @@ loosening any safety rule**. Patients get approved content only (rule 1), clinic
   2. **Priority correctness:** no patient is skipped out of order. Property test.
   3. **Double bookings = 0** under concurrent accepts. Property test.
   4. **Message audit:** 100 % of offers are approved template ids that passed the output gate.
-     SMS templates carry no PHI beyond the appointment itself (lint test).
+     SMS templates carry only date, time and clinic (lint test).
 
 ## Consequences
 
 - AVS depends on Phase 9 (approved notes) and Phase 6 (templates, outbox, output gate).
 - The Urdu AVS needs a clinician who reads Urdu. Without one, only the English version can be
   approved for that visit.
-- Waitlist backfill depends on booking (Phase 6) and the SMS decision (design doc §10).
+- Waitlist backfill depends on booking (Phase 6) and the mock SMS outbox (ADR 0008).
 - All results are indicative (ADR 0005). Reports state the missing clinician sign-off.
 
 ## Evidence

@@ -51,3 +51,6 @@ Python/JS dependencies are pinned by `uv.lock` (and the frontend lockfiles). Lib
 | peft 0.22.0 | apache-2.0 | PyPI `peft` | LoRA adapters (Urdu whisper adapter). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
 | onnxruntime 1.32.0 | mit | PyPI `onnxruntime` | ONNX inference (Silero/smart-turn option). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
 | soundfile 0.14.0 | bsd-3-clause | PyPI `soundfile` | Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| Valkey (container image `valkey/valkey`) | bsd-3-clause | Docker Hub `valkey/valkey`, linux/arm64; version tag and digest pinned at first pull | ADR 0006 (amended 2026-12-01): replaces Redis 7.4 (RSALv2/SSPLv1). Ephemeral state only (sessions, locks, pub/sub). Not pulled yet; the pull needs owner approval. |
+| Noto Nastaliq Urdu (font) | ofl-1.1 | Google Noto fonts project (notofonts), vendored into the web app | UI font for Urdu text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests. Version pinned when vendored (Phase 6). |
+| Inter (font) | ofl-1.1 | rsms/inter release, vendored into the web app | UI font for English text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests. Version pinned when vendored (Phase 6). |

@@ -55,12 +55,16 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - ADR 0007 (own features): bilingual after-visit summary and waitlist backfill. Requested as
     0005, renumbered because 0005 was already taken.
   - ADR 0004: added that red-flag rules run immediately and never wait for the guard.
-  - **Open (owner):**
-    - Confirm the layered output gate reading of rule 1 (templates model-guarded at approval;
-      runtime voice renders get deterministic checks).
-    - SMS gateway choice.
-    - Escalation disposition recorded as a new entry.
-    - Redis RSALv2 licence vs Valkey.
+  - **Owner decisions (2026-12-01):**
+    - Output guard is two-stage: model guard on every template and FAQ passage at approval;
+      deterministic checks on every outbound message at runtime; runtime model guard on any
+      non-template text. Slot values come only from system data. Added to CLAUDE.md rule 1.
+    - SMS is a local mock outbox adapter (ADR 0008). Production option: an on-premises GSM modem
+      gateway, minimal content.
+    - Rule 2 reworded: no automated component may downgrade or close an escalation; only a
+      clinician resolves one, as a new audit entry with a reason.
+    - Valkey replaces Redis (ADR 0006 amended, `docs/licences.md`). Not pulled yet; the docker
+      pull needs owner approval.
 
 ## Phase 2: Data platform
 

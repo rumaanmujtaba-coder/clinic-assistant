@@ -1,6 +1,6 @@
 # ADR 0006: Application stack
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis)
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 
@@ -36,7 +36,7 @@ these constraints:
 |---|---|---|
 | Backend | **FastAPI** + Pydantic v2 + SQLAlchemy 2 (async, asyncpg) + Alembic, Python 3.12 | One `backend` service. The turn engine is shared by chat and voice. Pydantic validates all structured LLM output |
 | Database | **Postgres 17 + pgvector** (`pgvector/pgvector:pg17`, present locally) | System of record, FAQ vectors and the **outbox** (durable queue, `FOR UPDATE SKIP LOCKED`). Audit table: the app role has `UPDATE`/`DELETE` revoked, plus a trigger. State transitions go only through `SECURITY DEFINER` functions |
-| Cache / ephemeral | **Redis 7.4** (`redis:7.4-alpine`, present locally) | Sessions, locks, takeover pub/sub only. Nothing durable. `maxmemory` set |
+| Cache / ephemeral | **Valkey** (`valkey/valkey`, linux/arm64, version tag + digest pinned at first pull; the pull needs owner approval) | Drop-in for the Redis protocol. Sessions, locks, takeover pub/sub only. Nothing durable. `maxmemory` set |
 | Web | **One React + Vite + TypeScript app** | Route trees: `/patient` (chat, booking, voice) and `/staff/{frontdesk,clinician,admin}`. Roles enforced by the API, not the router. Static build served by nginx. Self-hosted fonts, no CDN, no analytics |
 | Voice | **Pipecat** with its self-hosted WebRTC transport (aiortc) | Uses only local processors: Silero VAD and our ASR/TTS service clients. **Hosted-service modules are banned** by an import test. No public STUN; LAN or on-premises TURN only. Runs as its own `voice` service |
 | Model serving | vLLM `clinic-vllm:0.27.1` (LLM, guard); a Python image for ASR/TTS/embeddings | Caps and preflight per ADR 0002. `VLLM_USE_DEEP_GEMM=0` |
@@ -47,13 +47,13 @@ these constraints:
 ## Consequences
 
 - One language for the backend, voice, worker and eval harness.
-- Durable state lives in Postgres only, so losing Redis drops live sessions but not queues.
+- Durable state lives in Postgres only, so losing Valkey drops live sessions but not queues.
 - Pipecat moves quickly. It is pinned in `uv.lock`, and our processors sit behind a thin wrapper.
   If its packaged Silero model is used, it is recorded under Libraries in `docs/licences.md`
   (ADR 0003 §7).
-- **Redis 7.4 is licensed RSALv2/SSPLv1**, not OSI open source. Running it on premises as an
-  internal component is permitted. If the owner prefers an OSI licence, **Valkey** (BSD-3) is a
-  drop-in replacement.
+- **Valkey instead of Redis** (owner decision, 2026-12-01). Redis 7.4 is licensed RSALv2/SSPLv1,
+  not OSI open source. Valkey is BSD-3 and speaks the same protocol, so client libraries are
+  unchanged. The local `redis:7.4-alpine` image is not used.
 - Library licences (below) go into the Libraries section of `docs/licences.md` when the
   dependencies are added (Phases 2, 6 and 7).
 - Revisit only with a strong stated reason, for example a measured memory problem or an
@@ -64,4 +64,4 @@ these constraints:
 - Images present locally: ADR 0001.
 - Licences: FastAPI, Pydantic, SQLAlchemy, Alembic, React and Vite are MIT. Postgres and
   pgvector use the PostgreSQL License. Pipecat and nginx are BSD-2-Clause; aiortc is
-  BSD-3-Clause. Redis 7.4 is RSALv2/SSPLv1.
+  BSD-3-Clause. Valkey is BSD-3-Clause (in `docs/licences.md`); Redis 7.4 is RSALv2/SSPLv1.

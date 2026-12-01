@@ -412,3 +412,18 @@ libraries:
   licence: bsd-3-clause
   source: PyPI `soundfile`
   notes: Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.
+- name: Valkey (container image `valkey/valkey`)
+  licence: bsd-3-clause
+  source: Docker Hub `valkey/valkey`, linux/arm64; version tag and digest pinned at first pull
+  notes: 'ADR 0006 (amended 2026-12-01): replaces Redis 7.4 (RSALv2/SSPLv1). Ephemeral state only (sessions,
+    locks, pub/sub). Not pulled yet; the pull needs owner approval.'
+- name: Noto Nastaliq Urdu (font)
+  licence: ofl-1.1
+  source: Google Noto fonts project (notofonts), vendored into the web app
+  notes: 'UI font for Urdu text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests.
+    Version pinned when vendored (Phase 6).'
+- name: Inter (font)
+  licence: ofl-1.1
+  source: rsms/inter release, vendored into the web app
+  notes: 'UI font for English text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests.
+    Version pinned when vendored (Phase 6).'

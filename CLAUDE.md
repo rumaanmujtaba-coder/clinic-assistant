@@ -22,6 +22,14 @@ are absolute. "The project owner" means the person directing this project (Rumaa
    - **Every** outbound patient message, on every channel (chat, web, SMS, voice/TTS), MUST pass
      the **output guard** before it is sent. If the guard fails, errors or is unavailable, the
      message is NOT sent.
+   - **The output guard has two stages.**
+     1. **At approval time**, every template and FAQ passage passes the model guard.
+     2. **At runtime**, every outbound message on every channel passes deterministic checks: the
+        template ID is approved and current, and slot values are type-validated. The runtime
+        **model** guard also runs on any message that contains non-template text, on any channel.
+        Chat may additionally run it on every message as defence in depth.
+   - **Slot values come from system data** (database values, validated dates and times). They
+     NEVER echo patient-supplied free text.
    - **The front desk is never unreachable.** When patient-facing AI messaging stops (guard down,
      GPU budget exceeded, any fault), the non-AI front-desk paths MUST keep working: web booking,
      DTMF menu, transfer to a human, and the callback queue.
@@ -32,8 +40,11 @@ are absolute. "The project owner" means the person directing this project (Rumaa
    - A red flag is raised if **either** the rules **or** the classifier fires.
    - **Uncertainty escalates.** If the system can't tell (low confidence, a classifier error or
      timeout, unparseable input, missing data), it MUST treat the case as a red flag.
-   - **Nothing may downgrade an escalation.** No code path, model, rule, configuration or later
-     pipeline step may lower, suppress or cancel an escalation once it is raised.
+   - **No automated component may downgrade or close an escalation.** No code path, model, rule,
+     configuration or later pipeline step may lower, suppress, cancel or close an escalation once
+     it is raised.
+   - **Only a clinician can resolve an escalation.** The resolution is recorded as a new audit
+     entry with a reason. The original escalation stays unchanged.
 
 3. **Every clinical artifact follows a `draft -> approved` state machine, enforced server-side.**
    - This applies to notes, extracted documents, triage results, follow-ups and patient summaries.
