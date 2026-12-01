@@ -16,7 +16,7 @@ hf_token*
 # ---------------------------------------------------------------------------
 # Model weights and serving artifacts (live outside git, see deploy/)
 # ---------------------------------------------------------------------------
-models/
+/models/
 weights/
 checkpoints/
 *.safetensors

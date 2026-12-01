@@ -1,0 +1,56 @@
+{
+ "repo_id": "awaaz-se-alfaaz/whisper-turbo-v3-urdu",
+ "revision": "cecf53b6a99bb96230e9afaa17c99f802c735a88",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1519,
+   "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+  },
+  {
+   "path": "README.md",
+   "size": 1703,
+   "git_sha1": "86510d5d26a0cbe45f5ac3f884b482d126fedce9"
+  },
+  {
+   "path": "adapter_config.json",
+   "size": 1064,
+   "git_sha1": "03a957647b3ee1241564faa188edeeb076d99a68"
+  },
+  {
+   "path": "adapter_model.safetensors",
+   "size": 52474576,
+   "sha256": "ac17055659f40edaec192cb15ae7b00c3a1e4152f48b9ff46aee41d51b6a4937"
+  },
+  {
+   "path": "generation_config.json",
+   "size": 92,
+   "git_sha1": "d8be20fb5e01092d37d93de36b37ba56d2333683"
+  },
+  {
+   "path": "processor_config.json",
+   "size": 410,
+   "git_sha1": "22755f693c72f1a96070a4fa82465ca007d5ab91"
+  },
+  {
+   "path": "tokenizer.json",
+   "size": 3930645,
+   "git_sha1": "33c8354828689f5daef89956ad477df739eccd16"
+  },
+  {
+   "path": "tokenizer_config.json",
+   "size": 2098,
+   "git_sha1": "9bd755f19ccf15cf9578bcc32e24921fcd3f0d6b"
+  },
+  {
+   "path": "training_config.json",
+   "size": 1563,
+   "git_sha1": "e9eeaac8b1672b7a0f4d919d5bc940761e0beba8"
+  },
+  {
+   "path": "training_signature.json",
+   "size": 1419,
+   "git_sha1": "6db4437efeb580d79d2925fe74b6e62e5ec308ae"
+  }
+ ]
+}

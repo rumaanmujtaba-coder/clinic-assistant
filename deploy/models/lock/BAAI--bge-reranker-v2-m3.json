@@ -1,0 +1,71 @@
+{
+ "repo_id": "BAAI/bge-reranker-v2-m3",
+ "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1570,
+   "git_sha1": "52373fe24473b1aa44333d318f578ae6bf04b49b"
+  },
+  {
+   "path": "README.md",
+   "size": 17229,
+   "git_sha1": "553540879ec61aea21df00434c984c0f760a3fcc"
+  },
+  {
+   "path": "assets/BEIR-bge-en-v1.5.png",
+   "size": 56374,
+   "git_sha1": "04c10ca35a93a9e7addcb758eada3ed4bd523629"
+  },
+  {
+   "path": "assets/BEIR-e5-mistral.png",
+   "size": 40223,
+   "git_sha1": "236d46eb6277ad60230de001dfd6a40d045b448c"
+  },
+  {
+   "path": "assets/CMTEB-retrieval-bge-zh-v1.5.png",
+   "size": 51484,
+   "git_sha1": "b02707868af9da608747fad12cde2b116e4a6c86"
+  },
+  {
+   "path": "assets/llama-index.png",
+   "size": 106473,
+   "git_sha1": "3bac2b657173d245738405767e31a2c790cdc064"
+  },
+  {
+   "path": "assets/miracl-bge-m3.png",
+   "size": 52028,
+   "git_sha1": "f6e542add093ce645f67e09f0eb758c4e0c688ed"
+  },
+  {
+   "path": "config.json",
+   "size": 795,
+   "git_sha1": "9f62673cb00ec41dcec8947b9ed16f6f2eb23ba2"
+  },
+  {
+   "path": "model.safetensors",
+   "size": 2271071852,
+   "sha256": "d9e3e081faff1eefb84019509b2f5558fd74c1a05a2c7db22f74174fcedb5286"
+  },
+  {
+   "path": "sentencepiece.bpe.model",
+   "size": 5069051,
+   "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+  },
+  {
+   "path": "special_tokens_map.json",
+   "size": 964,
+   "git_sha1": "b1879d702821e753ffe4245048eee415d54a9385"
+  },
+  {
+   "path": "tokenizer.json",
+   "size": 17098273,
+   "sha256": "69564b696052886ed0ac63fa393e928384e0f8caada38c1f4864a9bfbf379c15"
+  },
+  {
+   "path": "tokenizer_config.json",
+   "size": 1173,
+   "git_sha1": "328a00a9a560aadcf2a3064f917517359eb3cc26"
+  }
+ ]
+}

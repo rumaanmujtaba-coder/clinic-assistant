@@ -102,7 +102,15 @@ uv sync                                  # install the locked environment
 uv run pytest                            # tests
 uv run pytest -m safety                  # safety-critical tests only
 uv run pre-commit run --all-files        # lint, format, secret scanning (all offline)
-uv run detect-secrets scan --exclude-files '^uv\.lock$' > .secrets.baseline   # refresh baseline (review the diff!)
+uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' > .secrets.baseline   # refresh baseline (review the diff!)
+
+# Models (ADR 0003). scan/fetch use the network; operator use only, never from a service.
+uv run python -m scripts.models.scan --update-manifest              # Hub metadata -> lock files + report
+uv run python -m scripts.models.fetch --verify-only [--include-candidates]   # offline integrity check
+uv run python -m scripts.models.fetch --dry-run [--include-candidates]       # what would be downloaded
+uv run python -m scripts.models.fetch [--allow-large]               # complete pinned revisions (>1 GB needs owner OK)
+uv run python -m scripts.models.fetch --bundle /path/outside/repo.tar        # offline bundle (selected only)
+uv run python -m scripts.models.licence_report                      # regenerate docs/licences.md
 ```
 
 ## Repository map

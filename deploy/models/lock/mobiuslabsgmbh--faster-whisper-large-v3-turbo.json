@@ -1,0 +1,41 @@
+{
+ "repo_id": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+ "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1519,
+   "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+  },
+  {
+   "path": "README.md",
+   "size": 1445,
+   "git_sha1": "284b65fb822d8d95331b288fc2af14bc28ce3db7"
+  },
+  {
+   "path": "config.json",
+   "size": 2263,
+   "git_sha1": "0351d1d6870005e865747b781b5d7c23ea0459cd"
+  },
+  {
+   "path": "model.bin",
+   "size": 1617884929,
+   "sha256": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"
+  },
+  {
+   "path": "preprocessor_config.json",
+   "size": 340,
+   "git_sha1": "931c77a740890c46365c7ae0c9d350ba3cca908f"
+  },
+  {
+   "path": "tokenizer.json",
+   "size": 2710337,
+   "git_sha1": "17456db595adc78a973f97d69d8cb50bc87c0b1c"
+  },
+  {
+   "path": "vocabulary.json",
+   "size": 1068114,
+   "git_sha1": "0adcd01e7c237205d593b707e66dd5d7bc785d2d"
+  }
+ ]
+}

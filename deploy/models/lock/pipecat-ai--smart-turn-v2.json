@@ -1,0 +1,51 @@
+{
+ "repo_id": "pipecat-ai/smart-turn-v2",
+ "revision": "3267e96b50db03fe030b9869eb35f849a5eea1fa",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1519,
+   "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+  },
+  {
+   "path": "README.md",
+   "size": 4556,
+   "git_sha1": "ce04bdc28fe97291aea5fdabcc77374da9af5ddb"
+  },
+  {
+   "path": "config.json",
+   "size": 2203,
+   "git_sha1": "13a3d3c22c3bd0dd624f7f021ae103ff4ee6a875"
+  },
+  {
+   "path": "model.safetensors",
+   "size": 379157600,
+   "sha256": "0c4429a3f55d42d055e08903eb961f6ec4021c9e35d489007f3dc4981b6b028b"
+  },
+  {
+   "path": "preprocessor_config.json",
+   "size": 257,
+   "git_sha1": "c626b5517871d529f0ed94aded16d875d0dd4ea2"
+  },
+  {
+   "path": "special_tokens_map.json",
+   "size": 96,
+   "git_sha1": "fdafe480f024ff444c7492147536765ce5d55a2d"
+  },
+  {
+   "path": "tokenizer_config.json",
+   "size": 1178,
+   "git_sha1": "d2fe527cb39aec107d0e383bd831bc6febd6c635"
+  },
+  {
+   "path": "training_args.bin",
+   "size": 5777,
+   "sha256": "0f8ddeaf8451c9bc208e55c0062b6d102a5223382fb133f07f0662cfc7d3e164"
+  },
+  {
+   "path": "vocab.json",
+   "size": 358,
+   "git_sha1": "7efc55a6619a53189e1ca2b5bdcca400a2d4f3e6"
+  }
+ ]
+}

@@ -1,0 +1,288 @@
+# Model registry (CLAUDE.md rule 5, ADR 0003).
+# Curated by hand; `completeness` and `size_bytes` are refreshed by
+#   uv run python -m scripts.models.scan --update-manifest
+# Expected per-file hashes live in deploy/models/lock/. docs/licences.md is generated from
+# this file by scripts/models/licence_report.py: do not edit it by hand.
+schema_version: 1
+models:
+- slot: llm
+  repo_id: Qwen/Qwen3-30B-A3B-Instruct-2507-FP8
+  revision: 5a5a776300a41aaa681dd7ff0106608ef2bc90db
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 31195093239
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - merges.txt
+  - LICENSE
+  - README.md
+  notes: FP8 weights; serve with clinic-vllm:0.27.1 under the ADR 0002 memory cap.
+- slot: asr
+  repo_id: openai/whisper-large-v3
+  revision: 06f233fe06e710322aca913c1bc4249a0d71fce1
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: partial
+  size_bytes: 3091541593
+  allow_patterns:
+  - model.safetensors
+  - config.json
+  - generation_config.json
+  - preprocessor_config.json
+  - tokenizer.json
+  - tokenizer_config.json
+  - special_tokens_map.json
+  - added_tokens.json
+  - normalizer.json
+  - vocab.json
+  - merges.txt
+  - README.md
+  notes: Licence as stated on the model card (apache-2.0). Only the fp16 safetensors set; the repo also
+    ships .bin, flax and fp32 copies (24.7 GB total).
+- slot: asr
+  repo_id: openai/whisper-large-v3-turbo
+  revision: 41f01f3fe87f28c78e2fbf8b568835947dd65ed9
+  licence: mit
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 1622464535
+  allow_patterns:
+  - '*.json'
+  - model.safetensors
+  - merges.txt
+  - README.md
+  notes: Base model for the Urdu adapter below.
+- slot: asr
+  repo_id: awaaz-se-alfaaz/whisper-turbo-v3-urdu
+  revision: cecf53b6a99bb96230e9afaa17c99f802c735a88
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 56413570
+  allow_patterns:
+  - '*.json'
+  - adapter_model.safetensors
+  - README.md
+  notes: 'PEFT LoRA adapter, not a full model: requires openai/whisper-large-v3-turbo as base.'
+- slot: asr
+  repo_id: Systran/faster-whisper-large-v3
+  revision: edaa852ec7e145841d8ffdb056a99866b5f0a478
+  licence: mit
+  commercial_use: 'yes'
+  status: candidate
+  download: hold
+  completeness: metadata-only
+  size_bytes: 3090837754
+  allow_patterns:
+  - '*.json'
+  - model.bin
+  - README.md
+  notes: CTranslate2 conversion. Not downloaded; decide after Step 0.4.
+- slot: asr
+  repo_id: mobiuslabsgmbh/faster-whisper-large-v3-turbo
+  revision: 0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf
+  licence: mit
+  commercial_use: 'yes'
+  status: candidate
+  download: hold
+  completeness: metadata-only
+  size_bytes: 1621667428
+  allow_patterns:
+  - '*.json'
+  - model.bin
+  - README.md
+  notes: CTranslate2 conversion. Not downloaded; decide after Step 0.4.
+- slot: turn_detection
+  repo_id: pipecat-ai/smart-turn-v2
+  revision: 3267e96b50db03fe030b9869eb35f849a5eea1fa
+  licence: bsd-2-clause
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 379166248
+  allow_patterns:
+  - '*.json'
+  - model.safetensors
+  - README.md
+  notes: ''
+- slot: diarization
+  repo_id: pyannote/speaker-diarization-community-1
+  revision: 3533c8cf8e369892e6b79ff1bf80f7b0286a54ee
+  licence: cc-by-4.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 32832557
+  allow_patterns:
+  - config.yaml
+  - README.md
+  - embedding/*
+  - plda/*
+  - segmentation/*
+  notes: 'Gated repo (terms accepted on the Hub account). CC-BY-4.0 requires attribution. Weights are
+    pickled .bin: load with weights_only.'
+- slot: embed
+  repo_id: BAAI/bge-m3
+  revision: 5617a9f61b028005a4858fdac845db406aefb181
+  licence: mit
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: partial
+  size_bytes: 2295435813
+  allow_patterns:
+  - pytorch_model.bin
+  - colbert_linear.pt
+  - sparse_linear.pt
+  - sentencepiece.bpe.model
+  - config.json
+  - config_sentence_transformers.json
+  - modules.json
+  - sentence_bert_config.json
+  - special_tokens_map.json
+  - tokenizer.json
+  - tokenizer_config.json
+  - 1_Pooling/config.json
+  - README.md
+  notes: 'No safetensors in repo: pickled .bin/.pt weights, load with weights_only. ONNX copy excluded.'
+- slot: embed
+  repo_id: Qwen/Qwen3-Embedding-0.6B
+  revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: hold
+  completeness: metadata-only
+  size_bytes: 1207487471
+  allow_patterns:
+  - '*.json'
+  - model.safetensors
+  - merges.txt
+  - README.md
+  notes: Not downloaded; decide after Step 0.4.
+- slot: rerank
+  repo_id: BAAI/bge-reranker-v2-m3
+  revision: 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 2293259337
+  allow_patterns:
+  - '*.json'
+  - model.safetensors
+  - sentencepiece.bpe.model
+  - README.md
+  notes: ''
+- slot: rerank
+  repo_id: Qwen/Qwen3-Reranker-0.6B
+  revision: e61197ed45024b0ed8a2d74b80b4d909f1255473
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: hold
+  completeness: metadata-only
+  size_bytes: 1207486774
+  allow_patterns:
+  - '*.json'
+  - model.safetensors
+  - merges.txt
+  - chat_template.jinja
+  - README.md
+  notes: Not downloaded; decide after Step 0.4.
+- slot: tts
+  repo_id: hexgrad/Kokoro-82M
+  revision: f3ff3571791e39611d31c381e3a41a3af07b4987
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 355493259
+  allow_patterns:
+  - config.json
+  - kokoro-v1_0.pth
+  - voices/*.pt
+  - README.md
+  - VOICES.md
+  notes: 'Pickled .pth/.pt weights: load with weights_only. No Urdu voice.'
+- slot: tts
+  repo_id: k2-fsa/OmniVoice
+  revision: c5fdb5ccb189668d56333f77ba2629f4cd7535f4
+  licence: unknown
+  commercial_use: unknown
+  status: candidate
+  download: auto
+  completeness: complete
+  size_bytes: 3267467171
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - chat_template.jinja
+  - README.md
+  - audio_tokenizer/LICENSE
+  - audio_tokenizer/README.md
+  notes: 'Licence unknown: no licence on the model card. For project owner review; blocked by fetch until
+    resolved. Cached revision is older than Hub HEAD (3fc979d1cd72).'
+- slot: tts
+  repo_id: facebook/mms-tts-urd-script_arabic
+  revision: 4c4f53d52e4f0b40cb8e7f36dcef66a2a73619c5
+  licence: cc-by-nc-4.0
+  commercial_use: 'no'
+  status: rejected
+  download: auto
+  completeness: partial
+  size_bytes: 145249551
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - README.md
+  notes: 'REJECTED: non-commercial licence (cc-by-nc-4.0).'
+- slot: guard
+  repo_id: Qwen/Qwen3Guard-Gen-4B
+  revision: 6ec42827da0c1ff11e7a49dc269d2e810d27e108
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: partial
+  size_bytes: 8838830308
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - merges.txt
+  - LICENSE
+  - README.md
+  notes: ''
+- slot: speaker_verification
+  repo_id: microsoft/wavlm-base-plus-sv
+  revision: feb593a6c23c1cc3d9510425c29b0a14d2b07b1e
+  licence: unknown
+  commercial_use: unknown
+  status: rejected
+  download: auto
+  completeness: partial
+  size_bytes: 404609959
+  allow_patterns:
+  - '*.json'
+  - '*.bin'
+  - README.md
+  notes: no licence on model card; not needed unless voice-based identity check is added later
+libraries:
+- name: silero-vad
+  licence: mit
+  source: PyPI package `silero-vad` (weights bundled in the package)
+  notes: 'VAD slot. Not a Hub model: pinned by uv.lock when added (ADR 0003). Not yet a dependency.'

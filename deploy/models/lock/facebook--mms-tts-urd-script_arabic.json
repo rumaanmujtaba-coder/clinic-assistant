@@ -1,0 +1,46 @@
+{
+ "repo_id": "facebook/mms-tts-urd-script_arabic",
+ "revision": "4c4f53d52e4f0b40cb8e7f36dcef66a2a73619c5",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1519,
+   "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+  },
+  {
+   "path": "README.md",
+   "size": 4011,
+   "git_sha1": "c3ffb908c52871bc2c1155f9e10ca29547dd3d73"
+  },
+  {
+   "path": "config.json",
+   "size": 1641,
+   "git_sha1": "69725b5f85af638006e978622c47121febff7b24"
+  },
+  {
+   "path": "model.safetensors",
+   "size": 145242872,
+   "sha256": "2339cfcdbeb7199e2cd572cba666e28124434818917537939cd016e5ec65886d"
+  },
+  {
+   "path": "pytorch_model.bin",
+   "size": 145404082,
+   "sha256": "e7da672f856f8cc23d30075f925ce42ed8015cbdbaccbdc2e1bc137ee43af71a"
+  },
+  {
+   "path": "special_tokens_map.json",
+   "size": 48,
+   "git_sha1": "602fe3aa858e6f0dc047baafdae777945e6a1a7b"
+  },
+  {
+   "path": "tokenizer_config.json",
+   "size": 302,
+   "git_sha1": "388d2ee080d7c82ffcac5298e8273d13c91538d9"
+  },
+  {
+   "path": "vocab.json",
+   "size": 677,
+   "git_sha1": "f3cc9cb58a30aac7ae78ddd9b6b6fd301bdfdff7"
+  }
+ ]
+}

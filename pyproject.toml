@@ -9,9 +9,11 @@ dependencies = []
 [dependency-groups]
 dev = [
     "detect-secrets>=1.5.0",
+    "huggingface-hub>=2.5.0",
     "pre-commit>=4.7.0",
     "pre-commit-hooks>=6.0.0",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.6",
 ]
 
@@ -30,6 +32,7 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = ["--strict-markers", "-ra"]
 markers = [
     "safety: safety-critical test. NEVER edit to make it pass; report failures (see CLAUDE.md).",

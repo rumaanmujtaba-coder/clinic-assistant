@@ -61,4 +61,12 @@ repos:
         name: detect-secrets (content scan against committed baseline)
         entry: uv run --frozen detect-secrets-hook --baseline .secrets.baseline
         language: system
-        exclude: '^(\.secrets\.baseline|uv\.lock)$'
+        # lock files hold only public checksums; their schema is enforced by
+        # tests/models/test_manifest_and_report.py::test_lock_files_contain_only_checksums
+        exclude: '^(\.secrets\.baseline|uv\.lock|deploy/models/lock/[^/]+\.json)$'
+      - id: licence-register
+        name: docs/licences.md matches deploy/models/manifest.yaml
+        entry: uv run --frozen python -m scripts.models.licence_report --check
+        language: system
+        files: '^(deploy/models/manifest\.yaml|docs/licences\.md|scripts/models/(licence_report|registry)\.py)$'
+        pass_filenames: false

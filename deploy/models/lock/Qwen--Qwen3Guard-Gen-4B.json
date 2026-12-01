@@ -1,0 +1,71 @@
+{
+ "repo_id": "Qwen/Qwen3Guard-Gen-4B",
+ "revision": "6ec42827da0c1ff11e7a49dc269d2e810d27e108",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1570,
+   "git_sha1": "52373fe24473b1aa44333d318f578ae6bf04b49b"
+  },
+  {
+   "path": "LICENSE",
+   "size": 11343,
+   "git_sha1": "6634c8cc3133b3848ec74b9f275acaaa1ea618ab"
+  },
+  {
+   "path": "README.md",
+   "size": 9827,
+   "git_sha1": "51c222edbca5971b3e60488110fdbde8ac08015c"
+  },
+  {
+   "path": "config.json",
+   "size": 727,
+   "git_sha1": "442e3d49f427d0696bf4fbf436412ea5cffd5797"
+  },
+  {
+   "path": "generation_config.json",
+   "size": 161,
+   "git_sha1": "76b0c0e82f202eb40ea0ed77df1afb0ac6a4cd4e"
+  },
+  {
+   "path": "merges.txt",
+   "size": 1671853,
+   "git_sha1": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7"
+  },
+  {
+   "path": "model-00001-of-00003.safetensors",
+   "size": 3957900840,
+   "sha256": "d73f9558059de0740f2cf77bd98705dab0073fc3b61f41460124252df60a717e"
+  },
+  {
+   "path": "model-00002-of-00003.safetensors",
+   "size": 3987450520,
+   "sha256": "13f603d405366e68d19698e90a934eae216f9e9182e5b71c236b0043cb4f8b59"
+  },
+  {
+   "path": "model-00003-of-00003.safetensors",
+   "size": 877543072,
+   "sha256": "e12365059f1dade58ce0df2d22f9d8618eaf60e15b01b2fcceee55b6ac5a8832"
+  },
+  {
+   "path": "model.safetensors.index.json",
+   "size": 32877,
+   "git_sha1": "d2bdc5ec3d618f76acbee9580b8c721c1f39ff8c"
+  },
+  {
+   "path": "tokenizer.json",
+   "size": 11422654,
+   "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+  },
+  {
+   "path": "tokenizer_config.json",
+   "size": 9601,
+   "git_sha1": "409e51f8f3d4316361001ea16127a4aa7db80903"
+  },
+  {
+   "path": "vocab.json",
+   "size": 2776833,
+   "git_sha1": "4783fe10ac3adce15ac8f358ef5462739852c569"
+  }
+ ]
+}

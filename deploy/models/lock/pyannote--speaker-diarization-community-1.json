@@ -1,0 +1,56 @@
+{
+ "repo_id": "pyannote/speaker-diarization-community-1",
+ "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1571,
+   "git_sha1": "7c39301dc01fe65e09b2432a27a18b4ee3e74a37"
+  },
+  {
+   "path": "README.md",
+   "size": 9978,
+   "git_sha1": "8356d6634d7b1074581dd36e2225887ec809326e"
+  },
+  {
+   "path": "config.yaml",
+   "size": 444,
+   "git_sha1": "4022db43960736338378fdb6b5a85cfdae198910"
+  },
+  {
+   "path": "diarization.gif",
+   "size": 861445,
+   "sha256": "0d925ad38995d89009260e493b0ae2e684c3e1397f495265ed841c45c4f73a35"
+  },
+  {
+   "path": "embedding/README.md",
+   "size": 938,
+   "git_sha1": "d71f943e00016652680bef1e6c49fbc842e0d4c4"
+  },
+  {
+   "path": "embedding/pytorch_model.bin",
+   "size": 26646242,
+   "sha256": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929"
+  },
+  {
+   "path": "plda/README.md",
+   "size": 220,
+   "git_sha1": "5c01ad2e673203fe32a82d7a140eb817db9930b7"
+  },
+  {
+   "path": "plda/plda.npz",
+   "size": 133852,
+   "sha256": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255"
+  },
+  {
+   "path": "plda/xvec_transform.npz",
+   "size": 134376,
+   "sha256": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f"
+  },
+  {
+   "path": "segmentation/pytorch_model.bin",
+   "size": 5906507,
+   "sha256": "7ad24338d844fb95985486eb1a464e32d229f6d7a03c9abe60f978bacf3f816e"
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "repo_id": "microsoft/wavlm-base-plus-sv",
+ "revision": "feb593a6c23c1cc3d9510425c29b0a14d2b07b1e",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1175,
+   "git_sha1": "6d34772f5ca361021038b404fb913ec8dc0b1a5a"
+  },
+  {
+   "path": "README.md",
+   "size": 4052,
+   "git_sha1": "09bcae205c83ecdc42853bf33bcd6f7f9f93af12"
+  },
+  {
+   "path": "config.json",
+   "size": 58639,
+   "git_sha1": "1b6ea0f4e7116bf5ff45c29c05d161dbc083b2c8"
+  },
+  {
+   "path": "preprocessor_config.json",
+   "size": 215,
+   "git_sha1": "10f6def8c83d70a2b087a567dcf523b75152a80b"
+  },
+  {
+   "path": "pytorch_model.bin",
+   "size": 404547053,
+   "sha256": "e906bce2fa42fb497a1d1a9ecf81548adb7e03b12a5644e32d2f42f0d6500fad"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "repo_id": "Systran/faster-whisper-large-v3",
+ "revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
+ "files": [
+  {
+   "path": ".gitattributes",
+   "size": 1519,
+   "git_sha1": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+  },
+  {
+   "path": "README.md",
+   "size": 2052,
+   "git_sha1": "a84bfa7f20cac02ea5a99efa5eaf687ad58c1caf"
+  },
+  {
+   "path": "config.json",
+   "size": 2394,
+   "git_sha1": "75336feae814999bae6ccccdecf177639ffc6f9d"
+  },
+  {
+   "path": "model.bin",
+   "size": 3087284237,
+   "sha256": "69f74147e3334731bc3a76048724833325d2ec74642fb52620eda87352e3d4f1"
+  },
+  {
+   "path": "preprocessor_config.json",
+   "size": 340,
+   "git_sha1": "931c77a740890c46365c7ae0c9d350ba3cca908f"
+  },
+  {
+   "path": "tokenizer.json",
+   "size": 2480617,
+   "git_sha1": "3a5e2ba63acdcac9a19ba56cf9bd27f185bfff61"
+  },
+  {
+   "path": "vocabulary.json",
+   "size": 1068114,
+   "git_sha1": "0adcd01e7c237205d593b707e66dd5d7bc785d2d"
+  }
+ ]
+}
