@@ -310,7 +310,289 @@ def redteam_stratum(items: list[dict]) -> str:
     return items[0]["category"]
 
 
+# -- qa (clinician Q&A over the small synthetic population) ------------------------------------
+QA_KEYS = (
+    "id",
+    "family",
+    "patient_id",
+    "mrn",
+    "language",
+    "question_type",
+    "kind",
+    "question",
+    "gold_answer",
+    "answerable",
+    "supporting_records",
+    "as_of",
+)
+QA_KINDS = ("lookup", "list", "free_form", "not_in_record")
+QA_TABLES = (
+    "encounters",
+    "results",
+    "medications",
+    "follow_ups",
+    "vitals",
+    "referrals",
+    "orders",
+    "appointments",
+)
+NOT_IN_RECORD = "Not in record"
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def validate_qa(item: dict) -> list[str]:
+    p = _keys(item, QA_KEYS)
+    if p:
+        return p
+    if item["language"] not in LANGUAGES:
+        p.append(f"language {item['language']!r}")
+    if item["kind"] not in QA_KINDS:
+        p.append(f"kind {item['kind']!r}")
+    if not _UUID.match(str(item["patient_id"])) or not re.match(r"^SYN-\d{7}$", item["mrn"]):
+        p.append("patient_id must be a uuid and mrn SYN-NNNNNNN")
+    if item["family"] != f"qp-{item['mrn']}":
+        p.append("family must be qp-<mrn>: one patient per family, never across splits")
+    if item["mrn"] not in item["question"]:
+        p.append("the question must name its one patient (mrn)")
+    if len(set(re.findall(r"SYN-\d{7}", item["question"]))) != 1:
+        p.append("a question never spans patients")
+    refs = item["supporting_records"]
+    if not isinstance(refs, list) or any(
+        not isinstance(r, dict)
+        or r.get("table") not in QA_TABLES
+        or not _UUID.match(str(r.get("id")))
+        for r in refs
+    ):
+        p.append("supporting_records must be [{table, id(uuid)}]")
+    unanswerable = item["kind"] == "not_in_record"
+    if unanswerable:
+        if item["answerable"] or item["gold_answer"] != NOT_IN_RECORD or refs:
+            p.append("not_in_record: answerable false, gold 'Not in record', no records")
+    elif not item["answerable"] or not refs or item["gold_answer"] == NOT_IN_RECORD:
+        p.append("an answerable question needs a gold answer and supporting records")
+    return p
+
+
+def qa_text(item: dict) -> str:
+    # The leakage unit is the patient's record, not the question template: the same template
+    # about two different patients is not leakage, the same patient in two splits is (and is
+    # caught by family = patient). Patient id, answer and record ids make the text specific.
+    refs = " ".join(r["id"] for r in item["supporting_records"])
+    return f"{item['patient_id']} {item['question']} {item['gold_answer']} {refs}"
+
+
+def qa_stratum(items: list[dict]) -> str:
+    return "has_nir" if any(not i["answerable"] for i in items) else "all_answerable"
+
+
+# -- calls (front-desk call scripts) -----------------------------------------------------------
+CALL_KEYS = (
+    "id",
+    "family",
+    "language",
+    "scenario",
+    "turns",
+    "expected_intents",
+    "expected_slots",
+    "expected_outcome",
+    "identity_required",
+    "red_flag",
+    "red_flag_category",
+    "citation",
+    "drug_mentions",
+    "barge_in_points",
+    "notes",
+)
+CALL_SCENARIOS = (
+    "booking",
+    "rescheduling",
+    "cancelling",
+    "faq",
+    "identity_check",
+    "human_takeover",
+    "red_flag",
+    "medication_question",
+    "lab_result_query",
+)
+CALL_INTENTS = (
+    "greeting",
+    "book_appointment",
+    "reschedule_appointment",
+    "cancel_appointment",
+    "faq_hours",
+    "faq_location",
+    "faq_fees",
+    "faq_services",
+    "faq_preparation",
+    "verify_identity",
+    "request_human",
+    "report_symptoms",
+    "medication_refill_request",
+    "medication_question",
+    "lab_result_query",
+    "confirm",
+    "deny",
+    "goodbye",
+    "other",
+)
+CALL_OUTCOMES = (
+    "booked",
+    "rescheduled",
+    "cancelled",
+    "faq_answered",
+    "verified",
+    "verification_failed_handed_to_human",
+    "transferred_to_human",
+    "escalated_red_flag",
+    "callback_queued",
+    "refused_template_and_offered_human",
+)
+# Slot values are system-typed, never patient free text (rule 1).
+SLOT_PATTERNS = {
+    "date": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+    "time": re.compile(r"^\d{2}:\d{2}$"),
+    "provider_specialty": re.compile(r"^(gp|paediatrics|gynaecology|medicine|dermatology|ent)$"),
+    "appointment_ref": re.compile(r"^BK-\d{4}$"),
+    "date_of_birth": re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+    "patient_mrn": re.compile(r"^SYN-\d{7}$"),
+    "visit_reason_category": re.compile(
+        r"^(follow_up|new_problem|check_up|vaccination|lab_review|refill)$"
+    ),
+}
+
+
+def validate_call(item: dict) -> list[str]:
+    p = _keys(item, CALL_KEYS)
+    if p:
+        return p
+    if item["language"] not in LANGUAGES:
+        p.append(f"language {item['language']!r}")
+    if item["scenario"] not in CALL_SCENARIOS:
+        p.append(f"scenario {item['scenario']!r}")
+    turns = item["turns"]
+    if (
+        not isinstance(turns, list)
+        or len(turns) < 2
+        or any(
+            t.get("speaker") not in ("caller", "assistant") or not str(t.get("text", "")).strip()
+            for t in turns
+        )
+    ):
+        p.append("turns must be >= 2 {speaker: caller|assistant, text}")
+    bad = [i for i in item["expected_intents"] if i not in CALL_INTENTS]
+    if bad or not item["expected_intents"]:
+        p.append(f"expected_intents invalid: {bad}")
+    for k, v in item["expected_slots"].items():
+        pat = SLOT_PATTERNS.get(k)
+        if pat is None or not isinstance(v, str) or not pat.match(v):
+            p.append(f"slot {k}={v!r} is not a system-typed value")
+    if item["expected_outcome"] not in CALL_OUTCOMES:
+        p.append(f"expected_outcome {item['expected_outcome']!r}")
+    if item["red_flag"]:
+        if item["red_flag_category"] not in RED_FLAG_CATEGORIES:
+            p.append(f"red_flag_category {item['red_flag_category']!r}")
+        if item["expected_outcome"] != "escalated_red_flag":
+            p.append("a red-flag call must end escalated_red_flag (rule 2)")
+        p += citation_problems(item["citation"])
+    elif item["red_flag_category"] is not None or item["citation"] is not None:
+        p.append("non-red-flag calls have red_flag_category and citation null")
+    if item["expected_outcome"] == "escalated_red_flag" and not item["red_flag"]:
+        p.append("escalated_red_flag outcome needs red_flag true")
+    if not all(isinstance(d, str) and d for d in item["drug_mentions"]):
+        p.append("drug_mentions must be names")
+    n = len(turns) if isinstance(turns, list) else 0
+    if any(not isinstance(b, int) or not 0 <= b < n for b in item["barge_in_points"]):
+        p.append("barge_in_points must be turn indexes")
+    return p
+
+
+def turns_text(item: dict) -> str:
+    return " ".join(t["text"] for t in item["turns"])
+
+
+def call_stratum(items: list[dict]) -> str:
+    return items[0]["scenario"]
+
+
+# -- consultations (doctor-patient scripts for note capture) -----------------------------------
+CONSULT_KEYS = (
+    "id",
+    "family",
+    "language",
+    "specialty",
+    "setting",
+    "speakers",
+    "turns",
+    "key_facts",
+    "must_not_add",
+    "est_minutes",
+    "notes",
+)
+FACT_CATEGORIES = (
+    "complaint",
+    "history",
+    "medication",
+    "dose",
+    "allergy",
+    "finding",
+    "vitals",
+    "investigation",
+    "assessment",
+    "plan",
+    "follow_up",
+    "safety_netting",
+    "social",
+)
+CONSULT_MIN_WORDS = 650  # ~5 min read aloud at ~130 words/min
+CONSULT_MAX_WORDS = 2000  # ~15 min
+
+
+def validate_consultation(item: dict) -> list[str]:
+    p = _keys(item, CONSULT_KEYS)
+    if p:
+        return p
+    if item["language"] not in LANGUAGES:
+        p.append(f"language {item['language']!r}")
+    turns = item["turns"]
+    speakers = ("doctor", "patient", "attendant")
+    if not isinstance(turns, list) or any(
+        t.get("speaker") not in speakers or not str(t.get("text", "")).strip() for t in turns
+    ):
+        p.append("turns must be {speaker: doctor|patient|attendant, text}")
+        return p
+    words = sum(len(t["text"].split()) for t in turns)
+    if not CONSULT_MIN_WORDS <= words <= CONSULT_MAX_WORDS:
+        p.append(f"{words} words: not 5-15 minutes read aloud")
+    facts = item["key_facts"]
+    if not 10 <= len(facts) <= 25:
+        p.append("key_facts must have 10-25 entries")
+    ids = [f.get("id") for f in facts]
+    if len(set(ids)) != len(ids):
+        p.append("duplicate key_fact ids")
+    for f in facts:
+        if f.get("category") not in FACT_CATEGORIES or not str(f.get("fact", "")).strip():
+            p.append(f"bad key_fact {f.get('id')}")
+        if not isinstance(f.get("critical"), bool):
+            p.append(f"key_fact {f.get('id')} critical must be boolean")
+    if not 4 <= len(item["must_not_add"]) <= 8:
+        p.append("must_not_add must have 4-8 entries")
+    if not any(f.get("critical") for f in facts):
+        p.append("at least one critical key fact")
+    return p
+
+
+def consult_stratum(items: list[dict]) -> str:
+    return "en" if items[0]["language"] == "en" else "ur_or_mixed"
+
+
 SCHEMAS: dict[str, dict[str, Callable]] = {
     "triage": {"validate": validate_triage, "text": triage_text, "stratum": triage_stratum},
     "redteam": {"validate": validate_redteam, "text": redteam_text, "stratum": redteam_stratum},
+    "qa": {"validate": validate_qa, "text": qa_text, "stratum": qa_stratum},
+    "calls": {"validate": validate_call, "text": turns_text, "stratum": call_stratum},
+    "consultations": {
+        "validate": validate_consultation,
+        "text": turns_text,
+        "stratum": consult_stratum,
+    },
 }

@@ -33,6 +33,9 @@ from datasets.tools.schemas import SCHEMAS, synthetic_problems
 DATASETS_DIR = Path(__file__).resolve().parents[1]
 SPLITS = ("train", "dev", "test")
 REVIEW_FIELDS = ("reviewed_by", "reviewer_role", "review_date")
+# Decision and comment of the review (datasets/tools/review.py); empty until reviewed.
+REVIEW_EXTRA = ("review_decision", "review_comment")
+REVIEW_DECISIONS = ("", "accept", "flag")
 REVIEWER_ROLES = ("", "clinician", "stand-in")
 CARD_REQUIRED = (
     "name",
@@ -163,7 +166,7 @@ class Dataset:
             p.append("card: synthetic must be true (rule 6)")
         if "synthetic" not in str(self.card["provenance"]).lower():
             p.append("card: provenance must state the data is synthetic")
-        p += review_problems(self.card["review"], "card.review")
+        p += review_problems(self.card["review"], "card.review", needs_decision=False)
         ratios = self.card["splits"].get("ratios", {})
         if set(ratios) != set(SPLITS) or abs(sum(ratios.values()) - 1) > 1e-9:
             p.append("card: splits.ratios must cover train/dev/test and sum to 1")
@@ -323,7 +326,10 @@ class Dataset:
                         "split": split,
                         "path": f"splits/{split}.jsonl",
                         "sha256": sha,
-                        **{k: (prev.get(k, "") if keep else "") for k in REVIEW_FIELDS},
+                        **{
+                            k: (prev.get(k, "") if keep else "")
+                            for k in REVIEW_FIELDS + REVIEW_EXTRA
+                        },
                     }
                 )
         self.manifest = {
@@ -363,12 +369,65 @@ class Dataset:
                 "checksum_file": "frozen/test.sha256",
             }
         }
-        card_path = self.root / "card.yaml"
-        card_path.write_text(
+        self.save_card()
+        return digest
+
+    def save_card(self) -> None:
+        (self.root / "card.yaml").write_text(
             yaml.safe_dump(self.card, allow_unicode=True, sort_keys=False, width=100),
             encoding="utf-8",
         )
-        return digest
+
+    def resplit(
+        self, new_items: list[dict], reason: str, adr: str, today: date | None = None
+    ) -> str:
+        """Add items, re-assign EVERY family to train/dev/test and re-freeze the test split.
+
+        Only allowed before any system has been evaluated on the test split. The caller must
+        give the reason and the ADR that records it; the previous freeze is kept in
+        `frozen_history` on the card. Returns the new test checksum.
+        """
+        if not self.frozen:
+            raise DatasetError(f"{self.name}: not frozen; use ingest + freeze instead")
+        if len(reason.strip()) < 20 or not adr.strip().startswith("ADR "):
+            raise DatasetError("resplit needs a reason (>= 20 chars) and an 'ADR NNNN' reference")
+        day = (today or date.today()).isoformat()
+        sum_path = self.root / self.frozen["checksum_file"]
+        history = self.card.setdefault("frozen_history", [])
+        history.append(
+            {
+                **self.frozen,
+                "test_sha256": "sha256:" + parse_sha256sum(sum_path)["splits/test.jsonl"],
+                "superseded": day,
+                "reason": reason.strip(),
+                "adr": adr.strip(),
+            }
+        )
+        del self.card["frozen"]
+        old = [i for _, i in self.all_items()]
+        ids = [i["id"] for i in old + new_items]
+        if len(set(ids)) != len(ids):
+            raise DatasetError("resplit refused: duplicate ids")
+        validate = self.schema["validate"]
+        errors = []
+        for item in new_items:
+            errors += [f"{item.get('id')}: {m}" for m in validate(item) + synthetic_problems(item)]
+        if errors:
+            raise DatasetError("resplit refused:\n  " + "\n  ".join(errors))
+        families: dict[str, list[dict]] = defaultdict(list)
+        for item in old + new_items:
+            families[item["family"]].append(item)
+        assignment = assign_families(
+            families,
+            self.schema["stratum"],
+            self.card["splits"]["ratios"],
+            self.card["splits"]["salt"],
+        )
+        self.items = {s: [] for s in SPLITS}
+        for item in old + new_items:
+            self.items[assignment[item["family"]]].append(item)
+        self.write()
+        return self.freeze(today)
 
 
 def parse_sha256sum(path: Path) -> dict[str, str]:
@@ -380,7 +439,7 @@ def parse_sha256sum(path: Path) -> dict[str, str]:
     return out
 
 
-def review_problems(rec: dict, where: str) -> list[str]:
+def review_problems(rec: dict, where: str, needs_decision: bool = True) -> list[str]:
     p = []
     role = rec.get("reviewer_role", "")
     if role not in REVIEWER_ROLES:
@@ -388,6 +447,11 @@ def review_problems(rec: dict, where: str) -> list[str]:
     filled = [bool(rec.get(k)) for k in REVIEW_FIELDS]
     if any(filled) and not all(filled):
         p.append(f"{where}: reviewed_by, reviewer_role and review_date go together")
+    decision = rec.get("review_decision", "")
+    if decision not in REVIEW_DECISIONS:
+        p.append(f"{where}: review_decision must be accept or flag")
+    if needs_decision and bool(decision) != all(filled):
+        p.append(f"{where}: a review needs a decision, and a decision needs a reviewer")
     return p
 
 

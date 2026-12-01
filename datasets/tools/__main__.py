@@ -4,6 +4,10 @@ uv run python -m datasets.tools check [NAME ...]        # all rules + leakage; e
 uv run python -m datasets.tools ingest NAME FILE.jsonl ...   # add authored items (family splits)
 uv run python -m datasets.tools freeze NAME             # record the test checksum (once, ever)
 uv run python -m datasets.tools stats NAME
+uv run python -m datasets.tools resplit NAME FILE.jsonl ... --reason TEXT --adr "ADR NNNN"
+    # re-assign every family and re-freeze; only before any system was evaluated on test
+uv run python -m datasets.tools review-export NAME --split test [--red-flags-only]
+uv run python -m datasets.tools review-apply datasets/review/SHEET.csv [--role clinician]
 """
 
 from __future__ import annotations
@@ -13,6 +17,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from datasets.tools import review
 from datasets.tools.core import SPLITS, Dataset, DatasetError, discover, find_leaks, read_jsonl
 
 
@@ -71,17 +76,41 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("name")
     s = sub.add_parser("stats")
     s.add_argument("name")
+    r = sub.add_parser("resplit")
+    r.add_argument("name")
+    r.add_argument("files", nargs="*", type=Path)
+    r.add_argument("--reason", required=True)
+    r.add_argument("--adr", required=True)
+    re_ = sub.add_parser("review-export")
+    re_.add_argument("name")
+    re_.add_argument("--split", choices=SPLITS, default="test")
+    re_.add_argument("--red-flags-only", action="store_true")
+    ra = sub.add_parser("review-apply")
+    ra.add_argument("sheet", type=Path)
+    ra.add_argument("--role", choices=("stand-in", "clinician"), default="stand-in")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "check":
             return check(args.names)
         if args.cmd == "stats":
             return stats(args.name)
+        if args.cmd == "review-export":
+            path = review.export(args.name, args.split, args.red_flags_only)
+            print(f"wrote {path} and {path.with_suffix('.md')}")
+            return 0
+        if args.cmd == "review-apply":
+            print(f"applied review decisions: {review.apply(args.sheet, role=args.role)}")
+            return 0
         ds = Dataset.load(args.name)
         if args.cmd == "ingest":
             items = [it for path in args.files for it in read_jsonl(path)]
             added = ds.ingest(items)
             print(f"ingested {sum(added.values())} items into {args.name}: {added}")
+            return 0
+        if args.cmd == "resplit":
+            items = [it for path in args.files for it in read_jsonl(path)]
+            digest = ds.resplit(items, args.reason, args.adr)
+            print(f"re-split {args.name} and re-froze the test split: sha256 {digest}")
             return 0
         if args.cmd == "freeze":
             print(f"froze {args.name} test split: sha256 {ds.freeze()}")

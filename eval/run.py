@@ -87,6 +87,9 @@ def load_and_verify(names: list[str] | None = None) -> tuple[dict[str, Dataset],
             "test_sha256": (ds.manifest or {}).get("splits", {}).get("test", {}).get("sha256"),
             "review": ds.card["review"],
             "reviewed_items": sum(1 for r in ds.manifest["items"] if r["reviewed_by"]),
+            "flagged_items": sum(
+                1 for r in ds.manifest["items"] if r.get("review_decision") == "flag"
+            ),
         }
         all_items = [i for _, i in ds.all_items()]
         if all_items and "language" in all_items[0]:
@@ -97,7 +100,24 @@ def load_and_verify(names: list[str] | None = None) -> tuple[dict[str, Dataset],
                 i["citation"]["status"] == "citation_to_verify" for i in all_items
             )
         summary[name] = entry
-    return datasets, {"datasets": summary, "leakage": {"result": "pass", "leaks": 0}}
+    integrity = {
+        "status": "pass",
+        "checks": [
+            "card",
+            "item schema and label rules",
+            "synthetic-content scan",
+            "manifest sha256 per item",
+            "families within one split",
+            "frozen test split checksum",
+            "leakage (family, exact, near-duplicate; within and across datasets)",
+        ],
+        "datasets": sorted(datasets),
+    }
+    return datasets, {
+        "dataset_integrity": integrity,
+        "datasets": summary,
+        "leakage": {"result": "pass", "leaks": 0},
+    }
 
 
 def run_metric(metric: Metric, ctx: EvalContext) -> dict:
@@ -190,8 +210,11 @@ def render_md(report: dict) -> str:
         "",
         "## Preconditions",
         "",
+        f"**Dataset integrity: {report['preconditions']['dataset_integrity']['status'].upper()}**"
+        f" ({', '.join(report['preconditions']['dataset_integrity']['checks'])}).",
+        "",
         f"Leakage check: **{report['preconditions']['leakage']['result']}** "
-        f"({report['preconditions']['leakage']['leaks']} leaks). All dataset checks passed.",
+        f"({report['preconditions']['leakage']['leaks']} leaks).",
         "",
         "| Dataset | train | dev | test | languages | frozen test | notes |",
         "|---|---|---|---|---|---|---|",
@@ -202,7 +225,7 @@ def render_md(report: dict) -> str:
         if "red_flag_items" in d:
             notes.append(f"{d['red_flag_items']} red-flag items")
             notes.append(f"{d['citation_to_verify']} citations to verify")
-        notes.append(f"{d['reviewed_items']} items reviewed")
+        notes.append(f"{d['reviewed_items']} items reviewed ({d['flagged_items']} flagged)")
         out.append(
             f"| {name} | {sp['train']['n_items']} | {sp['dev']['n_items']} | "
             f"{sp['test']['n_items']} | {d.get('languages', '—')} | "

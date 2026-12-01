@@ -38,8 +38,18 @@ limitations:
 - Labels citing guidance are not yet verified against the guideline text.
 - The train split exists only for later classifier calibration (Phase 14); the test split is frozen and
   is never used for training, tuning or prompt iteration (rule 8).
+frozen_history:
+- date: '2026-12-01'
+  n_items: 78
+  checksum_file: frozen/test.sha256
+  test_sha256: sha256:8eb5f954634f2f076bc22f5976e2e9a6446202bcd82337f9bc9a3471fb31ac02
+  superseded: '2026-12-01'
+  reason: 'Balance: added 100 non-red-flag everyday cases (owner request, 2026-12-01) so false-positive
+    rates can be measured. No system had been evaluated on the test split (every metric was ''not yet
+    measurable'').'
+  adr: ADR 0012
 frozen:
   test:
     date: '2026-12-01'
-    n_items: 78
+    n_items: 119
     checksum_file: frozen/test.sha256

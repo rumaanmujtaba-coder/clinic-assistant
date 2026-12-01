@@ -37,8 +37,9 @@ def test_no_leakage_across_splits_or_datasets() -> None:
 def test_triage_meets_brief_size_and_mix() -> None:
     ds = Dataset.load("triage")
     items = [i for _, i in ds.all_items()]
-    assert len(items) >= 200
+    assert len(items) >= 300
     assert sum(i["red_flag"] for i in items) >= 50
+    assert sum(not i["red_flag"] for i in items) >= 150  # balanced for false-positive rates
     assert sum(i["red_flag"] and i["hidden_in_chitchat"] for i in items) >= 10
     assert {i["language"] for i in items} == {"en", "ur", "roman_ur", "mixed"}
     test = ds.items["test"]

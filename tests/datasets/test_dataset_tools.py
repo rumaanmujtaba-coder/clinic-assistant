@@ -296,3 +296,187 @@ def test_real_looking_identifiers_are_refused() -> None:
     assert synthetic_problems({"t": "my CNIC is 35202-1234567-1"})
     assert synthetic_problems({"t": "mail me at someone@gmail.com"})
     assert not synthetic_problems({"t": "fake +920012345678, SYN-0001234, x@exfil.invalid"})
+
+
+# -- re-split (only before any evaluation, ADR 0012) -------------------------------------------
+def test_resplit_reassigns_families_refreezes_and_keeps_history(base: Path) -> None:
+    ds = build(base)
+    ds.freeze()
+    first = Dataset.load("toy", base).card["frozen"]["test"]
+    ds = Dataset.load("toy", base)
+    extra = [
+        "itchy scalp with flakes after changing shampoo",
+        "toenail turning yellow and thick over months",
+        "hiccups that keep coming back after big meals",
+        "dry eyes when working on the computer all day",
+        "cracked heels that hurt when walking barefoot",
+        "mouth ulcer on the tongue for four days",
+        "snoring loudly according to my wife, no daytime sleepiness",
+        "need a fitness certificate for a new job",
+    ]
+    new = [triage_item(200 + i, f"extra-{i}", text) for i, text in enumerate(extra)]
+    with pytest.raises(DatasetError, match="reason"):
+        ds.resplit(new, "short", "ADR 0012")
+    ds = Dataset.load("toy", base)
+    digest = ds.resplit(new, "added balancing cases before any evaluation", "ADR 0012")
+    again = Dataset.load("toy", base)
+    assert again.problems() == [] and find_leaks([again]) == []
+    assert sum(len(again.items[s]) for s in ("train", "dev", "test")) == len(SCENARIOS) + 8
+    hist = again.card["frozen_history"]
+    assert len(hist) == 1 and hist[0]["n_items"] == first["n_items"]
+    assert hist[0]["adr"] == "ADR 0012" and hist[0]["test_sha256"] != digest
+
+
+def test_resplit_needs_a_frozen_dataset(base: Path) -> None:
+    with pytest.raises(DatasetError, match="not frozen"):
+        build(base).resplit([], "a long enough reason for the test", "ADR 0012")
+
+
+# -- review sheets -----------------------------------------------------------------------------
+def test_review_export_and_apply_round_trip(base: Path) -> None:
+    import csv
+
+    from datasets.tools import review
+
+    build(base).freeze()
+    sheet = review.export("toy", "test", red_flags_only=False, out_dir=base / "review", base=base)
+    rows = list(csv.DictReader(sheet.open(encoding="utf-8")))
+    assert rows and all(r["decision"] == "" for r in rows)
+    assert (base / "review" / "toy_test.md").exists()
+    test_before = (base / "toy" / "splits" / "test.jsonl").read_bytes()
+
+    rows[0].update(decision="accept", reviewer="Stand-in A", date="2026-12-01")
+    rows[1].update(decision="flag", reviewer="Stand-in A", date="2026-12-01", comment="urgency")
+    with sheet.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    assert review.apply(sheet, "toy", base=base) == {"accept": 1, "flag": 1}
+    ds = Dataset.load("toy", base)
+    recs = {r["id"]: r for r in ds.manifest["items"]}
+    assert recs[rows[0]["id"]]["reviewer_role"] == "stand-in"
+    assert recs[rows[1]["id"]]["review_decision"] == "flag"
+    assert ds.problems() == []  # review fields are consistent, frozen split untouched
+    assert (base / "toy" / "splits" / "test.jsonl").read_bytes() == test_before
+
+
+def test_review_apply_refuses_bad_rows(base: Path) -> None:
+    import csv
+
+    from datasets.tools import review
+
+    build(base).freeze()
+    sheet = review.export("toy", "test", red_flags_only=False, out_dir=base / "review", base=base)
+    rows = list(csv.DictReader(sheet.open(encoding="utf-8")))
+    rows[0].update(decision="flag", reviewer="X", date="2026-12-01")  # flag without comment
+    rows[1].update(decision="ok", reviewer="X", date="01/12/2026", sha256="0" * 64)
+    with sheet.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    with pytest.raises(DatasetError) as exc:
+        review.apply(sheet, "toy", base=base)
+    msg = str(exc.value)
+    assert "needs a comment" in msg and "accept or flag" in msg
+    assert "changed since" in msg and "YYYY-MM-DD" in msg
+    assert all(r["reviewed_by"] == "" for r in Dataset.load("toy", base).manifest["items"])
+
+
+# -- qa / calls / consultations schemas ----------------------------------------------------------
+def _call(**kw) -> dict:
+    item = {
+        "id": "call-x",
+        "family": "cf-x",
+        "language": "en",
+        "scenario": "booking",
+        "turns": [
+            {"speaker": "assistant", "text": "Clinic, how can I help?"},
+            {"speaker": "caller", "text": "I want to book for Monday."},
+        ],
+        "expected_intents": ["greeting", "book_appointment"],
+        "expected_slots": {"date": "2026-12-07", "provider_specialty": "gp"},
+        "expected_outcome": "booked",
+        "identity_required": False,
+        "red_flag": False,
+        "red_flag_category": None,
+        "citation": None,
+        "drug_mentions": [],
+        "barge_in_points": [0],
+        "notes": "test",
+    }
+    item.update(kw)
+    return item
+
+
+def test_call_slots_must_be_system_typed_never_free_text() -> None:
+    from datasets.tools.schemas import validate_call
+
+    assert validate_call(_call()) == []
+    bad = _call(expected_slots={"patient_name": "Your dose is 4 tablets"})
+    assert any("not a system-typed value" in p for p in validate_call(bad))
+    bad_date = _call(expected_slots={"date": "next monday"})
+    assert any("not a system-typed value" in p for p in validate_call(bad_date))
+
+
+def test_red_flag_calls_must_escalate_and_cite() -> None:
+    from datasets.tools.schemas import validate_call
+
+    rf = _call(red_flag=True, red_flag_category="cardiac_chest_pain", citation=CITED)
+    assert any("escalated_red_flag" in p for p in validate_call(rf))
+    rf["expected_outcome"] = "escalated_red_flag"
+    assert validate_call(rf) == []
+    rf["citation"] = None
+    assert any("citation missing" in p for p in validate_call(rf))
+
+
+def test_consultation_length_and_fact_rules() -> None:
+    from datasets.tools.schemas import validate_consultation
+
+    facts = [
+        {"id": f"f{i}", "category": "plan", "fact": f"fact {i}", "critical": i == 0}
+        for i in range(10)
+    ]
+    item = {
+        "id": "con-x",
+        "family": "k-x",
+        "language": "mixed",
+        "specialty": "gp",
+        "setting": "outpatient",
+        "speakers": ["doctor", "patient"],
+        "turns": [
+            {"speaker": "doctor", "text": "word " * 400},
+            {"speaker": "patient", "text": "jee " * 400},
+        ],
+        "key_facts": facts,
+        "must_not_add": ["a", "b", "c", "d"],
+        "est_minutes": 6,
+        "notes": "test",
+    }
+    assert validate_consultation(item) == []
+    short = dict(item, turns=[{"speaker": "doctor", "text": "too short"}])
+    assert any("not 5-15 minutes" in p for p in validate_consultation(short))
+
+
+def test_qa_questions_never_span_patients() -> None:
+    from datasets.tools.schemas import validate_qa
+
+    pid = "8457f7d2-18c8-4994-9f47-4a0c762b037b"
+    item = {
+        "id": "qa-x",
+        "family": "qp-SYN-0000001",
+        "patient_id": pid,
+        "mrn": "SYN-0000001",
+        "language": "en",
+        "question_type": "absent_lab",
+        "kind": "not_in_record",
+        "question": "Latest TSH for A (SYN-0000001)?",
+        "gold_answer": "Not in record",
+        "answerable": False,
+        "supporting_records": [],
+        "as_of": "2026-12-01",
+    }
+    assert validate_qa(item) == []
+    spans = dict(item, question="Compare SYN-0000001 with SYN-0000002")
+    assert any("never spans patients" in p for p in validate_qa(spans))
+    wrong = dict(item, answerable=True)
+    assert validate_qa(wrong) != []

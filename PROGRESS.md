@@ -210,6 +210,19 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - **Open (owner / stand-in):** review of all 302 items; verify 75 `citation_to_verify` labels;
     the triage set is red-flag heavy (125/200).
 
+- [x] 3.1b Before part 2 (owner requests, 2026-12-01)
+  - **A. Triage balance:** +100 non-red-flag everyday cases → 300 items (125 red-flag, 175 not).
+    Re-split by family 124 / 57 / 119 and re-froze test with `datasets.tools resplit`. Allowed
+    because no system had been evaluated on it; reason, date and old checksum recorded in ADR
+    0012 §11 and the card's `frozen_history`. Leakage check PASS.
+  - **B. Review sheet:** `datasets/review/triage_test_redflags.csv` (+ `.md`), the 49 red-flag
+    cases of the frozen test split, with empty decision / comment / reviewer / date columns.
+    `uv run python -m datasets.tools review-apply datasets/review/triage_test_redflags.csv` writes
+    completed rows into the manifest (role stand-in; stale hashes, bad dates and flags without a
+    comment are refused). New manifest fields `review_decision`, `review_comment` (ADR 0012 §8).
+  - **C.** `scripts.db.bootstrap` run: the dev database `clinic` is at migration 0004 and no
+    longer has `clinic.seed_transition`. (`clinic_scale` not touched.)
+
 ## Phase 4: Model serving
 
 ## Phase 5: Safety core
