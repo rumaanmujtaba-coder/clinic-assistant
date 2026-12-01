@@ -67,9 +67,13 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
       pull needs owner approval.
 - [x] 1.2 Metrics spec: `docs/design/metrics-spec.md`, M-01 to M-19 (definition, dataset,
   script, pass rule, deviations).
-  - **Open (owner):** the brief's thresholds aren't in the repo. Only the voice target
-    (p95 ≤ 1.2 s) is filled in; the others are ⟨brief⟩ parameters. Rule-derived pass rules are
-    filled in. Confirm which WER (strict or script-insensitive) the Urdu targets mean.
+  - Brief targets filled in (2026-12-01) and saved verbatim in `docs/brief-targets.md`.
+    ADR 0009: thresholds frozen; measured concurrently under the M-02 load at M-03 scale; no
+    percentile in the brief = every instance (max). Added M-20 barge-in, M-21 emergencies triaged
+    routine, M-22 document time, M-23 baseline-beating components, and the brief's dataset sizes
+    with a split-leakage check.
+  - WER (owner): UR/code-switched pass on script-insensitive normalised WER, strict always
+    reported; EN strict. Clinician rating by a stand-in (deviation).
 - [x] 1.3 Hazard log: `docs/safety/hazard-log.md`, H01 to H17, 68 controls. `tests/safety/`:
   one skipped `@pytest.mark.safety` placeholder per control.
   - **Safety tests still to implement (all 68), by phase:**

@@ -150,6 +150,8 @@ that matches words must therefore be **script-insensitive**.
 
 - Collect multi-speaker Urdu/English clips (Phase 3) before any ASR claim. The spike has one
   speaker and 12 clips.
-- Decide whether references for ASR training and evaluation should also accept the ASR habit
-  (English in Urdu script) as correct, or stay strict with the script-insensitive score alongside.
-  For now: strict WER plus script-insensitive WER, always both.
+- **Decided (owner, 2026-12-01; ADR 0009):** the pass rule for Urdu and code-switched WER uses
+  the **script-insensitive normalised WER**. English loanwords that the ASR writes in Urdu script
+  (`اپائنٹمنٹ` for "appointment") are a script choice, not a recognition error. **Strict
+  normalised WER is always reported alongside.** English WER is strict. References keep the §1
+  convention unchanged.
