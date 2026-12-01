@@ -141,6 +141,11 @@ Levers to keep the wait inside the budget:
 
 **If p95 still misses 1.2 s, report the gap. Don't remove the wait.**
 
+**Deterministic red-flag rules run immediately** on every transcript (partial and final) and on
+every typed message. They never wait for the guard or the LLM. A rule hit escalates at once. The
+classifier's result is combined with the rules as a union when it returns, and nothing downgrades
+an escalation (CLAUDE.md rule 2). (Added 2026-12-01, Phase 1.)
+
 ### Notes for later phases
 
 - **Language and script detection is done in code**, not by the LLM: Unicode ranges plus a Roman

@@ -46,6 +46,21 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     states the missing clinician sign-off as a limitation.
 
 ## Phase 1: Design & hazards
+- [x] 1.1 Design document v1 (part 1)
+  - `docs/design/design-doc.md`: components, PHI boundary, turn engine + output gate, voice
+    pipeline with the guard-wait rule, `draft → approved` machines for 5 artifact types,
+    identity/consent/takeover, degradation table, thin scope.
+  - ADR 0006 (stack): FastAPI, Postgres 17 + pgvector, Redis 7.4 (ephemeral only), one React/Vite
+    app, Pipecat (self-hosted WebRTC), nginx, compose on internal networks.
+  - ADR 0007 (own features): bilingual after-visit summary and waitlist backfill. Requested as
+    0005, renumbered because 0005 was already taken.
+  - ADR 0004: added that red-flag rules run immediately and never wait for the guard.
+  - **Open (owner):**
+    - Confirm the layered output gate reading of rule 1 (templates model-guarded at approval;
+      runtime voice renders get deterministic checks).
+    - SMS gateway choice.
+    - Escalation disposition recorded as a new entry.
+    - Redis RSALv2 licence vs Valkey.
 
 ## Phase 2: Data platform
 
