@@ -281,6 +281,54 @@ models:
   - '*.bin'
   - README.md
   notes: no licence on model card; not needed unless voice-based identity check is added later
+- slot: llm
+  repo_id: Qwen/Qwen3-8B-FP8
+  revision: 220b46e3b2180893580a4454f21f22d3ebb187d3
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: metadata-only
+  size_bytes: 9452595642
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - merges.txt
+  - LICENSE
+  - README.md
+  notes: 'Hybrid thinking model: run with thinking disabled. Candidate for the 13 GiB LLM cap (ADR 0002).'
+- slot: llm
+  repo_id: Qwen/Qwen3-4B-Instruct-2507-FP8
+  revision: 8591804019c8b22094c3b5b4454e0edc05dffc98
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: metadata-only
+  size_bytes: 5205958528
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - merges.txt
+  - LICENSE
+  - README.md
+  notes: Official FP8 variant of Qwen3-4B-Instruct-2507 (non-thinking). Candidate for the 13 GiB LLM cap.
+- slot: guard
+  repo_id: Qwen/Qwen3Guard-Gen-0.6B
+  revision: fada3b2f655b89601929198343c94cd2f64d93cc
+  licence: apache-2.0
+  commercial_use: 'yes'
+  status: candidate
+  download: auto
+  completeness: metadata-only
+  size_bytes: 1519203341
+  allow_patterns:
+  - '*.json'
+  - '*.safetensors'
+  - merges.txt
+  - LICENSE
+  - README.md
+  notes: Candidate for the 2 GiB guard cap (ADR 0002).
 libraries:
 - name: silero-vad
   licence: mit

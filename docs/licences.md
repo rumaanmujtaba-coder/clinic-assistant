@@ -18,8 +18,11 @@ A model is **usable** only if its status is `selected` and its licence check pas
 | diarization | `pyannote/speaker-diarization-community-1` | `3533c8cf8e36` | cc-by-4.0 | yes | pass | candidate | auto | complete | 32.8 MB | Gated repo (terms accepted on the Hub account). CC-BY-4.0 requires attribution. Weights are pickled .bin: load with weights_only. |
 | embed | `BAAI/bge-m3` | `5617a9f61b02` | mit | yes | pass | candidate | auto | complete | 2.3 GB | No safetensors in repo: pickled .bin/.pt weights, load with weights_only. ONNX copy excluded. |
 | embed | `Qwen/Qwen3-Embedding-0.6B` | `97b0c614be4d` | apache-2.0 | yes | pass | candidate | hold | metadata-only | 1.2 GB | Not downloaded; decide after Step 0.4. |
+| guard | `Qwen/Qwen3Guard-Gen-0.6B` | `fada3b2f655b` | apache-2.0 | yes | pass | candidate | auto | metadata-only | 1.5 GB | Candidate for the 2 GiB guard cap (ADR 0002). |
 | guard | `Qwen/Qwen3Guard-Gen-4B` | `6ec42827da0c` | apache-2.0 | yes | pass | candidate | auto | complete | 8.8 GB | - |
 | llm | `Qwen/Qwen3-30B-A3B-Instruct-2507-FP8` | `5a5a776300a4` | apache-2.0 | yes | pass | candidate | auto | complete | 31.2 GB | FP8 weights; serve with clinic-vllm:0.27.1 under the ADR 0002 memory cap. |
+| llm | `Qwen/Qwen3-4B-Instruct-2507-FP8` | `8591804019c8` | apache-2.0 | yes | pass | candidate | auto | metadata-only | 5.2 GB | Official FP8 variant of Qwen3-4B-Instruct-2507 (non-thinking). Candidate for the 13 GiB LLM cap. |
+| llm | `Qwen/Qwen3-8B-FP8` | `220b46e3b218` | apache-2.0 | yes | pass | candidate | auto | metadata-only | 9.5 GB | Hybrid thinking model: run with thinking disabled. Candidate for the 13 GiB LLM cap (ADR 0002). |
 | rerank | `BAAI/bge-reranker-v2-m3` | `953dc6f6f85a` | apache-2.0 | yes | pass | candidate | auto | complete | 2.3 GB | - |
 | rerank | `Qwen/Qwen3-Reranker-0.6B` | `e61197ed4502` | apache-2.0 | yes | pass | candidate | hold | metadata-only | 1.2 GB | Not downloaded; decide after Step 0.4. |
 | tts | `hexgrad/Kokoro-82M` | `f3ff3571791e` | apache-2.0 | yes | pass | candidate | auto | complete | 355.5 MB | Pickled .pth/.pt weights: load with weights_only. No Urdu voice. |
