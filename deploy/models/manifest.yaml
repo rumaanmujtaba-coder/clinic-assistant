@@ -221,9 +221,9 @@ models:
   - voices/*.pt
   - README.md
   - VOICES.md
-  notes: 'SELECTED - PROVISIONAL (ADR 0004): Hindi voice via Devanagari transliteration for Urdu; pending
-    the owner''s listening check and the GPL G2P licence decision. No Urdu voice. Pickled weights: load
-    with weights_only.'
+  notes: 'SELECTED (ADR 0004): English voice af_heart; Urdu via Hindi voice hf_alpha with Devanagari input.
+    Listening check passed (owner, native Urdu speaker, 2026-12-01); quality improvement planned for Phase
+    7. GPL G2P chain pending owner confirmation. Pickled weights: load with weights_only.'
 - slot: tts
   repo_id: k2-fsa/OmniVoice
   revision: c5fdb5ccb189668d56333f77ba2629f4cd7535f4
@@ -271,9 +271,10 @@ models:
   - merges.txt
   - LICENSE
   - README.md
-  notes: 'SELECTED (ADR 0004): output/inbound guard. 10/10 unsafe detected, 0/5 false positives, 0.72
-    s. Off the voice critical path. Measured pool footprint 13.3 GiB vs 2 GiB guard line: ADR 0002 Phase
-    4 tuning / +8 GiB request.'
+  notes: 'SELECTED (ADR 0004): inbound and non-template guard; Unsafe or Controversial = block. 10/10
+    unsafe detected, 0/5 false positives, 0.72 s p50. Runs in parallel with the intent LLM and the voice
+    reply waits for it (owner decision); output capped to the safety label. Measured pool footprint 13.3
+    GiB: Phase 4 tuning (ADR 0002).'
 - slot: speaker_verification
   repo_id: microsoft/wavlm-base-plus-sv
   revision: feb593a6c23c1cc3d9510425c29b0a14d2b07b1e

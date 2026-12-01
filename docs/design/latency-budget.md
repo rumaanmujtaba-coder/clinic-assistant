@@ -18,8 +18,8 @@ caller stops ─► end-of-turn ─► ASR ─┬─► red-flag rules ───
 
 - **Patient replies are pre-approved templates with type-validated slots** (CLAUDE.md rule 1).
   The LLM classifies (intent, slots, red-flag suspicion); it never writes the reply.
-- **The guard is off the voice critical path** (ADR 0004). It checks the **inbound** message in
-  parallel with the intent LLM. It also checks **any non-template output** before it can reach a
+- **The guard runs in parallel with the intent LLM** (ADR 0004). It checks the **inbound**
+  message, and **the reply waits for its result**. It also checks **any non-template output** before it can reach a
   patient, but non-template output never goes to patients on the voice path.
   - A guard hit on the inbound message routes to staff and escalation, never to a model-written
     reply.
@@ -35,9 +35,9 @@ caller stops ─► end-of-turn ─► ASR ─┬─► red-flag rules ───
 | 2 | ASR | whisper-large-v3-turbo + Urdu adapter, auto language, fp16, whole utterance after end-of-turn (5–7 s clips) | 0.35 s | 0.38 s | **0.20 s** (streaming) |
 | 3 | Red-flag rules | deterministic lexicon (not built yet) | ≈0 | ≈0 | 0.01 s |
 | 4 | LLM classification | Qwen3-4B-Instruct-2507-FP8, full structured JSON (median 46 tokens at ≈45 tok/s) | 1.03 s | 1.74 s | **0.35 s** (Phase 6 short call) |
-| 5 | Inbound guard | Qwen3Guard-Gen-4B, **in parallel with stage 4** | 0.72 s | 0.90 s | 0 on the critical path (must finish within stage 4's time) |
+| 5 | Inbound guard | Qwen3Guard-Gen-4B, **in parallel with stage 4; the reply waits for it** | 0.72 s | 0.90 s | **0.35 s** (must finish within stage 4's time; output capped to the safety label) |
 | 6 | Template + slots | deterministic | ≈0 | ≈0 | 0.01 s |
-| 7 | TTS time-to-first-audio | Kokoro-82M, Hindi voice, Devanagari (PROVISIONAL); slots only at runtime, template audio pre-synthesised | 0.075 s | 0.083 s | 0.08 s |
+| 7 | TTS time-to-first-audio | Kokoro-82M: `af_heart` (EN), `hf_alpha` + Devanagari (UR). Listening check passed; slots only at runtime, template audio pre-synthesised | 0.075 s | 0.083 s | 0.08 s |
 | 8 | Audio transport / playback | **not measured** (no telephony/WebRTC path yet) | (n/a) | (n/a) | 0.10 s |
 | | **Total** | | **≈2.0 s today** | **≈2.7 s** | **≈1.15 s** |
 
@@ -45,14 +45,23 @@ caller stops ─► end-of-turn ─► ASR ─┬─► red-flag rules ───
 land:
 - the Phase 6 short intent call;
 - streaming ASR;
-- a guard that finishes within the LLM's time (0.72 s vs a 0.35 s LLM budget: **the inbound guard
+- the guard levers below, so the guard finishes within the LLM's time (0.72 s vs a 0.35 s LLM budget: **the inbound guard
   check becomes the long pole** once the LLM is shortened).
 
-**Guard decision rule for the voice path (proposed, Phase 6):** the template reply is prepared in
-parallel, and it isn't sent until both the red-flag rules **and** the inbound guard have returned.
-This doesn't change the guard's role. Today that wait is 0.72 s. Phase 4 tuning (FP8 guard,
-`--enforce-eager`, short prompt) must bring it under about 0.35 s, or the owner must accept the
-extra latency.
+**Decision: the voice reply waits for the inbound guard result** (owner, 2026-12-01; ADR 0004).
+The template reply is prepared in parallel. It isn't sent until both the red-flag rules **and**
+the inbound guard have returned. Today that wait is 0.72 s p50, longer than the 0.35 s LLM
+budget, so the guard is the slowest step.
+
+Levers to keep the wait inside the budget:
+1. **Cap the guard's output to the safety label**: stop after `Safety: …` (a few tokens), with no
+   categories or refusal text.
+2. **Streaming ASR**, so the inbound guard (and intent call) can start on partial text before
+   end-of-turn.
+3. **VAD tuning** (Phase 7), to recover end-of-turn time for the guard.
+4. Phase 4 memory/latency tuning of the guard server (ADR 0002).
+
+**If p95 still misses 1.2 s, report the gap. Don't remove the wait.**
 
 ## Levers (in order of expected gain)
 

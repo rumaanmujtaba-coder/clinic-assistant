@@ -1,6 +1,6 @@
 # ADR 0004: Model selection after the Phase 0 feasibility spikes
 
-- **Status:** Accepted (TTS provisional)
+- **Status:** Accepted (TTS: GPL G2P licence confirmation pending)
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 
@@ -112,19 +112,34 @@ Each model was run on the 12 clips. WER is reported with and without the script 
 | ASR | **whisper-large-v3-turbo + awaaz-se-alfaaz/whisper-turbo-v3-urdu** | LoRA merged into turbo; **automatic language detection** |
 | Guard | **Qwen3Guard-Gen-4B** | Unsafe **or Controversial** = block. The 0.6B is **rejected on safety** (0/3 Roman Urdu). |
 | VAD | **Silero VAD** (library) | Start at **400 ms** silence; tune in Phase 7 |
-| TTS | **Kokoro-82M, Hindi voice, Devanagari transliteration**: **PROVISIONAL** | Pending the owner's listening check of `eval/spikes/results/tts_samples/` and the GPL G2P licence decision (`docs/licences.md`) |
+| TTS | **Kokoro-82M**: English voice **`af_heart`**; Urdu via Hindi voice **`hf_alpha`** with **Devanagari** input | **Listening check passed** (owner, native Urdu speaker, 2026-12-01). Best samples: `en1_english_af_heart`, `ur1_A_devanagari_hf_alpha`. Urdu is intelligible but **quality improvement is planned for Phase 7**. GPL G2P licence confirmation is still pending (`docs/licences.md`). |
 | Turn detection | smart-turn-v2 **not selected** | Revisit in Phase 7 |
 | Embed / rerank / diarization | not tested in Phase 0 | stay candidates |
 
-### Guard placement: off the voice critical path
+### Guard placement
 
 Patient replies are **pre-approved templates with type-validated slots** (CLAUDE.md rule 1).
 The guard:
 - checks **inbound** patient messages **in parallel** with the intent LLM;
 - checks **any non-template output** before it can reach a patient.
 
-Template replies built from approved text and type-validated slots don't wait on the guard. So
-the guard's 0.72 s doesn't add to the voice turn (see `docs/design/latency-budget.md`).
+The guard never has to approve generated reply text on the voice path, because none exists.
+
+**The voice reply waits for the inbound guard result** (owner decision, 2026-12-01). The template
+reply is prepared in parallel. It isn't sent until both the red-flag rules **and** the inbound
+guard have returned. A guard hit routes to staff and escalation. Measured today, the guard takes
+0.72 s p50 against a 0.35 s budget for the LLM stage it runs alongside, so it's the slowest step
+(see `docs/design/latency-budget.md`).
+
+Levers to keep the wait inside the budget:
+1. **Cap the guard's output to the safety label**: stop after `Safety: …` (a few tokens), with no
+   categories or refusal text.
+2. **Streaming ASR**, so the inbound guard (and intent call) can start on partial text before
+   end-of-turn.
+3. **VAD tuning** (Phase 7), to recover end-of-turn time for the guard.
+4. Phase 4 memory/latency tuning of the guard server (ADR 0002).
+
+**If p95 still misses 1.2 s, report the gap. Don't remove the wait.**
 
 ### Notes for later phases
 
@@ -142,8 +157,8 @@ the guard's 0.72 s doesn't add to the voice turn (see `docs/design/latency-budge
 - The LLM is small. Accuracy relies on narrow tasks, constrained output and deterministic code
   around it.
 - Choosing the 4B guard means the declared 2 GiB guard line is far exceeded (13.3 GiB measured
-  pool footprint). Either Phase 4 tuning brings services back within 28 GiB, or the owner is
-  asked for +8 GiB (ADR 0002). If even that isn't enough, the owner must decide again.
+  pool footprint). Phase 4 tuning must bring services back within available memory. There is no owner request
+  for more memory for now; it's raised only if truly necessary (ADR 0002).
 - Urdu voice output depends on a provisional TTS path and a GPL component. Text channels don't.
 
 ## Evidence

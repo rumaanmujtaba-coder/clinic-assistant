@@ -157,8 +157,10 @@ Apply these, then re-measure the pool footprint of every resident service togeth
 6. **CPU-side inference for small models** (VAD, turn detection, possibly embeddings and
    reranking) where it avoids a CUDA context
 
-**If the tuned services still exceed 28 GiB, request +8 GiB from the owner.** Until then, the
-selected services can't all be resident at once.
+**Owner decision (2026-12-01): no request for more memory for now.** We work within available
+memory and raise a request only if it's truly necessary, after Phase 4 tuning has been measured.
+Until the tuned services fit, the selected services can't all be resident at once. Development
+and testing run one component at a time under the preflight check.
 
 ## Consequences
 

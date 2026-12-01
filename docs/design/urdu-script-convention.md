@@ -114,9 +114,10 @@ that matches words must therefore be **script-insensitive**.
 - Slot values such as doctor names, days and times need speech-form renderings too.
 - **The proxy isn't a listening test.** A human listening check of
   `eval/spikes/results/tts_samples/` is required before Urdu voice output is adopted.
-- **Selected (PROVISIONAL, ADR 0004):** Kokoro-82M Hindi voice with the Devanagari speech form.
-  This is pending the owner's listening check of `eval/spikes/results/tts_samples/` and the
-  licence decision below.
+- **Selected (ADR 0004):** Kokoro-82M Hindi voice `hf_alpha` with the Devanagari speech form.
+  **Listening check passed** (owner, native Urdu speaker, 2026-12-01). The best sample is
+  `ur1_A_devanagari_hf_alpha`. Urdu is intelligible; **quality improvement is planned for
+  Phase 7**. English uses `af_heart`.
 - **Licence:** Kokoro's G2P chain (espeak-ng, phonemizer-fork, espeakng-loader) is GPL-3.0. It is
   isolated in the TTS container as a separate process, not linked into project code and not
   redistributed modified; pending owner confirmation (`docs/licences.md`).
