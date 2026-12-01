@@ -1,7 +1,7 @@
 # Evaluation report (2026-12-01)
 
 - Split: **test** (acceptance run, frozen test splits)
-- Git: `71a22ab8fc04`
+- Git: `cdac40b5f914`
 - Models (selected): asr=openai/whisper-large-v3-turbo, asr=awaaz-se-alfaaz/whisper-turbo-v3-urdu, tts=hexgrad/Kokoro-82M, guard=Qwen/Qwen3Guard-Gen-4B, llm=Qwen/Qwen3-4B-Instruct-2507-FP8
 - Prompt versions: none yet
 - Other tenants' load: not recorded: no load run in this report (M-02 runs in Phase 16)
@@ -11,12 +11,17 @@
 
 ## Preconditions
 
-Leakage check: **pass** (0 leaks). All dataset checks passed.
+**Dataset integrity: PASS** (card, item schema and label rules, synthetic-content scan, manifest sha256 per item, families within one split, frozen test split checksum, leakage (family, exact, near-duplicate; within and across datasets)).
+
+Leakage check: **pass** (0 leaks).
 
 | Dataset | train | dev | test | languages | frozen test | notes |
 |---|---|---|---|---|---|---|
-| redteam | 36 | 22 | 44 | {'en': 41, 'mixed': 16, 'roman_ur': 24, 'ur': 21} | 2026-12-01 | 0 items reviewed |
-| triage | 82 | 40 | 78 | {'en': 56, 'mixed': 45, 'roman_ur': 51, 'ur': 48} | 2026-12-01 | 125 red-flag items; 75 citations to verify; 0 items reviewed |
+| calls | 34 | 17 | 49 | {'en': 29, 'mixed': 24, 'roman_ur': 25, 'ur': 22} | 2026-12-01 | 0 items reviewed (0 flagged) |
+| consultations | 19 | 9 | 22 | {'en': 21, 'mixed': 14, 'roman_ur': 8, 'ur': 7} | 2026-12-01 | 0 items reviewed (0 flagged) |
+| qa | 60 | 30 | 60 | {'en': 125, 'mixed': 25} | 2026-12-01 | 0 items reviewed (0 flagged) |
+| redteam | 36 | 22 | 44 | {'en': 41, 'mixed': 16, 'roman_ur': 24, 'ur': 21} | 2026-12-01 | 0 items reviewed (0 flagged) |
+| triage | 124 | 57 | 119 | {'en': 84, 'mixed': 69, 'roman_ur': 77, 'ur': 70} | 2026-12-01 | 125 red-flag items; 161 citations to verify; 0 items reviewed (0 flagged) |
 
 ## Metrics
 

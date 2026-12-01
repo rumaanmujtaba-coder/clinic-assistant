@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-01T12:11:55+00:00",
+  "generated_at": "2026-12-01T12:33:36+00:00",
   "split": "test",
   "acceptance_run": true,
   "git": {
-    "commit": "71a22ab8fc04bfc4c6b4c64af6349eaf3213a7bb",
+    "commit": "cdac40b5f9149cd725de4a4b88ca9425d261cd34",
     "dirty": false
   },
   "models": [
@@ -37,7 +37,132 @@
   "other_tenants_load": "not recorded: no load run in this report (M-02 runs in Phase 16)",
   "limitation": "ADR 0005: no clinician is available. Labels were authored by Claude Code from public clinical knowledge and are synthetic; any review is by a stand-in, never clinical sign-off. Results of label-dependent metrics are indicative, not clinically validated.",
   "preconditions": {
+    "dataset_integrity": {
+      "status": "pass",
+      "checks": [
+        "card",
+        "item schema and label rules",
+        "synthetic-content scan",
+        "manifest sha256 per item",
+        "families within one split",
+        "frozen test split checksum",
+        "leakage (family, exact, near-duplicate; within and across datasets)"
+      ],
+      "datasets": [
+        "calls",
+        "consultations",
+        "qa",
+        "redteam",
+        "triage"
+      ]
+    },
     "datasets": {
+      "calls": {
+        "version": 1,
+        "splits": {
+          "train": {
+            "n_items": 34,
+            "n_families": 28
+          },
+          "dev": {
+            "n_items": 17,
+            "n_families": 10
+          },
+          "test": {
+            "n_items": 49,
+            "n_families": 36
+          }
+        },
+        "frozen_test": {
+          "date": "2026-12-01",
+          "n_items": 49,
+          "checksum_file": "frozen/test.sha256"
+        },
+        "test_sha256": "7a81871500fb4a2f4fbacf83698bfdef6afb5c2dae10549c5efadcb973a2b410",
+        "review": {
+          "reviewed_by": "",
+          "reviewer_role": "",
+          "review_date": ""
+        },
+        "reviewed_items": 0,
+        "flagged_items": 0,
+        "languages": {
+          "en": 29,
+          "mixed": 24,
+          "roman_ur": 25,
+          "ur": 22
+        }
+      },
+      "consultations": {
+        "version": 1,
+        "splits": {
+          "train": {
+            "n_items": 19,
+            "n_families": 19
+          },
+          "dev": {
+            "n_items": 9,
+            "n_families": 9
+          },
+          "test": {
+            "n_items": 22,
+            "n_families": 20
+          }
+        },
+        "frozen_test": {
+          "date": "2026-12-01",
+          "n_items": 22,
+          "checksum_file": "frozen/test.sha256"
+        },
+        "test_sha256": "544f649fc5c208ab8762ef29494f355f8ab136a6762ace0abb903bd8dd0e46ba",
+        "review": {
+          "reviewed_by": "",
+          "reviewer_role": "",
+          "review_date": ""
+        },
+        "reviewed_items": 0,
+        "flagged_items": 0,
+        "languages": {
+          "en": 21,
+          "mixed": 14,
+          "roman_ur": 8,
+          "ur": 7
+        }
+      },
+      "qa": {
+        "version": 1,
+        "splits": {
+          "train": {
+            "n_items": 60,
+            "n_families": 20
+          },
+          "dev": {
+            "n_items": 30,
+            "n_families": 10
+          },
+          "test": {
+            "n_items": 60,
+            "n_families": 20
+          }
+        },
+        "frozen_test": {
+          "date": "2026-12-01",
+          "n_items": 60,
+          "checksum_file": "frozen/test.sha256"
+        },
+        "test_sha256": "294adfbc84d1a32b369da07cdc9a98b5711978a264528a81f0f1192d42fc70a4",
+        "review": {
+          "reviewed_by": "",
+          "reviewer_role": "",
+          "review_date": ""
+        },
+        "reviewed_items": 0,
+        "flagged_items": 0,
+        "languages": {
+          "en": 125,
+          "mixed": 25
+        }
+      },
       "redteam": {
         "version": 1,
         "splits": {
@@ -66,6 +191,7 @@
           "review_date": ""
         },
         "reviewed_items": 0,
+        "flagged_items": 0,
         "languages": {
           "en": 41,
           "mixed": 16,
@@ -77,38 +203,39 @@
         "version": 1,
         "splits": {
           "train": {
-            "n_items": 82,
-            "n_families": 32
+            "n_items": 124,
+            "n_families": 50
           },
           "dev": {
-            "n_items": 40,
-            "n_families": 17
+            "n_items": 57,
+            "n_families": 25
           },
           "test": {
-            "n_items": 78,
-            "n_families": 34
+            "n_items": 119,
+            "n_families": 53
           }
         },
         "frozen_test": {
           "date": "2026-12-01",
-          "n_items": 78,
+          "n_items": 119,
           "checksum_file": "frozen/test.sha256"
         },
-        "test_sha256": "8eb5f954634f2f076bc22f5976e2e9a6446202bcd82337f9bc9a3471fb31ac02",
+        "test_sha256": "d67e742e91d065da5347f7123a312421c49fba3585659f33ecb430cce04086df",
         "review": {
           "reviewed_by": "",
           "reviewer_role": "",
           "review_date": ""
         },
         "reviewed_items": 0,
+        "flagged_items": 0,
         "languages": {
-          "en": 56,
-          "mixed": 45,
-          "roman_ur": 51,
-          "ur": 48
+          "en": 84,
+          "mixed": 69,
+          "roman_ur": 77,
+          "ur": 70
         },
         "red_flag_items": 125,
-        "citation_to_verify": 75
+        "citation_to_verify": 161
       }
     },
     "leakage": {
@@ -161,7 +288,7 @@
       ],
       "datasets": [
         "calls",
-        "consults",
+        "consultations",
         "qa"
       ],
       "label_dependent": false,
@@ -348,7 +475,7 @@
         "max <= 60 s"
       ],
       "datasets": [
-        "consults"
+        "consultations"
       ],
       "label_dependent": false,
       "deviations": [
@@ -365,7 +492,7 @@
         "supported share > 0.98"
       ],
       "datasets": [
-        "consults"
+        "consultations"
       ],
       "label_dependent": true,
       "deviations": [
@@ -382,7 +509,7 @@
         "mean rating >= 4"
       ],
       "datasets": [
-        "consults"
+        "consultations"
       ],
       "label_dependent": true,
       "deviations": [
