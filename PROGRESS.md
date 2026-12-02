@@ -317,6 +317,29 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     calf-swelling-only patterns) in ADR 0013 §2; 4 lexicon citations to verify; Urdu TTS forms
     need a native-speaker check; adjacent-only negation over-escalates explicit denial lists.
 
+- [x] 5.2 Lexicon v3: generalisation work, dev only (owner decisions 2026-12-02, ADR 0013 §2, §3, §3a)
+  - **Routes:** `head_injury` urgent, emergency only with danger signs (LOC, vomiting, confusion,
+    drowsiness, anticoagulants, seizure); `reduced_fetal_movements` stays emergency; new
+    `suspected_vte` (replaces `pulmonary_embolism_signs`) urgent, emergency with chest pain or
+    breathlessness; new `acute_abdomen` (urgent + emergency modifiers), `severe_dehydration` and
+    `cauda_equina` (emergency). Route table regenerated in ADR 0013 §2.
+  - **Coordinated negation** ("no X or Y", "na X na Y", "نہ X نہ Y", "X ya Y nahi") → nurse review.
+  - **Engine:** concept macros, phonetic folding (Roman Urdu vowel/double-letter variants, `ں→ن`),
+    groups with their own route / context / `emergency_with`, `review` route for non-specific
+    colloquial terms, duplicate-YAML-key guard. Fixed on the way: Urdu literal negation after
+    `ں` folding, the `nai`/`ne` folding collision, negations inside `emergency_with` patterns.
+  - **New dev cases:** 60 `triD` (written before v3; baseline 25/44 red flags = 57 %, after v3
+    44/44) and a 24-case **blind probe** `triE` written after v3 was frozen: **11/19 (58 %)**
+    on its one blind scoring; 19/19 after tuning on it (no longer blind). Leakage check PASS.
+  - **Dev harness run (dev split only):** M-08 triage 87/87, calls 4/4, false positives 20 %
+    (nurse review counts as escalated); M-21 0/78. Train+dev: 139/139, non-red-flag → emergency
+    2/126, nurse review 28/126.
+  - **Not run:** the original triage test split and `triage_v2` (owner: both after part 2;
+    original test labelled post-hoc, `triage_v2` the clean measurement). Neither was opened.
+  - Tests: 612 passed, 45 skipped; pre-commit clean.
+  - **Takeaway:** the blind probe says rules alone still miss ~4 in 10 unseen phrasings; part 2's
+    classifier union is required before any frozen run.
+
 ## Phase 6: Front desk chat/web
 
 ## Phase 7: Voice

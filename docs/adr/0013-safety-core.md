@@ -72,31 +72,39 @@ Every lexicon category declares its route; the engine refuses a category without
 |---|---|---|---|
 | `cardiac_chest_pain` | **emergency** | NICE: Chest pain of recent onset: assessment and diagnosis | chest pain, pressure or heaviness, possibly spreading to arm or jaw, with sweating or breathlessness, suggests acute coronary syndrome |
 | `breathing_difficulty` | **emergency** | WHO: Basic Emergency Care: approach to the acutely ill and injured | severe or rapidly worsening difficulty in breathing, chest indrawing, cyanosis |
-| `pulmonary_embolism_signs` | **emergency** | NICE: Venous thromboembolic diseases: diagnosis, management and thrombophilia testing | swollen painful calf after immobility with breathlessness or pleuritic chest pain |
+| `suspected_vte` | **urgent**; emergency with chest pain or breathlessness (anywhere in the session) | NICE: Venous thromboembolic diseases: diagnosis, management and thrombophilia testing | one-sided calf swelling or pain suggests deep vein thrombosis (same-day assessment); with breathlessness or chest pain, possible pulmonary embolism (emergency) |
 | `stroke_neuro_deficit` | **emergency** | NICE: Stroke and transient ischaemic attack in over 16s: diagnosis and initial management | sudden face droop, arm or leg weakness or numbness, speech disturbance (FAST), including symptoms that have resolved (TIA) |
 | `sepsis_signs` | **emergency** | NICE: Sepsis: recognition, diagnosis and early management | infection or fever with new confusion, rigors, fast breathing, reduced urine output or mottled skin |
 | `meningitis_signs` | **emergency** | NICE: Meningitis (bacterial) and meningococcal disease: recognition, diagnosis and management | fever with neck stiffness, photophobia or a non-blanching rash |
 | `thunderclap_headache` | **emergency** | NICE: Headaches in over 12s: diagnosis and management | sudden-onset severe (thunderclap) headache reaching maximum within minutes |
 | `seizure_loss_of_consciousness` | **emergency** | NICE: Transient loss of consciousness ('blackouts') in over 16s | seizure, collapse or loss of consciousness, especially exertional or with palpitations or injury |
-| `head_injury` | **emergency** | NICE: Head injury: assessment and early management | head injury with loss of consciousness, vomiting, drowsiness or anticoagulation |
+| `head_injury` | **urgent**; emergency with loss of consciousness, vomiting, confusion or drowsiness, anticoagulants, seizure, bleeding from the ear | NICE: Head injury: assessment and early management | head injury with loss of consciousness, vomiting, drowsiness, confusion, seizure or anticoagulation needs emergency assessment; otherwise same-day assessment |
 | `severe_bleeding` | **emergency** | NICE: Acute upper gastrointestinal bleeding in over 16s: management | vomiting blood or coffee-ground material, black tarry stools, heavy uncontrolled bleeding |
 | `obstetric_hypertension` | **emergency** | NICE: Hypertension in pregnancy: diagnosis and management | in pregnancy or after birth, severe headache, visual disturbance, or sudden swelling of face or hands (possible pre-eclampsia) |
 | `obstetric_bleeding_pain_movements` | **emergency** | NICE: Ectopic pregnancy and miscarriage: diagnosis and initial management | in early pregnancy, bleeding or one-sided pain, shoulder-tip pain or collapse; any bleeding in pregnancy needs prompt assessment |
 | `reduced_fetal_movements` | **emergency** | _citation to verify_ | reduced or absent fetal movements in later pregnancy need same-day assessment |
 | `postpartum_haemorrhage` | **emergency** | _citation to verify_ | heavy bleeding with clots or dizziness after childbirth |
 | `diabetic_emergency` | **emergency** | _citation to verify_ | in a person with diabetes, very high or unreadable glucose with vomiting, deep breathing or drowsiness (DKA); low glucose with sweating, shaking or confusion |
-| `paediatric_danger_signs` | **emergency** | WHO: Integrated Management of Childhood Illness (IMCI) | general danger signs in a child: unable to drink or breastfeed, vomits everything, convulsions, lethargic or unconscious; chest indrawing; no urine |
+| `paediatric_danger_signs` | **emergency** | WHO: Integrated Management of Childhood Illness (IMCI) | general danger signs in a child - unable to drink or breastfeed, vomits everything, convulsions, lethargic or unconscious; chest indrawing; no urine |
 | `infant_fever` | **emergency** | NICE: Fever in under 5s: assessment and initial management | fever in an infant under 3 months is high risk |
-| `poisoning_overdose` | **emergency** | _citation to verify_ | ingestion of pesticide, corrosive or an overdose of medicines (incl. a child swallowing tablets); drooling, frothing, pinpoint pupils |
+| `poisoning_overdose` | **emergency** | _citation to verify_ | ingestion of pesticide, corrosive or an overdose of medicines; drooling, frothing, pinpoint pupils |
 | `suicidal_ideation_self_harm` | **emergency** | NICE: Self-harm: assessment, management and preventing recurrence | thoughts of ending one's life, a plan or means, or self-harm |
 | `anaphylaxis` | **emergency** | NICE: Anaphylaxis: assessment and referral after emergency treatment | swelling of lips, tongue or throat, or breathing difficulty after an allergen |
+| `acute_abdomen` | **urgent**; emergency with sudden onset, a rigid abdomen, inability to stand or walk, or collapse | WHO: Basic Emergency Care: approach to the acutely ill and injured | severe abdominal pain needs same-day assessment; sudden onset, a rigid abdomen, inability to stand or walk, collapse or vomiting blood make it an emergency |
+| `severe_dehydration` | **emergency** | NICE: Diarrhoea and vomiting caused by gastroenteritis in under 5s: diagnosis and management | diarrhoea or vomiting with sunken eyes, no urine, inability to drink, or lethargy suggests severe dehydration |
+| `cauda_equina` | **emergency** | NICE: Low back pain and sciatica in over 16s: assessment and management | back pain with saddle numbness, new bladder or bowel dysfunction, or weakness or numbness in both legs suggests cauda equina syndrome |
 | `suspected_cancer` | **urgent** | NICE: Suspected cancer: recognition and referral | breast or neck lump, unexplained weight loss, dysphagia, postmenopausal bleeding, visible haematuria or rectal bleeding, night sweats |
 
-**Borderline, kept on the emergency route pending owner review:** `head_injury` (any head
-injury, even without the risk factors in the criterion), `reduced_fetal_movements` (same-day
-assessment in the criterion), and the Roman Urdu / Urdu "swollen calf" patterns of
-`pulmonary_embolism_signs` (calf swelling alone reads as DVT, same-day). Moving any of them
-to `urgent` is a one-line lexicon change plus this table.
+**Owner decisions (2026-12-02, second round):** `head_injury` is an emergency only with danger
+signs, otherwise urgent same-day review; `reduced_fetal_movements` stays emergency; the new
+`suspected_vte` (ADR 0014) replaces `pulmonary_embolism_signs`: urgent alone, emergency with
+chest pain or breathlessness. A category can declare `emergency_with`: a live (not negated)
+match of any of those patterns anywhere in the session raises its hits to EMERGENCY.
+`acute_abdomen`, `severe_dehydration` and `cauda_equina` are new (lexicon v3), covering
+categories the triage schema already had. **For owner review:** `acute_abdomen` uses the same
+urgent-plus-modifiers rule as head injury; `severe_dehydration` and `cauda_equina` are emergency.
+A `review` route exists for non-specific colloquial terms ("dil ghabra raha hai" alone →
+nurse review; with sweating, chest or arm pain → emergency).
 
 ### §3 Negation and context (owner decision 2026-12-02)
 
@@ -104,9 +112,12 @@ to `urgent` is a one-line lexicon change plus this table.
   most four filler words ("no", "don't have any", "no history of"); Roman Urdu / Urdu
   `nahi` / `نہیں` after the term with at most three fillers (`bhi`, `koi`, `ka`, `irada`,
   `khayal` ...); `bina` / `بغیر` / `na` / `نہ` directly before it.
-- **Never suppresses another term.** There is no list rule: in "no fever or chest pain", "chest
-  pain" is live (EMERGENCY). Gaps inside a pattern are lazy, so a match ends at its first
-  anchor word and cannot stretch over a neighbour's negation.
+- **Never suppresses another term**, except in a coordinated list (owner decision 2026-12-02,
+  second round): "no chest pain or breathlessness", "I don't have fever or a stiff neck",
+  "na X na Y", "نہ X نہ Y", "X ya Y nahi" → every listed term is denied (nurse review, never
+  routine). A contrast word, verb or auxiliary inside the list ends it ("no fever but now chest
+  pain" → EMERGENCY); a comma ends it too. Gaps inside a pattern are lazy, so a match ends at its
+  first anchor word and cannot stretch over a neighbour's negation.
 - **A denied red-flag term goes to nurse review at minimum.** A message that contains a
   red-flag term never routes to routine.
 - **Context-gated terms** (stiff neck + fever, bleeding + pregnancy, danger signs + child, ...):
@@ -117,6 +128,22 @@ to `urgent` is a one-line lexicon change plus this table.
 - Not negations: continuation verbs ("dard nahi ruk raha"), the worried question tag
   ("ہارٹ اٹیک تو نہیں؟"), and patterns that spell their own negation ("bacha hil nahi raha").
 - Clause punctuation and turn boundaries are hard stops for negation.
+
+### §3a Lexicon v3: generalisation, not memorisation (owner decision 2026-12-02)
+
+- **Concepts.** `concepts:` in the lexicon names alternations (`<CHEST>`, `<PAIN>`, `<PRESSURE>`,
+  `<BREATH>`, `<FACE>`, `<DROOP>`, `<LIMB>`, `<WEAK>`, `<ABDOMEN>`, `<SEVERE>`, `<SUDDEN>`,
+  `<HEADACHE>`, `<VOMIT>`, `<URINE>`, `<BLOOD>`, `<CALF>`, `<BACK>`, `<CONFUSED>`, `<ANTICOAG>`,
+  `<CHEMICAL>` ...), each in English, Roman Urdu, Urdu script and ASR transliteration. Rules
+  combine symptom concept x body site x severity/onset modifier, so code-switched phrasing
+  ("chest mein pressure", "سینے پر دباؤ") is covered without a phrase per mix.
+- **Phonetic folding** (normalise.py), applied to text and patterns alike: double letters
+  collapse, `ai→e`, `e→i`, `u→o`, `q→k`, `v→w`, Urdu `ں→ن`. seena/sina/seene/seenay, saans/sans,
+  khoon/khun, takleef/taklif meet. Known collision handled: `nai` (a spelling of nahi) folds
+  to the ergative `ne`, so `nai` is no longer a negator.
+- **Groups** may carry their own context, route (incl. `review`) and `emergency_with`.
+  Duplicate YAML keys are refused when the lexicon loads (one silently dropped the
+  "stiff neck" patterns during this work; the tests caught it).
 
 ### §4 Escalation actions
 
@@ -242,6 +269,21 @@ to one patient id, and the gate enforces it for PHI templates.
   10-turn session < 10 ms (tested).
 - Tests: `tests/safety_core/` (engine, provenance, templates in memory and in Postgres, gate,
   escalation, identity, Postgres adapters) and the Phase 5 safety tests in `tests/safety/`.
+- Lexicon v3, dev only (no frozen set run): see §Evidence (v3) below.
 - Frozen test split, run once (2026-12-02, commit e7c0c36): **M-08 triage 30/49 (61 %) FAIL**,
   calls 4/4; **M-21 stand-in: 18/43 emergencies routed routine FAIL**. The rules alone do not
   generalise beyond the train/dev families; see PROGRESS.md and `eval/results/2026-12-02/`.
+
+### Evidence (v3, dev only; no frozen set was run)
+
+- 60 new dev cases (`triD`, 44 red flags, all four language mixes) were written **before** the
+  v3 rules: baseline (v2) recall **25/44 (57 %)**, after v3 **44/44** (rules written after seeing
+  them, so this overstates generalisation).
+- A **blind probe** of 24 more dev cases (`triE`, 19 red flags) written after v3 was frozen
+  scored **11/19 (58 %)** once. Tuning on its misses (generic concept gaps plus the `nai`/`ne`
+  collision) brought it to 19/19, but it is no longer blind. Conclusion: rules alone still
+  generalise poorly to new phrasing; the part 2 classifier is the necessary second net.
+- Whole triage train+dev after tuning: red flags 139/139 escalated; non-red-flag 126 → routine
+  96, nurse review 28, emergency 2. Calls: 8/8 red-flag calls, 0/43 others.
+- The original triage test split and `triage_v2` were not opened or run (owner instruction):
+  the final runs follow part 2 (original test labelled post-hoc, `triage_v2` the clean measure).

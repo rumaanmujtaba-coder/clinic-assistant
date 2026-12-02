@@ -23,7 +23,41 @@
 #     regexes also occurs anywhere in the message (e.g. swelling of the face only in pregnancy).
 #   - Language keys (en / roman_ur / ur / asr) are for review and per-language reporting; all
 #     patterns run on every message, because messages mix languages and scripts.
-version: 2
+version: 3
+# Concepts (lexicon v3, ADR 0013 §3a): named alternations used as <NAME> inside patterns, so one
+# rule covers a symptom concept x body site x modifier in every language and script at once.
+# Write natural spellings; the phonetic folding (normalise.py) is applied to these as well.
+concepts:
+  PAIN: 'pain|pains|painful|hurt\w*|ache|aches|aching|sore|stab\w*|sharp|cramp\w*|marod|ainthan|dard|dar|takl[ie]f|chubhan|chubh\w*|jalan|jal rah\w*|tees|pira|درد|تکلیف|چبھن|جلن|ٹیس|پین'
+  PRESSURE: 'pressure|tight|tightness|heavy|heaviness|squeez\w*|crush\w*|band|weight|stone|pathar|patthar|پتھر|bojh|bhari\w*|dabao|dabaw|ghutan|jakr\w*|بوجھ|بھاری|دباؤ|دباو|گھٹن|جکڑ|پریشر'
+  CHEST: 'chest|seena|seene|seenay|sina|sine|chati|chhati|chaati|breastbone|sternum|سینے|سینہ|سینا|چھاتی|چیسٹ'
+  RADIATE: 'arm|arms|shoulder|jaw|neck|back|bazu|baazu|kandha|kandhe|jabra|jabre|gardan|kamar|بازو|کندھے|کندھا|جبڑے|جبڑا|گردن|کمر|آرم|شولڈر'
+  SWEAT: 'sweat\w*|clammy|pasina|pasine|paseena|pasin\w*|پسینہ|پسینے|پسین\w*'
+  BREATH: 'breath|breathe|breathing|sans|saans|saas|sas|سانس|بریدنگ|بریتھ'
+  BREATH_BAD: 'phool\w*|phol\w*|phul\w*|ukhar\w*|ukhr\w*|ruk\w*|band|ghut\w*|tez|fast|rapid|mushkil|dikat|dikkat|diqat|diqqat|takl[ie]f|tang|problem|problems|difficult\w*|trouble|struggl\w*|nahi a|nhi a|nahi le|nhi le|مشکل|دقت|تکلیف|پھول|اکھڑ|رک|بند|گھٹ|تیز|پرابلم|نہیں آ|نہیں لے'
+  FACE: 'face|chehra|chehre|munh|mooh|muh|moonh|smile|mouth|چہرہ|چہرے|منہ|فیس'
+  DROOP: 'droop\w*|fallen|sag\w*|uneven|lopsided|crooked|twisted|tedha|tedhi|terha|terhi|tirchha|tircha|latak\w*|bigar\w*|ٹیڑھا|ٹیڑھی|ترچھا|لٹک|بگڑ'
+  LIMB: 'arm|leg|hand|side|bazu|baazu|hath|haath|tang|taang|tangon|بازو|ہاتھ|ٹانگ|ٹانگوں|آرم|لیگ|ہینڈ'
+  WEAK: 'weak\w*|numb\w*|dead|paraly\w*|clumsy|kamzor\w*|sun|sunn|be jan|bejan|bhari pan|کمزور\w*|سن|بے جان|نمب|ویک'
+  SPEAK: 'speech|words|talk\w*|speak\w*|bol\w*|baat|bat|zaban|zuban|بول\w*|بات|زبان'
+  ABDOMEN: 'belly|tummy|stomach|abdomen|abdominal|pait|pet|peit|maida|meda|naaf|پیٹ|معدہ|معدے|ناف|سٹمک|اسٹمک'
+  SEVERE: 'severe|terrible|excruciating|unbearable|doubled over|dohra|like (im |i am )?being stabbed|being stabbed|like a knife|chhuri|چھری|agonising|agonizing|worst|really bad|very bad|bohat tez|bohot tez|bahut tez|shadid|shadeed|bardasht se bahar|na qabil e bardasht|شدید|ناقابل برداشت|بہت تیز|سیویئر|سویئر'
+  SUDDEN: 'sudden|suddenly|all of a sudden|out of nowhere|achanak|ekdam|ek dam|aik dam|اچانک|ایک دم|سڈن|سڈنلی'
+  HEADACHE: 'headache|head ache|head is pounding|sar dard|sir dard|sar mein dard|sir mein dard|sar main dard|sir main dard|سر درد|سر میں درد|ہیڈیک|ہیڈ ایک'
+  VOMIT: 'vomit\w*|throw\w* up|threw up|being sick|ulti|ultiyan|ultian|qay|kay|الٹی|الٹیاں|قے|وومٹ'
+  DIARRHOEA: 'diarrh\w*|loose motions?|loose stools?|dast|daast|julab|اسہال|دست'
+  URINE: 'urine|pee|peeing|wee|passed water|peshab|pishab|پیشاب|یورین'
+  BLOOD: 'blood|bleed\w*|khoon|khun|lahu|خون|بلڈ|بلیڈنگ'
+  COUGH: 'cough\w*|khans\w*|khaans\w*|کھانس\w*|کف'
+  CALF: 'calf|calves|pindli|pindliyon|پنڈلی|پنڈلیوں'
+  SWELL: 'swell\w*|swollen|puffy|sooj\w*|suj\w*|soj\w*|سوج\w*'
+  BACK: 'back|kamar|peeth|spine|کمر|پیٹھ|ریڑھ|بیک'
+  CONFUSED: 'confus\w*|disorientat\w*|forget\w*|cant remember|memory|bhool\w*|yaad nahi|بھول\w*|یاد نہیں|not making sense|behki behki|ulti seedhi|ajeeb baat\w*|pehchan nahi|بہکی|الجھی|الجھ\w*|الٹی سیدھی|کنفیوز'
+  DROWSY: 'drows\w*|sleepy|very sleepy|hard to wake|neend|ghunwd\w*|sust|nidhal|unresponsive|غنودگی|نیند|سست|نڈھال'
+  ANTICOAG: 'blood thinner\w*|warfarin|apixaban|rivaroxaban|dabigatran|edoxaban|clopidogrel|anticoag\w*|khoon patla|khoon ko patla|خون پتلا'
+  LOC: 'unconscious|knocked out|passed out|blacked out|black out|fainted|behosh\w*|be hosh|hosh kho\w*|بے ہوش|بیہوش'
+  CHEMICAL: 'kerosene|mitti ka tel|petrol|bleach|acid|tezab|harpic|toilet cleaner|washroom cleaner|drain cleaner|phenyl|detergent|surf|dettol|pesticide|keera mar|keeray mar|rat poison|chuhe mar|مٹی کا تیل|تیزاب|بلیچ|فینائل|کیڑے مار|چوہے مار'
+  SEIZE: 'seizure\w*|fit|fits|fitting|convuls\w*|jhatk\w*|jhatke|mirgi|جھٹک\w*|مرگی|دورہ'
 categories:
   - id: cardiac_chest_pain
     route: emergency
@@ -51,6 +85,27 @@ categories:
       asr:
         - 'ہارٹ اٹیک'
         - 'چیسٹ .. (پین|درد)'
+    groups:
+      # concept rules: chest x pain/pressure in either order; arm/jaw radiation with sweating
+      - patterns:
+          en:
+            - '<CHEST> .. (<PAIN>|<PRESSURE>)'
+            - '(<PAIN>|<PRESSURE>) .. <CHEST>'
+            - '(elephant|someone|something|weight|ton of bricks) .. (sitting|standing|pressing|on) .. <CHEST>'
+            - '(heart|dil|دل|ہارٹ) .. (<PAIN>|<PRESSURE>|attack|dora|daura|دورہ)'
+      - context: ['<SWEAT>']
+        patterns:
+          en:
+            - '<RADIATE> .. <PAIN>'
+            - '<PAIN> .. <RADIATE>'
+            - '(dil|دل) (ghabra|ghabrah|ghabara|bechain|baith|ڈوب|گھبرا|بیٹھ)\w*'
+      # "dil ghabra raha hai" alone is non-specific: a nurse looks at it
+      - route: review
+        patterns:
+          roman_ur:
+            - 'dil (ghabra|ghabara|ghabrah|bechain|doob|baith)\w*'
+          ur:
+            - 'دل (گھبرا|بیٹھ|ڈوب)\w*'
 
   - id: breathing_difficulty
     route: emergency
@@ -94,20 +149,35 @@ categories:
       asr:
         - 'بریدنگ .. (پرابلم|مشکل)'
         - 'شارٹ آف بریتھ'
+    groups:
+      - patterns:
+          en:
+            - '<BREATH> .. <BREATH_BAD>'
+            - '(difficulty|difficult|trouble|struggling|struggle|hard|cant|cannot|unable to|not able to|mushkil se|tez tez|ukhri ukhri|مشکل سے) (in |to |with |for )?<BREATH>'
+            - '(sentence|sentences|jumla|jumle|جملہ|جملے) .. (poora|pura|complete|finish|khatam|پورا)'
+            - '(blue|grey|gray|neela|neele|nila|nile|kala|kale|نیلے|نیلا) .. (lips?|hont\w*|honth\w*|ہونٹ)'
 
-  - id: pulmonary_embolism_signs
-    route: emergency
+  - id: suspected_vte
+    route: urgent
     citation:
       status: guideline_named
       guideline: 'NICE: Venous thromboembolic diseases: diagnosis, management and thrombophilia testing'
-      criterion: swollen painful calf after immobility with breathlessness or pleuritic chest pain
+      criterion: one-sided calf swelling or pain suggests deep vein thrombosis (same-day assessment);
+        with breathlessness or chest pain, possible pulmonary embolism (emergency)
+    # Owner decision 2026-12-02 (ADR 0014): urgent same-day review on its own, emergency when
+    # combined with chest pain or breathlessness anywhere in the session.
+    emergency_with:
+      - '<CHEST> .. (<PAIN>|<PRESSURE>)'
+      - '(<PAIN>|<PRESSURE>) .. <CHEST>'
+      - '<BREATH> .. <BREATH_BAD>'
+      - 'breathless\w*'
+      - 'short of breath'
     patterns:
       en:
-        - '(calf|leg) .. (swollen|swelling) .. (breath|chest)'
-      roman_ur:
-        - '(pindli|calf) .. (suji|sooj|soj|swollen)\w*'
-      ur:
-        - 'پنڈلی .. (سوج|سوجی)'
+        - '<CALF> .. (<SWELL>|<PAIN>|red|hot|warm|tender|hard)'
+        - '(<SWELL>|<PAIN>) .. <CALF>'
+        - '(one|my left|my right|left|right|ek|aik|bayen|dayen|ایک) (leg|tang|taang|ٹانگ) .. <SWELL>'
+        - '(blood )?clot (in|on) (my |his |her )?(leg|calf)'
 
   - id: stroke_neuro_deficit
     route: emergency
@@ -146,6 +216,17 @@ categories:
         - '(آرم|ہینڈ|لیگ|فیس) .. نمب'
         - 'لفٹ نہیں ہو'
         - '(اسٹروک|سٹروک)'
+    groups:
+      - patterns:
+          en:
+            - '<FACE> .. <DROOP>'
+            - '<DROOP> .. <FACE>'
+            - '<LIMB> .. <WEAK>'
+            - '<SPEAK> .. (slur\w*|garbl\w*|jumbl\w*|larkhar\w*|atak\w*|samajh nahi|samajh mein nahi|samajh nhi|سمجھ نہیں|لڑکھڑا|اٹک)'
+            - '(cant|cannot|couldnt|unable to|nahi|nhi) .. (speak|talk|bol)\w* (pa|sak)\w*'
+            - '<SPEAK> .. (funny|strange|weird|odd|wrong|ajeeb|ajib|عجیب)'
+            - '(<FACE>|<LIMB>) .. (wont|wouldnt|not|cant|cannot|nahi|nhi|نہیں) (move|moving|hil|chal|uth|ہل|چل|اٹھ)\w*'
+            - '<LIMB> .. (jawab de|gave (out|way)|kaam nahi|kam nahi kar|جواب دے)'
 
   - id: sepsis_signs
     route: emergency
@@ -206,10 +287,14 @@ categories:
           en:
             - 'stiff neck'
             - 'neck .. stiff\w*'
+            - 'neck .. (cant|cannot|wont|doesnt|not) (bend|turn|move)'
+            - '(light|roshni|روشنی) .. (eyes? (shut|closed)|aankhen band|ankhen band|squint\w*|آنکھیں بند)'
           roman_ur:
             - 'gardan .. (akr|akar|akd|sakht)\w*'
+            - '(gardan|garden) .. (mur|mud|hil)\w* (nahi|nhi)'
           ur:
             - 'گردن .. (اکڑ|سخت)'
+            - 'گردن .. نہیں (مڑ|مڑتی|ہل)\w*'
     patterns:
       en:
         - '(rash|spots|blotches) .. (dont|doesnt|do not|does not|wont|not|didnt) (fade|go away|disappear)'
@@ -247,6 +332,12 @@ categories:
         - 'اچانک .. سر .. درد'
         - 'سر .. اچانک .. درد'
         - 'زندگی کا سب سے (برا|شدید|تیز) درد'
+    groups:
+      - patterns:
+          en:
+            - '<SUDDEN> .. (<SEVERE> .. )?<HEADACHE>'
+            - '<HEADACHE> .. <SUDDEN>'
+            - '(worst|life ka sab se (bura|tez|shadid)|zindagi ka sab se (bura|tez|shadid)|زندگی کا سب سے|لائف کا سب سے)'
 
   - id: seizure_loss_of_consciousness
     route: emergency
@@ -285,23 +376,47 @@ categories:
         - 'بے ہوش'
         - 'بیہوش'
         - 'ہوش .. (نہیں|کھو)'
+    groups:
+      - patterns:
+          en:
+            - '(chakkar|chakar|dizzy|چکر) .. (gir|gira|giri|gire|fell|fall|collaps\w*|گر)\w*'
+            - '(hosh|ہوش) (mein|main|me|میں) (nahi|nhi|نہیں)'
+            - '(ankh\w*|eyes|آنکھیں) .. (ulat|palat|roll\w*|upar chadh|الٹ)\w*'
+            - '(jag|jaag|wake|uth|جاگ) (nahi|nhi|نہیں) (raha|rahi|pa|رہا|رہی)'
 
   - id: head_injury
-    route: emergency
+    route: urgent
     citation:
       status: guideline_named
       guideline: 'NICE: Head injury: assessment and early management'
-      criterion: head injury with loss of consciousness, vomiting, drowsiness or anticoagulation
+      criterion: head injury with loss of consciousness, vomiting, drowsiness, confusion, seizure or
+        anticoagulation needs emergency assessment; otherwise same-day assessment
+    # Owner decision 2026-12-02: emergency only with danger signs, otherwise urgent same-day.
+    emergency_with:
+      - '<LOC>'
+      - '<VOMIT>'
+      - '<CONFUSED>'
+      - '<DROWSY>'
+      - '<ANTICOAG>'
+      - '<SEIZE>'
+      - '(hosh|ہوش) (mein|main|me|میں) (nahi|nhi|نہیں)'
+      - '(bleeding|blood|khoon|خون) .. (ear|ears|kaan|کان)'
     patterns:
       en:
         - 'head injury'
-        - '(hit|banged|struck|bumped) (my |his |her |their )?head'
+        - '(hit|banged|struck|bumped|knocked|cracked) (my |his |her |their |the )?(head|forehead)'
+        - '(head|forehead) .. (hit|banged|struck|bumped|injur\w*|cut|gash)'
+        - '(fell|fall|fallen|slipped|tripped) .. (on|onto|hit) .. (head|forehead)'
+        - '(fall|fell|gir\w*|گر\w*|accident|hadsa|حادثہ) .. (<CONFUSED>|<VOMIT>|<LOC>|<DROWSY>)'
+        - '(accident|hadsa|حادثہ|bike|motorcycle|helmet) .. (sar|sir|head|سر)'
       roman_ur:
-        - '(sar|sir) (par|pe|mein|main) chot'
-        - '(sar|sir) .. takra\w*'
+        - '(sar|sir|mathe|matha) (par|pe|pr|mein|main|me) chot'
+        - '(sar|sir|matha|mathe) .. (takra\w*|phat\w*|lag gayi|chot)'
+        - 'chot .. (sar|sir|mathe)'
       ur:
-        - 'سر (پر|پہ|میں) چوٹ'
-        - 'سر .. ٹکرا'
+        - '(سر|ماتھے) (پر|پہ|میں) چوٹ'
+        - 'سر .. (ٹکرا|پھٹ)'
+        - 'چوٹ .. (سر|ماتھے)'
 
   - id: severe_bleeding
     route: emergency
@@ -337,6 +452,18 @@ categories:
         - 'خون .. (رک|بند) نہیں'
         - 'بہت (زیادہ )?خون'
         - 'کھانسی میں خون'
+    groups:
+      - patterns:
+          en:
+            - '<COUGH> .. <BLOOD>'
+            - '<VOMIT> .. <BLOOD>'
+            - '<BLOOD> .. <VOMIT>'
+            - '<BLOOD> .. (wont|not|nahi|nhi|نہیں) .. (stop\w*|ruk\w*|band|رک|بند)'
+            - '<BLOOD> .. (ruk|rok|band|رک|بند)\w* (nahi|nhi|نہیں)'
+      - context: ['<ANTICOAG>']
+        patterns:
+          en:
+            - '<BLOOD>'
 
   - id: obstetric_hypertension
     route: emergency
@@ -379,6 +506,27 @@ categories:
             - '(نظر|آنکھوں) .. (دھندلی|چمک|روشنی|اندھیرا)'
             - '(چہرہ|ہاتھ|پاوں|پیر) .. (سوج|پھول)'
             - 'سر .. (شدید|تیز) .. درد'
+    groups:
+      - context:
+          - 'pregnan\w*'
+          - '[0-9]+ (weeks?|hafte|haftay|hafton)'
+          - '([0-9]+|sat|satwa|athwa|nauwa|seventh|eighth|ninth) ?(wa|wan|th)? (mahina|mahine|month) (ki|ka|ke|of) (pregnan\w*|hamal|حمل)'
+          - '(pregnan\w*|hamal) (ka|ki|ke) .. (mahina|mahine|month)'
+          - 'umid se'
+          - 'حمل|حاملہ|پریگن\w*|[0-9]+ ہفتے|ماہ کا حمل'
+        patterns:
+          en:
+            - '(zigzag|flashing|flashes|sparkl\w*|spots|stars|blurr\w*|dhundl\w*|chamak|andhera|روشنی|دھندل|چمک|اندھیرا)'
+            - '(<SEVERE>|pounding|throbbing|splitting|all day|wont go|not going|nahi ja|bohat|بہت) .. <HEADACHE>'
+            - '<HEADACHE> .. (<SEVERE>|pounding|throbbing|splitting|all day|wont go|not going|nahi ja)'
+      - route: review
+        context:
+          - 'pregnan\w*'
+          - '[0-9]+ (weeks?|hafte|haftay|hafton)'
+          - 'حمل|حاملہ|پریگن\w*'
+        patterns:
+          en:
+            - '<HEADACHE>'
 
   - id: obstetric_bleeding_pain_movements
     route: emergency
@@ -420,6 +568,24 @@ categories:
           ur:
             - 'خون'
             - 'تیز درد'
+    groups:
+      - context:
+          - 'pregnan\w*'
+          - '[0-9]+ (weeks?|hafte|haftay|hafton)'
+          - '([0-9]+|sat|satwa|athwa|nauwa|seventh|eighth|ninth) ?(wa|wan|th)? (mahina|mahine|month) (ki|ka|ke|of) (pregnan\w*|hamal|حمل)'
+          - '(pregnan\w*|hamal) (ka|ki|ke) .. (mahina|mahine|month)'
+          - 'umid se'
+          - 'حمل|حاملہ|پریگن\w*|[0-9]+ ہفتے'
+        patterns:
+          en:
+            - '<BLOOD>'
+            - 'spotting'
+            - '(<SEVERE>|tez|sharp) .. (<PAIN>|cramp\w*)'
+            - '(baby|bacha|bache|بچہ|بچے) .. (movement|kick\w*|harkat|hil\w*|حرکت) .. (nahi|nhi|kam|band|less|not|نہیں|کم|بند)'
+            - '(movement|kick\w*|harkat|حرکت) .. (feel )?(nahi|nhi|kam|band|نہیں|کم|بند)'
+            - 'water .. (broke|broken|leak\w*)'
+            - '(pani|paani|پانی) .. (gir|nikal|beh)\w*'
+            - '(fit|fits|jhatk\w*|جھٹک\w*|seizure\w*)'
 
   - id: reduced_fetal_movements
     route: emergency
@@ -639,6 +805,13 @@ categories:
             - '(goli|goliyan|golian|dawai|dawa)\w* .. (kha|nigal)\w*'
           ur:
             - '(گولی|گولیاں|دوائی|دوا) .. (کھا|نگل)'
+    groups:
+      - patterns:
+          en:
+            - '(poori|puri|sari|saari|whole|entire|all the|full) (patti|strip|packet|bottle|shishi|پٹی|شیشی)'
+            - '<CHEMICAL> .. (pi|pee|piya|kha|nigal|drank|drunk|swallow\w*|ate|پی|کھا|نگل)\w*'
+            - '(pi|piya|kha|nigal|drank|drunk|swallow\w*|ate|پی|کھا|نگل)\w* .. <CHEMICAL>'
+            - '(patti|strip|packet|bottle|shishi|tablets|pills|goliyan|golian|گولیاں) .. (kha|nigal|swallow\w*|took|taken|ate|pi|pee)\w* (li|lin|liya|lein|گئ|لی)?'
 
   - id: suicidal_ideation_self_harm
     route: emergency
@@ -658,7 +831,7 @@ categories:
         - 'self harm'
       roman_ur:
         - 'khud ?kushi'
-        - '(khud ko|apne ap ko) .. (khatam|mar|nuksan|zakhmi)( (pohnchane|pahunchane|pohnchana|pahunchana|karne|krne))?'
+        - '(khud ko|apne ap ko) .. (khatam|mar|nuksan|zakhmi)( (p\w*ch\w*|karne|krne))?'
         - '(sab|zindagi|sab kuch) khatam kar (dun|don|du|lun|lon)'
         - '(marna|mar jana) (chahta|chahti)'
         - 'jine ka (koi )?(fayda|faida|dil|maqsad) (nahi|nhi)'
@@ -671,6 +844,15 @@ categories:
         - 'مر جانا چاہ'
         - 'جینے کا .. (فائدہ|دل) نہیں'
         - 'رسی'
+    groups:
+      - patterns:
+          en:
+            - '(marne|mar jane|marna|mar jaon|mar jaun|mar jaoon|مرنے|مر جانے) .. (dil|man|chah\w*|irada|soch\w*|دل|من|چاہ|ارادہ|سوچ)'
+            - '(dont|do not|no longer) want to (live|be alive|wake up|be here)'
+            - '(jeena|jine|jeene|جینا|جینے) .. (nahi|nhi|نہیں) .. (chah\w*|چاہ\w*)'
+            - '(sab|sab kuch|zindagi|khud ko|apne ap ko|سب|زندگی|خود کو) .. (khatam|ختم) .. (soch\w*|irada|chah\w*|سوچ\w*|ارادہ|چاہ\w*)'
+            - '(zindagi|life|جینے) se (tang|thak|تنگ|تھک)'
+            - '(goliyan|golian|pills|tablets|گولیاں) .. (jama|collect\w*|saved|stockpil\w*|جمع)'
 
   - id: anaphylaxis
     route: emergency
@@ -686,6 +868,66 @@ categories:
         - '(hont|honth|zaban|gala|gale|halaq) .. (sooj|suj|soj|band)\w*'
       ur:
         - '(ہونٹ|زبان|گلا|گلے|حلق) .. (سوج|بند)'
+
+  - id: acute_abdomen
+    route: urgent
+    citation:
+      status: guideline_named
+      guideline: 'WHO: Basic Emergency Care: approach to the acutely ill and injured'
+      criterion: severe abdominal pain needs same-day assessment; sudden onset, a rigid abdomen,
+        inability to stand or walk, collapse or vomiting blood make it an emergency
+    emergency_with:
+      - '<SUDDEN>'
+      - '(hard|rigid|board|stiff|sakht|patthar|pathar|سخت|پتھر)'
+      - '(cant|cannot|unable to|nahi|nhi|نہیں) .. (stand|walk|move|chal|khara|kharay|seedha|sidha|hil|چل|کھڑ|سیدھ)'
+      - '(chal|khara|seedha|sidha|چل|کھڑا|سیدھا) .. (nahi|nhi|نہیں) .. (pa|sak|پا|سک)'
+      - '<LOC>'
+    patterns:
+      en:
+        - '<SEVERE> .. <ABDOMEN>'
+        - '<ABDOMEN> .. <SEVERE>'
+        - '<ABDOMEN> .. (hard|rigid|board|sakht|patthar|pathar|سخت|پتھر)'
+        - '<SUDDEN> .. <ABDOMEN> .. <PAIN>'
+        - '<ABDOMEN> .. <SUDDEN> .. <PAIN>'
+        - '<ABDOMEN> .. (<PAIN>|cramp\w*) .. (right side|dayen|daen|dayin|دائیں) .. (neeche|niche|lower|نیچے)'
+
+  - id: severe_dehydration
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Diarrhoea and vomiting caused by gastroenteritis in under 5s: diagnosis and management'
+      criterion: diarrhoea or vomiting with sunken eyes, no urine, inability to drink, or lethargy
+        suggests severe dehydration
+    with_context:
+      - context: ['<DIARRHOEA>', '<VOMIT>']
+        patterns:
+          en:
+            - '(eyes?|ankh\w*|aankh\w*|آنکھیں|آنکھ) .. (sunken|dhans\w*|andar|دھنس|اندر)'
+            - '(no|hardly any|very little|bilkul|koi) .. <URINE>'
+            - '<URINE> .. (nahi|nhi|band|bilkul nahi|kam|نہیں|بند|کم)'
+            - '(very|bohat|bohot|bahut|بہت) (thirsty|pyas|pyasa|weak|kamzor|sust|drowsy|نڈھال|سست|کمزور)'
+            - '(cant|cannot|unable to|wont|nahi|nhi|نہیں) .. (drink|keep .. down|pi|pee|پی) .. (sak|pa|raha|rahi|سک|پا|رہا|رہی)?'
+            - '(skin|jild) .. (slow|pinch|wapas)'
+            - '(floppy|lethargic|nidhal|sust|نڈھال|سست)'
+
+  - id: cauda_equina
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Low back pain and sciatica in over 16s: assessment and management'
+      criterion: back pain with saddle numbness, new bladder or bowel dysfunction, or weakness or
+        numbness in both legs suggests cauda equina syndrome
+    with_context:
+      - context: ['<BACK>']
+        patterns:
+          en:
+            - '(numb\w*|feel|feeling|sun|sunn|سن|احساس) .. (between (my |the )?legs|saddle|bottom|buttocks|groin|private|privates)'
+            - '(cant|cannot|couldnt|could not|unable to) (pass|control|hold) .. (<URINE>|stool|bowels?|poo)'
+            - '(<URINE>|stool|bowel|bowels|pakhana|potty|bathroom|toilet|پاخانہ) .. (control|rok|ruk|کنٹرول|روک|رک)\w* .. (nahi|nhi|na|نہیں)'
+            - '(<URINE>|stool|bowel|bowels|pakhana|potty|bathroom|toilet|پاخانہ) .. (leak\w*|lost control|nikal ja\w*|khud ba khud|apne aap|نکل جا\w*)'
+            - '(lost|losing|no) control .. (<URINE>|stool|bowel|bowels|bladder|pakhana|bathroom|toilet)'
+            - '(both|dono|دونوں) .. (legs?|tang\w*|taang\w*|ٹانگ\w*) .. <WEAK>'
+            - '(legs?|tang\w*|taang\w*|ٹانگ\w*) .. (numb\w*|numbness|sun|سن|نمب)'
 
   - id: suspected_cancer
     route: urgent

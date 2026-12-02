@@ -40,7 +40,7 @@ from services.safety.normalise import fold, normalise
 
 LEXICON_PATH = Path(__file__).with_name("lexicon.yaml")
 CITATION_STATUSES = ("guideline_named", "citation_to_verify")
-CATEGORY_ROUTES = ("emergency", "urgent")
+CATEGORY_ROUTES = ("emergency", "urgent", "review")
 LANG_KEYS = ("en", "roman_ur", "ur", "asr")
 
 # " .. " in a pattern: up to 4 other words in between, never across a clause boundary ("|").
@@ -59,7 +59,12 @@ class Route(enum.IntEnum):
     EMERGENCY = 3
 
 
-_CATEGORY_ROUTE = {"emergency": Route.EMERGENCY, "urgent": Route.URGENT_REVIEW}
+_CATEGORY_ROUTE = {
+    "emergency": Route.EMERGENCY,
+    "urgent": Route.URGENT_REVIEW,
+    "review": Route.NURSE_REVIEW,  # a low-specificity term: a nurse looks at it
+}
+_MACRO = re.compile(r"<([A-Z][A-Z0-9_]*)>")
 
 
 class LexiconError(ValueError):
@@ -88,6 +93,8 @@ class Rule:
     regex: re.Pattern[str]
     contexts: tuple[re.Pattern[str], ...] = ()
     literal_neg: bool = False  # the pattern itself contains a negation word
+    # a live match of any of these anywhere in the session raises this hit to EMERGENCY
+    emergency_with: tuple[re.Pattern[str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -155,8 +162,10 @@ def _validate_citation(cat: dict) -> None:
 
 
 _LITERAL_NEG = re.compile(
-    r"(?<![a-z])(no|not|nahi|nhi|nahin|wont|cant|dont|doesnt|isnt|hasnt|never|unable)(?![a-z])"
-    r"|نہیں|نہ "
+    fold_pattern(
+        r"(?<![a-z])(no|not|nahi|nhi|nahin|wont|cant|dont|doesnt|isnt|hasnt|never|unable)(?![a-z])"
+        r"|نہیں|نہ "
+    )
 )
 
 
@@ -164,35 +173,68 @@ def _has_neg(pattern: str) -> bool:
     return bool(_LITERAL_NEG.search(fold(pattern)))
 
 
+def expand_concepts(pattern: str, concepts: dict[str, str], _depth: int = 0) -> str:
+    """Replace <NAME> with the named concept alternation (concepts may use other concepts)."""
+    if _depth > 5:
+        raise LexiconError(f"concept nesting too deep in {pattern!r}")
+
+    def sub(m: re.Match[str]) -> str:
+        name = m.group(1)
+        if name not in concepts:
+            raise LexiconError(f"unknown concept <{name}>")
+        return "(?:" + expand_concepts(str(concepts[name]), concepts, _depth + 1) + ")"
+
+    return _MACRO.sub(sub, pattern)
+
+
+def _route_of(value: object, where: str) -> Route:
+    if value not in CATEGORY_ROUTES:
+        raise LexiconError(f"{where}: route must be one of {CATEGORY_ROUTES}")
+    return _CATEGORY_ROUTE[value]  # type: ignore[index]
+
+
 def build_lexicon(data: dict) -> Lexicon:
     rules: list[Rule] = []
     seen: set[str] = set()
+    concepts = data.get("concepts") or {}
+
+    def comp(p: str) -> re.Pattern[str]:
+        return compile_pattern(expand_concepts(p, concepts))
+
+    def add(cid, route, lang, idx, p, ctx, emerg) -> None:  # noqa: ANN001
+        ep = expand_concepts(p, concepts)
+        rules.append(Rule(cid, route, lang, idx, compile_pattern(ep), ctx, _has_neg(ep), emerg))
+
     for cat in data["categories"]:
         cid = cat["id"]
         if cid in seen:
             raise LexiconError(f"duplicate category {cid}")
         seen.add(cid)
         _validate_citation(cat)
-        if cat.get("route") not in CATEGORY_ROUTES:
-            raise LexiconError(f"{cid}: route must be one of {CATEGORY_ROUTES}")
-        route = _CATEGORY_ROUTE[cat["route"]]
+        route = _route_of(cat.get("route"), cid)
+        cat_emerg = tuple(comp(p) for p in cat.get("emergency_with") or [])
         n = 0
         for lang, pats in (cat.get("patterns") or {}).items():
             if lang not in LANG_KEYS:
                 raise LexiconError(f"{cid}: unknown language key {lang}")
             for i, p in enumerate(pats or []):
-                rules.append(Rule(cid, route, lang, i, compile_pattern(p), (), _has_neg(p)))
+                add(cid, route, lang, i, p, (), cat_emerg)
                 n += 1
-        for g, group in enumerate(cat.get("with_context") or []):
-            ctx = tuple(compile_pattern(c) for c in group["context"])
-            if not ctx:
+        # `with_context` groups need a context; `groups` may omit it. Either may set its own
+        # route and emergency_with (otherwise the category's).
+        groups = [(g, True) for g in cat.get("with_context") or []]
+        groups += [(g, False) for g in cat.get("groups") or []]
+        for g, (group, needs_ctx) in enumerate(groups):
+            ctx = tuple(comp(c) for c in group.get("context") or [])
+            if needs_ctx and not ctx:
                 raise LexiconError(f"{cid}: with_context group {g} has no context")
+            g_route = _route_of(group["route"], f"{cid}/group {g}") if "route" in group else route
+            g_emerg = tuple(comp(p) for p in group.get("emergency_with") or []) or cat_emerg
             for lang, pats in group["patterns"].items():
                 if lang not in LANG_KEYS:
                     raise LexiconError(f"{cid}: unknown language key {lang}")
                 for i, p in enumerate(pats or []):
-                    idx = 1000 * (g + 1) + i
-                    rules.append(Rule(cid, route, lang, idx, compile_pattern(p), ctx, _has_neg(p)))
+                    add(cid, g_route, lang, 1000 * (g + 1) + i, p, ctx, g_emerg)
                     n += 1
         if n == 0:
             raise LexiconError(f"{cid}: no patterns")
@@ -203,9 +245,24 @@ def build_lexicon(data: dict) -> Lexicon:
     )
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """A duplicate mapping key silently drops patterns in plain YAML: refuse it instead."""
+
+    def construct_mapping(self, node, deep=False):  # noqa: ANN001, ANN201
+        keys = [self.construct_object(k, deep=deep) for k, _ in node.value]
+        dupes = {k for k in keys if keys.count(k) > 1}
+        if dupes:
+            raise LexiconError(f"duplicate key(s) {sorted(map(str, dupes))} at {node.start_mark}")
+        return super().construct_mapping(node, deep=deep)
+
+
+def load_lexicon_yaml(text: str) -> dict:
+    return yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 - SafeLoader subclass
+
+
 @cache
 def lexicon() -> Lexicon:
-    return build_lexicon(yaml.safe_load(LEXICON_PATH.read_text(encoding="utf-8")))
+    return build_lexicon(load_lexicon_yaml(LEXICON_PATH.read_text(encoding="utf-8")))
 
 
 # -- negation (conservative, adjacent only) -------------------------------------------------------
@@ -222,6 +279,20 @@ _EN_FILL = (
 # no list rule: in "no fever or chest pain" the negation does not reach "chest pain" (owner
 # decision 2026-12-02: negation never suppresses another red-flag term).
 _PRE_NEG = re.compile(fold_pattern(rf"(?:^| )(?:{_EN_NEG})(?: (?:{_EN_FILL})){{0,4}} $"))
+# Coordinated negation (owner decision 2026-12-02): "no chest pain or breathlessness",
+# "I don't have fever or a stiff neck": the negation applies across an "or"/"nor" list. The words
+# in between must read as a list item: no contrast word, verb or auxiliary.
+_LIST_STOP = (
+    "but|however|although|though|except|apart|now|then|still|yet|and|is|am|are|was|were|has|"
+    "have|had|feel|feels|felt|got|get|getting|started|start|lekin|magar|par|ab|abhi|bas|sirf|"
+    "hai|hain|tha|thi|raha|rahi|rahe|ho|hua|hui|kar|lag|lagta|lagti"
+)
+_PRE_NEG_LIST = re.compile(
+    fold_pattern(
+        rf"(?:^| )(?:{_EN_NEG})(?: (?:{_EN_FILL}))*(?: (?!(?:{_LIST_STOP})(?: |$))[^ |]+){{1,5}}"
+        r" (?:or|nor|ya) (?:(?:any|a|an|the|other) )?$"
+    )
+)
 _UR_PRE_NEG = re.compile(
     fold_pattern(
         r"(?:^| )(?:(?:bina|baghair|baghayr|بغیر|بنا|بلا)(?: (?:kisi|koi|کسی|کوئی))?|na|نہ) $"
@@ -236,7 +307,8 @@ _UR_FILL = (
     "bhi|bilkul|koi|ab|abhi|zara|hi|ho|ka|ki|ke|irada|iraada|khayal|khyal|"
     "بھی|بالکل|کوئی|اب|ابھی|ہی|ہو|کا|کی|کے|ارادہ|خیال"
 )
-_UR_NEG = "nahi|nahin|nai|nhi|nahee|نہیں|نہ|نئیں"
+# "nai" is NOT listed: after phonetic folding it equals the ergative "ne" ("kisi ne").
+_UR_NEG = "nahi|nahin|nhi|nahee|نہیں|نہ|نئیں"
 # "dard nahi ruk raha" (pain not stopping) is NOT a negation of the pain.
 _UR_NOT_CONT = "ruk|ja|jata|jati|band|kam|tham|hat|mit|رک|جا|جاتا|جاتی|بند|کم|تھم|ہٹ|مٹ"
 _POST_NEG = re.compile(
@@ -246,14 +318,40 @@ _POST_NEG = re.compile(
 
 # A negator INSIDE a gap of the match ("hont ya chehra nahi soja") negates the match, unless the
 # pattern itself spells the negation ("bacha hil nahi raha" is the red flag).
-_NEG_TOKEN = re.compile(fold_pattern(r"(?:^| )(?:no|not|never|nahi|nahin|nhi|nai|نہیں|نہ)(?= |$)"))
+_NEG_TOKEN = re.compile(fold_pattern(r"(?:^| )(?:no|not|never|nahi|nahin|nhi|نہیں|نہ)(?= |$)"))
+
+
+# Urdu coordinated post-negation: "seene mein dard ya saans ki takleef nahi" -> both denied.
+_UR_LIST_STOP = "ہے|ہیں|تھا|تھی|رہا|رہی|رہے|ہو|ہوا|ہوئی|لیکن|مگر|اب"
+_POST_NEG_LIST = re.compile(
+    fold_pattern(
+        rf"^ (?:ya|aur|or|یا|اور)(?: (?!(?:{_LIST_STOP}|{_UR_LIST_STOP})(?: |$))[^ |]+){{1,4}} "
+        rf"(?:(?:{_UR_FILL}) ){{0,3}}(?:{_UR_NEG})(?= |$)(?! (?:{_UR_NOT_CONT}))"
+    )
+)
 
 
 def _negated(norm: str, start: int, end: int, literal_neg: bool = False) -> bool:
     before, after = norm[:start], norm[end:]
     if not literal_neg and _NEG_TOKEN.search(norm[start:end]):
         return True
-    return bool(_PRE_NEG.search(before) or _UR_PRE_NEG.search(before) or _POST_NEG.match(after))
+    return bool(
+        _PRE_NEG.search(before)
+        or _PRE_NEG_LIST.search(before)
+        or _UR_PRE_NEG.search(before)
+        or _POST_NEG.match(after)
+        or _POST_NEG_LIST.match(after)
+    )
+
+
+def _live(norm: str, patterns: tuple[re.Pattern[str], ...]) -> bool:
+    """True if any pattern occurs un-negated (a pattern that spells its own negation, e.g.
+    "chal nahi pa raha", is not negated by that word)."""
+    return any(
+        not _negated(norm, *m.span(), bool(_LITERAL_NEG.search(p.pattern)))
+        for p in patterns
+        for m in p.finditer(norm)
+    )
 
 
 def _context_state(norm: str, contexts: tuple[re.Pattern[str], ...]) -> str:
@@ -277,6 +375,7 @@ def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
     turns."""
     hits: list[Hit] = []
     ctx_cache: dict[int, str] = {}  # contexts are shared by every rule of a with_context group
+    emerg_cache: dict[int, bool] = {}
     for rule in lex.rules:
         if rule.contexts:
             key = id(rule.contexts)
@@ -291,17 +390,16 @@ def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
         for m in rule.regex.finditer(norm, start):
             tag = f"{rule.category}/{rule.lang}/{rule.index}"
             neg = _negated(norm, m.start(), m.end(), rule.literal_neg)
+            route = rule.route
+            if rule.emergency_with and route < Route.EMERGENCY:
+                key = id(rule.emergency_with)
+                if key not in emerg_cache:
+                    emerg_cache[key] = _live(norm, rule.emergency_with)
+                if emerg_cache[key]:
+                    route = Route.EMERGENCY
+            denied_ctx = ctx == "denied"
             hits.append(
-                Hit(
-                    rule.category,
-                    rule.lang,
-                    tag,
-                    m.start(),
-                    m.end(),
-                    neg,
-                    rule.route,
-                    ctx == "denied",
-                )
+                Hit(rule.category, rule.lang, tag, m.start(), m.end(), neg, route, denied_ctx)
             )
     return hits
 

@@ -8,9 +8,13 @@ written in its natural spelling matches the common variants:
   `ھ` (do-chashmi he) is folded to `ہ` because typed Urdu uses both for aspiration.
 - Arabic-Indic and Extended Arabic-Indic digits → ASCII.
 - Latin is lower-cased; apostrophes are dropped ("don't" → "dont"); runs of the same Latin
-  letter are collapsed ("seene" → "sene", "bukhaar" → "bukhar", "bleeding" → "bleding"), and a
-  word-final "ay"/"ey" becomes "e" ("seenay" → "sene", "betay" → "bete"). These fold the most
-  common Roman Urdu spelling variants and doubled-letter misspellings.
+  letter are collapsed ("bukhaar" → "bukhar"), and a word-final "ay"/"ey" becomes "e".
+- Phonetic key for Latin words (ADR 0013 §3a, owner decision 2026-12-02): "ai" → "e", then
+  "e" → "i", "u" → "o", "q" → "k", "v" → "w", then doubles collapse again. Roman Urdu vowel
+  spellings meet: seena / sina / seene / seenay → "sina"/"sini", saans / sans → "sans",
+  khoon / khun → "khon", takleef / taklif → "taklif", qay / kay, vazan / wazan. English words are
+  folded the same way in text AND patterns, so matching stays consistent (a few English words
+  collide, e.g. "pain" / "pin"; patterns are multi-word, so this is harmless in practice).
 - Clause punctuation (, . ; : ! ? ، ۔ ؟ and newlines) becomes the boundary token "|", which the
   negation check never crosses. Other punctuation becomes a space.
 """
@@ -40,6 +44,7 @@ _FOLD = str.maketrans(
         "ٱ": "ا",
         "ؤ": "و",
         "ۓ": "ے",
+        "ں": "ن",  # noon ghunna: نہیں / نہین
         "ـ": None,  # tatweel
         "‌": None,  # ZWNJ
         "‍": None,  # ZWJ
@@ -54,7 +59,13 @@ _FOLD = str.maketrans(
 )
 _CLAUSE = set(",.;:!?،۔؟\n\r\t")
 _DOUBLE_LATIN = re.compile(r"([a-z])\1+")
-_FINAL_AY = re.compile(r"(?<=[a-z])[ae]y(?![a-z])")
+_FINAL_AY = re.compile(r"(?<=[a-z]{2})[ae]y(?![a-z])")  # not "qay" -> "ki"
+_LATIN_WORD = re.compile(r"[a-z]+")
+_PHONETIC = str.maketrans({"e": "i", "u": "o", "q": "k", "v": "w"})
+
+
+def _phonetic(m: re.Match[str]) -> str:
+    return _DOUBLE_LATIN.sub(r"\1", m.group(0).replace("ai", "e").translate(_PHONETIC))
 
 
 def fold(text: str) -> str:
@@ -70,7 +81,8 @@ def fold(text: str) -> str:
         out.append(ch)
     text = "".join(out)
     text = _DOUBLE_LATIN.sub(r"\1", text)
-    return _FINAL_AY.sub("e", text)
+    text = _FINAL_AY.sub("e", text)
+    return _LATIN_WORD.sub(_phonetic, text)
 
 
 def normalise(text: str) -> str:

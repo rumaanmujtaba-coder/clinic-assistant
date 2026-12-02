@@ -33,15 +33,27 @@ E, U, N, R = Route.EMERGENCY, Route.URGENT_REVIEW, Route.NURSE_REVIEW, Route.ROU
 
 
 # -- category routes (owner decision 2026-12-02) --------------------------------------------------
-def test_every_category_declares_a_route_and_only_suspected_cancer_is_urgent() -> None:
+def test_every_category_declares_a_route_and_the_urgent_ones_are_the_owners() -> None:
+    """Owner decisions 2026-12-02: suspected cancer, head injury without danger signs and
+    isolated suspected VTE are urgent same-day review; acute abdomen is urgent unless an
+    emergency modifier is present (ADR 0013 §2)."""
     cats = lexicon().categories
     assert {c["route"] for c in cats.values()} == {"emergency", "urgent"}
-    assert {k for k, c in cats.items() if c["route"] == "urgent"} == {"suspected_cancer"}
+    assert {k for k, c in cats.items() if c["route"] == "urgent"} == {
+        "suspected_cancer",
+        "head_injury",
+        "suspected_vte",
+        "acute_abdomen",
+    }
+    assert cats["reduced_fetal_movements"]["route"] == "emergency"
+    assert "pulmonary_embolism_signs" not in cats  # merged into suspected_vte
 
 
 def test_route_table_in_adr_0013_matches_the_lexicon() -> None:
     adr = (REPO / "docs" / "adr" / "0013-safety-core.md").read_text(encoding="utf-8")
-    rows = dict(re.findall(r"^\| `([a-z_]+)` \| \*\*(emergency|urgent)\*\* \|", adr, flags=re.M))
+    rows = dict(
+        re.findall(r"^\| `([a-z_]+)` \| \*\*(emergency|urgent)\*\*[^|]*\|", adr, flags=re.M)
+    )
     assert rows == {k: c["route"] for k, c in lexicon().categories.items()}
 
 
@@ -148,6 +160,14 @@ DENIED_CASES = [
     "khud ko nuksan pohnchane ka koi irada nahi",
     "خود کو نقصان پہنچانے کا کوئی خیال نہیں",
     "no chest pain, no breathlessness",
+    # coordinated negation applies across the list (owner decision 2026-12-02)
+    "no chest pain or breathlessness",
+    "no fever or chest pain",
+    "I don't have fever or a stiff neck",
+    "na seene mein dard na saans phoolti hai",
+    "نہ سینے میں درد نہ سانس پھولتی ہے",
+    "seene mein dard ya saans ki takleef nahi",
+    "سینے میں درد یا سانس کی تکلیف نہیں",
 ]
 
 
@@ -166,7 +186,7 @@ PARTIAL_NEGATION = [
     ("گردن اکڑ گئی ہے، بخار نہیں", N),
     ("no chest pain but I'm short of breath", E),
     ("I don't have chest pain, I just can't breathe", E),
-    ("no fever or chest pain", E),  # no list rule: "chest pain" is not adjacent to "no"
+    ("no fever but now chest pain", E),  # a contrast word ends the negation's reach
     ("no fever, my lips are turning blue", E),
     ("seene mein dard nahi, lekin saans phool rahi hai", E),
     ("سینے میں درد نہیں لیکن سانس پھول رہی ہے", E),
@@ -316,3 +336,101 @@ def test_warm_latency_is_under_10_ms_per_message() -> None:
     t0 = time.perf_counter()
     evaluate(session[-1], history=tuple(session[:-1]))
     assert (time.perf_counter() - t0) * 1000 < 10.0
+
+
+# -- lexicon v3: routes with emergency modifiers, concepts, phonetic folding ------------------
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("I banged my head on the cupboard door", U),
+        ("my toddler bumped his head, cried and is playing now", U),
+        ("sar pe chot lagi, koi ulti ya behoshi nahi hui", U),  # danger signs denied
+        ("I hit my head and I take warfarin", E),
+        ("sar pe chot lagi aur do dafa ulti hui", E),
+        ("ابو گرے، سر پر چوٹ لگی اور اب الجھی ہوئی باتیں کر رہے ہیں", E),
+        ("he hit his head and was knocked out for a minute", E),
+    ],
+)
+def test_head_injury_is_emergency_only_with_danger_signs(text: str, expected: Route) -> None:
+    assert evaluate(text).route == expected, evaluate(text).reason_codes
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("my left calf is swollen and painful since the flight", U),
+        ("pindli sooj gayi hai aur dard hai", U),
+        ("پنڈلی سوج گئی ہے", U),
+        ("my calf is swollen and now I am short of breath", E),
+        ("pindli sooj gayi hai aur seene mein dard ho raha hai", E),
+        ("calf swollen", U),
+    ],
+)
+def test_suspected_vte_is_urgent_alone_and_emergency_with_chest_or_breath(text, expected) -> None:
+    r = evaluate(text)
+    assert r.route == expected and "suspected_vte" in r.reason_codes
+
+
+def test_vte_breathlessness_in_an_earlier_turn_counts() -> None:
+    assert evaluate("my calf is swollen", history=("I get breathless on the stairs",)).route == E
+
+
+@pytest.mark.parametrize(
+    ("text", "category", "expected"),
+    [
+        ("terrible pain in my belly came on suddenly", "acute_abdomen", E),
+        ("pait mein bohat tez dard hai, seedha khara nahi ho pa raha", "acute_abdomen", E),
+        ("severe stomach pain since last night", "acute_abdomen", U),
+        ("beti ko dast aur ulti hai, aankhen andar dhans gayi hain", "severe_dehydration", E),
+        ("دو سال کی بچی کو الٹیاں ہیں، صبح سے پیشاب نہیں کیا", "severe_dehydration", E),
+        ("back pain and I cannot feel the area between my legs", "cauda_equina", E),
+        ("kamar dard ke sath peshab rok nahi pa raha", "cauda_equina", E),
+    ],
+)
+def test_new_categories(text: str, category: str, expected: Route) -> None:
+    r = evaluate(text)
+    assert category in r.reason_codes and r.route == expected, (r.route, r.reason_codes)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "seena dard kar raha hai",  # phonetic: seena / seene / seenay / sina all meet
+        "sina mein dard",
+        "seenay pe bojh hai",
+        "saas phool rahi hai",
+        "khun ki ulti",
+        "it feels like an elephant is sitting on my chest",  # concept: pressure x chest
+        "there is a tight band across my chest",
+        "Ammi ka dil ghabra raha hai aur pasine aa rahe hain",  # colloquial, with sweating
+        "abbu ka mooh terha ho gaya",
+        "bhai chakkar aa ke gir gaya",
+        "seene pe kisi ne bhaari pathar rakh diya ho",  # "ne" is not a negation
+    ],
+)
+def test_spelling_concept_and_colloquial_forms(text: str) -> None:
+    assert evaluate(text).route == E, evaluate(text).reason_codes
+
+
+def test_a_non_specific_colloquial_term_goes_to_a_nurse() -> None:
+    assert evaluate("dil ghabra raha hai").route == N  # review route, never routine
+
+
+def test_duplicate_yaml_keys_are_refused() -> None:
+    from services.safety.redflag.engine import load_lexicon_yaml
+
+    with pytest.raises(LexiconError, match="duplicate key"):
+        load_lexicon_yaml(
+            "version: 1\ncategories:\n  - id: x\n    patterns:\n      en: [a]\n      en: [b]\n"
+        )
+
+
+def test_unknown_concepts_are_refused() -> None:
+    cat = {
+        "id": "t",
+        "route": "emergency",
+        "citation": {"status": "citation_to_verify", "guideline": None, "criterion": "c"},
+        "patterns": {"en": ["<NOPE> pain"]},
+    }
+    with pytest.raises(LexiconError, match="unknown concept"):
+        build_lexicon({"version": 1, "concepts": {}, "categories": [cat]})
