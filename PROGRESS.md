@@ -252,7 +252,9 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     red flag, category, route. Written without opening the safety rules, lexicons, the triage splits
     or eval results.
   - Frozen (`3ad48c4d…6373`), covered by the safety-marked frozen-split test. Leakage check PASS
-    (0 leaks across 6 datasets). Not wired into `eval/run.py` yet.
+    (0 leaks across 6 datasets).
+  - Wired into `eval/run.py`: M-08 and M-21 add a separate "clean held-out (triage_v2)" row next
+    to the original test split (same adapters). Test checks loading and counts only. Eval not run.
 
 ## Phase 4: Model serving
 

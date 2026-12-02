@@ -15,7 +15,7 @@ languages:
 - roman_ur
 - mixed
 used_by:
-- Held-out confirmation for the triage metrics (M-08, M-21, M-23). Not wired into eval/run.py yet.
+- M-08 and M-21, reported as a separate "clean held-out (triage_v2)" row (ADR 0014).
 splits:
   unit: family
   salt: triage-v2

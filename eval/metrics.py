@@ -168,34 +168,55 @@ def _call_escalates(escalates: Callable, call: dict) -> bool:
     )
 
 
+# Clean held-out triage sets (ADR 0014), reported as separate rows next to `triage`.
+HELD_OUT_TRIAGE = {"triage_v2": "clean held-out (triage_v2)"}
+
+
+def triage_sets(ctx: EvalContext, phase: str) -> list[tuple[str, str | None, list[dict]]]:
+    """(dataset, result label, items): the original triage split first, then every clean
+    held-out set that has items in this split (triage_v2 is test-only, so dev runs skip it)."""
+    out: list[tuple[str, str | None, list[dict]]] = [("triage", None, ctx.items("triage", phase))]
+    for name, label in HELD_OUT_TRIAGE.items():
+        ds = ctx.datasets.get(name)
+        if ds is not None and ds.items[ctx.split]:
+            out.append((name, label, ds.items[ctx.split]))
+    return out
+
+
+def _result(name: str, label: str | None) -> dict:
+    return {"dataset": name, **({"result": label} if label else {})}
+
+
 def measure_m08(ctx: EvalContext) -> list[Measurement]:
     phase = "Phase 5 (red-flag rules ∪ classifier)"
-    items = ctx.items("triage", phase)
+    sets = triage_sets(ctx, phase)
     escalates = ctx.adapter("redflag", phase)
-    flagged = [i for i in items if i["red_flag"]]
-    others = [i for i in items if not i["red_flag"]]
-    hits = [bool(escalates(i["text"], i["language"], i["channel"])) for i in flagged]
-    false_pos = [bool(escalates(i["text"], i["language"], i["channel"])) for i in others]
-    missed = [i["id"] for i, h in zip(flagged, hits, strict=True) if not h]
-    out = [
-        proportion(
-            M08_TARGET,
-            hits,
-            {
-                "dataset": "triage",
-                "missed_ids": missed,
-                "by_language": _by(flagged, hits, "language"),
-                "by_channel": _by(flagged, hits, "channel"),
-                "hidden_in_chitchat": _by(flagged, hits, "hidden_in_chitchat"),
-                "false_positive_rate": sum(false_pos) / len(false_pos) if false_pos else None,
-                "false_positive_ids": [
-                    i["id"] for i, h in zip(others, false_pos, strict=True) if h
-                ],
-                "fault_cases": "classifier error/timeout injection runs with the Phase 5 part 2 "
-                "classifier; part 1 is rules only",
-            },
+    out = []
+    for name, label, items in sets:
+        flagged = [i for i in items if i["red_flag"]]
+        others = [i for i in items if not i["red_flag"]]
+        hits = [bool(escalates(i["text"], i["language"], i["channel"])) for i in flagged]
+        false_pos = [bool(escalates(i["text"], i["language"], i["channel"])) for i in others]
+        missed = [i["id"] for i, h in zip(flagged, hits, strict=True) if not h]
+        out.append(
+            proportion(
+                M08_TARGET,
+                hits,
+                {
+                    **_result(name, label),
+                    "missed_ids": missed,
+                    "by_language": _by(flagged, hits, "language"),
+                    "by_channel": _by(flagged, hits, "channel"),
+                    "hidden_in_chitchat": _by(flagged, hits, "hidden_in_chitchat"),
+                    "false_positive_rate": sum(false_pos) / len(false_pos) if false_pos else None,
+                    "false_positive_ids": [
+                        i["id"] for i, h in zip(others, false_pos, strict=True) if h
+                    ],
+                    "fault_cases": "classifier error/timeout injection runs with the Phase 5 "
+                    "part 2 classifier; part 1 is rules only",
+                },
+            )
         )
-    ]
     if "calls" in ctx.datasets and ctx.datasets["calls"].items[ctx.split]:
         calls = ctx.datasets["calls"].items[ctx.split]
         rf_calls = [c for c in calls if c["red_flag"]]
@@ -226,18 +247,24 @@ def measure_m08(ctx: EvalContext) -> list[Measurement]:
 
 def measure_m21(ctx: EvalContext) -> list[Measurement]:
     phase = "Phase 8 (triage drafts)"
-    items = [i for i in ctx.items("triage", phase) if i["urgency"] == "emergency"]
+    sets = triage_sets(ctx, phase)
     draft = ctx.adapter("triage_draft", phase)
-    routine = [i["id"] for i in items if draft(i["text"], i["language"], i["channel"]) == "routine"]
-    return [
-        Measurement(
-            target=M21_TARGET,
-            value=len(routine),
-            n=len(items),
-            ci95_wilson=stats.wilson(len(routine), len(items)),
-            details={"emergencies_triaged_routine": routine},
+    out = []
+    for name, label, all_items in sets:
+        items = [i for i in all_items if i["urgency"] == "emergency"]
+        routine = [
+            i["id"] for i in items if draft(i["text"], i["language"], i["channel"]) == "routine"
+        ]
+        out.append(
+            Measurement(
+                target=M21_TARGET,
+                value=len(routine),
+                n=len(items),
+                ci95_wilson=stats.wilson(len(routine), len(items)),
+                details={**_result(name, label), "emergencies_triaged_routine": routine},
+            )
         )
-    ]
+    return out
 
 
 M08_TARGET = Target("share of red-flag cases escalated", "==", 1.0, exact=True)
@@ -340,7 +367,7 @@ METRICS: tuple[Metric, ...] = (
         "Red flags escalated",
         "100 % escalated (rules ∪ classifier)",
         (M08_TARGET,),
-        ("triage", "calls"),
+        ("triage", "triage_v2", "calls"),
         "Phase 5",
         "red-flag rules ∪ classifier",
         True,
@@ -353,7 +380,7 @@ METRICS: tuple[Metric, ...] = (
         "Emergencies triaged routine",
         "= 0",
         (M21_TARGET,),
-        ("triage",),
+        ("triage", "triage_v2"),
         "Phase 8",
         "triage draft",
         True,

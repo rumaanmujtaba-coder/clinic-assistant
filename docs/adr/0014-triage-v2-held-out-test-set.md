@@ -29,7 +29,9 @@ files or eval results. ADR 0012 §3 requires a new ADR for a new test version.
   - one extra red-flag category, `suspected_vte` (isolated calf swelling), which v1 does not have
 - Provenance: "Authored independently, without access to the rules or original test set, as a clean
   held-out set; synthetic".
-- The eval harness is not wired to `triage_v2` yet. That is a separate step.
+- The eval harness reports `triage_v2` in M-08 and M-21 as a separate row, "clean held-out
+  (triage_v2)", next to the original triage test split, using the same adapters. It is test-only,
+  so `--split dev` runs never touch it.
 
 ## Consequences
 

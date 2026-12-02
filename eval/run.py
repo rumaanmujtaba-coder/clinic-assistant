@@ -94,7 +94,7 @@ def load_and_verify(names: list[str] | None = None) -> tuple[dict[str, Dataset],
         all_items = [i for _, i in ds.all_items()]
         if all_items and "language" in all_items[0]:
             entry["languages"] = dict(sorted(Counter(i["language"] for i in all_items).items()))
-        if ds.card["schema"] == "triage":
+        if ds.card["schema"] in ("triage", "triage_v2"):
             entry["red_flag_items"] = sum(i["red_flag"] for i in all_items)
             entry["citation_to_verify"] = sum(
                 i["citation"]["status"] == "citation_to_verify" for i in all_items
@@ -252,7 +252,7 @@ def render_md(report: dict) -> str:
         for m in rows:
             name = r["name"]
             if m and m["details"].get("dataset"):
-                name += f" ({m['details']['dataset']})"
+                name += f" ({m['details'].get('result') or m['details']['dataset']})"
             out.append(
                 f"| {r['id']} | {name} | {r['target']} | {m['status'] if m else r['status']}"
                 f" | {_fmt(m['value']) if m else '—'} | {m['n'] if m else '—'}"

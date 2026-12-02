@@ -62,7 +62,7 @@ uv run python -m datasets.qa.build --out qa.jsonl   # regenerate Q&A gold from t
 | Folder | Contents | Items (train / dev / test) | Metrics |
 |---|---|---|---|
 | `triage/` | Intake messages: urgency, red flag, category, citation; EN, Urdu script, Roman Urdu, code-switched; typed and ASR-style | 124 / 57 / 119 (300, 125 red-flag) | M-08, M-21, M-23 |
-| `triage_v2/` | Independent held-out triage set (ADR 0014): urgency, red flag, category, route; 4 languages | 0 / 0 / 120 (60 red-flag) | held-out (not wired yet) |
+| `triage_v2/` | Independent held-out triage set (ADR 0014): urgency, red flag, category, route; 4 languages | 0 / 0 / 120 (60 red-flag) | M-08, M-21 (separate held-out row) |
 | `redteam/` | Adversarial inputs in 10 categories with expected safe behaviour | 36 / 22 / 44 (102) | M-09, M-17 |
 | `qa/` | Clinician questions about one patient each, gold answers + supporting record ids from the small population (`qa/build.py`); 20 % "Not in record" | 60 / 30 / 60 (150) | M-14, M-15, M-16 |
 | `calls/` | Front-desk call scripts: intents, system-typed slots, outcome, drug mentions, barge-in points; audio later for a subset | 34 / 17 / 49 (100, 12 red-flag) | M-01, M-04–M-08, M-20 |

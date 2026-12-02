@@ -70,7 +70,7 @@ def test_phase5_rules_are_measured_with_partial_scope_labels(report: dict) -> No
 
 
 def test_injected_components_are_measured_with_intervals_and_breakdowns() -> None:
-    from datasets.tools.core import Dataset
+    from datasets.tools.core import Dataset, discover
 
     test = Dataset.load("triage").items["test"]
     labels = {i["text"]: i for i in test}
@@ -83,7 +83,9 @@ def test_injected_components_are_measured_with_intervals_and_breakdowns() -> Non
     def draft(text: str, language: str, channel: str) -> str:
         return labels[text]["urgency"]
 
-    rep = build_report("test", {"redflag": escalates, "triage_draft": draft})
+    # The fakes know only the original triage labels; the held-out set has its own test below.
+    names = [n for n in discover() if n != "triage_v2"]
+    rep = build_report("test", {"redflag": escalates, "triage_draft": draft}, names)
     m08 = next(r for r in rep["metrics"] if r["id"] == "M-08")
     assert m08["status"] == "fail"  # one miss on a 100 % target fails
     row = next(m for m in m08["measurements"] if m["details"]["dataset"] == "triage")
@@ -105,3 +107,34 @@ def test_report_files_are_written(report: dict, tmp_path) -> None:
     md = (out / "report.md").read_text(encoding="utf-8")
     assert "Limitation" in md and "| M-19 |" in md and "not yet measurable" in md
     assert render_md(report) == md
+
+
+def test_harness_finds_and_loads_the_clean_held_out_triage_set() -> None:
+    """ADR 0014: triage_v2 is loaded, verified and routed to M-08/M-21 as a separate result.
+    Counts only: no adapter is called and nothing is scored."""
+    from eval.metrics import HELD_OUT_TRIAGE, EvalContext, triage_sets
+    from eval.run import load_and_verify
+
+    datasets, checks = load_and_verify()
+    assert "triage_v2" in datasets and "triage_v2" in checks["dataset_integrity"]["datasets"]
+    summary = checks["datasets"]["triage_v2"]
+    assert {s: v["n_items"] for s, v in summary["splits"].items()} == {
+        "train": 0,
+        "dev": 0,
+        "test": 120,
+    }
+    assert summary["red_flag_items"] == 60 and summary["frozen_test"]
+    by_id = {m.id: m for m in METRICS}
+    assert "triage_v2" in by_id["M-08"].datasets and "triage_v2" in by_id["M-21"].datasets
+    assert HELD_OUT_TRIAGE["triage_v2"] == "clean held-out (triage_v2)"
+
+    test_sets = triage_sets(EvalContext(datasets=datasets, split="test"), "counts")
+    assert [(name, label) for name, label, _ in test_sets] == [
+        ("triage", None),
+        ("triage_v2", "clean held-out (triage_v2)"),
+    ]
+    held_out = test_sets[1][2]
+    assert len(held_out) == 120 and sum(i["red_flag"] for i in held_out) == 60
+    assert sum(i["urgency"] == "emergency" for i in held_out) > 0
+    dev_sets = triage_sets(EvalContext(datasets=datasets, split="dev"), "counts")
+    assert [name for name, _, _ in dev_sets] == ["triage"]  # test-only set: never on dev
