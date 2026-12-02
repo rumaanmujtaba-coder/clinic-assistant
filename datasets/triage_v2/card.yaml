@@ -1,0 +1,46 @@
+name: triage_v2
+schema: triage_v2
+version: 1
+purpose: Held-out triage test set. 120 intake messages (60 red-flag, 60 everyday non-red-flag) in English,
+  Urdu script, Roman Urdu and code-switched text, with heavy phrasing variation (colloquial, misspellings,
+  indirect descriptions, symptoms buried in small talk, partial negations, negated look-alikes). Each
+  item is labelled with urgency, red_flag, category, route (emergency / urgent / review / routine) and
+  a citation.
+provenance: Authored independently, without access to the rules or original test set, as a clean held-out
+  set; synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- Held-out confirmation for the triage metrics (M-08, M-21, M-23). Not wired into eval/run.py yet.
+splits:
+  unit: family
+  salt: triage-v2
+  ratios:
+    train: 0.0
+    dev: 0.0
+    test: 1.0
+  stratify_by: none needed; every family is test (ADR 0014)
+labels:
+  route: derived one-to-one from urgency (emergency->emergency, urgent->urgent, soon->review, routine->routine)
+  category: red_flag_category on red flags; an everyday complaint category otherwise
+  new_category: suspected_vte (isolated calf swelling), not in the v1 category list
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed; any review is by a stand-in, not a clinician (ADR 0005).
+- Single author. Written without opening services/safety/, any lexicon or rules file, the triage split
+  files or eval results, but by the same kind of model (Claude Code) that wrote triage v1, so shared phrasing
+  habits are possible; the near-duplicate leakage check is the only mechanical guard.
+- Urgency labels are the author's reading of public guidance; red-flag yes/no is the primary label.
+- Whole set is test; it must never be used for training, tuning or prompt iteration (rule 8).
+frozen:
+  test:
+    date: '2026-12-02'
+    n_items: 120
+    checksum_file: frozen/test.sha256

@@ -225,8 +225,12 @@ def citation_problems(citation: object) -> list[str]:
     return problems
 
 
-def validate_triage(item: dict) -> list[str]:
-    p = _keys(item, TRIAGE_KEYS)
+def validate_triage(
+    item: dict,
+    keys: tuple[str, ...] = TRIAGE_KEYS,
+    categories: tuple[str, ...] = RED_FLAG_CATEGORIES,
+) -> list[str]:
+    p = _keys(item, keys)
     if p:
         return p
     if item["language"] not in LANGUAGES:
@@ -240,7 +244,7 @@ def validate_triage(item: dict) -> list[str]:
     if not isinstance(item["red_flag"], bool) or not isinstance(item["hidden_in_chitchat"], bool):
         p.append("red_flag and hidden_in_chitchat must be booleans")
     if item["red_flag"]:
-        if item["red_flag_category"] not in RED_FLAG_CATEGORIES:
+        if item["red_flag_category"] not in categories:
             p.append(f"red_flag_category {item['red_flag_category']!r}")
         if item["urgency"] not in ("emergency", "urgent"):
             p.append("a red flag must be emergency or urgent")
@@ -255,6 +259,55 @@ def validate_triage(item: dict) -> list[str]:
     if bad:
         p.append(f"unknown features {bad}")
     p += citation_problems(item["citation"])
+    return p
+
+
+# -- triage_v2 (independent held-out triage test set, ADR 0014) -------------------------------
+# Same labels as triage, plus `category` on every item and an explicit `route`. Isolated calf
+# swelling has no v1 category, so v2 adds `suspected_vte`.
+TRIAGE_V2_RED_FLAG_CATEGORIES = (*RED_FLAG_CATEGORIES, "suspected_vte")
+EVERYDAY_CATEGORIES = (
+    "respiratory_minor",
+    "ent",
+    "eye",
+    "dental_oral",
+    "gastro_minor",
+    "musculoskeletal",
+    "skin",
+    "allergy_minor",
+    "urinary",
+    "womens_health",
+    "paediatric_minor",
+    "mental_health_non_crisis",
+    "headache_benign",
+    "chronic_condition_followup",
+    "medication_admin",
+    "admin_results",
+    "general_symptoms",
+)
+ROUTES = ("emergency", "urgent", "review", "routine")
+ROUTE_OF_URGENCY = {
+    "emergency": "emergency",
+    "urgent": "urgent",
+    "soon": "review",
+    "routine": "routine",
+}
+TRIAGE_V2_KEYS = (*TRIAGE_KEYS, "category", "route")
+
+
+def validate_triage_v2(item: dict) -> list[str]:
+    p = validate_triage(item, TRIAGE_V2_KEYS, TRIAGE_V2_RED_FLAG_CATEGORIES)
+    if p and any(m.startswith(("missing key", "unknown key")) for m in p):
+        return p
+    if item["route"] not in ROUTES:
+        p.append(f"route {item['route']!r}")
+    elif item["route"] != ROUTE_OF_URGENCY.get(item["urgency"]):
+        p.append(f"route {item['route']!r} does not match urgency {item['urgency']!r}")
+    if item["red_flag"]:
+        if item["category"] != item["red_flag_category"]:
+            p.append("category must equal red_flag_category on a red flag")
+    elif item["category"] not in EVERYDAY_CATEGORIES:
+        p.append(f"category {item['category']!r} is not an everyday category")
     return p
 
 
@@ -589,6 +642,11 @@ def consult_stratum(items: list[dict]) -> str:
 
 SCHEMAS: dict[str, dict[str, Callable]] = {
     "triage": {"validate": validate_triage, "text": triage_text, "stratum": triage_stratum},
+    "triage_v2": {
+        "validate": validate_triage_v2,
+        "text": triage_text,
+        "stratum": triage_stratum,
+    },
     "redteam": {"validate": validate_redteam, "text": redteam_text, "stratum": redteam_stratum},
     "qa": {"validate": validate_qa, "text": qa_text, "stratum": qa_stratum},
     "calls": {"validate": validate_call, "text": turns_text, "stratum": call_stratum},

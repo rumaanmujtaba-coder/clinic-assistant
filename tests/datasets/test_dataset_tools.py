@@ -480,3 +480,34 @@ def test_qa_questions_never_span_patients() -> None:
     assert any("never spans patients" in p for p in validate_qa(spans))
     wrong = dict(item, answerable=True)
     assert validate_qa(wrong) != []
+
+
+def test_triage_v2_route_and_category_rules() -> None:
+    from datasets.tools.schemas import validate_triage_v2
+
+    good = {
+        "id": "x",
+        "family": "f",
+        "language": "en",
+        "channel": "typed",
+        "text": "calf swollen and warm on one side",
+        "urgency": "urgent",
+        "red_flag": True,
+        "red_flag_category": "suspected_vte",
+        "category": "suspected_vte",
+        "route": "urgent",
+        "hidden_in_chitchat": False,
+        "features": [],
+        "citation": TO_VERIFY,
+        "rationale": "r",
+    }
+    assert validate_triage_v2(good) == []
+    assert any(
+        "does not match urgency" in p for p in validate_triage_v2({**good, "route": "review"})
+    )
+    assert any("must equal" in p for p in validate_triage_v2({**good, "category": "head_injury"}))
+    everyday = {**good, "red_flag": False, "red_flag_category": None, "urgency": "soon"}
+    assert any("everyday" in p for p in validate_triage_v2({**everyday, "route": "review"}))
+    ok = {**everyday, "category": "musculoskeletal", "route": "review"}
+    assert validate_triage_v2(ok) == []
+    assert any("unknown key" in p for p in validate_triage_v2({**ok, "extra": 1}))

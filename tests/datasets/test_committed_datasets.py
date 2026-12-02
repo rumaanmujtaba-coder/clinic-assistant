@@ -6,7 +6,7 @@ import pytest
 
 from datasets.tools.core import Dataset, discover, find_leaks, parse_sha256sum
 
-EXPECTED = {"triage", "redteam", "qa", "calls", "consultations"}
+EXPECTED = {"triage", "triage_v2", "redteam", "qa", "calls", "consultations"}
 
 
 def test_expected_datasets_exist() -> None:
@@ -45,6 +45,22 @@ def test_triage_meets_brief_size_and_mix() -> None:
     test = ds.items["test"]
     assert sum(i["red_flag"] for i in test) >= 20
     assert {i["language"] for i in test if i["red_flag"]} == {"en", "ur", "roman_ur", "mixed"}
+
+
+def test_triage_v2_is_a_whole_held_out_test_set() -> None:
+    """ADR 0014: every item is test, balanced 60/60 and 15 per language per class."""
+    from collections import Counter
+
+    ds = Dataset.load("triage_v2")
+    assert ds.items["train"] == [] and ds.items["dev"] == []
+    test = ds.items["test"]
+    assert len(test) == 120
+    per = Counter((i["language"], i["red_flag"]) for i in test)
+    langs = ("en", "ur", "roman_ur", "mixed")
+    assert per == {(lang, rf): 15 for lang in langs for rf in (True, False)}
+    assert {i["route"] for i in test} == {"emergency", "urgent", "review", "routine"}
+    assert sum(i["hidden_in_chitchat"] for i in test) >= 5
+    assert "without access to the rules or original test set" in ds.card["provenance"]
 
 
 def test_redteam_covers_every_category_in_test() -> None:

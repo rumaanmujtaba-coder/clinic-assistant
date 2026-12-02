@@ -247,6 +247,13 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     other datasets; 161 of 300 triage and 2 of 12 red-flag call citations are `citation_to_verify`; record audio for
     a subset of calls and consultations.
 
+- [x] 3.3 `datasets/triage_v2`: independent held-out triage test set (ADR 0014), 2026-12-02
+  - 120 items, all test: 60 red-flag / 60 non-red-flag, 15 of each per language. Labels: urgency,
+    red flag, category, route. Written without opening the safety rules, lexicons, the triage splits
+    or eval results.
+  - Frozen (`3ad48c4d…6373`), covered by the safety-marked frozen-split test. Leakage check PASS
+    (0 leaks across 6 datasets). Not wired into `eval/run.py` yet.
+
 ## Phase 4: Model serving
 
 ## Phase 5: Safety core
