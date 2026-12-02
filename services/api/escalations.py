@@ -52,7 +52,7 @@ async def open_escalations(
         text(
             "SELECT id, patient_id, channel, source, severity, reason_codes, raised_at, is_open "
             "FROM escalation_status WHERE is_open "
-            "ORDER BY (severity = 'emergency') DESC, raised_at"
+            "ORDER BY array_position(ARRAY['emergency', 'urgent', 'review'], severity), raised_at"
         )
     )
     return [EscalationOut(**r._mapping) for r in rows]

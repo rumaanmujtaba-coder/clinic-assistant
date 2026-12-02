@@ -1,0 +1,139 @@
+"""In-memory safety-core kit: seed-approved catalog, gate, sender, escalation, identity."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from dataclasses import dataclass, field
+
+import pytest
+
+from services.safety.config import SafetyConfig, load_config
+from services.safety.escalation import EscalationService, TurnContext
+from services.safety.gate import OutboundGate, OutboundSender, SessionContext
+from services.safety.identity import IdentityVerifier, InMemoryDirectory, PatientIdentity
+from services.safety.ports import (
+    InMemoryAlertSink,
+    InMemoryAuditSink,
+    InMemoryEscalationStore,
+    InMemoryTransport,
+)
+from services.safety.templates.registry import TemplateRegistry
+
+PATIENT = PatientIdentity(
+    uuid.UUID("00000000-0000-4000-8000-000000000001"),
+    "SYN-000101",
+    dt.date(1985, 3, 14),
+    "+920000000101",
+    "ur",
+)
+OTHER = PatientIdentity(
+    uuid.UUID("00000000-0000-4000-8000-000000000002"),
+    "SYN-000102",
+    dt.date(1990, 7, 1),
+    "+920000000102",
+    "en",
+)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = dt.datetime(2026, 12, 2, 9, 0, tzinfo=dt.UTC)
+
+    def __call__(self) -> dt.datetime:
+        return self.now
+
+    def advance(self, **kw: float) -> None:
+        self.now += dt.timedelta(**kw)
+
+
+@dataclass
+class Kit:
+    config: SafetyConfig
+    registry: TemplateRegistry
+    audit: InMemoryAuditSink
+    alerts: InMemoryAlertSink
+    store: InMemoryEscalationStore
+    transports: dict[str, InMemoryTransport]
+    gate: OutboundGate
+    sender: OutboundSender
+    escalation: EscalationService
+    identity: IdentityVerifier
+    clock: Clock
+    directory: InMemoryDirectory = field(default=None)  # type: ignore[assignment]
+
+    def sent(self, channel: str) -> list[str]:
+        return [text for _, _, text in self.transports[channel].sent]
+
+    def all_sent(self) -> list[str]:
+        return [t for tr in self.transports.values() for _, _, t in tr.sent]
+
+    def turn(self, channel: str = "chat", language: str = "en", **kw: object) -> TurnContext:
+        ref = f"sess-{uuid.uuid4().hex[:12]}"
+        return TurnContext(SessionContext(ref), channel, language, ref, **kw)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def kit() -> Kit:
+    config = load_config()
+    registry = TemplateRegistry(guard_models=frozenset({"Qwen3Guard-Gen-4B"}))
+    registry.seed_approve_all()
+    audit, alerts, store = InMemoryAuditSink(), InMemoryAlertSink(), InMemoryEscalationStore()
+    transports = {c: InMemoryTransport(c) for c in ("chat", "web", "sms", "voice")}
+    gate = OutboundGate(registry, config, audit, alerts)
+    sender = OutboundSender(gate, transports)
+    clock = Clock()
+    directory = InMemoryDirectory([PATIENT, OTHER])
+    return Kit(
+        config,
+        registry,
+        audit,
+        alerts,
+        store,
+        transports,
+        gate,
+        sender,
+        EscalationService(store, alerts, sender, config, audit),
+        IdentityVerifier(directory, sender, audit, alerts, config, clock=clock),
+        clock,
+        directory,
+    )
+
+
+def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) -> dict:
+    """Valid system-provenance slots for every catalog template (minted, never hand-made)."""
+    from services.safety.provenance import (
+        AppointmentRow,
+        InMemorySystemData,
+        appointment_slots,
+        config_slot,
+        emergency_slots,
+        new_otp,
+    )
+
+    row = AppointmentRow(
+        uuid.uuid4(),
+        patient_id,
+        "Dr Sana Malik",
+        dt.datetime(2026, 12, 9, 5, 30, tzinfo=dt.UTC),
+        "booked",
+    )
+    appt = appointment_slots(InMemorySystemData([row]), row.appointment_id, patient_id)
+    phone = {"clinic_phone": config_slot(kit.config, "clinic_phone")}
+    builders = {
+        "safety.emergency_advice": lambda: emergency_slots(kit.config),
+        "safety.urgent_review_notice": lambda: phone,
+        "safety.handoff_offer": lambda: {},
+        "identity.otp_code": lambda: {
+            "otp_code": new_otp()[0],
+            "clinic_name": config_slot(kit.config, "clinic_name"),
+        },
+        "identity.locked": lambda: phone,
+        "booking.appointment_confirmed": lambda: appt,
+        "booking.reminder_sms": lambda: {
+            "clinic_name": config_slot(kit.config, "clinic_name"),
+            "appt_date": appt["appt_date"],
+            "appt_time": appt["appt_time"],
+        },
+    }
+    return builders[key]()

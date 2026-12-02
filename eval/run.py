@@ -25,7 +25,7 @@ from pathlib import Path
 import yaml
 
 from datasets.tools.core import SPLITS, Dataset, discover, find_leaks
-from eval.metrics import METRICS, EvalContext, Metric, NotMeasurable
+from eval.metrics import METRICS, EvalContext, Metric, NotMeasurable, adapter_scope
 
 REPO = Path(__file__).resolve().parents[1]
 RESULTS = REPO / "eval" / "results"
@@ -130,6 +130,9 @@ def run_metric(metric: Metric, ctx: EvalContext) -> dict:
         "label_dependent": metric.label_dependent,
         "deviations": list(metric.deviations),
     }
+    scope = adapter_scope(ctx, metric.scope_adapter) if metric.scope_adapter else None
+    if scope:
+        base["scope"] = scope
     if metric.measure is None:
         return {
             **base,
@@ -241,12 +244,17 @@ def render_md(report: dict) -> str:
     ]
     for r in report["metrics"]:
         devs = "; ".join(r["deviations"]) or "—"
+        if r.get("scope"):
+            devs = f"**Scope: {r['scope']}**; {devs}"
         if r["label_dependent"]:
             devs += " (depends on stand-in labels)"
         rows = r.get("measurements") or [None]
         for m in rows:
+            name = r["name"]
+            if m and m["details"].get("dataset"):
+                name += f" ({m['details']['dataset']})"
             out.append(
-                f"| {r['id']} | {r['name']} | {r['target']} | {m['status'] if m else r['status']}"
+                f"| {r['id']} | {name} | {r['target']} | {m['status'] if m else r['status']}"
                 f" | {_fmt(m['value']) if m else '—'} | {m['n'] if m else '—'}"
                 f" | {_fmt(m['ci95_bootstrap']) if m else '—'}"
                 f" | {_fmt(m['ci95_wilson']) if m else '—'} | {devs} |"

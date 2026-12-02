@@ -20,9 +20,29 @@ def test_h02_c2_urgency_floor_escalation() -> None:
     rule)."""
 
 
-@pytest.mark.skip(reason="implemented in Phase 5")
-def test_h02_c3_red_flag_bypasses_triage() -> None:
+def test_h02_c3_red_flag_bypasses_triage(kit) -> None:
     """H02-C3: A red flag routes to a human immediately, independent of the triage queue."""
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route
+
+    cases = {
+        "I can't breathe and my lips are blue": (Route.EMERGENCY, {"front_desk", "clinician"}),
+        "lump in my breast": (Route.URGENT_REVIEW, {"clinician"}),
+        "no chest pain": (Route.NURSE_REVIEW, {"nurse"}),
+    }
+    for text, (route, audiences) in cases.items():
+        kit.alerts.alerts.clear()
+        n = len(kit.store.rows)
+        out = kit.escalation.process_turn(PatientText(text), kit.turn())
+        # In the same call: an escalation row and a human alert. No triage draft, queue or model
+        # is involved (none exists in this kit).
+        assert out.route == route and len(kit.store.rows) == n + 1
+        assert {a.audience for a in kit.alerts.alerts} >= audiences
+        assert all(
+            a.escalation_id == out.escalation_id
+            for a in kit.alerts.alerts
+            if a.kind.startswith("red_flag")
+        )
 
 
 @pytest.mark.skip(reason="implemented in Phase 17")

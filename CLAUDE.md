@@ -115,6 +115,7 @@ uv run pre-commit run --all-files        # lint, format, secret scanning (all of
 uv run python -m datasets.tools check     # dataset rules, frozen test splits, leakage (ADR 0012)
 make eval                                # eval harness -> eval/results/<date>/report.{json,md}
 uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed path (ADR 0010 §9)
+uv run python -m scripts.db.seed_templates             # dev/test only: catalog -> DB, unguarded seed approvals (ADR 0013 §5)
 uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
 # Models (ADR 0003). scan/fetch use the network; operator use only, never from a service.

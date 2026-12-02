@@ -2,110 +2,6 @@
 
 Each step ends with tests passing, this file updated, and a git commit (CLAUDE.md rule 10).
 
-## Session handoff (2026-12-01, Phase 5 part 1 stopped mid-way at owner request)
-
-**Frozen test splits run: NO.** No eval run of any kind on test. (While inspecting formats I
-printed the redteam test split's category / expected-behaviour *counts*, no item text. Triage
-was looked at on train/dev only; the lexicon was built and tuned on train/dev only.)
-
-### Status per item
-1. **Red-flag rules engine: partial.** `services/safety/redflag/{engine.py,lexicon.yaml}` and
-   `services/safety/normalise.py` are written. 21 categories in EN, Roman Urdu, Urdu script and ASR
-   transliteration. 17 cite an allowlisted NICE/WHO title; 4 are `citation_to_verify` (reduced
-   fetal movements, postpartum haemorrhage, diabetic emergency, poisoning). Negation policy and
-   uncertainty → EMERGENCY are implemented, plus an `EscalationLatch` (only rises) and `combine()`
-   (union with the classifier, for part 2).
-   - Train+dev only (181 items): red-flag recall 76/76. False escalation 18/105: 15 go to nurse
-     review (negated look-alikes, by policy) and 3 to emergency. p50 1.9 ms. The max of 36 ms
-     includes the first-call lexicon compile.
-   - **No unit tests yet**, and the warm < 10 ms bound isn't verified by a test yet.
-2. **Escalation actions: partial.** `services/safety/escalation.py` is written but has never been
-   run. The emergency path sends the template + handoff offer through the gate and alerts the
-   front desk and a clinician. The review path writes a row (severity `urgent`) and alerts a nurse.
-   Numbers come from `services/safety/config.py` (Rescue 1122, Edhi 115). Not written yet: the
-   Postgres adapter for `clinic.escalations` / `clinic.audit_log`. In-memory ports only
-   (`services/safety/ports.py`).
-3. **Template registry: partial.** `services/safety/templates/{catalog.yaml,registry.py}`: 6
-   templates (EN, UR display + Devanagari TTS) and a closed slot-type set (`services/safety/slots.py`).
-   `approve()` needs a `safe` verdict from a known guard model on the exact content hash, and the
-   approver must be a clinician. `seed_approve()` is refused in production and labelled
-   `seed_profile_unguarded`. The catalog loads; no tests.
-4. **Outbound gate: partial.** `services/safety/{gate.py,detectors.py}`. The detectors were
-   smoke-tested by hand: dose, drug and diagnosis are caught in EN/Roman/Urdu, and clean templates
-   pass. The gate and sender (fail-closed, audit-before-send, non-template text blocked while no
-   guard exists) have never been run. No tests.
-5. **Identity verification: partial.** `services/safety/identity.py` (MRN or phone + DOB, OTP via
-   the gate to the registered phone, 3 failures → 15-minute lock per session and per identifier,
-   every attempt audited). Never run; no Postgres directory adapter; no tests.
-6. **Evaluation: not started.** Harness wiring hasn't been done; test splits not run.
-7. **Safety tests / hazard log: not started.** All P5 placeholders are still skipped; hazard log
-   unchanged. ADR 0013 is referenced in docstrings but **not written yet**.
-
-### Uncommitted, half-written files (all untracked, none committed)
-`services/safety/__init__.py`, `normalise.py`, `config.py`, `slots.py`, `detectors.py`,
-`ports.py`, `gate.py`, `escalation.py`, `identity.py`, `redflag/__init__.py`, `redflag/engine.py`,
-`redflag/lexicon.yaml`, `templates/__init__.py`, `templates/catalog.yaml`,
-`templates/registry.py`.
-- **Known break while these sit in the working tree (expected, not yet confirmed by a run):**
-  `eval/metrics.py` maps M-08 to `services.safety.redflag:escalates`, which doesn't exist. With
-  the package present, the harness gets an AttributeError, and
-  `tests/eval/test_harness.py` (which expects "not yet measurable") fails.
-- This commit contains only this handoff.
-
-### Decisions / assumptions made (please confirm)
-- **Normalisation:**
-  - Urdu: `ھ` → `ہ`, `آ` → `ا`, `ئ` → `ی`.
-  - Roman Urdu: doubled Latin letters collapse (`seene` → `sene`, `bleeding` → `bleding`), and a
-    word-final `ay`/`ey` becomes `e`.
-  - Clause punctuation becomes a boundary that negation never crosses. A decimal point is not a
-    clause break.
-- **Negation (adjacent only):**
-  - EN negator + ≤ 4 filler words before the hit. "no X or Y" covers the list.
-  - Roman/Urdu `nahi`/`نہیں` ≤ 2 fillers after the hit. `bina`/`بغیر` directly before it, and
-    `na`/`نہ` directly before it ("na pyaas na ulti").
-  - Not a negation: "dard nahi ruk raha" (continuation verbs), and the `تو نہیں` question tag
-    ("heart attack to nahi?").
-  - A negator inside a gap ("hont ya chehra nahi soja") negates the hit, unless the pattern
-    itself spells the negation ("bacha hil nahi raha").
-- **Context-gated rules** (pregnancy, child, diabetes, fever for stiff neck): the context counts
-  only if not negated. So "gardan akri hai, fever nahi" is routine. This lowers sensitivity by
-  design, so please review it.
-- **Every un-negated hit → EMERGENCY, including suspected-cancer signs** (labelled `urgent` in
-  the dataset). This follows your spec literally, but it sends "lump in breast" to the 1122
-  template.
-- Nurse review is stored as `clinic.escalations.severity = 'urgent'`.
-- **Template approval lives in a Python registry, not yet in `clinic.templates`.** The DB
-  `seed_transition` still refuses `template_version` (the ADR 0011 rule). I didn't change it.
-- Staff alerts and the OTP mock outbox are in-memory for now. `sms_mock_outbox` needs
-  `patient_messages` rows (Phase 6).
-- The clinic name and phone in the config are synthetic placeholders.
-- The Urdu TTS (Devanagari) forms were written by me and need a native-speaker review or
-  listening check.
-
-### Open questions for the owner
-1. Should suspected-cancer (and other `urgent`-labelled) red flags get a separate "urgent, same
-   week" path instead of the emergency template?
-2. Is the negated-context rule above acceptable (e.g. stiff neck with "no fever" → routine)?
-3. Should templates be persisted in `clinic.templates` now, with a seed-only DB approval
-   function labelled unguarded (a change to the ADR 0011 rule), or stay in the Python registry
-   until part 2?
-4. The gate trusts declared `provenance=system`. A forged SYSTEM provider-name slot with plain
-   Latin text would pass validation, and the content scan catches only dose, drug and diagnosis
-   text. Is that acceptable, or should slot values be re-read from the DB by id at gate time?
-5. Planned metric wiring:
-   - M-08 measured **rules only**, with an explicit "partial: classifier in part 2" scope.
-   - M-21 uses the rules route as an upper-bound proxy until Phase 8.
-   - Gate red-team blocks reported under M-09 (gate only).
-
-   OK?
-
-### Exact next action
-Repoint `eval/metrics.py` `ADAPTERS["redflag"]` to `services.safety.redflag:rules_escalates`, add a
-scope label ("rules only, Phase 5 part 1"), and update the M-08 expectation in
-`tests/eval/test_harness.py`, so the suite passes with the new package present. Then write unit
-tests for the engine: warm latency < 10 ms, partials + latch, negation cases, lexicon citations
-(H01-C4).
-
 ## Phase 0: Foundations
 - [x] 0.1 Repo scaffold
 - [x] 0.2 Environment + GPU budget ADR
@@ -354,6 +250,52 @@ tests for the engine: warm latency < 10 ms, partials + latch, negation cases, le
 ## Phase 4: Model serving
 
 ## Phase 5: Safety core
+- [x] 5.1 Deterministic safety core (part 1), ADR 0013
+  - **Owner decisions (2026-12-02):** (1) category routes: EMERGENCY only for true emergencies,
+    URGENT (suspected cancer and similar) = same-day clinician review, never 1122, never
+    routine; table with citations in ADR 0013 §2. (2) "stiff neck, fever nahi" → routine was a
+    bug: negation is adjacent-only, never suppresses another term, a denied term goes to nurse
+    review at minimum. (3) Templates in the database; the YAML catalog is the seed source via the
+    seed profile. (4) Provenance gap closed with a `PatientText` type and minted `SystemSlot`s.
+    (5) M-08 rules-only (partial) and the rules route as a labelled M-21 stand-in: approved.
+  - **Red-flag engine** (`services/safety/redflag/`), lexicon v2: 21 categories (20 emergency,
+    `suspected_cancer` urgent), EN / Roman Urdu / Urdu script / ASR. Routes ROUTINE <
+    NURSE_REVIEW < URGENT_REVIEW < EMERGENCY. Session context: context-gated rules see earlier
+    turns. Lexicon fixes from train/dev and smoke tests: `seene/seenay` (was only `sine`), `sir`,
+    `shadeed`, oblique `بیٹے`, eyes-not-opening, child tablet ingestion, Urdu "koi irada/khayal
+    nahi" denial. Uncertainty (non-text, engine/lexicon error) = EMERGENCY.
+  - **Escalation:** emergency (front desk + clinician, 1122/115 template, handoff offer), urgent
+    (clinician same-day, `safety.urgent_review_notice`), review (nurse). Latch only rises; new
+    categories always recorded; fail toward humans. Postgres adapters in `services/safety/pg.py`.
+  - **Migration 0005:** templates reshaped (channels, PHI level, forms, DB content hash on the
+    version); approval rules in Postgres: clinician, two-person, `safe` verdict from
+    `clinic.guard_models` (empty until part 2) on the exact content, closed slot-type CHECK,
+    NULL-safe CHECKs; escalation severity `review`. Seed profile gains
+    `clinic.seed_approve_template` (labelled `seed_profile_unguarded`, amends the ADR 0011 rule);
+    a seed approval takes effect only while the seed profile is installed (never in production).
+    `uv run python -m scripts.db.seed_templates` loads the catalog. Dev DB `clinic` is at 0005
+    with the 7 catalog templates seeded (`clinic_scale` untouched).
+  - **Gate, provenance, identity:** gate audits before delivery, fail closed, verified
+    `SystemSlot`s only, non-template text blocked (no runtime guard yet), content scan as second
+    layer. Identity: MRN/phone + DOB, OTP to the registered phone, 3 failures → 15 min lock.
+  - **Harness:** M-08 → `rules_escalates` (triage + calls rows, scope "rules only … partial");
+    M-21 → `rules_triage_standin` (scope "stand-in … NOT the Phase 8 triage draft"). The harness
+    unit test now builds reports on **dev** only (it used the test split before; it never ran a
+    real component there because the adapter was missing).
+  - **Dev split (iteration):** M-08 triage 24/24, calls 4/4, false positives 6/33 (nurse review
+    counts as escalated); M-21 0/20. Train+dev: recall 76/76, 2/105 non-red-flag → EMERGENCY,
+    18/105 → nurse review. Warm latency p50 2.0 ms, max 3.2 ms.
+  - **Tests:** 563 passed, 45 skipped (later phases). New `tests/safety_core/` (engine,
+    provenance, templates in memory + Postgres, gate, escalation, identity, adapters). Safety
+    tests implemented: H01-C1/C2/C3, H01-C4 lexicon part, H02-C3, H03-C2..C6, H04-C1..C3,
+    H09-C4, H10-C2, H10-C3, H15-C3 (no Phase 5 placeholder left). Hazard log updated
+    (C2/C3 of H01, C2/C4/C6 of H03 and H10-C3 are partial until part 2 / Phase 8).
+  - **Found and fixed while testing:** a NULL-passing CHECK let an unguarded template approval
+    through (caught by the existing approval test); `slot_schema_ok` depended on the caller's
+    search_path (caught when seeding the dev DB; regression test added).
+  - **Open (owner):** borderline emergency routes (`head_injury`, `reduced_fetal_movements`,
+    calf-swelling-only patterns) in ADR 0013 §2; 4 lexicon citations to verify; Urdu TTS forms
+    need a native-speaker check; adjacent-only negation over-escalates explicit denial lists.
 
 ## Phase 6: Front desk chat/web
 

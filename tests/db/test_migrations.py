@@ -42,6 +42,7 @@ EXPECTED_TABLES = {
     "formulary",
     "vitals",
     "medications",
+    "guard_models",
 }
 
 
@@ -72,7 +73,11 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0004"
+    assert _version(settings, db) == "0005"
+
+    command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
+    assert _tables(settings, db) == EXPECTED_TABLES - {"guard_models"}
+    command.upgrade(cfg, "head")
 
     command.downgrade(cfg, "base")
     assert _tables(settings, db) == set()
@@ -105,8 +110,15 @@ def test_every_patient_row_is_synthetic(su: psycopg.Connection) -> None:
 def test_sms_templates_cannot_carry_phi(su: psycopg.Connection) -> None:
     import pytest
 
+    from tests.conftest import template_version_values
+
+    tpl = su.execute(
+        "INSERT INTO templates (key, purpose) VALUES ('test.sms_phi', 'test') RETURNING id"
+    ).fetchone()[0]
+    v = template_version_values(channels=("chat", "sms"), phi_level="phi")
     with pytest.raises(psycopg.errors.CheckViolation, match="templates_sms_no_phi"):
         su.execute(
-            "INSERT INTO templates (key, channel, language, phi_level, purpose) "
-            "VALUES ('test.sms_phi', 'sms', 'en', 'phi', 'test')"
+            "INSERT INTO template_versions (template_id, version, body, slot_schema, forms, "
+            "channels, phi_level, origin) VALUES (%s, 1, %s, %s, %s, %s, %s, 'system')",
+            (tpl, *v.values()),
         )

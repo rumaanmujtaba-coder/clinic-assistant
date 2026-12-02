@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import psycopg
 
-from tests.conftest import AI_PROVENANCE, Factory
+from tests.conftest import AI_PROVENANCE, Factory, template_version_values
 
 NOW = "clock_timestamp()"
 
@@ -158,8 +158,7 @@ def _template_version(f: Factory, conn: psycopg.Connection) -> uuid.UUID:
         {
             "template_id": f.template(),
             "version": 1,
-            "body": "Your appointment is on {date}.",
-            "slot_schema": json.dumps({"date": "date"}),
+            **template_version_values(),
             "origin": "system",
         },
     )
@@ -211,6 +210,7 @@ SPECS: tuple[ArtifactSpec, ...] = (
             "guard_verdict": "'safe'",
             "guard_model_id": "'Qwen3Guard-Gen-4B'",
             "guard_checked_at": NOW,
+            "guard_content_sha256": "content_sha256",
         },
         make=_template_version,
     ),

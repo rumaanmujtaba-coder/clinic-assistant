@@ -8,6 +8,7 @@ import pytest
 from psycopg import errors as E
 
 from scripts.audit.verify_chain import verify
+from tests.safety_kit import slots_for
 
 pytestmark = pytest.mark.safety
 
@@ -68,6 +69,35 @@ def test_h15_c2_audit_hash_chain(app_conn, tx_su) -> None:
     assert (last - 1, "gap") in found and (last - 1, "prev_hash") in found  # deleted row
 
 
-@pytest.mark.skip(reason="implemented in Phase 5")
-def test_h15_c3_output_dropped_if_audit_fails() -> None:
-    """H15-C3: An AI output is dropped if its audit write fails."""
+def test_h15_c3_output_dropped_if_audit_fails(kit, settings, test_db) -> None:
+    """H15-C3: An AI output is dropped if its audit write fails.
+
+    Phase 5 outputs: patient messages (gate) and identity-verification steps. Escalations are
+    deliberately NOT dropped when their audit entry fails: the escalation row and staff alerts
+    stand (fail toward humans, ADR 0013 §4)."""
+    import psycopg
+
+    from services.safety.gate import OutboundGate, OutboundMessage, OutboundSender, SessionContext
+    from services.safety.pg import PgAuditSink
+    from services.safety.provenance import PatientText
+
+    key = "identity.locked"
+    m = OutboundMessage("chat", "en", key, slots_for(kit, key), SessionContext("s"), "s")
+    kit.audit.fail = True
+    d = kit.sender.send(m)
+    assert not d.allowed and d.reason_code == "audit.write_failed" and kit.all_sent() == []
+    with pytest.raises(RuntimeError):
+        kit.identity.start(SessionContext("s2"), mrn="SYN-000101", dob="1985-03-14")
+    assert kit.sent("sms") == []
+    out = kit.escalation.process_turn(PatientText("I can't breathe"), kit.turn())
+    assert out.escalation_id and "audit.write_failed" in out.errors
+    # The same with the real audit table: a connection that cannot write = nothing delivered.
+    conn = psycopg.connect(**settings.conn_kwargs("app", test_db), autocommit=True)
+    conn.close()
+    gate = OutboundGate(kit.registry, kit.config, PgAuditSink(conn), kit.alerts)
+    before = len(kit.all_sent())
+    d = OutboundSender(gate, kit.transports).send(
+        OutboundMessage("chat", "en", key, slots_for(kit, key), SessionContext("s3"), "s3")
+    )
+    assert not d.allowed and d.reason_code == "audit.write_failed"
+    assert len(kit.all_sent()) == before

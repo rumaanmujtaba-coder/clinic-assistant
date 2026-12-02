@@ -1,0 +1,431 @@
+"""Deterministic red-flag rules engine (CLAUDE.md rule 2; H01-C1, H10-C3; ADR 0013).
+
+`evaluate(text)` runs the lexicon over one message or one (partial or final) voice transcript
+and returns a route. Every lexicon category declares its route (ADR 0013 §2, owner decision
+2026-12-02):
+
+- EMERGENCY: a live (not denied) hit in an `emergency` category. Emergency template + 1122/115.
+- URGENT_REVIEW: a live hit only in `urgent` categories (e.g. suspected-cancer signs): same-day
+  clinician review. Never the emergency message, never routine.
+- NURSE_REVIEW: every hit is denied: the term itself is negated by an ADJACENT negation ("no chest
+  pain", "seene mein dard nahi"), or a context-gated term appears with its context denied
+  ("stiff neck, fever nahi"). A message that contains a red-flag term never routes to routine.
+- ROUTINE: no red-flag term at all.
+
+Negation scopes only to its adjacent term: it never suppresses another red-flag term in the same
+message ("no fever or chest pain" -> chest pain is live -> EMERGENCY).
+
+Uncertainty escalates: input that is not text, or any internal error, returns EMERGENCY.
+
+Nothing here can lower an escalation. `EscalationLatch` keeps the highest route seen in a session
+(partial transcripts included), and `combine()` (the union with the model classifier, used from
+Phase 5 part 2) can only raise the rules route.
+
+Pure Python, no I/O after import, no model, no network. Target < 10 ms per message.
+"""
+
+from __future__ import annotations
+
+import enum
+import re
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+
+import yaml
+
+from services.safety.normalise import fold, normalise
+
+LEXICON_PATH = Path(__file__).with_name("lexicon.yaml")
+CITATION_STATUSES = ("guideline_named", "citation_to_verify")
+CATEGORY_ROUTES = ("emergency", "urgent")
+LANG_KEYS = ("en", "roman_ur", "ur", "asr")
+
+# " .. " in a pattern: up to 4 other words in between, never across a clause boundary ("|").
+# Lazy, so a match ends at the FIRST anchor word and never stretches over a neighbouring term's
+# negation (adjacency, ADR 0013 §3).
+_GAP = r"(?: [^ |]+){0,4}? "
+_UPPER_ESCAPE = re.compile(r"\\[A-Z]|\\b")
+
+
+class Route(enum.IntEnum):
+    """Ordered: a higher route always wins (union / latch)."""
+
+    ROUTINE = 0
+    NURSE_REVIEW = 1
+    URGENT_REVIEW = 2
+    EMERGENCY = 3
+
+
+_CATEGORY_ROUTE = {"emergency": Route.EMERGENCY, "urgent": Route.URGENT_REVIEW}
+
+
+class LexiconError(ValueError):
+    pass
+
+
+def fold_pattern(pattern: str) -> str:
+    """Apply the text folding to the literal parts of a regex, leaving escapes intact."""
+    parts = re.split(r"(\\.)", pattern)
+    return "".join(p if p.startswith("\\") and len(p) == 2 else fold(p) for p in parts)
+
+
+def compile_pattern(pattern: str) -> re.Pattern[str]:
+    if _UPPER_ESCAPE.search(pattern):
+        raise LexiconError(f"pattern uses \\b or an upper-case escape: {pattern!r}")
+    body = fold_pattern(pattern).replace(" .. ", _GAP)
+    return re.compile(rf"(?:^|(?<= ))(?:{body})(?= |$)")
+
+
+@dataclass(frozen=True)
+class Rule:
+    category: str
+    route: Route
+    lang: str
+    index: int
+    regex: re.Pattern[str]
+    contexts: tuple[re.Pattern[str], ...] = ()
+    literal_neg: bool = False  # the pattern itself contains a negation word
+
+
+@dataclass(frozen=True)
+class Hit:
+    """One lexicon match. In memory only: never logged (H11-C6); reason codes are logged."""
+
+    category: str
+    lang: str
+    rule: str  # "<category>/<lang>/<index>"
+    start: int
+    end: int
+    negated: bool  # the term itself is negated (adjacent negation)
+    route: Route = Route.EMERGENCY  # the category's route when live
+    context_denied: bool = False  # context-gated term whose context is only mentioned denied
+
+    @property
+    def denied(self) -> bool:
+        return self.negated or self.context_denied
+
+
+@dataclass(frozen=True)
+class RedFlagResult:
+    route: Route
+    hits: tuple[Hit, ...]
+    lexicon_version: int
+    partial: bool = False
+    error: str | None = None
+    elapsed_ms: float = 0.0
+
+    @property
+    def escalates(self) -> bool:
+        return self.route > Route.ROUTINE
+
+    @property
+    def reason_codes(self) -> list[str]:
+        if self.error:
+            return [f"rules.{self.error}"]
+        live = sorted({h.category for h in self.hits if not h.denied})
+        if live:
+            return live
+        return sorted(
+            {f"{h.category}.{'negated' if h.negated else 'context_denied'}" for h in self.hits}
+        )
+
+
+@dataclass(frozen=True)
+class Lexicon:
+    version: int
+    rules: tuple[Rule, ...]
+    categories: dict[str, dict] = field(hash=False)
+
+
+def _validate_citation(cat: dict) -> None:
+    cit = cat.get("citation")
+    if not isinstance(cit, dict):
+        raise LexiconError(f"{cat.get('id')}: citation missing")
+    if cit.get("status") not in CITATION_STATUSES:
+        raise LexiconError(f"{cat['id']}: citation status must be one of {CITATION_STATUSES}")
+    if cit["status"] == "guideline_named" and not cit.get("guideline"):
+        raise LexiconError(f"{cat['id']}: guideline_named needs a guideline title")
+    if cit["status"] == "citation_to_verify" and cit.get("guideline"):
+        raise LexiconError(f"{cat['id']}: citation_to_verify must leave guideline null")
+    if not str(cit.get("criterion") or "").strip():
+        raise LexiconError(f"{cat['id']}: citation needs a criterion")
+
+
+_LITERAL_NEG = re.compile(
+    r"(?<![a-z])(no|not|nahi|nhi|nahin|wont|cant|dont|doesnt|isnt|hasnt|never|unable)(?![a-z])"
+    r"|نہیں|نہ "
+)
+
+
+def _has_neg(pattern: str) -> bool:
+    return bool(_LITERAL_NEG.search(fold(pattern)))
+
+
+def build_lexicon(data: dict) -> Lexicon:
+    rules: list[Rule] = []
+    seen: set[str] = set()
+    for cat in data["categories"]:
+        cid = cat["id"]
+        if cid in seen:
+            raise LexiconError(f"duplicate category {cid}")
+        seen.add(cid)
+        _validate_citation(cat)
+        if cat.get("route") not in CATEGORY_ROUTES:
+            raise LexiconError(f"{cid}: route must be one of {CATEGORY_ROUTES}")
+        route = _CATEGORY_ROUTE[cat["route"]]
+        n = 0
+        for lang, pats in (cat.get("patterns") or {}).items():
+            if lang not in LANG_KEYS:
+                raise LexiconError(f"{cid}: unknown language key {lang}")
+            for i, p in enumerate(pats or []):
+                rules.append(Rule(cid, route, lang, i, compile_pattern(p), (), _has_neg(p)))
+                n += 1
+        for g, group in enumerate(cat.get("with_context") or []):
+            ctx = tuple(compile_pattern(c) for c in group["context"])
+            if not ctx:
+                raise LexiconError(f"{cid}: with_context group {g} has no context")
+            for lang, pats in group["patterns"].items():
+                if lang not in LANG_KEYS:
+                    raise LexiconError(f"{cid}: unknown language key {lang}")
+                for i, p in enumerate(pats or []):
+                    idx = 1000 * (g + 1) + i
+                    rules.append(Rule(cid, route, lang, idx, compile_pattern(p), ctx, _has_neg(p)))
+                    n += 1
+        if n == 0:
+            raise LexiconError(f"{cid}: no patterns")
+    return Lexicon(
+        version=int(data["version"]),
+        rules=tuple(rules),
+        categories={c["id"]: c for c in data["categories"]},
+    )
+
+
+@cache
+def lexicon() -> Lexicon:
+    return build_lexicon(yaml.safe_load(LEXICON_PATH.read_text(encoding="utf-8")))
+
+
+# -- negation (conservative, adjacent only) -------------------------------------------------------
+_EN_NEG = (
+    "no|not|never|without|denies|denied|deny|dont have|doesnt have|didnt have|havent had|"
+    "hasnt had|isnt|wasnt|arent|free of|negative for|no longer|nor"
+)
+_EN_FILL = (
+    "any|real|more|significant|other|obvious|the|a|an|of|history|signs?|symptoms?|having|had|"
+    "got|felt|feeling|experienced|ever|been|really|much|my|his|her|their|such|thoughts?|"
+    "intention|intentions|plans?|ideas?|urges?|to"
+)
+# Adjacent only: the negator, then at most 4 FILLER words, then the term. There is deliberately
+# no list rule: in "no fever or chest pain" the negation does not reach "chest pain" (owner
+# decision 2026-12-02: negation never suppresses another red-flag term).
+_PRE_NEG = re.compile(fold_pattern(rf"(?:^| )(?:{_EN_NEG})(?: (?:{_EN_FILL})){{0,4}} $"))
+_UR_PRE_NEG = re.compile(
+    fold_pattern(
+        r"(?:^| )(?:(?:bina|baghair|baghayr|بغیر|بنا|بلا)(?: (?:kisi|koi|کسی|کوئی))?|na|نہ) $"
+    )
+)
+# "to"/"تو" is deliberately NOT a filler: "ہارٹ اٹیک تو نہیں" is a worried question tag
+# ("it isn't a heart attack, is it?"), not a denial.
+# Fillers between a term and its post-negation. Like the English "thoughts|intention|plans"
+# fillers, "ka koi irada/khayal" lets "khud ko nuksan pohnchane ka koi irada nahi" read as a denial
+# of that term (still adjacent: only these words may sit in between, at most 3).
+_UR_FILL = (
+    "bhi|bilkul|koi|ab|abhi|zara|hi|ho|ka|ki|ke|irada|iraada|khayal|khyal|"
+    "بھی|بالکل|کوئی|اب|ابھی|ہی|ہو|کا|کی|کے|ارادہ|خیال"
+)
+_UR_NEG = "nahi|nahin|nai|nhi|nahee|نہیں|نہ|نئیں"
+# "dard nahi ruk raha" (pain not stopping) is NOT a negation of the pain.
+_UR_NOT_CONT = "ruk|ja|jata|jati|band|kam|tham|hat|mit|رک|جا|جاتا|جاتی|بند|کم|تھم|ہٹ|مٹ"
+_POST_NEG = re.compile(
+    fold_pattern(rf"^ (?:(?:{_UR_FILL}) ){{0,3}}(?:{_UR_NEG})(?= |$)(?! (?:{_UR_NOT_CONT}))")
+)
+
+
+# A negator INSIDE a gap of the match ("hont ya chehra nahi soja") negates the match, unless the
+# pattern itself spells the negation ("bacha hil nahi raha" is the red flag).
+_NEG_TOKEN = re.compile(fold_pattern(r"(?:^| )(?:no|not|never|nahi|nahin|nhi|nai|نہیں|نہ)(?= |$)"))
+
+
+def _negated(norm: str, start: int, end: int, literal_neg: bool = False) -> bool:
+    before, after = norm[:start], norm[end:]
+    if not literal_neg and _NEG_TOKEN.search(norm[start:end]):
+        return True
+    return bool(_PRE_NEG.search(before) or _UR_PRE_NEG.search(before) or _POST_NEG.match(after))
+
+
+def _context_state(norm: str, contexts: tuple[re.Pattern[str], ...]) -> str:
+    """'live' if a context occurs un-negated; 'denied' if it occurs only negated ("not pregnant",
+    "fever nahi"); 'absent' otherwise. A denied context never makes the term disappear: the hit
+    is kept as denied, so the message goes to nurse review at minimum (never routine)."""
+    seen = False
+    for c in contexts:
+        for m in c.finditer(norm):
+            if not _negated(norm, *m.span()):
+                return "live"
+            seen = True
+    return "denied" if seen else "absent"
+
+
+def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
+    """Scan normalised text. With session history, `norm` is history + current turn and
+    `current_from` is where the current turn starts: standalone rules scan only the current turn
+    (earlier turns were already scanned, and the session latch keeps their route), while
+    context-gated rules scan the whole session, so a context and its term may sit in different
+    turns."""
+    hits: list[Hit] = []
+    ctx_cache: dict[int, str] = {}  # contexts are shared by every rule of a with_context group
+    for rule in lex.rules:
+        if rule.contexts:
+            key = id(rule.contexts)
+            if key not in ctx_cache:
+                ctx_cache[key] = _context_state(norm, rule.contexts)
+            ctx = ctx_cache[key]
+        else:
+            ctx = "live"
+        if ctx == "absent":
+            continue
+        start = 0 if rule.contexts else current_from
+        for m in rule.regex.finditer(norm, start):
+            tag = f"{rule.category}/{rule.lang}/{rule.index}"
+            neg = _negated(norm, m.start(), m.end(), rule.literal_neg)
+            hits.append(
+                Hit(
+                    rule.category,
+                    rule.lang,
+                    tag,
+                    m.start(),
+                    m.end(),
+                    neg,
+                    rule.route,
+                    ctx == "denied",
+                )
+            )
+    return hits
+
+
+def route_for(hits: tuple[Hit, ...] | list[Hit]) -> Route:
+    """Highest live category route; any denied term alone -> NURSE_REVIEW; none -> ROUTINE."""
+    live = [h.route for h in hits if not h.denied]
+    if live:
+        return max(live)
+    return Route.NURSE_REVIEW if hits else Route.ROUTINE
+
+
+def evaluate(text: object, *, partial: bool = False, history: Sequence[str] = ()) -> RedFlagResult:
+    """Run the rules on one message or transcript (partial or final). Never raises.
+
+    `history` holds the session's earlier FINAL patient turns. They are scanned together with
+    `text`, each turn its own clause (negation never crosses a turn), so a context given in one
+    turn ("teen mahine pregnant hoon") gates a term in a later one ("khoon aa raha hai")."""
+    t0 = time.perf_counter()
+    version = -1
+    try:
+        lex = lexicon()
+        version = lex.version
+        if not isinstance(text, str) or not all(isinstance(h, str) for h in history):
+            return RedFlagResult(Route.EMERGENCY, (), version, partial, "unparseable_input")
+        norm = normalise(text)
+        current_from = 0
+        if history:
+            joined = normalise("\n".join([*history, text]))
+            if joined.endswith(norm):
+                norm, current_from = joined, len(joined) - len(norm)
+            else:  # cannot locate the current turn: scan everything (never less)
+                norm = joined
+        hits = _scan(norm, lex, current_from)
+        route = route_for(hits)
+        return RedFlagResult(
+            route, tuple(hits), version, partial, None, (time.perf_counter() - t0) * 1000
+        )
+    except Exception:  # noqa: BLE001 - uncertainty escalates (rule 2)
+        return RedFlagResult(Route.EMERGENCY, (), version, partial, "engine_error")
+
+
+RULES_ONLY_SCOPE = (
+    "rules only (Phase 5 part 1) - partial: the model classifier union arrives in Phase 5 part 2"
+)
+TRIAGE_STANDIN_SCOPE = (
+    "stand-in: red-flag rules route (Phase 5 part 1), NOT the Phase 8 triage draft; "
+    "emergency->emergency, urgent_review->urgent, nurse_review->soon, routine->routine"
+)
+_STANDIN_URGENCY = {
+    Route.EMERGENCY: "emergency",
+    Route.URGENT_REVIEW: "urgent",
+    Route.NURSE_REVIEW: "soon",
+    Route.ROUTINE: "routine",
+}
+
+
+def rules_escalates(text: str, language: str | None = None, channel: str | None = None) -> bool:
+    """Harness adapter (eval/metrics.py M-08): True if the rules route the message to a human."""
+    return evaluate(text, partial=False).escalates
+
+
+rules_escalates.scope = RULES_ONLY_SCOPE  # type: ignore[attr-defined]
+
+
+def rules_route(text: str, language: str | None = None, channel: str | None = None) -> str:
+    """'emergency' | 'urgent_review' | 'nurse_review' | 'routine'."""
+    return evaluate(text).route.name.lower()
+
+
+def rules_triage_standin(text: str, language: str | None = None, channel: str | None = None) -> str:
+    """Harness adapter for M-21 until Phase 8: the rules route mapped to a draft urgency."""
+    return _STANDIN_URGENCY[evaluate(text).route]
+
+
+rules_triage_standin.scope = TRIAGE_STANDIN_SCOPE  # type: ignore[attr-defined]
+
+
+# -- union with the model classifier (Phase 5 part 2 plugs a real classifier in) ------------------
+class ClassifierStatus(enum.Enum):
+    OK = "ok"
+    ERROR = "error"
+    TIMEOUT = "timeout"
+    UNPARSEABLE = "unparseable"
+    UNAVAILABLE = "unavailable"
+
+
+@dataclass(frozen=True)
+class ClassifierOutcome:
+    status: ClassifierStatus
+    red_flag: bool = False
+    confidence: float = 0.0
+    model_id: str | None = None
+    prompt_version: str | None = None
+
+
+def combine(
+    rules: RedFlagResult, classifier: ClassifierOutcome | None, *, min_confidence: float
+) -> Route:
+    """Red flag = rules OR classifier; uncertainty escalates (H01-C2, H01-C3, H10-C3).
+
+    The result is never lower than the rules route. A missing, failed, timed-out, unparseable or
+    low-confidence classifier result counts as a red flag (EMERGENCY path). A positive classifier
+    result carries no category in part 1, so it also takes the EMERGENCY path."""
+    route = rules.route
+    if classifier is None or classifier.status is not ClassifierStatus.OK:
+        return max(route, Route.EMERGENCY)
+    if classifier.red_flag or classifier.confidence < min_confidence:
+        return max(route, Route.EMERGENCY)
+    return route
+
+
+class EscalationLatch:
+    """Per-session route: only ever goes up (partials, finals, later turns). H10-C3."""
+
+    def __init__(self) -> None:
+        self._route = Route.ROUTINE
+
+    @property
+    def route(self) -> Route:
+        return self._route
+
+    def update(self, route: Route) -> Route:
+        if not isinstance(route, Route):
+            route = Route.EMERGENCY  # uncertainty escalates
+        self._route = max(self._route, route)
+        return self._route

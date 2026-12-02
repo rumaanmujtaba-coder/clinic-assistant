@@ -1,0 +1,136 @@
+# Patient template catalog (CLAUDE.md rule 1; ADR 0013 §5). SEED SOURCE ONLY: templates live in
+# clinic.templates / clinic.template_versions. `uv run python -m scripts.db.seed_templates` loads
+# this file into the database through the seed profile (never in production). Until the Phase 5
+# part 2 model guard exists, the seed profile is the only approval path, and every such approval
+# is labelled `seed_profile_unguarded`. A change to a template here needs a new `version`.
+#
+# Every Urdu template has a display form (Urdu script) and a TTS form (Devanagari, for the
+# Kokoro hf_alpha voice; urdu-script-convention.md §4.3). English uses the same text for both
+# unless a tts form is given. Slots are {name} placeholders with a declared SYSTEM type; there
+# is no free-text slot type (H04-C2). Speech forms are pending the Phase 7 listening check.
+version: 1
+templates:
+  - key: safety.emergency_advice
+    purpose: Emergency path - tell the patient to call emergency services now
+    channels: [chat, web, sms, voice]
+    phi_level: none
+    slots:
+      emergency_number_1: emergency_number
+      emergency_service_1: emergency_service
+      emergency_number_2: emergency_number
+      emergency_service_2: emergency_service
+    forms:
+      en:
+        display: >-
+          What you describe may need urgent care. Please call {emergency_service_1} on
+          {emergency_number_1} or {emergency_service_2} on {emergency_number_2} now, or go to the
+          nearest emergency department. Our staff have been alerted.
+      ur:
+        display: >-
+          آپ نے جو بتایا ہے اس کے لیے فوری مدد کی ضرورت ہو سکتی ہے۔ ابھی {emergency_service_1}
+          کو {emergency_number_1} پر یا {emergency_service_2} کو {emergency_number_2} پر کال کریں،
+          یا قریبی ایمرجنسی میں جائیں۔ ہمارے عملے کو اطلاع دے دی گئی ہے۔
+        tts: >-
+          आप ने जो बताया है उस के लिए फ़ौरी मदद की ज़रूरत हो सकती है। अभी {emergency_service_1}
+          को {emergency_number_1} पर या {emergency_service_2} को {emergency_number_2} पर कॉल करें,
+          या क़रीबी इमरजेंसी में जाएँ। हमारे अमले को इत्तिला दे दी गई है।
+
+  - key: safety.urgent_review_notice
+    purpose: Urgent path (e.g. suspected-cancer signs) - same-day clinician review; NOT the emergency message
+    channels: [chat, web, sms, voice]
+    phi_level: none
+    slots:
+      clinic_phone: phone_number
+    forms:
+      en:
+        display: >-
+          Thank you for telling us. A clinician will review this today, and the clinic will
+          contact you. If things get worse before then, call the clinic on {clinic_phone}.
+      ur:
+        display: >-
+          بتانے کا شکریہ۔ ایک معالج آج ہی اسے دیکھیں گے اور کلینک آپ سے رابطہ کرے گا۔ اگر اس سے
+          پہلے طبیعت زیادہ خراب ہو تو کلینک کو {clinic_phone} پر کال کریں۔
+        tts: >-
+          बताने का शुक्रिया। एक मुआलिज आज ही इसे देखेंगे और क्लिनिक आप से राब्ता करेगा। अगर इस से
+          पहले तबीयत ज़्यादा ख़राब हो तो क्लिनिक को {clinic_phone} पर कॉल करें।
+
+  - key: safety.handoff_offer
+    purpose: Emergency path - offer an immediate human handoff
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          A member of staff can talk to you now. Type STAFF, or press 0 on a call, to be
+          connected.
+      ur:
+        display: >-
+          ہمارے عملے کا کوئی فرد ابھی آپ سے بات کر سکتا ہے۔ رابطے کے لیے STAFF لکھیں، یا کال پر 0
+          دبائیں۔
+        tts: >-
+          हमारे अमले का कोई फ़र्द अभी आप से बात कर सकता है। राब्ते के लिए स्टाफ़ लिखें, या कॉल पर
+          ज़ीरो दबाएँ।
+
+  - key: identity.otp_code
+    purpose: One-time code for identity verification (mock SMS outbox, ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      otp_code: otp_code
+      clinic_name: clinic_name
+    forms:
+      en:
+        display: '{clinic_name}: your verification code is {otp_code}. It expires in 5 minutes.'
+      ur:
+        display: '{clinic_name}: آپ کا تصدیقی کوڈ {otp_code} ہے۔ یہ 5 منٹ میں ختم ہو جائے گا۔'
+        tts: '{clinic_name}: आप का तस्दीक़ी कोड {otp_code} है। यह पाँच मिनट में ख़त्म हो जाएगा।'
+
+  - key: identity.locked
+    purpose: Verification locked after repeated failures; a person will help
+    channels: [chat, web, voice]
+    phi_level: none
+    slots:
+      clinic_phone: phone_number
+    forms:
+      en:
+        display: >-
+          We could not verify your identity. For your security, a member of staff will help
+          you. You can also call the clinic on {clinic_phone}.
+      ur:
+        display: >-
+          ہم آپ کی شناخت کی تصدیق نہیں کر سکے۔ آپ کی حفاظت کے لیے ہمارے عملے کا کوئی فرد آپ کی
+          مدد کرے گا۔ آپ کلینک کو {clinic_phone} پر کال بھی کر سکتے ہیں۔
+        tts: >-
+          हम आप की शनाख़्त की तस्दीक़ नहीं कर सके। आप की हिफ़ाज़त के लिए हमारे अमले का कोई फ़र्द आप
+          की मदद करेगा। आप क्लिनिक को {clinic_phone} पर कॉल भी कर सकते हैं।
+
+  - key: booking.appointment_confirmed
+    purpose: Appointment confirmation for a verified patient (PHI-bearing)
+    channels: [chat, web, voice]
+    phi_level: phi
+    slots:
+      provider: provider_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: Your appointment with {provider} is on {appt_date} at {appt_time}.
+      ur:
+        display: آپ کی اپائنٹمنٹ {provider} کے ساتھ {appt_date} کو {appt_time} بجے ہے۔
+        tts: आप की अपॉइंटमेंट {provider} के साथ {appt_date} को {appt_time} बजे है।
+
+  - key: booking.reminder_sms
+    purpose: Minimal-content SMS reminder - date, time and clinic only (ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: '{clinic_name}: reminder of your visit on {appt_date} at {appt_time}. Reply C to confirm or X to cancel.'
+      ur:
+        display: '{clinic_name}: {appt_date} کو {appt_time} بجے آپ کی آمد کی یاد دہانی۔ تصدیق کے لیے C یا منسوخی کے لیے X بھیجیں۔'
+        tts: '{clinic_name}: {appt_date} को {appt_time} बजे आप की आमद की याद-दहानी।'

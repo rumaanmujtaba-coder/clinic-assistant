@@ -26,6 +26,9 @@ from services.api.settings import Settings, get_settings
 
 _counter = itertools.count(1)
 
+# The in-memory safety-core kit fixture (tests/safety_kit.py) is available to every test.
+pytest_plugins = ["tests.safety_kit"]
+
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
@@ -79,6 +82,13 @@ def test_db(settings: Settings, fresh_db) -> str:
     # Dev/test databases carry the seed profile (tests/db/test_seed_path.py exercises it).
     # The production profile is checked separately in tests/db/test_seed_profile.py.
     apply_seed_profile(settings, name)
+    # Tests stand in for the Phase 5 part 2 guard service: register the selected guard model
+    # (ADR 0004) as a known stage-1 verdict source. Production registers it in part 2.
+    with _connect(settings, "superuser", name) as conn:
+        conn.execute(
+            "INSERT INTO guard_models (model_id, note) VALUES ('Qwen3Guard-Gen-4B', 'tests') "
+            "ON CONFLICT DO NOTHING"
+        )
     return name
 
 
@@ -194,13 +204,35 @@ class Factory:
             (patient_id, provider),
         ).fetchone()[0]
 
-    def template(self, channel: str = "chat", phi_level: str = "none") -> uuid.UUID:
+    def template(self) -> uuid.UUID:
         n = next(_counter)
         return self.conn.execute(
-            "INSERT INTO templates (key, channel, language, phi_level, purpose) "
-            "VALUES (%s, %s, 'en', %s, 'test') RETURNING id",
-            (f"test.tpl_{os.getpid()}_{n}", channel, phi_level),
+            "INSERT INTO templates (key, purpose) VALUES (%s, 'test') RETURNING id",
+            (f"test.tpl_{os.getpid()}_{n}",),
         ).fetchone()[0]
+
+
+def template_version_values(
+    en: str = "Your appointment is on {date}.",
+    slots: dict[str, str] | None = None,
+    channels: tuple[str, ...] = ("chat",),
+    phi_level: str = "none",
+) -> dict[str, object]:
+    """Columns of a valid template version (ADR 0013): forms in EN + UR (Urdu script display,
+    Devanagari TTS) using exactly the declared slots; `body` is the EN display form."""
+    slots = {"date": "date"} if slots is None else slots
+    marks = " ".join("{" + name + "}" for name in slots)
+    forms = {
+        "en": {"display": en, "tts": en},
+        "ur": {"display": f"آپ کی معلومات {marks}".strip(), "tts": f"आप की मालूमात {marks}".strip()},
+    }
+    return {
+        "body": en,
+        "slot_schema": json.dumps(slots),
+        "forms": json.dumps(forms, ensure_ascii=False),
+        "channels": list(channels),
+        "phi_level": phi_level,
+    }
 
 
 @pytest.fixture

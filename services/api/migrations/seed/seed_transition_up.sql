@@ -92,3 +92,54 @@ $$;
 REVOKE EXECUTE ON FUNCTION seed_transition(text, text, uuid[], uuid[], timestamptz[]) FROM PUBLIC;
 
 RESET ROLE;
+
+-- ---------------------------------------------------------------------------------------------
+-- SEED-ONLY template approval (ADR 0013 §5; owner decision 2026-12-02: the Python catalog
+-- services/safety/templates/catalog.yaml is the seed source via the seed profile).
+--   * Approves a draft template version WITHOUT the stage-1 model guard, which does not exist
+--     until Phase 5 part 2. The row is labelled approval_basis = 'seed_profile_unguarded'.
+--   * Such a version takes effect only while this function exists
+--     (clinic.template_version_effective): never in production, where the seed profile is absent.
+--   * Operator-only (no EXECUTE grant); synthetic databases only; the approver must be an active
+--     clinician; the two-person CHECK and every other constraint still apply.
+-- ---------------------------------------------------------------------------------------------
+SET ROLE clinic_owner;
+SET search_path = clinic, public;
+
+CREATE OR REPLACE FUNCTION seed_approve_template(p_template_version_id uuid, p_actor uuid)
+  RETURNS void
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = clinic, pg_temp AS
+$$
+DECLARE
+  v_tv template_versions;
+BEGIN
+  IF EXISTS (SELECT 1 FROM patients WHERE NOT synthetic) THEN
+    RAISE EXCEPTION 'seed_approve_template runs only on synthetic databases';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = p_actor AND is_active AND role = 'clinician') THEN
+    RAISE EXCEPTION 'the seed approver must be an active clinician'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO v_tv FROM template_versions WHERE id = p_template_version_id FOR UPDATE;
+  IF v_tv.id IS NULL OR v_tv.state <> 'draft' THEN
+    RAISE EXCEPTION 'only a draft template version can be seed-approved'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE template_versions SET state = 'superseded'
+   WHERE template_id = v_tv.template_id AND state = 'approved';
+  UPDATE template_versions
+     SET state = 'approved', approved_by = p_actor, approved_at = clock_timestamp(),
+         approval_basis = 'seed_profile_unguarded'
+   WHERE id = p_template_version_id;
+  INSERT INTO audit_log (actor_type, actor_id, action, entity_type, entity_id, details)
+  VALUES ('user', p_actor::text, 'artifact.approved', 'template_version',
+          p_template_version_id::text,
+          jsonb_build_object('to', 'approved', 'seed', true,
+                             'approval_basis', 'seed_profile_unguarded',
+                             'content_sha256', v_tv.content_sha256,
+                             'label', 'SEED PROFILE: approved WITHOUT the model guard'));
+END
+$$;
+REVOKE EXECUTE ON FUNCTION seed_approve_template(uuid, uuid) FROM PUBLIC;
+
+RESET ROLE;

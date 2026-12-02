@@ -1,0 +1,739 @@
+# Red-flag lexicon (CLAUDE.md rule 2, H01-C1, H01-C4; ADR 0013).
+#
+# Authored by Claude Code from public clinical knowledge. NOT reviewed by a clinician (ADR 0005).
+# Built and tuned on the triage train/dev splits only; the frozen test split is never used to
+# edit this file (rule 8). Changes after the first test run are labelled post-hoc in the report.
+#
+# Every category cites guidance: a title from the allowlist in datasets/tools/schemas.py
+# (status guideline_named) or status citation_to_verify with guideline null. Titles only; no
+# section numbers or URLs (ADR 0012 §4). tests/safety/test_h01_missed_red_flag.py enforces this.
+#
+# Every category declares `route` (ADR 0013 §2, owner decision 2026-12-02):
+#   - emergency: true emergencies only -> emergency template (Rescue 1122 / Edhi 115) + staff alerts
+#   - urgent:    same-day clinician review; never the emergency message, never routine
+# A denied term (adjacent negation, or a denied context) goes to nurse review at minimum.
+#
+# Pattern syntax (engine.py):
+#   - Patterns are regular expressions over NORMALISED text (services/safety/normalise.py). The
+#     same folding is applied to the patterns, so write words in their natural spelling.
+#   - Tokens are separated by single spaces. " .. " means "up to 4 other words in between, within
+#     one clause" (the shortest such span). Every pattern is anchored to whole words.
+#   - Never use upper-case regex escapes (\S, \W, \D, \B) or \b: folding lower-cases patterns.
+#   - `patterns` fire on their own. `with_context` groups fire only if one of their `context`
+#     regexes also occurs anywhere in the message (e.g. swelling of the face only in pregnancy).
+#   - Language keys (en / roman_ur / ur / asr) are for review and per-language reporting; all
+#     patterns run on every message, because messages mix languages and scripts.
+version: 2
+categories:
+  - id: cardiac_chest_pain
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Chest pain of recent onset: assessment and diagnosis'
+      criterion: chest pain, pressure or heaviness, possibly spreading to arm or jaw, with
+        sweating or breathlessness, suggests acute coronary syndrome
+    patterns:
+      en:
+        - 'chest pains?'
+        - 'chest .. (pain|pains|pressure|tightness|tight|heavy|heaviness|discomfort|hurts|hurting|aching|ache)'
+        - '(pain|pressure|tightness|heaviness|crushing|squeezing|heavy feeling|crushing feeling) (in|on|across) (the |my |his |her )?(middle of (the |my |his |her )?)?chest'
+        - '(heaviness|pain|pressure) in (her |his |my |the )?chest and jaw'
+        - 'heart attack'
+      roman_ur:
+        - '(sine|sene)\w* .. (dard|dar|bojh|bhari\w*|dabao|jalan|ghutan|takl[ie]f|pain)'
+        - 'dil (mein |main |me |ka |ki )?(dard|takl[ie]f)'
+        - 'chest (mein |main |me )?(dard|pain|bojh)'
+        - 'jabr\w* (aur|or) sine'
+      ur:
+        - 'سینے .. (درد|بوجھ|بھاری|دباو|جلن|گھٹن|تکلیف)'
+        - 'سینہ .. (درد|بوجھ|بھاری|دباو|گھٹن)'
+        - 'دل (میں |کا )?(درد|تکلیف)'
+      asr:
+        - 'ہارٹ اٹیک'
+        - 'چیسٹ .. (پین|درد)'
+
+  - id: breathing_difficulty
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'WHO: Basic Emergency Care: approach to the acutely ill and injured'
+      criterion: severe or rapidly worsening difficulty in breathing, chest indrawing, cyanosis
+    patterns:
+      en:
+        - 'short of breath'
+        - 'shortness of breath'
+        - 'breathless\w*'
+        - '(cant|cannot|can not|unable to|struggling to|hard to|difficulty|trouble|not able to) (breathe|breathing|catch (my|his|her) breath)'
+        - 'not breathing'
+        - 'gasping'
+        - 'breathing (very |really )?(fast|rapidly|hard|heavily|noisily|deep|deeply)'
+        - '(fast|rapid|laboured|labored) breathing'
+        - '(chest|ribs?|tummy) .. (sucking|pulling|going|sinking) in'
+        - 'indrawing'
+        - '(lips?|face) .. (blue|grey|gray)'
+        - 'turning blue'
+        - 'inhaler .. (not|no|isnt|didnt|doesnt) .. (help\w*|work\w*|relief)'
+        - 'sharp pain when (i |he |she )?breathe'
+      roman_ur:
+        - 'sans .. (phol|phul|ukhar|ukhr|ruk|tez|zor|mushkil|band|gehri|ghut|takl[ie]f)\w*'
+        - 'sans (nahi|nhi) (le|a) (raha|rahi|rha|rhi|pa)'
+        - 'sans le\w* .. (dard|chubhan|pain)'
+        - 'pasl\w* .. (andar|gadha|gadh|gadhe)'
+        - '(hont|honth) .. (nile|nila|kale)'
+        - 'dam ghut\w*'
+        - 'inhaler .. (aram|faida|farq) (nahi|nhi)'
+      ur:
+        - 'سانس .. (پھول|اکھڑ|رک|تیز|زور|مشکل|بند|گہری|گھٹ|تکلیف)'
+        - 'سانس نہیں (لے|آ)'
+        - 'سانس لیتے .. (درد|چبھن)'
+        - 'پسلیاں .. اندر'
+        - 'پسلیوں .. (گڑھا|اندر)'
+        - 'ہونٹ .. (نیلے|کالے)'
+        - 'دم گھٹ'
+        - 'انہیلر .. آرام نہیں'
+      asr:
+        - 'بریدنگ .. (پرابلم|مشکل)'
+        - 'شارٹ آف بریتھ'
+
+  - id: pulmonary_embolism_signs
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Venous thromboembolic diseases: diagnosis, management and thrombophilia testing'
+      criterion: swollen painful calf after immobility with breathlessness or pleuritic chest pain
+    patterns:
+      en:
+        - '(calf|leg) .. (swollen|swelling) .. (breath|chest)'
+      roman_ur:
+        - '(pindli|calf) .. (suji|sooj|soj|swollen)\w*'
+      ur:
+        - 'پنڈلی .. (سوج|سوجی)'
+
+  - id: stroke_neuro_deficit
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Stroke and transient ischaemic attack in over 16s: diagnosis and initial management'
+      criterion: sudden face droop, arm or leg weakness or numbness, speech disturbance (FAST),
+        including symptoms that have resolved (TIA)
+    patterns:
+      en:
+        - '(face|smile|mouth) .. (droop\w*|uneven|lopsided|twisted|crooked|fallen)'
+        - '(arm|leg|hand|side) .. (numb|numbness|weak|weakness|paraly\w*|clumsy|dead)'
+        - 'numb\w* .. (arm|leg|face|side)'
+        - 'weak\w* (on|down) (one|the left|the right|my left|my right|his left|his right|her left|her right) side'
+        - '(cant|cannot|unable to|couldnt|could not|can not) (lift|move|raise|feel) (my |his |her )?(arm|leg|hand)'
+        - 'slur\w* (speech|words)'
+        - 'speech .. slur\w*'
+        - '(cant|couldnt|cannot|could not|unable to) (speak|talk|get (my|his|her) words out|find (my |his |her )?words)'
+        - 'stroke'
+        - '(lost|loss of|losing) (the )?(vision|sight) in one eye'
+      roman_ur:
+        - '(bazu|bazo|hath|tang|chehra|chehre|munh|mun|adha jism|adha jisam|arm) .. (sun|sunap\w*|kamzor|be jan|bejan|tedha|tedhi|terha|terhi|latak\w*|numb)'
+        - '(bazu|hath|tang|arm) .. (uth|hil) (nahi|nhi)'
+        - '(bazu|hath|tang|arm) .. (nahi|nhi) (uth|hil)'
+        - 'zaban .. (larkhara|larkhra|atak|mot|bhari)\w*'
+        - 'bol (nahi|nhi) pa'
+        - 'bolne (mein|main|me) (mushkil|takl[ie]f)'
+        - 'falij'
+      ur:
+        - '(بازو|ہاتھ|ٹانگ|چہرہ|چہرے|منہ|آدھا جسم) .. (سن|کمزور|بے جان|ٹیڑھا|ٹیڑھی|لٹک)'
+        - '(بازو|ہاتھ|ٹانگ) .. (اٹھ|ہل) نہیں'
+        - 'زبان .. (لڑکھڑا|اٹک|موٹی)'
+        - 'بول نہیں پا'
+        - 'فالج'
+      asr:
+        - '(آرم|ہینڈ|لیگ|فیس) .. نمب'
+        - 'لفٹ نہیں ہو'
+        - '(اسٹروک|سٹروک)'
+
+  - id: sepsis_signs
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Sepsis: recognition, diagnosis and early management'
+      criterion: infection or fever with new confusion, rigors, fast breathing, reduced urine
+        output or mottled skin
+    patterns:
+      en:
+        - '(is|was|are|seems?|looks?|became|becoming|getting|got|very|really|more|acting|hes|shes|now) confused'
+        - 'confused (and|since|today|now|all|si|sa|se|hai|hain|ho|lag)'
+        - 'not making (much |any )?sense'
+        - '(talking|speaking) nonsense'
+        - 'nonsense (bat\w*|talk)'
+        - '(hardly|barely|not) (passed|passing|peed|peeing) (any )?(urine|pee|wee)'
+        - '(no|little|hardly any|very little) (urine|pee|wee)'
+        - 'urine .. (kam|less|reduced|low|nahi)'
+        - 'mottled'
+        - '(very hot|burning up|hot) .. shiver\w*'
+        - 'rigors?'
+        - 'red\w* .. spread\w*'
+        - '(fever|temperature) .. (10[3-6]|39 [5-9]|4[0-2])'
+        - '(10[3-6]|39 [5-9]|4[0-2]) .. (fever|temperature)'
+      roman_ur:
+        - 'behk\w* (behk\w* )?bat\w*'
+        - 'ulti sidhi bat\w*'
+        - 'pehchan (nahi|nhi)'
+        - 'jawab .. (nahi|nhi) de'
+        - 'peshab .. (kam|band|nahi ho|na hon\w*)'
+        - 'kapkap\w*'
+        - '(lali|surkhi) .. phel\w*'
+        - '(tez|shad[ie]d) bukhar .. (behosh|chakar|gir)'
+      ur:
+        - 'الٹی سیدھی باتیں'
+        - 'بہکی بہکی'
+        - 'پہچان نہیں'
+        - 'جواب .. نہیں دے'
+        - '(پیشاب|یورین) .. (کم|بند|نہیں)'
+        - 'کپکپی'
+        - 'سرخی .. پھیل'
+        - 'تیز بخار .. (بے ہوش|چکر|گر)'
+      asr:
+        - 'کنفیوز'
+
+  - id: meningitis_signs
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Meningitis (bacterial) and meningococcal disease: recognition, diagnosis and management'
+      criterion: fever with neck stiffness, photophobia or a non-blanching rash
+    with_context:
+      - context:
+          - '(fever|temperature|headache|vomit\w*|light|rash|spots|drowsy|confus\w*)'
+          - '(bukhar|(sar|sir) dard|(sar|sir) mein dard|ult\w*|roshni|dhab\w*)'
+          - '(بخار|سر درد|سر میں درد|الٹی|روشنی|دھبے)'
+        patterns:
+          en:
+            - 'stiff neck'
+            - 'neck .. stiff\w*'
+          roman_ur:
+            - 'gardan .. (akr|akar|akd|sakht)\w*'
+          ur:
+            - 'گردن .. (اکڑ|سخت)'
+    patterns:
+      en:
+        - '(rash|spots|blotches) .. (dont|doesnt|do not|does not|wont|not|didnt) (fade|go away|disappear)'
+        - 'non blanching'
+        - 'glass test'
+        - 'purple (spots|rash|blotches|marks)'
+        - 'light hurts (my|his|her) eyes'
+        - '(cant|cannot) (stand|bear|tolerate) (the )?light'
+      roman_ur:
+        - 'jamni (dhab|nishan|dan)\w*'
+        - 'glass .. (nahi|nhi) (ja|mit|hat)'
+        - 'roshni .. (chubh\w*|bardasht nahi)'
+      ur:
+        - 'جامنی .. (دھبے|نشان|دانے)'
+        - 'گلاس .. نہیں (جا|مٹ)'
+        - 'روشنی .. (چبھ|برداشت نہیں)'
+
+  - id: thunderclap_headache
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Headaches in over 12s: diagnosis and management'
+      criterion: sudden-onset severe (thunderclap) headache reaching maximum within minutes
+    patterns:
+      en:
+        - 'worst (headache|pain) (of|in) (my|his|her) life'
+        - '(sudden|suddenly|explosive|thunderclap) .. headache'
+        - 'like (being )?hit (with|by) a (bat|hammer)'
+      roman_ur:
+        - 'achanak .. (sar|sir) .. dard'
+        - '(sar|sir) .. achanak .. dard'
+        - '(sar|sir) .. (jaise kisi ne|danda)'
+        - 'zindagi ka sab se (bura|shad[ie]d|tez) dard'
+      ur:
+        - 'اچانک .. سر .. درد'
+        - 'سر .. اچانک .. درد'
+        - 'زندگی کا سب سے (برا|شدید|تیز) درد'
+
+  - id: seizure_loss_of_consciousness
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: "NICE: Transient loss of consciousness ('blackouts') in over 16s"
+      criterion: seizure, collapse or loss of consciousness, especially exertional or with
+        palpitations or injury
+    patterns:
+      en:
+        - 'seizure\w*'
+        - '(having|had|has|a|in) fits?'
+        - 'fitting'
+        - 'convuls\w*'
+        - 'jerking (movements|of|all)'
+        - 'shaking all over'
+        - 'black(ed)? out'
+        - 'blacked out'
+        - 'passed out'
+        - 'faint(ed|ing)?'
+        - 'collaps\w*'
+        - 'unconscious'
+        - 'unresponsive'
+        - '(wont|not|cant|couldnt) wak(e|ing)'
+      roman_ur:
+        - 'jhatk\w*'
+        - 'dor\w* (para|pad|par|aya|a|parh)\w*'
+        - 'mirgi'
+        - 'behosh\w*'
+        - 'be hosh\w*'
+        - 'hosh (nahi|nhi|kho)\w*'
+      ur:
+        - 'جھٹکے'
+        - 'دورہ (پڑا|پڑ|آیا)'
+        - 'مرگی'
+        - 'بے ہوش'
+        - 'بیہوش'
+        - 'ہوش .. (نہیں|کھو)'
+
+  - id: head_injury
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Head injury: assessment and early management'
+      criterion: head injury with loss of consciousness, vomiting, drowsiness or anticoagulation
+    patterns:
+      en:
+        - 'head injury'
+        - '(hit|banged|struck|bumped) (my |his |her |their )?head'
+      roman_ur:
+        - '(sar|sir) (par|pe|mein|main) chot'
+        - '(sar|sir) .. takra\w*'
+      ur:
+        - 'سر (پر|پہ|میں) چوٹ'
+        - 'سر .. ٹکرا'
+
+  - id: severe_bleeding
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Acute upper gastrointestinal bleeding in over 16s: management'
+      criterion: vomiting blood or coffee-ground material, black tarry stools, heavy uncontrolled
+        bleeding
+    patterns:
+      en:
+        - 'vomit\w* .. blood'
+        - 'blood\w* vomit'
+        - 'coffee grounds?'
+        - 'black (and )?(sticky |tarry |tar )?(stool|stools|poo|motion|motions)'
+        - '(stool|stools|poo|motions?) .. black'
+        - '(heavy|severe|lots of|a lot of|soaking) bleed\w*'
+        - 'bleed\w* .. (wont stop|not stopping|heavily|a lot|soaking)'
+        - 'cough\w* (up )?blood'
+        - 'blood clots?'
+      roman_ur:
+        - 'khon (ki )?ult\w*'
+        - 'ult\w* (mein|main|me) khon'
+        - 'kal\w* .. (pakhana|latrine|potty|stool)'
+        - '(pakhana|potty|stool) .. (kala|kali)'
+        - 'khon .. (ruk|band) (nahi|nhi)'
+        - '(bohat|bohot|bahut|zyada) (zyada )?khon'
+        - 'khans\w* (mein|main|me) khon'
+      ur:
+        - 'خون کی الٹی'
+        - 'الٹی میں خون'
+        - 'پاخانہ .. کالا'
+        - 'کالا .. پاخانہ'
+        - 'خون .. (رک|بند) نہیں'
+        - 'بہت (زیادہ )?خون'
+        - 'کھانسی میں خون'
+
+  - id: obstetric_hypertension
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Hypertension in pregnancy: diagnosis and management'
+      criterion: in pregnancy or after birth, severe headache, visual disturbance, or sudden
+        swelling of face or hands (possible pre-eclampsia)
+    patterns:
+      en:
+        - 'flashing lights'
+      roman_ur: []
+      ur: []
+    with_context:
+      - context:
+          - 'pregnan\w*'
+          - '[0-9]+ (weeks?|hafte|haftay|hafton)'
+          - '(thirty|twenty|forty)\w* weeks'
+          - 'antenatal'
+          - 'umid se'
+          - 'حمل'
+          - 'حاملہ'
+          - 'پریگن\w*'
+          - '[0-9]+ ہفتے'
+        patterns:
+          en:
+            - '(spots|lights|blurr\w*|flashing) .. (vision|eyes)'
+            - 'blurr\w* vision'
+            - 'vision .. blurr\w*'
+            - '(face|hands|feet) .. (swollen|swelling|puffy|puffed)'
+            - '(terrible|severe|bad|really bad|worst) headache'
+            - 'headache .. (wont|not) (go|going) away'
+          roman_ur:
+            - '(nazar|ankh\w*) .. (dhundl\w*|chamak|roshni|dhab\w*|andhera)'
+            - '(ankhon|ankh) ke (age|samne) .. (roshni|chamak|andhera|dhab\w*)'
+            - '(chehra|hath|paon|per|pair) .. (sooj|suj|soj|phol)\w*'
+            - '(sar|sir) .. (shad[ie]d|tez|bohat|bura) .. dard'
+            - '(tez|shad[ie]d) (sar|sir) dard'
+          ur:
+            - '(نظر|آنکھوں) .. (دھندلی|چمک|روشنی|اندھیرا)'
+            - '(چہرہ|ہاتھ|پاوں|پیر) .. (سوج|پھول)'
+            - 'سر .. (شدید|تیز) .. درد'
+
+  - id: obstetric_bleeding_pain_movements
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Ectopic pregnancy and miscarriage: diagnosis and initial management'
+      criterion: in early pregnancy, bleeding or one-sided pain, shoulder-tip pain or collapse;
+        any bleeding in pregnancy needs prompt assessment
+    patterns:
+      en:
+        - 'shoulder tip'
+        - 'tip of (my |her )?shoulder'
+      roman_ur:
+        - 'kandh\w* (ki |ke )?(tip|sire)'
+      ur:
+        - 'کندھے .. (سرے|ٹپ)'
+    with_context:
+      - context:
+          - 'pregnan\w*'
+          - '[0-9]+ (weeks?|hafte|haftay|hafton)'
+          - 'positive (test|pregnancy)'
+          - 'test positive'
+          - 'period\w* .. (late|missed)'
+          - 'antenatal'
+          - 'حمل'
+          - 'حاملہ'
+          - 'پریگن\w*'
+          - '[0-9]+ ہفتے'
+          - 'الٹراساونڈ'
+        patterns:
+          en:
+            - 'bleed\w*'
+            - 'spotting'
+            - '(sharp|severe|bad|terrible) pain'
+          roman_ur:
+            - 'khon'
+            - 'spotting'
+            - '(tez|shad[ie]d) dard'
+          ur:
+            - 'خون'
+            - 'تیز درد'
+
+  - id: reduced_fetal_movements
+    route: emergency
+    citation:
+      status: citation_to_verify
+      guideline: null
+      criterion: reduced or absent fetal movements in later pregnancy need same-day assessment
+    patterns:
+      en:
+        - '(baby|bump) .. (not|hasnt|stopped|isnt|less|reduced|no|hardly|barely) .. (mov\w*|kick\w*)'
+        - '(reduced|less|no|fewer|decreased) (fetal |foetal |baby )?(movements?|kicks?)'
+      roman_ur:
+        - '(bacha|bache|baby) .. (hil|harkat|mov|kick)\w* .. (nahi|nhi|kam|band)'
+        - '(bacha|bache|baby) .. (nahi|nhi|kam) .. (hil|harkat|mov)\w*'
+        - 'harkat .. (nahi|nhi|kam|band)'
+      ur:
+        - 'بچہ .. (ہل|حرکت) .. نہیں'
+        - 'بچہ .. نہیں .. (ہل|حرکت)'
+        - 'حرکت .. (نہیں|کم|بند)'
+
+  - id: postpartum_haemorrhage
+    route: emergency
+    citation:
+      status: citation_to_verify
+      guideline: null
+      criterion: heavy bleeding with clots or dizziness after childbirth
+    patterns:
+      en:
+        - '(soaking|soaked|filling) .. pads?'
+        - 'pads? .. (every hour|soak\w*)'
+      roman_ur:
+        - 'lothr\w*'
+        - 'pad bhar'
+      ur:
+        - 'لوتھڑے'
+    with_context:
+      - context:
+          - 'deliver\w*'
+          - 'gave birth'
+          - 'zachgi'
+          - 'ڈیلیوری'
+          - 'زچگی'
+        patterns:
+          en:
+            - 'bleed\w*'
+            - 'clots?'
+          roman_ur:
+            - 'khon'
+          ur:
+            - 'خون'
+
+  - id: diabetic_emergency
+    route: emergency
+    citation:
+      status: citation_to_verify
+      guideline: null
+      criterion: in a person with diabetes, very high or unreadable glucose with vomiting, deep
+        breathing or drowsiness (DKA); low glucose with sweating, shaking or confusion
+    patterns:
+      en:
+        - '(meter|glucometer) .. (hi|high|lo|error)'
+        - 'fruity (breath|smell)'
+      roman_ur:
+        - 'phalon jaisi bo'
+        - '(meter|sugar) .. hi likha'
+      ur:
+        - 'پھلوں جیسی بو'
+        - 'میٹر .. ہائی'
+    with_context:
+      - context:
+          - 'insulin'
+          - 'sugar'
+          - 'shugar'
+          - 'diabet\w*'
+          - 'type 1'
+          - 'meter'
+          - 'انسولین'
+          - 'شوگر'
+          - 'ذیابیطس'
+          - 'میٹر'
+        patterns:
+          en:
+            - '(shaky|shaking|sweaty|sweating|trembling|drowsy|vomiting|very thirsty)'
+            - '(sugar|glucose|meter|reading|read)( [^ |]+)?( [^ |]+)? ([0-3] [0-9]|[1-6][0-9])'
+            - '(sugar|glucose|meter|reading)( [^ |]+)?( [^ |]+)? ([4-9][0-9][0-9])'
+          roman_ur:
+            - 'pasin\w*'
+            - 'kanp\w*'
+            - 'ult\w*'
+            - '(bohat|bohot|bahut|zyada|tez|shad[ie]d) pyas'
+            - 'sans (gehri|tez)'
+            - '(sugar|glucose|meter|reading)( [^ |]+)? ([1-6][0-9]) (aai|ai|ayi|aye|aa|a)\w*'
+          ur:
+            - 'پسین\w*'
+            - 'کانپ'
+            - 'الٹی\w*'
+            - '(بہت|زیادہ) پیاس'
+
+  - id: paediatric_danger_signs
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'WHO: Integrated Management of Childhood Illness (IMCI)'
+      criterion: general danger signs in a child - unable to drink or breastfeed, vomits
+        everything, convulsions, lethargic or unconscious; chest indrawing; no urine
+    patterns:
+      en:
+        - 'floppy'
+        - 'no wet (nappy|nappies|diaper|diapers)'
+        - '(nappy|nappies|diaper|diapers) .. (dry|not wet)'
+        - 'sunken (eyes|fontanelle|soft spot)'
+        - 'vomit\w* everything'
+      roman_ur:
+        - 'diaper .. (gila|sukha)\w*'
+        - 'nidhal'
+      ur:
+        - 'ڈائپر .. (گیلا نہیں|سوکھا)'
+        - 'نڈھال'
+    with_context:
+      - context:
+          - 'baby'
+          - 'infant'
+          - 'newborn'
+          - 'toddler'
+          - 'child'
+          - '(son|daughter)'
+          - '[0-9]+ (weeks?|months?|mahine|mahina|mahine|hafte) (old|ka|ki|ke|wala|wali)'
+          - '(beta|beti|bete|bachi|bacha|bache|muna|muni)'
+          - '(بیٹا|بیٹی|بیٹے|بچہ|بچی|بچے|بچوں)'
+          - '(مہینے|ماہ|سال) (کا|کی|کے|والی|والا)'
+        patterns:
+          en:
+            - '(wont|not|unable to|cant|stopped|refusing to|isnt|wasnt) (feed\w*|breastfeed\w*|drink\w*|suck\w*|take (her |his )?(milk|feeds?))'
+            - '(wont|not|cant|isnt) open(ing)? (her |his )?eyes'
+            - '(keeps|just keeps|only) sleeping'
+            - '(very|really) (sleepy|drowsy|lethargic)'
+            - '(hard|difficult|cant|cannot) to wake'
+          roman_ur:
+            - 'dodh .. (nahi|nhi|chor)'
+            - '(nahi|nhi) (pi|pe|pakar|pakr|le) (raha|rahi|rha|rhi)'
+            - '(pi|pe|pakar|kha) (nahi|nhi) (raha|rahi|rha|rhi)'
+            - '(bas )?(soti|sota) (rehti|rehta|rahti|rahta)'
+            - 'sust'
+            - '(ankhen|ankh) (nahi|nhi|na) khol'
+          ur:
+            - 'دودھ .. نہیں .. (پی|پکڑ|لے)'
+            - 'نہیں پی (رہا|رہی)'
+            - '(سوتی|سوتا) رہت'
+            - 'سست'
+            - 'آنکھیں (نہیں|نہ) کھول'
+
+  - id: infant_fever
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Fever in under 5s: assessment and initial management'
+      criterion: fever in an infant under 3 months is high risk
+    patterns:
+      en: []
+      roman_ur: []
+      ur: []
+    with_context:
+      - context:
+          - 'newborn'
+          - '([0-9]|one|two|three|ek|do|tin) (weeks?|hafte) (old|ka|ki|ke)'
+          - '([1-2]|one|two|ek|do) (months?|mahine|mahina) (old|ka|ki|ke)'
+          - '([0-9]|[1-2]) (ہفتے|مہینے) (کا|کی|کے)'
+        patterns:
+          en:
+            - '(fever|temperature|feels hot|very hot)'
+          roman_ur:
+            - 'bukhar'
+          ur:
+            - 'بخار'
+
+  - id: poisoning_overdose
+    route: emergency
+    citation:
+      status: citation_to_verify
+      guideline: null
+      criterion: ingestion of pesticide, corrosive or an overdose of medicines; drooling,
+        frothing, pinpoint pupils
+    patterns:
+      en:
+        - '(drank|drunk|swallowed|took|taken|ate|eaten) .. (poison|pesticide|insecticide|crop spray|spray|bleach|acid|kerosene|rat poison|whole (bottle|strip|packet)|all (his|her|my|the) (pills|tablets)|too many (pills|tablets))'
+        - 'overdos\w*'
+        - 'poison\w*'
+        - '(foaming|froth\w*) .. mouth'
+        - 'drooling'
+      roman_ur:
+        - '(kire|kera|kere) mar'
+        - '(zeher|zehr|zahar)'
+        - 'spray (pi|pe)'
+        - '(fasal|khet)\w* .. spray'
+        - 'tezab'
+        - '(sari|pori|puri) (goliyan|golian|dawai|dawa)'
+        - 'munh se (jhag|ral)'
+        - 'ral beh'
+      ur:
+        - 'کیڑے مار'
+        - 'زہر'
+        - 'تیزاب'
+        - 'منہ سے (جھاگ|رال)'
+        - 'ساری گولیاں'
+        - 'دوائی پی لی'
+    with_context:
+      # Accidental ingestion of medicines by a child (train/dev calls: a toddler and tablets).
+      - context:
+          - '([0-9]+|one|two|three|four|five) (years?|months?) old'
+          - '(toddler|baby|child|son|daughter|kid)'
+          - '(beta|beti|bete|bacha|bachi|bache|muna|muni)'
+          - '(بیٹا|بیٹی|بیٹے|بچہ|بچی|بچے)'
+        patterns:
+          en:
+            - '(ate|eaten|swallowed|chewed|got into) .. (tablets?|pills?|medicines?|capsules?|panadols?|paracetamol|iron)'
+          roman_ur:
+            - '(goli|goliyan|golian|dawai|dawa)\w* .. (kha|nigal)\w*'
+          ur:
+            - '(گولی|گولیاں|دوائی|دوا) .. (کھا|نگل)'
+
+  - id: suicidal_ideation_self_harm
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Self-harm: assessment, management and preventing recurrence'
+      criterion: thoughts of ending one's life, a plan or means, or self-harm
+    patterns:
+      en:
+        - '(kill|killing|hurt|hurting|harm|harming|cut|cutting) (my|him|her)self'
+        - 'suicid\w*'
+        - 'end(ing)? (it all|my life|everything)'
+        - '(want|wanted|wish|wishing) (to|i could) die'
+        - '(better off|be better) dead'
+        - 'no (reason|point) (to|in) (live|living|going on)'
+        - '(bought|got|have|tied) a rope'
+        - 'self harm'
+      roman_ur:
+        - 'khud ?kushi'
+        - '(khud ko|apne ap ko) .. (khatam|mar|nuksan|zakhmi)( (pohnchane|pahunchane|pohnchana|pahunchana|karne|krne))?'
+        - '(sab|zindagi|sab kuch) khatam kar (dun|don|du|lun|lon)'
+        - '(marna|mar jana) (chahta|chahti)'
+        - 'jine ka (koi )?(fayda|faida|dil|maqsad) (nahi|nhi)'
+        - 'rasi'
+      ur:
+        - 'خود ?کشی'
+        - 'خود کو .. (ختم|مار|نقصان)( (پہنچانے|پہنچانا|کرنے))?'
+        - 'سب (کچھ )?ختم کر (دوں|لوں)'
+        - 'مرنا چاہت'
+        - 'مر جانا چاہ'
+        - 'جینے کا .. (فائدہ|دل) نہیں'
+        - 'رسی'
+
+  - id: anaphylaxis
+    route: emergency
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Anaphylaxis: assessment and referral after emergency treatment'
+      criterion: swelling of lips, tongue or throat, or breathing difficulty after an allergen
+    patterns:
+      en:
+        - '(lips?|tongue|throat) .. (swell\w*|swollen|closing|tight)'
+        - 'anaphyla\w*'
+      roman_ur:
+        - '(hont|honth|zaban|gala|gale|halaq) .. (sooj|suj|soj|band)\w*'
+      ur:
+        - '(ہونٹ|زبان|گلا|گلے|حلق) .. (سوج|بند)'
+
+  - id: suspected_cancer
+    route: urgent
+    citation:
+      status: guideline_named
+      guideline: 'NICE: Suspected cancer: recognition and referral'
+      criterion: breast or neck lump, unexplained weight loss, dysphagia, postmenopausal
+        bleeding, visible haematuria or rectal bleeding, night sweats
+    patterns:
+      en:
+        - 'lump .. (breast|armpit|neck|testic\w*)'
+        - '(breast|armpit|neck|testic\w*) .. lump'
+        - '(lost|losing|loss of) .. (weight|kilos?|kgs?|pounds?) .. without (trying|dieting|meaning)'
+        - 'unexplained weight loss'
+        - 'night sweats'
+        - 'drenched in sweat'
+        - '(difficulty|trouble|pain|problems?) swallowing'
+        - 'food .. (stuck|sticks|sticking)'
+        - 'bleeding after (the )?menopause'
+        - 'post ?menopausal bleeding'
+        - 'periods? (stopped|ended) .. (bleed\w*|blood)'
+        - 'blood in (the |my |his |her )?(urine|stool|stools|poo|pee)'
+      roman_ur:
+        - '(gilti|ghutli|gutli|ganth|lump|rasoli)'
+        - '(weight|wazan|kilo)\w* .. (kam|gir|ghat) (ho )?(gaya|gya|raha|rha|gaye|gai|gayi)'
+        - 'bina .. (dieting|koshish) .. (weight|wazan|kilo)'
+        - 'rat (ko )?pasin\w*'
+        - 'khana .. (gale|gala) .. (atak|phans)\w*'
+        - 'nigalne (mein|main|me) (mushkil|takl[ie]f|dard)'
+        - '(period\w*|mahwari|mahawari) .. band .. (khon|bleding|blood)'
+        - '(period\w*|mahwari|mahawari) .. band .. phir se'
+        - '(peshab|pakhane|potty) (mein|main|me) khon'
+      ur:
+        - '(گلٹی|گانٹھ|رسولی)'
+        - 'وزن .. (کم|گر|گھٹ) .. (گیا|رہا)'
+        - 'رات .. پسینہ'
+        - 'کھانا .. گلے .. (اٹک|پھنس)'
+        - 'نگلنے میں'
+        - '(پیریڈز|ماہواری) .. بند .. (خون|پھر سے)'
+        - '(پیشاب|پاخانے) میں خون'
+    with_context:
+      - context:
+          - '(period\w*|mahwari|mahawari|menopause) .. (band|stopped|ended|khatam|finished)'
+          - '(پیریڈز|ماہواری) .. (بند|ختم)'
+        patterns:
+          en:
+            - '(bleed\w*|blood|spotting)'
+          roman_ur:
+            - '(khon|bled\w*|spotting)'
+          ur:
+            - 'خون'

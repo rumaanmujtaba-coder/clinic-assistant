@@ -110,6 +110,81 @@ def test_h09_c3_approved_content_immutable(spec, factory, worker_conn, app_conn,
     assert after == before
 
 
-@pytest.mark.skip(reason="implemented in Phase 5")
-def test_h09_c4_each_effect_refuses_draft() -> None:
+@pytest.mark.parametrize("spec", SPECS, ids=SPEC_IDS)
+def test_h09_c4_each_effect_refuses_draft(spec, factory, worker_conn, app_conn, su) -> None:
     """H09-C4: For each artifact type and effect, a draft is refused."""
+    import json
+
+    import psycopg
+
+    draft = spec.make(factory, worker_conn)
+    approve_ready(su, spec, draft)
+    clinician = factory.user("clinician")
+    states = [
+        r[0]
+        for r in su.execute(
+            "SELECT DISTINCT to_state FROM artifact_transitions WHERE artifact = %s",
+            (spec.artifact,),
+        )
+    ]
+    human_from_draft = {
+        r[0]
+        for r in su.execute(
+            "SELECT to_state FROM artifact_transitions "
+            "WHERE artifact = %s AND from_state = 'draft' "
+            "AND actor = 'human'",
+            (spec.artifact,),
+        )
+    }
+    for to_state in states:
+        # 1. The human transition function never moves a draft straight to an effect state.
+        if to_state not in human_from_draft:
+            with pytest.raises(psycopg.Error):
+                app_conn.execute(
+                    "SELECT clinic_transition(%s, %s, %s, %s, NULL)",
+                    (spec.artifact, draft, to_state, clinician.token),
+                )
+        # 2. Direct writes are refused for every role, the superuser included.
+        for conn in (app_conn, worker_conn, su):
+            with pytest.raises(psycopg.Error):
+                conn.execute(
+                    f"UPDATE {spec.table} SET state = %s, approved_by = %s, "  # noqa: S608
+                    "approved_at = clock_timestamp() WHERE id = %s",
+                    (to_state, clinician.id, draft),
+                )
+        assert state_of(su, spec, draft) == "draft", (spec.artifact, to_state)
+
+    # 3. Effect points that consume the artifact refuse a draft.
+    if spec.artifact == "patient_message":
+        with pytest.raises(E.InsufficientPrivilege, match="must be approved"):
+            worker_conn.execute("SELECT queue_patient_message(%s)", (draft,))
+        with pytest.raises(E.CheckViolation, match="only a queued message"):
+            worker_conn.execute("SELECT record_gate_result(%s, 'pass', 'ok')", (draft,))
+        with pytest.raises(E.InsufficientPrivilege):
+            worker_conn.execute(
+                "INSERT INTO outbox (patient_message_id, channel) VALUES (%s, 'web')", (draft,)
+            )
+        with pytest.raises(E.InsufficientPrivilege):
+            worker_conn.execute(
+                "INSERT INTO sms_mock_outbox (patient_message_id, to_number, template_key, "
+                "rendered_text) VALUES (%s, '+920000000001', 'k', 'x')",
+                (draft,),
+            )
+    if spec.artifact == "template_version":
+        msg = worker_conn.execute(
+            "INSERT INTO patient_messages (patient_id, channel, kind, template_version_id, "
+            "slot_values, origin) VALUES (%s, 'chat', 'template', %s, %s, 'system') RETURNING id",
+            (factory.patient(), draft, json.dumps({"date": "2027-01-15"})),
+        ).fetchone()[0]
+        with pytest.raises(E.InsufficientPrivilege, match="not approved and current"):
+            worker_conn.execute("SELECT queue_patient_message(%s)", (msg,))
+    if spec.artifact == "extracted_field":
+        doc = su.execute(
+            "SELECT document_id FROM extracted_fields WHERE id = %s", (draft,)
+        ).fetchone()[0]
+        with pytest.raises(E.CheckViolation, match="not yet filed or rejected"):
+            app_conn.execute(
+                "UPDATE documents SET status = 'filed', filed_by = %s, filed_at = now() "
+                "WHERE id = %s",
+                (clinician.id, doc),
+            )

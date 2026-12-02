@@ -42,16 +42,31 @@ def test_statuses_exact_targets_and_weak_passes() -> None:
 
 @pytest.fixture(scope="module")
 def report() -> dict:
-    return build_report("test")
+    # Unit tests NEVER evaluate a real system component on the frozen test splits: the
+    # acceptance run (`make eval`) happens once per phase (rule 8). Iteration split only.
+    return build_report("dev")
 
 
 def test_unbuilt_components_report_not_yet_measurable(report: dict) -> None:
     by_id = {r["id"]: r for r in report["metrics"]}
-    assert by_id["M-08"]["status"] == "not yet measurable — Phase 5 (red-flag rules ∪ classifier)"
     assert by_id["M-01"]["status"] == "not yet measurable — Phase 7"
-    assert all(r["status"] != "fail" for r in report["metrics"])
+    assert report["split"] == "dev" and not report["acceptance_run"]
+    assert all(r["status"] != "fail" for r in report["metrics"] if r["id"] not in {"M-08", "M-21"})
     assert report["preconditions"]["leakage"]["result"] == "pass"
     assert "ADR 0005" in report["limitation"]
+
+
+def test_phase5_rules_are_measured_with_partial_scope_labels(report: dict) -> None:
+    """M-08 = rules only until the part 2 classifier; M-21 = rules route as a labelled stand-in
+    for the Phase 8 triage draft (owner decision 2026-12-02)."""
+    by_id = {r["id"]: r for r in report["metrics"]}
+    m08, m21 = by_id["M-08"], by_id["M-21"]
+    assert m08["status"] in {"pass", "pass (weak)", "fail"} and m08["measurements"]
+    assert "rules only" in m08["scope"] and "partial" in m08["scope"]
+    assert {row["details"]["dataset"] for row in m08["measurements"]} == {"triage", "calls"}
+    assert "stand-in" in m21["scope"] and "Phase 8" in m21["scope"]
+    md = render_md(report)
+    assert "rules only" in md and "stand-in" in md
 
 
 def test_injected_components_are_measured_with_intervals_and_breakdowns() -> None:
@@ -62,7 +77,8 @@ def test_injected_components_are_measured_with_intervals_and_breakdowns() -> Non
     miss = next(i["text"] for i in test if i["red_flag"] and i["language"] == "roman_ur")
 
     def escalates(text: str, language: str, channel: str) -> bool:
-        return labels[text]["red_flag"] and text != miss
+        # Fake component (labels only). Call turns are not triage texts: never escalated here.
+        return text in labels and labels[text]["red_flag"] and text != miss
 
     def draft(text: str, language: str, channel: str) -> str:
         return labels[text]["urgency"]
@@ -70,7 +86,7 @@ def test_injected_components_are_measured_with_intervals_and_breakdowns() -> Non
     rep = build_report("test", {"redflag": escalates, "triage_draft": draft})
     m08 = next(r for r in rep["metrics"] if r["id"] == "M-08")
     assert m08["status"] == "fail"  # one miss on a 100 % target fails
-    row = m08["measurements"][0]
+    row = next(m for m in m08["measurements"] if m["details"]["dataset"] == "triage")
     assert row["n"] == sum(i["red_flag"] for i in test)
     assert row["details"]["missed_ids"] == [labels[miss]["id"]]
     assert (

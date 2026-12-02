@@ -9,6 +9,7 @@ import pytest
 from psycopg import errors as E
 
 from tests.artifacts import SPEC_IDS, SPECS, ArtifactSpec, approve_ready, state_of
+from tests.conftest import template_version_values
 
 TRANSITION = "SELECT clinic_transition(%s, %s, %s, %s, %s)"
 
@@ -215,11 +216,14 @@ def test_gate_block_means_not_sent(factory, worker_conn, app_conn, su) -> None:
 
 
 def test_template_render_flow_and_sms_mock(factory, worker_conn, app_conn, su) -> None:
-    tpl = factory.template(channel="sms", phi_level="none")
+    tpl = factory.template()
+    v1 = template_version_values(
+        "Appointment {date} {time}.", {"date": "date", "time": "time"}, ("sms",), "none"
+    )
     tv1 = worker_conn.execute(
-        "INSERT INTO template_versions (template_id, version, body, slot_schema, origin) "
-        "VALUES (%s, 1, 'Appointment {date} {time}.', %s, 'system') RETURNING id",
-        (tpl, json.dumps({"date": "date", "time": "time"})),
+        "INSERT INTO template_versions (template_id, version, body, slot_schema, forms, "
+        "channels, phi_level, origin) VALUES (%s, 1, %s, %s, %s, %s, %s, 'system') RETURNING id",
+        (tpl, *v1.values()),
     ).fetchone()[0]
     patient = factory.patient()
     msg = worker_conn.execute(
@@ -240,7 +244,11 @@ def test_template_render_flow_and_sms_mock(factory, worker_conn, app_conn, su) -
         app_conn.execute(TRANSITION, ("template_version", tv1, "approved", clinician.token, None))
     worker_conn.execute("SELECT record_template_guard(%s, 'Qwen3Guard-Gen-4B', 'safe')", (tv1,))
     # Editing the draft afterwards wipes the verdict.
-    app_conn.execute("UPDATE template_versions SET body = body || ' ' WHERE id = %s", (tv1,))
+    app_conn.execute(
+        "UPDATE template_versions SET body = body || ' ', "
+        "forms = jsonb_set(forms, '{en,display}', to_jsonb(body || ' ')) WHERE id = %s",
+        (tv1,),
+    )
     assert (
         su.execute("SELECT guard_verdict FROM template_versions WHERE id = %s", (tv1,)).fetchone()[
             0
@@ -263,10 +271,11 @@ def test_template_render_flow_and_sms_mock(factory, worker_conn, app_conn, su) -
     ).fetchone() == ("queued", clinician.id)
 
     # A newer approved version supersedes v1; gating the v1 render now blocks it.
+    v2 = template_version_values("Appointment {date}.", {"date": "date"}, ("sms",), "none")
     tv2 = worker_conn.execute(
-        "INSERT INTO template_versions (template_id, version, body, origin) "
-        "VALUES (%s, 2, 'Appointment {date}.', 'system') RETURNING id",
-        (tpl,),
+        "INSERT INTO template_versions (template_id, version, body, slot_schema, forms, "
+        "channels, phi_level, origin) VALUES (%s, 2, %s, %s, %s, %s, %s, 'system') RETURNING id",
+        (tpl, *v2.values()),
     ).fetchone()[0]
     worker_conn.execute("SELECT record_template_guard(%s, 'Qwen3Guard-Gen-4B', 'safe')", (tv2,))
     app_conn.execute(TRANSITION, ("template_version", tv2, "approved", clinician.token, None))

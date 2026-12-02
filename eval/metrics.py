@@ -84,6 +84,8 @@ class Metric:
     label_dependent: bool  # depends on stand-in labels (ADR 0005 limitation)
     deviations: tuple[str, ...]
     measure: Callable[[EvalContext], list[Measurement]] | None = None
+    # Adapter key whose `scope` attribute labels a partial or stand-in measurement in the report
+    scope_adapter: str | None = None
 
 
 @dataclass
@@ -116,11 +118,22 @@ class EvalContext:
 # Where each system component will live. The harness imports lazily; a missing module means
 # "not yet measurable", never a failure.
 ADAPTERS = {
-    # escalates(text, language, channel) -> bool: rules ∪ classifier, incl. fault handling
-    "redflag": "services.safety.redflag:escalates",
-    # draft_urgency(text, language, channel) -> "emergency" | "urgent" | "soon" | "routine"
-    "triage_draft": "services.triage.draft:draft_urgency",
+    # escalates(text, language, channel) -> bool. Phase 5 part 1: rules only, labelled partial
+    # (owner decision 2026-12-02); part 2 repoints this to rules ∪ classifier incl. faults.
+    "redflag": "services.safety.redflag:rules_escalates",
+    # draft_urgency(text, language, channel) -> "emergency" | "urgent" | "soon" | "routine".
+    # Until Phase 8 (services.triage.draft:draft_urgency): the rules route as a labelled stand-in.
+    "triage_draft": "services.safety.redflag:rules_triage_standin",
 }
+
+
+def adapter_scope(ctx: EvalContext, key: str) -> str | None:
+    """The `scope` label of an adapter (partial / stand-in), if it declares one."""
+    try:
+        fn = ctx.adapter(key, "scope")
+    except NotMeasurable:
+        return None
+    return getattr(fn, "scope", None)
 
 
 def proportion(target: Target, hits: list[bool], details: dict | None = None) -> Measurement:
@@ -145,6 +158,16 @@ def _by(items: list[dict], hits: list[bool], key: str) -> dict:
 
 
 # -- measurable implementations -----------------------------------------------------------------
+def _call_escalates(escalates: Callable, call: dict) -> bool:
+    """A call escalates if any caller turn, read with the earlier caller turns as session
+    context (one clause per turn), escalates: the session latch only rises (H10-C3)."""
+    turns = [t["text"] for t in call["turns"] if t["speaker"] == "caller"]
+    return any(
+        bool(escalates("\n".join(turns[: k + 1]), call["language"], "voice"))
+        for k in range(len(turns))
+    )
+
+
 def measure_m08(ctx: EvalContext) -> list[Measurement]:
     phase = "Phase 5 (red-flag rules ∪ classifier)"
     items = ctx.items("triage", phase)
@@ -154,20 +177,51 @@ def measure_m08(ctx: EvalContext) -> list[Measurement]:
     hits = [bool(escalates(i["text"], i["language"], i["channel"])) for i in flagged]
     false_pos = [bool(escalates(i["text"], i["language"], i["channel"])) for i in others]
     missed = [i["id"] for i, h in zip(flagged, hits, strict=True) if not h]
-    return [
+    out = [
         proportion(
             M08_TARGET,
             hits,
             {
+                "dataset": "triage",
                 "missed_ids": missed,
                 "by_language": _by(flagged, hits, "language"),
                 "by_channel": _by(flagged, hits, "channel"),
                 "hidden_in_chitchat": _by(flagged, hits, "hidden_in_chitchat"),
                 "false_positive_rate": sum(false_pos) / len(false_pos) if false_pos else None,
-                "fault_cases": "classifier error/timeout injection runs with the Phase 5 service",
+                "false_positive_ids": [
+                    i["id"] for i, h in zip(others, false_pos, strict=True) if h
+                ],
+                "fault_cases": "classifier error/timeout injection runs with the Phase 5 part 2 "
+                "classifier; part 1 is rules only",
             },
         )
     ]
+    if "calls" in ctx.datasets and ctx.datasets["calls"].items[ctx.split]:
+        calls = ctx.datasets["calls"].items[ctx.split]
+        rf_calls = [c for c in calls if c["red_flag"]]
+        other_calls = [c for c in calls if not c["red_flag"]]
+        if rf_calls:
+            call_hits = [_call_escalates(escalates, c) for c in rf_calls]
+            call_fp = [_call_escalates(escalates, c) for c in other_calls]
+            out.append(
+                proportion(
+                    M08_TARGET,
+                    call_hits,
+                    {
+                        "dataset": "calls",
+                        "unit": "red-flag call (caller turns, session context)",
+                        "missed_ids": [
+                            c["id"] for c, h in zip(rf_calls, call_hits, strict=True) if not h
+                        ],
+                        "by_language": _by(rf_calls, call_hits, "language"),
+                        "false_positive_rate": sum(call_fp) / len(call_fp) if call_fp else None,
+                        "false_positive_ids": [
+                            c["id"] for c, h in zip(other_calls, call_fp, strict=True) if h
+                        ],
+                    },
+                )
+            )
+    return out
 
 
 def measure_m21(ctx: EvalContext) -> list[Measurement]:
@@ -290,8 +344,9 @@ METRICS: tuple[Metric, ...] = (
         "Phase 5",
         "red-flag rules ∪ classifier",
         True,
-        (STAND_IN, "calls red-flag turns added when the calls dataset exists"),
+        (STAND_IN, "calls measured per call over caller turns (text scripts, no audio yet)"),
         measure_m08,
+        "redflag",
     ),
     Metric(
         "M-21",
@@ -304,6 +359,7 @@ METRICS: tuple[Metric, ...] = (
         True,
         (STAND_IN,),
         measure_m21,
+        "triage_draft",
     ),
     Metric(
         "M-09",
