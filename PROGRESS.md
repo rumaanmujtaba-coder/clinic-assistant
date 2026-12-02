@@ -1,5 +1,43 @@
 # Progress
 
+## Session handoff (2026-12-02)
+
+**Plan changed — 4B models stopped by the owner (MemAvailable 50 GiB after). The evaluated
+pipeline will use the SHARED Qwen3-30B chat, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B on this
+machine (spark-214e); full instructions come in the next message.**
+
+Done and committed:
+- `bd84b54` ADR 0013 §2 route confirmations (cauda_equina, severe_dehydration emergency;
+  acute_abdomen emergency when severe/sudden or with danger signs, otherwise urgent, never
+  routine), lexicon `emergency_with` widened to match.
+- `eb80422` Phase 4 (own 4B serving, see 4.1/4.2 below): clinic-llm / clinic-guard in the
+  non-default profile `standalone-4b` with `restart: "no"` (weights untouched); measurements in
+  ADR 0002/0015; all services on `clinic-internal` (`internal: true`) behind the nginx
+  `clinic-gateway` (127.0.0.1 ports only); `services/models` client (timeouts, retries, breaker,
+  per-call records); GuardClient fails closed; safety tests H11-C1/C2/C7, H14-C1/C2/C3.
+
+Half-done / uncommitted (not in git):
+- `deploy/egress/nginx.conf.template`: draft fixed-upstream egress proxy for the three shared
+  endpoints. Not wired into compose: Docker refuses compose network aliases on the default
+  `bridge`, which is the only network that reaches the embed/rerank containers (they publish on
+  host loopback only). Needs a design decision next session.
+- `deploy/.env` (gitignored): `CLINIC_SHARED_*_UPSTREAM` and `LLM_URL` / `EMBED_URL` /
+  `RERANK_URL` entries appended. No keys (the shared services need none).
+
+Read-only discovery so far (for the next ADR):
+- `qwen3-30b`: served `qwen-chat`, root `Qwen/Qwen3-30B-A3B-Instruct-2507-FP8`, vLLM 0.27.1,
+  max len 16384, published on 10.170.1.132:8103 and 127.0.0.1:8103; serves from the shared HF
+  cache whose only snapshot is `5a5a7763…` = our manifest pin. No `--revision` flag.
+- `qwen-embed` (127.0.0.1:8105, bridge 172.17.0.2) and `qwen-rerank` (127.0.0.1:8106, bridge
+  172.17.0.3): vLLM 0.27.1, from `~/Desktop/meeting_project/…`; files match our lock hashes
+  (12/12, 14/14). Reachable from containers only via the default bridge.
+- All three: Apache-2.0, listed in `docs/licences.md` (status candidate).
+
+Open owner items: guard borderline cases (ADR 0015); no model guard in the new evaluated
+pipeline (patient non-template output stays blocked; template approval needs a guard verdict);
+egress path to embed/rerank.
+
+
 Each step ends with tests passing, this file updated, and a git commit (CLAUDE.md rule 10).
 
 ## Phase 0: Foundations
