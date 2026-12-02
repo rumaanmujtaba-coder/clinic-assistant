@@ -242,4 +242,6 @@ to one patient id, and the gate enforces it for PHI templates.
   10-turn session < 10 ms (tested).
 - Tests: `tests/safety_core/` (engine, provenance, templates in memory and in Postgres, gate,
   escalation, identity, Postgres adapters) and the Phase 5 safety tests in `tests/safety/`.
-- Frozen test-split results: see PROGRESS.md (Phase 5) and `eval/results/2026-12-02/`.
+- Frozen test split, run once (2026-12-02, commit e7c0c36): **M-08 triage 30/49 (61 %) FAIL**,
+  calls 4/4; **M-21 stand-in: 18/43 emergencies routed routine FAIL**. The rules alone do not
+  generalise beyond the train/dev families; see PROGRESS.md and `eval/results/2026-12-02/`.

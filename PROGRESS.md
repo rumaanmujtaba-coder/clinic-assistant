@@ -293,6 +293,17 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - **Found and fixed while testing:** a NULL-passing CHECK let an unguarded template approval
     through (caught by the existing approval test); `slot_schema_ok` depended on the caller's
     search_path (caught when seeding the dev DB; regression test added).
+  - **Frozen test split, run once (2026-12-02, commit e7c0c36, clean tree): M-08 FAIL, M-21
+    FAIL. STOPPED here for the owner (CLAUDE.md rule 7).**
+    - M-08 triage: **30/49 red flags escalated (61 %, Wilson 47–74 %)**; by language en 10/18,
+      mixed 6/8, roman_ur 6/10, ur 8/13; by channel typed 21/37, ASR 9/12. Missed ids:
+      triA-028, -029, -055, -057, -058, -071, -072, -073, -077, -078, triB-004, -026, -036,
+      -042, -043, -044, -045, -053, -056. False positives 11/70.
+    - M-08 calls: 4/4 red-flag calls escalated, 0 false positives.
+    - M-21 (rules stand-in): **18 of 43 emergencies routed routine** (same ids minus triB-026).
+    - Train+dev was 76/76: the lexicon does not generalise to unseen scenario families.
+    - Not done, on purpose: no missed test item was read, and nothing was changed after the run
+      (rule 8). Report: `eval/results/2026-12-02/`.
   - **Open (owner):** borderline emergency routes (`head_injury`, `reduced_fetal_movements`,
     calf-swelling-only patterns) in ADR 0013 §2; 4 lexicon citations to verify; Urdu TTS forms
     need a native-speaker check; adjacent-only negation over-escalates explicit denial lists.
