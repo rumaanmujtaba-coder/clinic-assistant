@@ -1,0 +1,75 @@
+{
+ "label": "idle",
+ "started": [],
+ "startup_s": null,
+ "before": {
+  "time": "2026-12-02T07:44:18",
+  "mem_available_gib": 37.26,
+  "swap_used_gib": 15.36,
+  "containers": {
+   "clinic-llm": null,
+   "clinic-guard": null,
+   "clinic-postgres": {
+    "gpu_mib": 0,
+    "anon_mib": 5,
+    "file_mib": 84,
+    "current_mib": 92,
+    "peak_mib": 133,
+    "footprint_gib": 0.0
+   },
+   "clinic-valkey": {
+    "gpu_mib": 0,
+    "anon_mib": 3,
+    "file_mib": 2,
+    "current_mib": 6,
+    "peak_mib": 10,
+    "footprint_gib": 0.0
+   },
+   "clinic-backend": null,
+   "clinic-gateway": {
+    "gpu_mib": 0,
+    "anon_mib": 2,
+    "file_mib": 1,
+    "current_mib": 4,
+    "peak_mib": 9,
+    "footprint_gib": 0.0
+   }
+  }
+ },
+ "after": {
+  "time": "2026-12-02T07:44:19",
+  "mem_available_gib": 37.24,
+  "swap_used_gib": 15.36,
+  "containers": {
+   "clinic-llm": null,
+   "clinic-guard": null,
+   "clinic-postgres": {
+    "gpu_mib": 0,
+    "anon_mib": 5,
+    "file_mib": 84,
+    "current_mib": 92,
+    "peak_mib": 133,
+    "footprint_gib": 0.0
+   },
+   "clinic-valkey": {
+    "gpu_mib": 0,
+    "anon_mib": 3,
+    "file_mib": 2,
+    "current_mib": 6,
+    "peak_mib": 10,
+    "footprint_gib": 0.0
+   },
+   "clinic-backend": null,
+   "clinic-gateway": {
+    "gpu_mib": 0,
+    "anon_mib": 2,
+    "file_mib": 1,
+    "current_mib": 4,
+    "peak_mib": 9,
+    "footprint_gib": 0.0
+   }
+  }
+ },
+ "mem_available_drop_gib": 0.02,
+ "swap_change_gib": 0.0
+}

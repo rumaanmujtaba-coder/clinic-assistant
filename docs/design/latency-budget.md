@@ -63,6 +63,13 @@ Levers to keep the wait inside the budget:
 
 **If p95 still misses 1.2 s, report the gap. Don't remove the wait.**
 
+## Phase 4 update (2026-12-02, ADR 0015)
+
+Stage 5, inbound guard, label-only output (`stop` after `Safety: …`), served config, via the
+gateway, one request at a time, DEV spike texts: **p50 0.220 s, p95 0.308 s** (full output:
+0.438 / 0.711 s). Within the 0.35 s stage budget at p95. LLM time to first token p50 0.039 s,
+p95 0.042 s. Not yet measured under concurrent load or with ASR/TTS resident (Phase 16).
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

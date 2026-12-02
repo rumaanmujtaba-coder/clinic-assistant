@@ -26,3 +26,20 @@ uv run python -m scripts.audit.verify_chain       # audit hash-chain check (exit
 - `lock/`: the expected per-file hashes for each pinned revision.
 - **The offline model bundle (`scripts/models/fetch.py --bundle PATH`) lives on separate storage,
   never in this repository.** The tool refuses any path inside the repo.
+
+## Own 4B model serving (`compose.yaml` profile `standalone-4b`, ADR 0015; not the evaluated pipeline, ADR 0016)
+
+```bash
+docker compose -f deploy/compose.yaml --profile standalone-4b up -d   # own 4B LLM + guard (off by default, ADR 0016)
+uv run python -m scripts.serving.measure --label now                  # per-service footprint
+uv run python -m scripts.serving.bench --out eval/serving/<date>/latency.json
+uv run pytest -m live                                                 # smoke + egress probe
+docker compose -f deploy/compose.yaml --profile standalone-4b stop llm guard
+```
+
+- Every service is on `clinic-internal` (`internal: true`). `clinic-gateway` (nginx) is the only
+  container on `clinic-edge` and the only one publishing ports, all on 127.0.0.1:
+  25432 postgres, 26379 valkey, 28080 backend, 28101 llm, 28102 guard.
+- `deploy/vllm/entrypoint.sh`: preflight (MemAvailable ≥ pool cap + 6 GiB, offline env, explicit
+  GPU cap), then a warm-up request; healthy only after the warm-up answered.
+- Measured footprint: LLM 11.0 GiB, guard 12.6 GiB, infrastructure 0.2 GiB (ADR 0002).

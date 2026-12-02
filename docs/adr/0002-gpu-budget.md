@@ -162,6 +162,35 @@ memory and raise a request only if it's truly necessary, after Phase 4 tuning ha
 Until the tuned services fit, the selected services can't all be resident at once. Development
 and testing run one component at a time under the preflight check.
 
+## Phase 4 measured footprint (2026-12-02, ADR 0015)
+
+Footprint = GPU allocation (`nvidia-smi` compute apps of the container's PIDs) + the container
+cgroup's anon + shmem (host-side process memory). Page cache is excluded (reclaimable).
+Cross-check: the MemAvailable drop on start. Everything running together, steady state.
+
+| Service | Config | Before (Step 0.4): GPU / pool | **After (Phase 4): GPU + host = footprint** | MemAvailable drop on start | ADR 0002 line |
+|---|---|---|---|---|---|
+| clinic-llm (Qwen3-4B-Instruct-2507-FP8) | util 0.0575, eager, fp8 KV, len 4096, seqs 8 | 11.7 / 16.1 GiB | 7.48 + 3.53 = **11.0 GiB** | 11.06 GiB | 13 |
+| clinic-guard (Qwen3Guard-Gen-4B) | util 0.072, eager, bf16 KV, len 2048, seqs 8, batch 2048 | 9.7 / 13.3 GiB | 8.98 + 3.64 = **12.62 GiB** | 12.77 GiB | 2 |
+| clinic-postgres | 1536m limit | 0.18 | **0.14 GiB** | | 4 (infra) |
+| clinic-valkey | 256m | 0.01 | **0.00 GiB** | | |
+| clinic-backend | 768m | 0.15 | **0.07 GiB** | | |
+| clinic-gateway (nginx) | 64m | (new) | **0.00 GiB** | | |
+| **Total** | | **29.4 + infra** | **23.83 GiB** | | **28** |
+
+- **Fits the 28 GiB envelope** with ≈4.2 GiB left. The guard is still 10.6 GiB over its 2 GiB
+  line, and the remainder is less than the 9 GiB of lines for ASR, embed + rerank and voice
+  (Phase 7). Options are listed in ADR 0015 "Open (owner)". No memory request has been made.
+- The host-side overhead per vLLM server is still ≈3.5–3.6 GiB (API server + engine core
+  processes). `--enforce-eager` removed the compile workers. The LLM's GPU share fell from 11.7
+  to 7.5 GiB (bounded fraction, fp8 KV).
+- **Swap:** no growth on any of our starts (+0.00 GiB each). The machine's swap use moved
+  15.36 → 11.65 GiB during the session because of other tenants. MemAvailable: 37.26 GiB idle →
+  26.03 GiB with everything running (≥ 6 GiB headroom held).
+- Host `mem_limit` must cover the weight-loading peak (page cache): the LLM crash-looped at 6g
+  (engine core killed during load, 15 restarts in 10 min) before it was measured. Limits are now
+  9g / 8g against measured load peaks of 7.8 / 6.4 GiB.
+
 ## Consequences
 
 - The 30B LLM is off the table for now. LLM quality must come from an 8B or 4B model plus tight

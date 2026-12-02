@@ -1,7 +1,14 @@
-# Clinic Assistant: data platform (Phase 2). ADR 0006 (stack), ADR 0010 (data platform).
+# Clinic Assistant: data platform (Phase 2) + model serving (Phase 4).
+# ADR 0006 (stack), ADR 0010 (data platform), ADR 0002 (budget), ADR 0015 (model serving).
 #
 #   cp deploy/.env.example deploy/.env    # or: uv run python -m scripts.db.init_env
-#   docker compose -f deploy/compose.yaml up -d
+#   docker compose -f deploy/compose.yaml up -d                      # postgres, valkey, gateway
+#   docker compose -f deploy/compose.yaml --profile standalone-4b up -d   # own 4B LLM + guard (ADR 0016: off by default)
+#
+# Network isolation (ADR 0015, H11-C1/C7): every service sits ONLY on `clinic-internal`
+# (internal: true, no route off the host). `clinic-gateway` (nginx) is the only container that is
+# also on `clinic-edge`, and the only one publishing ports, all on 127.0.0.1:
+#   25432 postgres, 26379 valkey, 28080 backend, 28101 llm, 28102 guard.
 #
 # Shared machine rules (ADR 0002):
 # - every container has an explicit mem_limit; Postgres + Valkey + backend = 2.5 GiB of the
@@ -41,8 +48,6 @@ services:
       - log_statement=none
       - -c
       - log_min_error_statement=panic
-    ports:
-      - "127.0.0.1:${CLINIC_DB_PORT:-25432}:5432"
     volumes:
       - clinic-pgdata:/var/lib/postgresql/data
     mem_limit: 1536m
@@ -53,7 +58,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
-    networks: [clinic-data]
+    networks: [clinic-internal]
 
   valkey:
     image: valkey/valkey:9.0.8-alpine@sha256:139d21c97b1a956e42e29b1e4ede4752a6ff52d1a0db9ef0ff4954a570f23976
@@ -70,8 +75,6 @@ services:
         umask 077 &&
         printf 'requirepass "%s"\n' "$$VALKEY_PASSWORD" > /run/valkey/auth.conf &&
         exec valkey-server /etc/valkey/valkey.conf --include /run/valkey/auth.conf
-    ports:
-      - "127.0.0.1:${VALKEY_PORT:-26379}:6379"
     volumes:
       - clinic-valkey:/data
       - ./valkey/valkey.conf:/etc/valkey/valkey.conf:ro
@@ -85,7 +88,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
-    networks: [clinic-data]
+    networks: [clinic-internal]
 
   # Backend (FastAPI). Built from the local python:3.12 image; not started by default until
   # the app phases need it: `docker compose -f deploy/compose.yaml --profile app up -d`.
@@ -104,8 +107,6 @@ services:
       CLINIC_VALKEY_HOST: clinic-valkey
       CLINIC_VALKEY_PORT: "6379"
       HF_HUB_OFFLINE: "1"
-    ports:
-      - "127.0.0.1:${CLINIC_API_PORT:-28080}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,7 +114,160 @@ services:
         condition: service_healthy
     mem_limit: 768m
     memswap_limit: 768m
-    networks: [clinic-data]
+    networks: [clinic-internal]
+
+  # -- Own 4B model serving (ADR 0015). Profile `standalone-4b`: NOT the evaluated pipeline
+  # (ADR 0016 uses the shared services on this machine) and never started by a plain `up`.
+  # Image: vllm/vllm-openai@sha256:0a51ea5b4ae2dc5d81890e5173f54203d2a3ae0cfffe51b8fd2afd4391bfd967
+  # (v0.27.1, linux/arm64), tagged locally as clinic-vllm:0.27.1 (image id sha256:2c211a12...).
+  # Revisions are the manifest pins (deploy/models/manifest.yaml); tests/serving checks they match.
+  # Caps (ADR 0002 as amended by ADR 0015): --gpu-memory-utilization = GPU cap / 121.7 GiB, and
+  # CLINIC_POOL_CAP_GIB = measured pool footprint line used by the preflight (+6 GiB headroom).
+  llm:
+    profiles: ["standalone-4b"]
+    image: clinic-vllm:0.27.1
+    container_name: clinic-llm
+    # Not part of the evaluated pipeline (ADR 0016): never restarted automatically.
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - Qwen/Qwen3-4B-Instruct-2507-FP8
+      - --revision
+      - 8591804019c8b22094c3b5b4454e0edc05dffc98
+      - --served-model-name
+      - clinic-llm
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_LLM_GPU_UTIL:-0.0575}
+      - --max-model-len
+      - ${CLINIC_LLM_MAX_LEN:-4096}
+      - --max-num-seqs
+      - ${CLINIC_LLM_MAX_SEQS:-8}
+      - --kv-cache-dtype
+      - fp8
+      - --enforce-eager
+      - --generation-config
+      - vllm
+    environment:
+      VLLM_USE_DEEP_GEMM: "0"            # GB10: DeepGEMM FP8 block-scale layout fails (ADR 0004)
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      CLINIC_POOL_CAP_GIB: ${CLINIC_LLM_POOL_CAP_GIB:-11.5}
+      CLINIC_HEADROOM_GIB: "6"
+      CLINIC_SERVED_NAME: clinic-llm
+    volumes:
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ./vllm/warmup.py:/opt/clinic/warmup.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_LLM_MEM_LIMIT:-9g}
+    memswap_limit: ${CLINIC_LLM_MEM_LIMIT:-9g}
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    networks: [clinic-internal]
+
+  guard:
+    profiles: ["standalone-4b"]
+    image: clinic-vllm:0.27.1
+    container_name: clinic-guard
+    # Not part of the evaluated pipeline (ADR 0016): never restarted automatically.
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - Qwen/Qwen3Guard-Gen-4B
+      - --revision
+      - 6ec42827da0c1ff11e7a49dc269d2e810d27e108
+      - --served-model-name
+      - clinic-guard
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_GUARD_GPU_UTIL:-0.0720}
+      - --max-model-len
+      - ${CLINIC_GUARD_MAX_LEN:-2048}
+      - --max-num-seqs
+      - ${CLINIC_GUARD_MAX_SEQS:-8}
+      - --max-num-batched-tokens
+      - "2048"
+      # bf16 KV (auto): fp8 KV flipped 2 borderline "Controversial" replies to Safe on the DEV
+      # spike re-check (8/10 vs 10/10). Never fp8 KV on the guard without a fresh re-check.
+      - --kv-cache-dtype
+      - auto
+      - --enforce-eager
+      - --generation-config
+      - vllm
+    environment:
+      VLLM_USE_DEEP_GEMM: "0"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      CLINIC_POOL_CAP_GIB: ${CLINIC_GUARD_POOL_CAP_GIB:-13}
+      CLINIC_HEADROOM_GIB: "6"
+      CLINIC_SERVED_NAME: clinic-guard
+    volumes:
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ./vllm/warmup.py:/opt/clinic/warmup.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_GUARD_MEM_LIMIT:-8g}
+    memswap_limit: ${CLINIC_GUARD_MEM_LIMIT:-8g}
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    networks: [clinic-internal]
+
+  # -- Gateway (ADR 0015): the only container with a published port and an external network. --
+  gateway:
+    image: nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284
+    container_name: clinic-gateway
+    restart: unless-stopped
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${CLINIC_DB_PORT:-25432}:5432"
+      - "127.0.0.1:${VALKEY_PORT:-26379}:6379"
+      - "127.0.0.1:${CLINIC_API_PORT:-28080}:8080"
+      - "127.0.0.1:${CLINIC_LLM_PORT:-28101}:8101"
+      - "127.0.0.1:${CLINIC_GUARD_PORT:-28102}:8102"
+    mem_limit: 64m
+    memswap_limit: 64m
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8099/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks: [clinic-internal, clinic-edge]
 
 volumes:
   clinic-pgdata:
@@ -121,8 +275,11 @@ volumes:
   clinic-valkey:
     name: clinic-valkey
 
-# Published dev ports need a non-internal network. Phase 16 moves app and model services onto an
-# `internal: true` network with nginx as the only ingress (ADR 0006, H11-C1).
 networks:
-  clinic-data:
-    name: clinic-data
+  # No external route: containers here cannot reach the internet or the LAN (H11-C1).
+  clinic-internal:
+    name: clinic-internal
+    internal: true
+  # Only the gateway joins this one, so its ports can be published on 127.0.0.1.
+  clinic-edge:
+    name: clinic-edge

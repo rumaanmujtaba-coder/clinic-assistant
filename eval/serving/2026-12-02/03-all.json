@@ -1,0 +1,117 @@
+{
+ "label": "all-together-final",
+ "started": [],
+ "startup_s": null,
+ "before": {
+  "time": "2026-12-02T08:13:07",
+  "mem_available_gib": 26.03,
+  "swap_used_gib": 11.65,
+  "containers": {
+   "clinic-llm": {
+    "gpu_mib": 7655,
+    "anon_shmem_mib": 3610,
+    "file_mib": 1926,
+    "current_mib": 5570,
+    "peak_mib": 7768,
+    "footprint_gib": 11.0
+   },
+   "clinic-guard": {
+    "gpu_mib": 9199,
+    "anon_shmem_mib": 3728,
+    "file_mib": 614,
+    "current_mib": 4399,
+    "peak_mib": 6211,
+    "footprint_gib": 12.62
+   },
+   "clinic-postgres": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 146,
+    "file_mib": 297,
+    "current_mib": 312,
+    "peak_mib": 433,
+    "footprint_gib": 0.14
+   },
+   "clinic-valkey": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 3,
+    "file_mib": 3,
+    "current_mib": 7,
+    "peak_mib": 12,
+    "footprint_gib": 0.0
+   },
+   "clinic-backend": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 73,
+    "file_mib": 44,
+    "current_mib": 120,
+    "peak_mib": 157,
+    "footprint_gib": 0.07
+   },
+   "clinic-gateway": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 2,
+    "file_mib": 1,
+    "current_mib": 3,
+    "peak_mib": 9,
+    "footprint_gib": 0.0
+   }
+  }
+ },
+ "after": {
+  "time": "2026-12-02T08:13:07",
+  "mem_available_gib": 26.03,
+  "swap_used_gib": 11.65,
+  "containers": {
+   "clinic-llm": {
+    "gpu_mib": 7655,
+    "anon_shmem_mib": 3610,
+    "file_mib": 1926,
+    "current_mib": 5570,
+    "peak_mib": 7768,
+    "footprint_gib": 11.0
+   },
+   "clinic-guard": {
+    "gpu_mib": 9199,
+    "anon_shmem_mib": 3728,
+    "file_mib": 614,
+    "current_mib": 4399,
+    "peak_mib": 6211,
+    "footprint_gib": 12.62
+   },
+   "clinic-postgres": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 146,
+    "file_mib": 297,
+    "current_mib": 312,
+    "peak_mib": 433,
+    "footprint_gib": 0.14
+   },
+   "clinic-valkey": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 3,
+    "file_mib": 3,
+    "current_mib": 7,
+    "peak_mib": 12,
+    "footprint_gib": 0.0
+   },
+   "clinic-backend": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 73,
+    "file_mib": 44,
+    "current_mib": 120,
+    "peak_mib": 157,
+    "footprint_gib": 0.07
+   },
+   "clinic-gateway": {
+    "gpu_mib": 0,
+    "anon_shmem_mib": 2,
+    "file_mib": 1,
+    "current_mib": 3,
+    "peak_mib": 9,
+    "footprint_gib": 0.0
+   }
+  }
+ },
+ "mem_available_drop_gib": 0.0,
+ "swap_change_gib": 0.0
+}

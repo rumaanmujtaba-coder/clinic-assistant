@@ -46,4 +46,5 @@ pythonpath = ["."]
 addopts = ["--strict-markers", "-ra"]
 markers = [
     "safety: safety-critical test. NEVER edit to make it pass; report failures (see CLAUDE.md).",
+    "live: needs running clinic-* containers; skipped when they are down (ADR 0015).",
 ]

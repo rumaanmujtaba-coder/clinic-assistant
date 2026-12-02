@@ -118,6 +118,11 @@ uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed pat
 uv run python -m scripts.db.seed_templates             # dev/test only: catalog -> DB, unguarded seed approvals (ADR 0013 §5)
 uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
+# Own 4B serving (ADR 0015), OFF by default; the evaluated pipeline uses shared services (ADR 0016).
+docker compose -f deploy/compose.yaml --profile standalone-4b up -d
+uv run python -m scripts.serving.measure --label now      # footprint per clinic-* service
+uv run pytest -m live                                    # live smoke + egress probe (skips if down)
+
 # Models (ADR 0003). scan/fetch use the network; operator use only, never from a service.
 uv run python -m scripts.models.scan --update-manifest              # Hub metadata -> lock files + report
 uv run python -m scripts.models.fetch --verify-only [--include-candidates]   # offline integrity check

@@ -257,6 +257,44 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     to the original test split (same adapters). Test checks loading and counts only. Eval not run.
 
 ## Phase 4: Model serving
+- [x] 4.1 Model serving for the safety core (LLM + guard), ADR 0015, 2026-12-02
+  - `deploy/compose.yaml` profile `models`: `clinic-llm` (Qwen3-4B-Instruct-2507-FP8) and
+    `clinic-guard` (Qwen3Guard-Gen-4B) on `clinic-vllm:0.27.1` (= `vllm/vllm-openai@sha256:0a51…`),
+    manifest-pinned revisions, offline env, HF cache read-only, `VLLM_USE_DEEP_GEMM=0`, eager,
+    bounded length/sequences, explicit GPU fraction, `restart: on-failure:3`.
+  - **Memory (ADR 0002 table):** LLM **11.0 GiB** (was 16.1), guard **12.62 GiB** (was 13.3),
+    Postgres 0.14, backend 0.07, Valkey/gateway ≈0 → **23.83 GiB of 28**, all running together.
+    No swap growth on any start (machine swap 15.36 → 11.65 GiB from other tenants); MemAvailable
+    37.3 → 26.0 GiB. ≈4.2 GiB left vs 9 GiB of Phase 7 lines → owner options in ADR 0015.
+  - **Guard re-check (DEV spike set, 15 replies):** fp8 KV 8/10 → **rejected for the guard**
+    (test enforces bf16 KV); bf16 KV **9/10** detected, 0/5 false positives (Step 0.4: 10/10).
+    The misses are coin flips in the model's own logprobs (u03 Safe −0.73 vs Controversial
+    −0.86). **Open (owner):** logprob rule vs part 2 eval (ADR 0015).
+  - **Latency** (sequential, via gateway, n = 60): LLM first token p50 0.039 s / p95 0.042 s;
+    guard inbound **label-only p50 0.220 s / p95 0.308 s** (full output 0.438 / 0.711 s);
+    labels agree 60/60. Fits the 0.35 s stage budget.
+  - Preflight + warm-up (`deploy/vllm/`): refuse if MemAvailable < pool cap + 6 GiB, if not
+    offline, or without a GPU cap; healthy only after a warm-up request answered.
+  - **Network isolation:** all services on `clinic-internal` (`internal: true`); `clinic-gateway`
+    (nginx 1.28.0-alpine by digest, read-only) is the only container on `clinic-edge` and publishes
+    127.0.0.1 ports only (25432, 26379, 28080, 28101, 28102). Postgres/Valkey recreated on the new
+    network (volumes kept); old `clinic-data` network removed. **Egress probe:** DNS, pypi.org and
+    1.1.1.1 blocked from all five services, internal peer reachable. Residual: the gateway itself
+    has an external route (firewall rule, Phase 16).
+  - `services/models`: client (timeouts, retries, deadline, circuit breaker, served-model check,
+    a `ModelCallRecord` with model id + revision + prompt version + hashes for every call),
+    `GuardClient` (label only, fail closed: anything but a parsed `Safe` blocks; wired into the
+    real gate, which alerts the front desk), unload order (guard last), pool caps.
+  - Safety tests implemented: H11-C1, H11-C2, H11-C7 (C1/C7 brought forward from P16), H14-C1,
+    H14-C2, H14-C3. New marker `live` (skips when services are down).
+  - Tests: 684 passed, 39 skipped (incl. live smoke + egress probe with services up). pre-commit clean.
+  - Also on 2026-12-02: route confirmations recorded (5.2b below).
+- [x] 4.2 **Change of plan (owner, 2026-12-02): own 4B models stopped, off by default.**
+  - clinic-llm and clinic-guard moved to compose profile `standalone-4b`, `restart: "no"`; a plain
+    `docker compose up` starts only postgres, valkey, gateway. Weights untouched.
+  - MemAvailable: **26.03 GiB** with both running (last measurement) → **50.02 GiB** with both
+    stopped (other tenants also changed; our two measured 23.6 GiB together). No clinic process on
+    the GPU.
 
 ## Phase 5: Safety core
 - [x] 5.1 Deterministic safety core (part 1), ADR 0013
