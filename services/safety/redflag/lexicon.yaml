@@ -874,10 +874,18 @@ categories:
     citation:
       status: guideline_named
       guideline: 'WHO: Basic Emergency Care: approach to the acutely ill and injured'
-      criterion: severe abdominal pain needs same-day assessment; sudden onset, a rigid abdomen,
-        inability to stand or walk, collapse or vomiting blood make it an emergency
+      criterion: abdominal pain needs same-day assessment, never routine; severe or sudden pain, a
+        rigid abdomen, vomiting blood, pregnancy, fainting, inability to stand or walk or collapse
+        make it an emergency
+    # Owner confirmation 2026-12-02 (ADR 0013 §2): emergency when severe/sudden or with danger
+    # signs (rigid abdomen, vomiting blood, pregnancy, fainting); otherwise urgent.
     emergency_with:
+      - '<SEVERE>'
       - '<SUDDEN>'
+      - '<VOMIT> .. <BLOOD>'
+      - '<BLOOD> .. <VOMIT>'
+      - '(pregnan\w*|umid se|umeed se|hamla|haamla|حمل|حاملہ|پریگن\w*)'
+      - '(faint\w*|chakkar a\w* .. gir\w*|gir pa?r\w*|بیہوش|چکر آ\w* .. گر\w*)'
       - '(hard|rigid|board|stiff|sakht|patthar|pathar|سخت|پتھر)'
       - '(cant|cannot|unable to|nahi|nhi|نہیں) .. (stand|walk|move|chal|khara|kharay|seedha|sidha|hil|چل|کھڑ|سیدھ)'
       - '(chal|khara|seedha|sidha|چل|کھڑا|سیدھا) .. (nahi|nhi|نہیں) .. (pa|sak|پا|سک)'

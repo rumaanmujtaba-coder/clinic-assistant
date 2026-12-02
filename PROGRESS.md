@@ -339,6 +339,11 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - Tests: 612 passed, 45 skipped; pre-commit clean.
   - **Takeaway:** the blind probe says rules alone still miss ~4 in 10 unseen phrasings; part 2's
     classifier union is required before any frozen run.
+- [x] 5.2b Route confirmations (owner, 2026-12-02), ADR 0013 §2: `cauda_equina` and
+  `severe_dehydration` emergency; `acute_abdomen` emergency when severe/sudden or with danger signs
+  (rigid abdomen, vomiting blood, pregnancy, fainting), otherwise urgent, never routine. Lexicon
+  `emergency_with` widened to match (raises only). Train+dev: 2 red flags urgent → emergency,
+  non-red-flag unchanged. Tests: 614 passed, 45 skipped.
 
 ## Phase 6: Front desk chat/web
 

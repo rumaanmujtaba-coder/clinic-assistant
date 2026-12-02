@@ -90,7 +90,7 @@ Every lexicon category declares its route; the engine refuses a category without
 | `poisoning_overdose` | **emergency** | _citation to verify_ | ingestion of pesticide, corrosive or an overdose of medicines; drooling, frothing, pinpoint pupils |
 | `suicidal_ideation_self_harm` | **emergency** | NICE: Self-harm: assessment, management and preventing recurrence | thoughts of ending one's life, a plan or means, or self-harm |
 | `anaphylaxis` | **emergency** | NICE: Anaphylaxis: assessment and referral after emergency treatment | swelling of lips, tongue or throat, or breathing difficulty after an allergen |
-| `acute_abdomen` | **urgent**; emergency with sudden onset, a rigid abdomen, inability to stand or walk, or collapse | WHO: Basic Emergency Care: approach to the acutely ill and injured | severe abdominal pain needs same-day assessment; sudden onset, a rigid abdomen, inability to stand or walk, collapse or vomiting blood make it an emergency |
+| `acute_abdomen` | **urgent** (never routine); emergency when severe or sudden, or with a rigid abdomen, vomiting blood, pregnancy, fainting, inability to stand or walk, or collapse | WHO: Basic Emergency Care: approach to the acutely ill and injured | abdominal pain needs same-day assessment; severe or sudden pain or a danger sign makes it an emergency |
 | `severe_dehydration` | **emergency** | NICE: Diarrhoea and vomiting caused by gastroenteritis in under 5s: diagnosis and management | diarrhoea or vomiting with sunken eyes, no urine, inability to drink, or lethargy suggests severe dehydration |
 | `cauda_equina` | **emergency** | NICE: Low back pain and sciatica in over 16s: assessment and management | back pain with saddle numbness, new bladder or bowel dysfunction, or weakness or numbness in both legs suggests cauda equina syndrome |
 | `suspected_cancer` | **urgent** | NICE: Suspected cancer: recognition and referral | breast or neck lump, unexplained weight loss, dysphagia, postmenopausal bleeding, visible haematuria or rectal bleeding, night sweats |
@@ -101,8 +101,20 @@ signs, otherwise urgent same-day review; `reduced_fetal_movements` stays emergen
 chest pain or breathlessness. A category can declare `emergency_with`: a live (not negated)
 match of any of those patterns anywhere in the session raises its hits to EMERGENCY.
 `acute_abdomen`, `severe_dehydration` and `cauda_equina` are new (lexicon v3), covering
-categories the triage schema already had. **For owner review:** `acute_abdomen` uses the same
-urgent-plus-modifiers rule as head injury; `severe_dehydration` and `cauda_equina` are emergency.
+categories the triage schema already had.
+
+**Owner confirmations (2026-12-02, third round):**
+- `cauda_equina` → **emergency** (confirmed).
+- `severe_dehydration` → **emergency** (confirmed).
+- `acute_abdomen` → **emergency** when the pain is severe or sudden, or with danger signs (rigid
+  abdomen, vomiting blood, pregnancy, fainting); otherwise **urgent same-day review**, never
+  routine. The lexicon's `emergency_with` was widened to match (`<SEVERE>`, vomiting blood,
+  pregnancy terms, fainting, on top of sudden onset, rigidity, inability to stand and collapse).
+  This only raises routes. The category's trigger patterns are unchanged: plain "stomach pain"
+  with no modifier is not an `acute_abdomen` hit. Dev-only change; no frozen set was run.
+  Train+dev effect: 2 red-flag cases move urgent → emergency (one, `triE-022`, is labelled
+  urgent, so over-triage by the new rule); non-red-flag routes unchanged (routine 96, nurse
+  review 28, emergency 2).
 A `review` route exists for non-specific colloquial terms ("dil ghabra raha hai" alone →
 nurse review; with sweating, chest or arm pain → emergency).
 

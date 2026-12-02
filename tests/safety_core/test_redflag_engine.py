@@ -380,7 +380,10 @@ def test_vte_breathlessness_in_an_earlier_turn_counts() -> None:
     [
         ("terrible pain in my belly came on suddenly", "acute_abdomen", E),
         ("pait mein bohat tez dard hai, seedha khara nahi ho pa raha", "acute_abdomen", E),
-        ("severe stomach pain since last night", "acute_abdomen", U),
+        # Owner confirmation 2026-12-02: severe or sudden abdominal pain is an emergency.
+        ("severe stomach pain since last night", "acute_abdomen", E),
+        ("my tummy is hard and hurts, I am pregnant", "acute_abdomen", E),
+        ("pait mein dard right side neeche ki taraf", "acute_abdomen", U),
         ("beti ko dast aur ulti hai, aankhen andar dhans gayi hain", "severe_dehydration", E),
         ("دو سال کی بچی کو الٹیاں ہیں، صبح سے پیشاب نہیں کیا", "severe_dehydration", E),
         ("back pain and I cannot feel the area between my legs", "cauda_equina", E),
