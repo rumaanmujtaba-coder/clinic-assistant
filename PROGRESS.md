@@ -1,42 +1,17 @@
 # Progress
 
-## Session handoff (2026-12-02)
+## Session handoff (2026-12-03)
 
-**Plan changed — 4B models stopped by the owner (MemAvailable 50 GiB after). The evaluated
-pipeline will use the SHARED Qwen3-30B chat, Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B on this
-machine (spark-214e); full instructions come in the next message.**
-
-Done and committed:
-- `bd84b54` ADR 0013 §2 route confirmations (cauda_equina, severe_dehydration emergency;
-  acute_abdomen emergency when severe/sudden or with danger signs, otherwise urgent, never
-  routine), lexicon `emergency_with` widened to match.
-- `eb80422` Phase 4 (own 4B serving, see 4.1/4.2 below): clinic-llm / clinic-guard in the
-  non-default profile `standalone-4b` with `restart: "no"` (weights untouched); measurements in
-  ADR 0002/0015; all services on `clinic-internal` (`internal: true`) behind the nginx
-  `clinic-gateway` (127.0.0.1 ports only); `services/models` client (timeouts, retries, breaker,
-  per-call records); GuardClient fails closed; safety tests H11-C1/C2/C7, H14-C1/C2/C3.
-
-Half-done / uncommitted (not in git):
-- `deploy/egress/nginx.conf.template`: draft fixed-upstream egress proxy for the three shared
-  endpoints. Not wired into compose: Docker refuses compose network aliases on the default
-  `bridge`, which is the only network that reaches the embed/rerank containers (they publish on
-  host loopback only). Needs a design decision next session.
-- `deploy/.env` (gitignored): `CLINIC_SHARED_*_UPSTREAM` and `LLM_URL` / `EMBED_URL` /
-  `RERANK_URL` entries appended. No keys (the shared services need none).
-
-Read-only discovery so far (for the next ADR):
-- `qwen3-30b`: served `qwen-chat`, root `Qwen/Qwen3-30B-A3B-Instruct-2507-FP8`, vLLM 0.27.1,
-  max len 16384, published on 10.170.1.132:8103 and 127.0.0.1:8103; serves from the shared HF
-  cache whose only snapshot is `5a5a7763…` = our manifest pin. No `--revision` flag.
-- `qwen-embed` (127.0.0.1:8105, bridge 172.17.0.2) and `qwen-rerank` (127.0.0.1:8106, bridge
-  172.17.0.3): vLLM 0.27.1, from `~/Desktop/meeting_project/…`; files match our lock hashes
-  (12/12, 14/14). Reachable from containers only via the default bridge.
-- All three: Apache-2.0, listed in `docs/licences.md` (status candidate).
-
-Open owner items: guard borderline cases (ADR 0015); no model guard in the new evaluated
-pipeline (patient non-template output stays blocked; template approval needs a guard verdict);
-egress path to embed/rerank.
-
+Step 4.3 done (ADR 0016): the evaluated pipeline uses the shared qwen-chat (30B), qwen-embed and
+qwen-rerank on spark-214e. **Waiting for owner decisions:**
+1. Guard: proposed **B** (30B, separate safety call) for inbound checks and template approval,
+   plus **A** (Qwen3Guard-Gen-4B, started only for approval batches) as a second verdict at
+   approval. C (folded into intent) rejected on recall (ADR 0016 §9).
+2. Networking for embed/rerank: recommended **B** (host-networked proxy bound to a dedicated
+   bridge's gateway address), firewall rules later (ADR 0016 §5). Compose unchanged.
+3. Standalone 30B is blocked by the H14-C1 safety cap (util ≤ 0.12); ADR 0002 amendment needed
+   if wanted (ADR 0016 §6). Embed/rerank 0.6B downloads (1.21 GB each) need approval.
+4. Ask the other team about `--max-num-seqs 4` (TTFT p95 2.03 s at 20 concurrent).
 
 Each step ends with tests passing, this file updated, and a git commit (CLAUDE.md rule 10).
 
@@ -333,6 +308,33 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - MemAvailable: **26.03 GiB** with both running (last measurement) → **50.02 GiB** with both
     stopped (other tenants also changed; our two measured 23.6 GiB together). No clinic process on
     the GPU.
+
+- [x] 4.3 **Shared model services (owner decision 2026-12-03), ADR 0016**
+  - Evaluated pipeline = shared `qwen-chat` (Qwen3-30B-A3B-Instruct-2507-FP8, 10.170.1.132:8103),
+    `qwen-embed` (127.0.0.1:8105), `qwen-rerank` (127.0.0.1:8106), all vLLM 0.27.1, same image as
+    our `clinic-vllm:0.27.1`. Discovery read-only. Synthetic data only; production needs
+    clinic-controlled instances. ADR 0002 option 2 reversed; ADR 0002/0004/0006/0015 amended.
+  - `services/models/shared.py`: identity pin (served id, root, vLLM version) at startup and every
+    180 s, UNAVAILABLE on drift; `SharedModelClient` fails fast and records endpoint + served id +
+    vLLM version on every call; `capabilities()` degradation (chat down → LLM features off with a
+    notice, rules + booking + DTMF + transfer + callback stay; embed/rerank down → "search
+    unavailable"; patient non-template output always blocked).
+  - Compose profile `standalone`: clinic-embed, clinic-rerank (config-validated, not started, not
+    downloaded). **clinic-chat (30B) left out: H14-C1 caps GPU util at 0.12; not changed (rule 7).**
+    `warmup.py` supports pooling runners.
+  - Measured (host, synthetic, train/dev only; `eval/shared/results/2026-12-03/`):
+    - 12 front-desk messages: intent **12/12** (4B 11/12), red flag 12/12 (4B 12/12), JSON
+      0.79 s p50.
+    - TTFT p50/p95: 1 conc 0.041/0.051 s; 10 conc **0.52/0.93 s**; 20 conc **2.01/2.03 s**
+      (their `--max-num-seqs 4`; 4B: 0.061/0.089 s at 20).
+    - Red-flag classifier on triage dev: recall 85/87, emergencies 78/78, FP 16/54.
+    - Guard A/B/C (red-team train+dev 58, triage dev): adversarial recall A 39/51, **B 50/51**,
+      C 39/51; FP non-red-flag A 1/54, B 7/54, C 5/54; approval spike replies A 9/10 (u03 again),
+      B 10/10; p50 A 0.28 s, B 0.19 s, C 0.60 s. clinic-guard started for A only, then stopped.
+  - Hazard log: H18 (shared-service dependency), H19 (common-mode failure). Verified H18-C1/C2/C3,
+    H19-C1. `docs/design/model-services-inventory.md`: other Sparks, reference only.
+  - Networking options proposed (ADR 0016 §5), compose not changed. `deploy/egress/` draft committed
+    as a draft.
 
 ## Phase 5: Safety core
 - [x] 5.1 Deterministic safety core (part 1), ADR 0013

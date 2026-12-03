@@ -1,0 +1,43 @@
+{
+ "part": "latency",
+ "run_at": "2026-12-03T05:58:15+00:00",
+ "chat_endpoint": {
+  "endpoint": "http://127.0.0.1:8103",
+  "served_model_id": "qwen-chat",
+  "root": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+  "vllm_version": "0.27.1"
+ },
+ "data_note": "synthetic, train/dev only (ADR 0005, rule 8)",
+ "wall_s": 20.2,
+ "rows": [
+  {
+   "concurrency": 1,
+   "requests": 20,
+   "burst_s": 5.9,
+   "ttft_n": 20,
+   "ttft_p50_s": 0.041,
+   "ttft_p95_s": 0.051,
+   "ttft_max_s": 0.075
+  },
+  {
+   "concurrency": 10,
+   "requests": 30,
+   "burst_s": 3.4,
+   "ttft_n": 30,
+   "ttft_p50_s": 0.519,
+   "ttft_p95_s": 0.929,
+   "ttft_max_s": 0.94
+  },
+  {
+   "concurrency": 20,
+   "requests": 40,
+   "burst_s": 4.9,
+   "ttft_n": 40,
+   "ttft_p50_s": 2.005,
+   "ttft_p95_s": 2.031,
+   "ttft_max_s": 2.062
+  }
+ ],
+ "total_s": 20.2,
+ "note": "shared server runs --max-num-seqs 4: requests beyond 4 queue"
+}

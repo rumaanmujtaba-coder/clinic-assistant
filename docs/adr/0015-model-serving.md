@@ -1,6 +1,6 @@
 # ADR 0015: Model serving for the safety core (clinic-llm, clinic-guard), network isolation
 
-- **Status:** Accepted (Phase 4), **amended by ADR 0016 (2026-12-02):** clinic-llm and
+- **Status:** Accepted (Phase 4), **amended by ADR 0016 (2026-12-03):** clinic-llm and
   clinic-guard are NOT the evaluated pipeline; they moved to the non-default compose profile
   `standalone-4b` with `restart: "no"`. Weights kept. Measurements below stay valid for that
   profile.

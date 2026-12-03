@@ -76,10 +76,13 @@ class ModelCallRecord:
     started_at: dt.datetime
     latency_ms: float
     attempts: int
-    outcome: str  # ok | timeout | error | breaker_open | bad_reply
+    outcome: str  # ok | timeout | error | breaker_open | bad_reply | endpoint_unavailable
     input_sha256: str
     output_sha256: str | None
     reason: str = ""
+    # Shared endpoints (ADR 0016): base URL and the vLLM version observed by the identity check.
+    endpoint: str = ""
+    server_version: str = ""
 
 
 class CallRecorder(Protocol):

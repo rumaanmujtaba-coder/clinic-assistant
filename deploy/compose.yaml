@@ -243,6 +243,117 @@ services:
       start_period: 600s
     networks: [clinic-internal]
 
+  # -- Standalone profile (ADR 0016 §6): our OWN instances of the three shared models, for a cold
+  # deploy on a fresh machine. OFF by default, never started on spark-214e (the evaluated pipeline
+  # uses the shared services there). Same image (clinic-vllm:0.27.1 = vLLM 0.27.1, the version the
+  # shared services report) and the same served names, so services/models/shared.py identity
+  # checks pass unchanged; point LLM_URL / EMBED_URL / RERANK_URL at http://clinic-{chat,embed,
+  # rerank}:8000. The 30B (`clinic-chat`) is NOT in this file: at --gpu-memory-utilization 0.30
+  # it breaks the H14-C1 per-service cap (<= 0.12); its proposed config is in ADR 0016 §6 and
+  # needs an owner decision on that safety threshold. The two 0.6B models are
+  # NOT downloaded yet (1.21 GB each: `scripts.models.fetch --allow-large`, owner approval first).
+  # Caps below are config-validated (`docker compose --profile standalone config`), NOT measured.
+  embed:
+    profiles: ["standalone"]
+    image: clinic-vllm:0.27.1
+    container_name: clinic-embed
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - Qwen/Qwen3-Embedding-0.6B
+      - --revision
+      - 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+      - --served-model-name
+      - qwen-embed
+      - --runner
+      - pooling
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_EMBED_GPU_UTIL:-0.03}
+      - --max-model-len
+      - ${CLINIC_EMBED_MAX_LEN:-8192}
+      - --max-num-seqs
+      - ${CLINIC_EMBED_MAX_SEQS:-16}
+      - --enforce-eager
+    environment: &pooling_env
+      VLLM_USE_DEEP_GEMM: "0"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      CLINIC_POOL_CAP_GIB: "7.5"
+      CLINIC_HEADROOM_GIB: "6"
+      CLINIC_SERVED_NAME: qwen-embed
+      CLINIC_WARMUP_KIND: embed
+    volumes: &model_volumes
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ./vllm/warmup.py:/opt/clinic/warmup.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_EMBED_MEM_LIMIT:-4g}
+    memswap_limit: ${CLINIC_EMBED_MEM_LIMIT:-4g}
+    shm_size: 1g
+    healthcheck: &model_health
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    networks: [clinic-internal]
+
+  rerank:
+    profiles: ["standalone"]
+    image: clinic-vllm:0.27.1
+    container_name: clinic-rerank
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - Qwen/Qwen3-Reranker-0.6B
+      - --revision
+      - e61197ed45024b0ed8a2d74b80b4d909f1255473
+      - --served-model-name
+      - qwen-rerank
+      - --runner
+      - pooling
+      # Same overrides as the shared instance (original Qwen3 reranker as a yes/no classifier).
+      - --hf-overrides
+      - '{"architectures":["Qwen3ForSequenceClassification"],"classifier_from_token":["no","yes"],"is_original_qwen3_reranker":true}'
+      - --chat-template
+      - /root/.cache/huggingface/hub/models--Qwen--Qwen3-Reranker-0.6B/snapshots/e61197ed45024b0ed8a2d74b80b4d909f1255473/chat_template.jinja
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_RERANK_GPU_UTIL:-0.03}
+      - --max-model-len
+      - ${CLINIC_RERANK_MAX_LEN:-8192}
+      - --max-num-seqs
+      - ${CLINIC_RERANK_MAX_SEQS:-16}
+      - --enforce-eager
+    environment:
+      <<: *pooling_env
+      CLINIC_SERVED_NAME: qwen-rerank
+      CLINIC_WARMUP_KIND: score
+    volumes: *model_volumes
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_RERANK_MEM_LIMIT:-4g}
+    memswap_limit: ${CLINIC_RERANK_MEM_LIMIT:-4g}
+    shm_size: 1g
+    healthcheck: *model_health
+    networks: [clinic-internal]
+
   # -- Gateway (ADR 0015): the only container with a published port and an external network. --
   gateway:
     image: nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284

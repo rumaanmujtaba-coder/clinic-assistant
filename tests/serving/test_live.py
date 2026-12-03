@@ -67,3 +67,16 @@ def test_gateway_publishes_only_on_loopback() -> None:
                 pytest.skip("clinic-gateway is not running")
         finally:
             s.close()
+
+
+def test_shared_endpoints_identity_from_host(monkeypatch) -> None:
+    """ADR 0016: the shared services report the pinned identity (read-only GETs only)."""
+    from services.models.shared import AVAILABLE, SHARED, EndpointMonitor
+
+    for e in SHARED.values():  # host view: loopback, not the compose-internal names
+        monkeypatch.setenv(e.url_env, e.default_url)
+    mon = EndpointMonitor()
+    status = mon.check_all()
+    if all(s.reason == "unreachable" for s in status.values()):
+        pytest.skip("shared services not reachable from here")
+    assert {n: s.state for n, s in status.items()} == {n: AVAILABLE for n in SHARED}, status

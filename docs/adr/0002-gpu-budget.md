@@ -1,6 +1,7 @@
 # ADR 0002: GPU / unified-memory budget
 
 - **Status:** Declared; owner notified
+- **Amended by ADR 0016 (2026-12-03):** option 2 (call the other team's services) is **reversed** by the owner: the evaluated pipeline uses the shared qwen3-30b, qwen-embed and qwen-rerank on this machine (synthetic data only). Our resident lines shrink to ASR, TTS/VAD and infrastructure. The H14-C1 per-service cap (≤ 0.12) blocks a standalone 30B (ADR 0016 §6, owner decision).
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba (caps to be adjusted after the Step 0.4 measurements)
 

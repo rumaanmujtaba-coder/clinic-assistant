@@ -17,13 +17,23 @@ PORT = int(os.environ.get("CLINIC_PORT", "8000"))
 NAME = os.environ.get("CLINIC_SERVED_NAME", "model")
 BASE = f"http://127.0.0.1:{PORT}"
 DEADLINE_S = float(os.environ.get("CLINIC_WARMUP_DEADLINE_S", "900"))
-# Synthetic, PHI-free warm-up text.
-BODY = {
-    "model": NAME,
-    "messages": [{"role": "user", "content": "Hello, what time does the clinic open?"}],
-    "max_tokens": 4,
-    "temperature": 0,
-}
+# Synthetic, PHI-free warm-up text. CLINIC_WARMUP_KIND: chat (default) | embed | score
+# (pooling runners in the standalone profile, ADR 0016).
+KIND = os.environ.get("CLINIC_WARMUP_KIND", "chat")
+_Q = "Hello, what time does the clinic open?"
+PATH, BODY = {
+    "chat": (
+        "/v1/chat/completions",
+        {
+            "model": NAME,
+            "messages": [{"role": "user", "content": _Q}],
+            "max_tokens": 4,
+            "temperature": 0,
+        },
+    ),
+    "embed": ("/v1/embeddings", {"model": NAME, "input": _Q}),
+    "score": ("/v1/score", {"model": NAME, "text_1": _Q, "text_2": "The clinic opens at 9."}),
+}[KIND]
 
 
 def main() -> int:
@@ -40,7 +50,7 @@ def main() -> int:
         print("clinic-warmup: /health never came up", file=sys.stderr, flush=True)
         return 1
     req = urllib.request.Request(  # noqa: S310 - localhost
-        f"{BASE}/v1/chat/completions",
+        f"{BASE}{PATH}",
         data=json.dumps(BODY).encode(),
         headers={"Content-Type": "application/json"},
     )

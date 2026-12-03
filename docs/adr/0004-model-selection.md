@@ -1,6 +1,7 @@
 # ADR 0004: Model selection after the Phase 0 feasibility spikes
 
 - **Status:** Accepted (TTS: GPL G2P licence confirmation pending)
+- **Amended by ADR 0016 (2026-12-03):** LLM = the shared Qwen3-30B-A3B-Instruct-2507-FP8 (12/12 intent, 12/12 red flag on the same 12 messages). Qwen3Guard-Gen-4B is not in the evaluated pipeline (reference only; guard choice in ADR 0016 §9). ASR, TTS and VAD selections unchanged.
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 

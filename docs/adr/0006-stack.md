@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis. ADR 0010: Valkey 9.0.8
   pulled and pinned by digest; **psycopg 3 replaces asyncpg**, owner-confirmed 2026-12-01)
+- **Amended by ADR 0016 (2026-12-03):** model serving: chat, embeddings and reranking come from the shared services on spark-214e; we serve ASR/TTS/VAD only. Own vLLM instances remain for the `standalone` and `standalone-4b` profiles.
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 

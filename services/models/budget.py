@@ -14,6 +14,7 @@ UNLOAD_ORDER: tuple[str, ...] = (
     "whisper-batch",  # on demand (notes)
     "clinic-llm",  # staff features first; patient intent falls back to the front desk
     "clinic-embed",
+    "clinic-rerank",
     "clinic-tts",
     "clinic-asr",
     "clinic-guard",  # LAST
@@ -21,7 +22,14 @@ UNLOAD_ORDER: tuple[str, ...] = (
 
 # Measured pool footprint lines for the preflight (GiB), ADR 0015 table. The compose
 # CLINIC_POOL_CAP_GIB defaults must equal these (tests/serving/test_serving_config.py).
-POOL_CAP_GIB: dict[str, float] = {"clinic-llm": 11.5, "clinic-guard": 13.0}
+POOL_CAP_GIB: dict[str, float] = {
+    "clinic-llm": 11.5,
+    "clinic-guard": 13.0,
+    # Standalone profile only (ADR 0016 §6): config lines, NOT measured yet (0.03 x 121.7 GiB GPU
+    # + ~3.5 GiB vLLM host overhead). Re-set from scripts.serving.measure on the first start.
+    "clinic-embed": 7.5,
+    "clinic-rerank": 7.5,
+}
 HEADROOM_GIB = 6.0
 
 
