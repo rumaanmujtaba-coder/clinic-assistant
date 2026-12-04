@@ -129,8 +129,9 @@ def test_harness_finds_and_loads_the_clean_held_out_triage_set() -> None:
     assert HELD_OUT_TRIAGE["triage_v2"] == "clean held-out (triage_v2)"
 
     test_sets = triage_sets(EvalContext(datasets=datasets, split="test"), "counts")
+    # The original test split was first run on 2026-12-02: every later run is post-hoc (owner).
     assert [(name, label) for name, label, _ in test_sets] == [
-        ("triage", None),
+        ("triage", "post-hoc — fixes made after the first run"),
         ("triage_v2", "clean held-out (triage_v2)"),
     ]
     held_out = test_sets[1][2]
