@@ -28,7 +28,7 @@ def test_gpu_services_use_the_pinned_image_and_the_models_profile() -> None:
         assert svc["image"] == "clinic-vllm:0.27.1", name
         # never by a plain `up` (ADR 0016): own 4B models, or the standalone cold-deploy profile
         assert svc["profiles"] == (
-            ["standalone"] if name in {"embed", "rerank"} else ["standalone-4b"]
+            ["standalone"] if name in {"chat", "embed", "rerank"} else ["standalone-4b"]
         ), name
         assert svc["restart"] == "no", name  # never auto-restarted (ADR 0016)
         env = svc["environment"]
@@ -40,8 +40,9 @@ def test_gpu_util_matches_the_documented_gpu_cap() -> None:
     utils = {n: float(arg(s["command"], "--gpu-memory-utilization")) for n, s in
              gpu_services(compose()).items()}  # fmt: skip
     # ADR 0015: LLM 7.0 GiB, guard 8.76 GiB of vLLM-accounted GPU memory.
-    # ADR 0016 §6 (standalone profile, never together with standalone-4b): 3.65 GiB each.
-    assert utils == {"llm": 0.0575, "guard": 0.0720, "embed": 0.03, "rerank": 0.03}
+    # ADR 0016 §6 / ADR 0017 (standalone profile, dedicated host, own budget): chat 36.5 GiB,
+    # embed and rerank 3.65 GiB each.
+    assert utils == {"llm": 0.0575, "guard": 0.0720, "chat": 0.30, "embed": 0.03, "rerank": 0.03}
     assert round((utils["llm"] + utils["guard"]) * TOTAL_GIB, 1) <= 16.0
 
 

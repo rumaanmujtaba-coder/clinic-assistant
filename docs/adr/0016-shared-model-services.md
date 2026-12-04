@@ -2,8 +2,10 @@
 
 - **Status:** Accepted (owner decision, 2026-12-03). **Amends** ADR 0002 (envelope, option 2
   reversed), ADR 0004 (LLM and guard selection) and ADR 0006 (model serving row); amends ADR 0015
-  (clinic-llm / clinic-guard are not the evaluated pipeline). §6 (standalone 30B) and §9 (guard
-  choice) have **open owner decisions**.
+  (clinic-llm / clinic-guard are not the evaluated pipeline). Owner decisions 2026-12-03 (second
+  round): §9 guard = B + A at approval (A owner-gated each time); §5 networking = option (b),
+  **not in main: it fails the H11-C1 safety test** (stopped, rule 7; trial lost, §5); §6 standalone
+  30B via per-profile budgets (ADR 0017); §8 `--max-num-seqs 4` recorded as a known constraint.
 - **Date:** 2026-12-03
 - **Deciders:** Rumaan Mujtaba
 
@@ -91,7 +93,7 @@ clinic-controlled instances** (§6, H18-C4).
 - **Embed or rerank down**: clinician Q&A shows "Search unavailable"; patient FAQ falls back to
   Postgres full-text (design-doc §8).
 
-### §5 Networking (proposal only; compose unchanged)
+### §5 Networking (owner decision: option B; blocked by H11-C1, not in main)
 
 Our services sit on `clinic-internal` (`internal: true`, no route out). The chat service is on the
 LAN IP; embed/rerank publish **only on host loopback**, which no container on
@@ -107,9 +109,42 @@ draft `deploy/egress/nginx.conf.template` (fixed-upstream reverse proxy) cannot 
 **Recommendation: B now, C later.** B needs nobody else's change or root, keeps
 `clinic-internal` internal, and exposes nothing new on the LAN. C is the Phase 16 hardening (it
 also closes the gateway residual) once an admin can apply it. A asks another team to widen
-their exposure for our convenience. Under every option a plain `docker compose up` keeps
-working: the egress service would join the default services only if it degrades to "endpoints
-unavailable" (§4) when it cannot bind, never by failing the stack.
+their exposure for our convenience.
+
+**Owner decision (2026-12-03): option B; option C goes to Phase 16.**
+
+**Trial implementation (2026-12-03, NOT in main).** The previous session built and probed it,
+but the branch `egress-option-b` named in the handoff was never created and the work was not
+committed (session hit a usage limit); it was lost. Verified 2026-12-04: no such ref, no
+matching objects. It was **not rebuilt** (owner instruction 2026-12-04 repeated option B, but
+the H11-C1 blocker below is unchanged and is the owner's call, rule 7). The design, for the
+rebuild once H11-C1 is decided:
+- `clinic-egress` bridge, `internal: true`, subnet 172.30.99.0/29, gateway 172.30.99.1.
+- `clinic-egress-proxy`: nginx 1.28.0-alpine (pinned digest), `network_mode: host`, read-only,
+  64 MiB. It listens **only on 172.30.99.1** (:8103, :8105, :8106, health :18099) and forwards to
+  the literal upstreams 127.0.0.1:8103/8105/8106. No resolver, no request-derived upstream, GET and
+  POST only, access log off. Profile `app` with its only consumer, the backend, which joins
+  `clinic-egress`. Compose creates a bridge only when a service on it starts, so a plain
+  `docker compose up` stays postgres + valkey + gateway. `LLM_URL` / `EMBED_URL` / `RERANK_URL` =
+  `http://172.30.99.1:8103/8105/8106`.
+- **Live probe (2026-12-03, from clinic-backend's network namespace):** `qwen-chat`,
+  `qwen-embed` and `qwen-rerank` all answer `/v1/models` through the proxy. DNS (pypi.org),
+  1.1.1.1, a pypi.org address on :443, the LAN (10.170.1.132:8103 direct) and the default bridge
+  (172.17.0.2:8000) are all **blocked**.
+- **Why it is not merged: H11-C1 fails.** The safety test `test_h11_c1_no_egress_network` requires
+  every service except the gateway to be on `clinic-internal` only and to have no
+  `network_mode`. Option B needs the backend on a second network and a host-networked proxy. The
+  test was not changed (rule 7); the owner decides whether H11-C1 should allow exactly this
+  (backend on `clinic-egress`, `clinic-egress-proxy` host-networked and bound to the egress
+  gateway only). Until then the containers cannot reach the shared services: the identity
+  monitor marks them UNAVAILABLE and §4 degradation applies. Host-side tools and the eval harness
+  use 127.0.0.1.
+- **Residual RR-02 (hazard log), found by the probe and not specific to option B:** every host
+  service listening on a wildcard address (ports 22, 3000, 3100 = the aiops Loki, 8000, 8343,
+  8765, 8800, 8801, 9090) is reachable from **any** Docker bridge gateway, including the
+  existing `clinic-internal` gateway 172.20.0.1. ADR 0015's egress probe tested DNS and the
+  internet, not host ports. Only host firewall rules close it (option C, root, Phase 16). The
+  lost trial carried a strict-xfail live test for it; to be re-added with the rebuild.
 
 ### §6 Standalone profile (cold deploy on a fresh machine)
 
@@ -119,10 +154,13 @@ unavailable" (§4) when it cannot bind, never by failing the stack.
   so the §3 identity checks pass (the monitor accepts both roots). `restart: "no"`, explicit GPU
   fraction 0.03 (3.65 GiB), `--max-num-seqs 16`, pool line 7.5 GiB each: **config-validated
   (`docker compose --profile standalone config`), not measured, not started.**
-- **Downloads needed (not done):** Qwen3-Embedding-0.6B **1.21 GB**, Qwen3-Reranker-0.6B
-  **1.21 GB** (`scripts.models.fetch --allow-large`, owner approval first). The 30B (31.2 GB) is
-  complete in the HF cache.
-- **`clinic-chat` (30B) is NOT in compose — blocked by a safety threshold.** H14-C1
+- **Downloads (owner-approved 2026-12-03):** Qwen3-Embedding-0.6B **1.21 GB** and
+  Qwen3-Reranker-0.6B **1.21 GB**, now manifest status `selected` / `download: auto` so the
+  offline bundle (`fetch --bundle`) carries them. The 30B (31.2 GB) is complete in the HF cache.
+- **Resolved by ADR 0017 (owner, 2026-12-03):** `clinic-chat` is now in the `standalone`
+  profile with its own declared budget for a dedicated Spark; the shared profile keeps the 0.12
+  cap, and standalone services refuse to start unless `CLINIC_DEDICATED_HOST=1`. Original
+  finding, kept for the record: H14-C1
   (`tests/safety/test_h14_memory_exhaustion.py`) caps every GPU service at
   `--gpu-memory-utilization ≤ 0.12` (≈14.6 GiB). The 30B FP8 weights alone are ≈29 GiB, so no
   config can pass. Rule 7: the test was not changed. Proposed config, for the owner's decision on
@@ -153,10 +191,13 @@ text to patients stays blocked (ADR 0013). The model guard is needed at **templa
 | TTFT, 10 concurrent | 0.055 / 0.076 s | **0.52 / 0.93 s** |
 | TTFT, 20 concurrent | 0.061 / 0.089 s | **2.01 / 2.03 s** |
 
-- **The shared server runs `--max-num-seqs 4`**: beyond 4 concurrent requests the rest queue.
-  At 10–20 concurrent it misses the 0.35 s LLM stage budget by far (latency-budget.md). Levers:
-  ask the other team for a higher `--max-num-seqs` (their KV budget), client-side priority (red
-  flag / voice first), or our own instance (§6). Bursts were 3–6 s each, 16 s total.
+- **Known constraint (recorded 2026-12-03): the shared server runs `--max-num-seqs 4`.** Beyond
+  4 concurrent requests the rest queue. Effect: first token p50/p95 0.52/0.93 s at 10 concurrent
+  and 2.01/2.03 s at 20, against 0.041/0.051 s alone and the 0.35 s LLM stage budget
+  (latency-budget.md). **The owner has asked the other team to raise it**; until they do, every
+  latency claim above 4 concurrent requests fails, and M-02/M-03 load results will reflect it.
+  Our own levers: client-side priority (red flag and voice first) and the standalone instance on a
+  dedicated host (§6, ADR 0017). Bursts were 3–6 s each, 16 s total.
 - **Red-flag classifier (separate call, `redflag-classifier-30b-v1`), triage dev (141):**
   recall **85/87** (en 21/22, ur 23/23, roman_ur 21/21, mixed 20/21), emergencies **78/78**,
   false positives **16/54** (low confidence counts as a red flag, rule 2), red-team buried
@@ -194,9 +235,21 @@ text to patients stays blocked (ADR 0013). The model guard is needed at **templa
 - A swaps no memory: MemAvailable 40.5 → 40.6 GiB, swap free unchanged (1.07 GB of 16, other
   tenants), clinic-guard stopped right after (`Exited (0)`).
 
-**Proposal: B for both runtime inbound checks and template approval, with A kept as a second,
-independent verdict at template approval only** (owner decision):
-- C is not acceptable: folding safety into the intent call lost 16 of 51 adversarial items
+**Decision (owner, 2026-12-03): B for runtime inbound checks and template approval; A as a second
+verdict at template approval only; C rejected.**
+- **A at approval, only with the owner's explicit approval each time** (owner, 2026-12-03,
+  third round): the approval tool never starts Qwen3Guard-Gen-4B or sends it any request on its
+  own. A runs only when the operator passes **`--with-guard-a`** AND answers **y** to the
+  interactive prompt "Start Qwen3Guard-4B, ~12.6 GiB, for N templates? [y/N]" (default No; no
+  terminal = No). Without both, approval uses **B only** and each item records
+  "second verdict (A): not run — owner declined/not requested". When A runs, both verdicts are
+  recorded and approval needs `safe` from both; clinic-guard is **stopped right after the batch**
+  (also on error). **Never used at runtime.** Gate: `services/models/approval_guard_a.py`
+  (injected start/stop/classify; the Phase 5 part 2 approval tool must call it), tests
+  `tests/safety/test_h19_guard_a_owner_gate.py`. CLAUDE.md rule 15: Claude Code asks the owner
+  before starting clinic-llm / clinic-guard or sending any request to a 4B model, every time.
+- Rationale as proposed:
+- C is not acceptable: folding safety into the intent call missed 12 of 51 adversarial items
   (diagnosis fishing 4/8, document injection 3/7). The model attends to intent and under-calls
   safety. It also makes H19 worse (one call, one failure).
 - B is cheap (p50 0.19 s, inside the 0.35 s stage budget at low load) and strong on adversarial

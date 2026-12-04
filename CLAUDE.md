@@ -98,6 +98,13 @@ are absolute. "The project owner" means the person directing this project (Rumaa
 14. **Run commands non-interactively where possible.** NEVER put secrets in commands, logs or
     commits.
 
+15. **Our 4B models need the project owner's go-ahead every time.** Claude Code MUST ask the
+    project owner before starting `clinic-llm` or `clinic-guard`, or sending any request to a 4B
+    model (Qwen3-4B-Instruct, Qwen3Guard-Gen-4B), **every time**, even inside a task that is
+    already approved. Qwen3Guard-4B is never used at runtime; at template approval it runs only
+    with `--with-guard-a` plus the owner's interactive "y", and is stopped right after the batch
+    (ADR 0016 §9).
+
 ### When a rule blocks a task
 
 Stop and report. Explain which rule is involved and why. Don't look for a workaround, don't

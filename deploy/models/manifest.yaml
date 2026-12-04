@@ -165,16 +165,16 @@ models:
   revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
-  download: hold
-  completeness: metadata-only
+  status: selected
+  download: auto
+  completeness: complete
   size_bytes: 1207487471
   allow_patterns:
   - '*.json'
   - model.safetensors
   - merges.txt
   - README.md
-  notes: Not downloaded; decide after Step 0.4.
+  notes: 'Selected for the standalone profile / cold-deploy bundle (ADR 0016 §6; download approved by the owner 2026-12-03; verified complete 2026-12-04, fetch --verify-only). The evaluated pipeline on spark-214e uses the shared instance.'
 - slot: rerank
   repo_id: BAAI/bge-reranker-v2-m3
   revision: 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
@@ -195,9 +195,9 @@ models:
   revision: e61197ed45024b0ed8a2d74b80b4d909f1255473
   licence: apache-2.0
   commercial_use: 'yes'
-  status: candidate
-  download: hold
-  completeness: metadata-only
+  status: selected
+  download: auto
+  completeness: complete
   size_bytes: 1207486774
   allow_patterns:
   - '*.json'
@@ -205,7 +205,7 @@ models:
   - merges.txt
   - chat_template.jinja
   - README.md
-  notes: Not downloaded; decide after Step 0.4.
+  notes: 'Selected for the standalone profile / cold-deploy bundle (ADR 0016 §6; download approved by the owner 2026-12-03; verified complete 2026-12-04, fetch --verify-only). The evaluated pipeline on spark-214e uses the shared instance.'
 - slot: tts
   repo_id: hexgrad/Kokoro-82M
   revision: f3ff3571791e39611d31c381e3a41a3af07b4987

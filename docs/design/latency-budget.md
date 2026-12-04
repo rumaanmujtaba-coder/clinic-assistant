@@ -70,6 +70,27 @@ gateway, one request at a time, DEV spike texts: **p50 0.220 s, p95 0.308 s** (f
 0.438 / 0.711 s). Within the 0.35 s stage budget at p95. LLM time to first token p50 0.039 s,
 p95 0.042 s. Not yet measured under concurrent load or with ASR/TTS resident (Phase 16).
 
+## Known constraint: shared chat LLM concurrency (ADR 0016 §8, recorded 2026-12-03)
+
+The evaluated pipeline's LLM is the other team's shared Qwen3-30B (ADR 0016). It runs
+`--max-num-seqs 4`: at most 4 requests are decoded at once; the rest queue. Measured from the
+host, short requests, time to first token (p50 / p95):
+
+| Concurrent requests | Shared 30B | Own 4B (ADR 0004) | Stage 4 budget |
+|---|---|---|---|
+| 1 | 0.041 / 0.051 s | 0.029 / 0.031 s | 0.35 s |
+| 10 | **0.52 / 0.93 s** | 0.055 / 0.076 s | 0.35 s |
+| 20 | **2.01 / 2.03 s** | 0.061 / 0.089 s | 0.35 s |
+
+- Above 4 concurrent turns, stages 4 and 5 (intent and the inbound safety call, both on this
+  server) miss their budget, and the 1.2 s p95 target cannot be met. The red-flag rules are
+  unaffected (no model).
+- The owner has asked the other team to raise the limit. Until then, results above 4 concurrent
+  turns must be reported against this constraint, not tuned around.
+- Our levers: client-side priority (red-flag and voice turns first), fewer calls per turn (the
+  safety call stays separate: ADR 0016 §9), and the standalone instance on a dedicated host
+  (ADR 0017).
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

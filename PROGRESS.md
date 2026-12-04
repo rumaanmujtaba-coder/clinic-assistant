@@ -1,17 +1,16 @@
 # Progress
 
-## Session handoff (2026-12-03)
+## Session handoff (2026-12-03, second round)
 
-Step 4.3 done (ADR 0016): the evaluated pipeline uses the shared qwen-chat (30B), qwen-embed and
-qwen-rerank on spark-214e. **Waiting for owner decisions:**
-1. Guard: proposed **B** (30B, separate safety call) for inbound checks and template approval,
-   plus **A** (Qwen3Guard-Gen-4B, started only for approval batches) as a second verdict at
-   approval. C (folded into intent) rejected on recall (ADR 0016 §9).
-2. Networking for embed/rerank: recommended **B** (host-networked proxy bound to a dedicated
-   bridge's gateway address), firewall rules later (ADR 0016 §5). Compose unchanged.
-3. Standalone 30B is blocked by the H14-C1 safety cap (util ≤ 0.12); ADR 0002 amendment needed
-   if wanted (ADR 0016 §6). Embed/rerank 0.6B downloads (1.21 GB each) need approval.
-4. Ask the other team about `--max-num-seqs 4` (TTFT p95 2.03 s at 20 concurrent).
+Owner decisions applied (4.4 below, committed 2026-12-04). **STOPPED for the owner on one item
+(rule 7):** the approved egress proxy (ADR 0016 §5, option B) worked in a 2026-12-03 trial (three
+shared endpoints reachable, DNS/internet/LAN/bridge blocked) but **fails the H11-C1 safety test**
+(every non-gateway service must be on `clinic-internal` only, no `network_mode`; option B needs a
+host-networked proxy). The trial was never committed and its branch never created: lost. Not
+rebuilt. Owner: decide whether H11-C1 may allow exactly that topology; then it is rebuilt from the
+design in ADR 0016 §5. Containers cannot reach the shared services until then (§4 degradation).
+New residual RR-02: host wildcard ports (22, 3000, 3100 Loki, 8000, 9090 …) are reachable from any
+Docker bridge gateway, `clinic-internal` included; closes with firewall rules (Phase 16).
 
 Each step ends with tests passing, this file updated, and a git commit (CLAUDE.md rule 10).
 
@@ -335,6 +334,32 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     H19-C1. `docs/design/model-services-inventory.md`: other Sparks, reference only.
   - Networking options proposed (ADR 0016 §5), compose not changed. `deploy/egress/` draft committed
     as a draft.
+
+- [x] 4.4 **Owner decisions, second round (2026-12-03)**, ADR 0016 (amended), ADR 0017
+  - Guard: **B** (30B safety call, separate) for inbound checks and template approval; C
+    rejected (12/51 adversarial missed). **A** (Qwen3Guard-Gen-4B) as a second approval verdict
+    **only with the owner's explicit approval each time**: `--with-guard-a` AND an interactive
+    "y" (default No), else B only with "second verdict (A): not run — owner declined/not
+    requested"; stopped right after the batch; never at runtime. Gate
+    `services/models/approval_guard_a.py` + safety tests; CLAUDE.md rule 15 (ask before starting
+    clinic-llm/clinic-guard or calling a 4B model, every time). H19-C3/C5 updated. Approval tool:
+    Phase 5 part 2.
+  - Per-profile GPU budgets (ADR 0017): shared profile unchanged (0.12 per service, asserted
+    literally in H14-C1); `standalone` budget for a dedicated Spark (0.32 / 0.40 total / 80 GiB).
+    H14-C1 checks each profile against its own budget (owner instruction). `clinic-chat` (30B, 0.30)
+    added to the `standalone` profile; every standalone service sets `CLINIC_REQUIRE_DEDICATED=1`
+    and the entrypoint refuses without `CLINIC_DEDICATED_HOST=1` (tested).
+  - Downloads approved: Qwen3-Embedding-0.6B and Qwen3-Reranker-0.6B → manifest `selected`,
+    fetched (see verify line in the commit).
+  - `--max-num-seqs 4` on the shared 30B recorded as a known constraint (ADR 0016 §8,
+    latency-budget.md); owner has asked the other team to raise it.
+  - Networking option B: trial built and probed 2026-12-03, **fails H11-C1, not in main**; the
+    trial was lost (never committed, branch never created; checked 2026-12-04) and not rebuilt
+    pending the owner's H11-C1 decision. RR-02 added to the hazard log.
+  - 2026-12-04 (resumed session): verified 4.4 items; `fetch --verify-only --include-candidates`:
+    Qwen3-Embedding-0.6B 11/11 OK, Qwen3-Reranker-0.6B 13/13 OK, 0 selected failing → manifest
+    `completeness: complete`, `docs/licences.md` regenerated.
+  - Tests: 708 passed, 48 skipped (safety: 66 passed); pre-commit clean; dataset check PASS.
 
 ## Phase 5: Safety core
 - [x] 5.1 Deterministic safety core (part 1), ADR 0013

@@ -235,8 +235,7 @@ def test_standalone_compose_matches_shared_identity():
     from tests.serving.compose_facts import arg, compose
 
     svc = compose()["services"]
-    assert "chat" not in svc  # 30B blocked by the H14-C1 cap; ADR 0016 §6, owner decision
-    for name, e in (("embed", EMBED), ("rerank", RERANK)):
+    for name, e in (("chat", CHAT), ("embed", EMBED), ("rerank", RERANK)):
         s = svc[name]
         assert s["profiles"] == ["standalone"] and s["restart"] == "no"
         assert s["command"][0] == e.repo_id
@@ -244,3 +243,4 @@ def test_standalone_compose_matches_shared_identity():
         assert arg(s["command"], "--served-model-name") == e.served_id
         assert arg(s["command"], "--gpu-memory-utilization")  # explicit cap (rule 11)
         assert s["image"] == "clinic-vllm:0.27.1"
+        assert s["environment"]["CLINIC_REQUIRE_DEDICATED"] == "1"  # ADR 0017

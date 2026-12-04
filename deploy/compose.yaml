@@ -248,11 +248,72 @@ services:
   # uses the shared services there). Same image (clinic-vllm:0.27.1 = vLLM 0.27.1, the version the
   # shared services report) and the same served names, so services/models/shared.py identity
   # checks pass unchanged; point LLM_URL / EMBED_URL / RERANK_URL at http://clinic-{chat,embed,
-  # rerank}:8000. The 30B (`clinic-chat`) is NOT in this file: at --gpu-memory-utilization 0.30
-  # it breaks the H14-C1 per-service cap (<= 0.12); its proposed config is in ADR 0016 §6 and
-  # needs an owner decision on that safety threshold. The two 0.6B models are
-  # NOT downloaded yet (1.21 GB each: `scripts.models.fetch --allow-large`, owner approval first).
+  # rerank}:8000. The standalone profile has its OWN declared budget for a fresh, dedicated Spark
+  # (ADR 0017); every service in it sets CLINIC_REQUIRE_DEDICATED=1, so the entrypoint refuses to
+  # start it unless the operator sets CLINIC_DEDICATED_HOST=1 (never on spark-214e). The 0.6B
+  # models are downloaded (owner approval 2026-12-03). The 30B is complete in the HF cache.
   # Caps below are config-validated (`docker compose --profile standalone config`), NOT measured.
+  chat:
+    profiles: ["standalone"]
+    image: clinic-vllm:0.27.1
+    container_name: clinic-chat
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - Qwen/Qwen3-30B-A3B-Instruct-2507-FP8
+      - --revision
+      - 5a5a776300a41aaa681dd7ff0106608ef2bc90db
+      - --served-model-name
+      - qwen-chat
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      # 0.30 x 121.7 = 36.5 GiB GPU (standalone budget, ADR 0017; the shared instance runs 0.30).
+      - --gpu-memory-utilization
+      - ${CLINIC_CHAT_GPU_UTIL:-0.30}
+      - --max-model-len
+      - ${CLINIC_CHAT_MAX_LEN:-8192}
+      # The shared instance's --max-num-seqs 4 queues at 10/20 concurrent (ADR 0016 §8).
+      - --max-num-seqs
+      - ${CLINIC_CHAT_MAX_SEQS:-16}
+      - --enforce-eager
+      - --generation-config
+      - vllm
+    environment:
+      VLLM_USE_DEEP_GEMM: "0"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      CLINIC_POOL_CAP_GIB: ${CLINIC_CHAT_POOL_CAP_GIB:-40}
+      CLINIC_HEADROOM_GIB: "6"
+      CLINIC_SERVED_NAME: qwen-chat
+      CLINIC_REQUIRE_DEDICATED: "1"
+      CLINIC_DEDICATED_HOST: ${CLINIC_DEDICATED_HOST:-0}
+    volumes:
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ./vllm/warmup.py:/opt/clinic/warmup.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    # Unmeasured: must cover the weight-loading page-cache peak (31 GB of weights). Measure on
+    # the first start on the dedicated host (scripts.serving.measure) and lower it.
+    mem_limit: ${CLINIC_CHAT_MEM_LIMIT:-40g}
+    memswap_limit: ${CLINIC_CHAT_MEM_LIMIT:-40g}
+    shm_size: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 900s
+    networks: [clinic-internal]
+
   embed:
     profiles: ["standalone"]
     image: clinic-vllm:0.27.1
@@ -290,6 +351,8 @@ services:
       CLINIC_HEADROOM_GIB: "6"
       CLINIC_SERVED_NAME: qwen-embed
       CLINIC_WARMUP_KIND: embed
+      CLINIC_REQUIRE_DEDICATED: "1"
+      CLINIC_DEDICATED_HOST: ${CLINIC_DEDICATED_HOST:-0}
     volumes: &model_volumes
       - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
       - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro

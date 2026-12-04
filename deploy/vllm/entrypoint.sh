@@ -18,6 +18,12 @@ if [ "${HF_HUB_OFFLINE:-}" != "1" ] || [ "${TRANSFORMERS_OFFLINE:-}" != "1" ]; t
   echo "clinic-preflight: REFUSED: HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1 are required (ADR 0003)" >&2
   exit 78
 fi
+# Standalone profile on a dedicated machine only (ADR 0017): a service that sets
+# CLINIC_REQUIRE_DEDICATED=1 refuses unless the operator declares CLINIC_DEDICATED_HOST=1.
+if [ "${CLINIC_REQUIRE_DEDICATED:-0}" = "1" ] && [ "${CLINIC_DEDICATED_HOST:-0}" != "1" ]; then
+  echo "clinic-preflight: REFUSED: standalone profile needs a dedicated host (CLINIC_DEDICATED_HOST=1, ADR 0017)" >&2
+  exit 78
+fi
 case " $* " in
   *" --gpu-memory-utilization "*) ;;
   *) echo "clinic-preflight: REFUSED: no --gpu-memory-utilization cap (ADR 0002)" >&2; exit 78 ;;

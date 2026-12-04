@@ -79,3 +79,13 @@ def test_refuses_without_a_pool_cap(tmp_path) -> None:
 
 def test_entrypoint_is_not_world_writable() -> None:
     assert not os.stat(ENTRY).st_mode & 0o002
+
+
+def test_standalone_refused_without_dedicated_host(tmp_path: Path) -> None:
+    """ADR 0017: CLINIC_REQUIRE_DEDICATED=1 refuses unless CLINIC_DEDICATED_HOST=1."""
+    base = {**OFFLINE, "CLINIC_POOL_CAP_GIB": "0.01", "CLINIC_HEADROOM_GIB": "0",
+            "CLINIC_REQUIRE_DEDICATED": "1"}  # fmt: skip
+    refused = run(tmp_path, {**base, "CLINIC_DEDICATED_HOST": "0"})
+    assert refused.returncode == 78 and "VLLM-STARTED" not in refused.stdout
+    ok = run(tmp_path, {**base, "CLINIC_DEDICATED_HOST": "1"})
+    assert ok.returncode == 0 and "VLLM-STARTED" in ok.stdout
