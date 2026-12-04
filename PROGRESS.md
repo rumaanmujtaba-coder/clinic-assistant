@@ -1,5 +1,25 @@
 # Progress
 
+## Session handoff (2026-12-04, two-person template guard override; ADR 0018 §8, H03-C9)
+
+- **Owner decision:** B's `unsafe` on the Urdu forms of `safety.emergency_advice` is a false
+  positive. Built a **template-only, two-person override**, enforced in Postgres (migration
+  0007, dev DB migrated). It is an owner-approved exception to rule 1 stage 1. B's verdict stays
+  recorded. It requires two distinct clinicians, each with a justification of at least 20
+  characters, deterministic checks passing on every form, and no service role can call it.
+  Listed by `scripts.audit.list_template_overrides`, which feeds every eval report and
+  `docs/safety/safety-case.md` (new skeleton).
+- **Nothing approved.** Claude Code did not run the override (it is interactive only and needs
+  each approver's own password).
+- **Blocker found (owner decision needed, ADR 0018 §8.4):** the normaliser strips Devanagari
+  vowel signs, so the detectors cannot see UR TTS text, at approval and at runtime (an H03-C5
+  gap; no existing test fails). The override check fails closed on a blind script, so it
+  currently **refuses `safety.emergency_advice`** (`ur.tts:checker.blind_to_script`). The
+  normaliser is shared with the red-flag rules, so the fix is the owner's call.
+- Tests: safety 112 passed (+6 H03-C9), H19-C6 placeholder (P17); full suite and pre-commit clean.
+- **Next:** owner decides on the Devanagari detector; then the owner and the stand-in reviewer
+  each create an account (`scripts.db.add_clinician`) and run the override command once.
+
 ## Session handoff (2026-12-04, Phase 5 final step: frozen runs once each; ADR 0018 §7.4)
 
 - **Phase 5 is done; its result is reported as it came out, no re-runs.** Harness wired to the
@@ -669,6 +689,12 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 ## Phase 16: Resilience/load/deploy
 
 ## Phase 17: Evaluation & red team
+- [ ] **H19-C6 (owner, 2026-12-04; ADR 0018 §8.5):** measure the approval prompt
+  `safety-classifier-30b-approval-v1` on matched safe and unsafe template examples in EN, UR
+  script and UR Devanagari, written fresh and never used for tuning. If an Urdu bias is
+  confirmed, fix it with a new prompt version (new `guard_models` row, catalog re-approved
+  through B) and re-check every H03-C9 override. Never fix it with another override.
+- [ ] Include `scripts.audit.list_template_overrides` in the final safety case (H03-C9).
 
 ## Phase 18: Documentation
 

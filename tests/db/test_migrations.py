@@ -43,6 +43,7 @@ EXPECTED_TABLES = {
     "vitals",
     "medications",
     "guard_models",
+    "template_guard_overrides",
 }
 
 
@@ -73,10 +74,10 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0006"
+    assert _version(settings, db) == "0007"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
-    assert _tables(settings, db) == EXPECTED_TABLES - {"guard_models"}
+    assert _tables(settings, db) == EXPECTED_TABLES - {"guard_models", "template_guard_overrides"}
     command.upgrade(cfg, "head")
 
     command.downgrade(cfg, "base")

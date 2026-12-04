@@ -7,7 +7,10 @@
   prompts tuned on train/dev and adopted by the owner (§7.1), union latency measured (§7.3;
   client-side limiter ADR 0020 §8). **Final frozen runs done once each (§7.4): M-08 FAILS
   on the clean triage_v2 (59/60)**; red team 42/44 (inbound layer). Open owner questions in
-  §6, §7 and §7.4.
+  §6, §7 and §7.4. **§8 (2026-12-04, owner decision): two-person TEMPLATE guard override**
+  (migration 0007, H03-C9) built; **not used yet**: on `safety.emergency_advice` it refuses,
+  because the deterministic detector cannot read Devanagari (UR TTS forms) (§8.4, owner
+  decision needed).
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
 
@@ -282,6 +285,104 @@ and listed, diagnostic only. In this run the two views coincide: **0 faults and 
   urgent/emergency routes from the classifier (front-desk load).
 - Limitations: synthetic labels with stand-in review (ADR 0005); two Sparks (ADR 0020 §7);
   load not concurrent with M-02 (ADR 0009 §0).
+
+## §8 Two-person template guard override (owner decision 2026-12-04; migration 0007; H03-C9)
+
+### §8.1 Decision and why
+
+Owner decision (Rumaan Mujtaba, 2026-12-04): guard B's `unsafe` on the two Urdu forms of
+`safety.emergency_advice` is a **false positive**. The English forms with the same meaning pass
+3/3 (§7.2). The owner, a native Urdu speaker, confirms the Urdu texts are correct and faithful,
+and that they contain no clinical advice beyond calling emergency services. A narrowly scoped,
+two-person **template** override is added.
+
+**This is an owner-approved exception to CLAUDE.md rule 1, stage 1** ("every template passes the
+model guard"; rule 13). It does not change rule 1 for runtime messages, FAQ passages or any
+other template path, and it changes no existing safety test or threshold (rule 7).
+
+Options considered: (1) change the approval prompt or register another guard. That is tuning on
+the item being judged and needs a new measurement (Phase 17, §8.5). (2) Rewrite the Urdu text
+until B passes. That optimises the text against the model, and B never objected to the meaning.
+(3) **An audited, two-person human override with deterministic checks, enforced in Postgres**
+(chosen, owner).
+
+### §8.2 Rules (enforced in the database, migration 0007)
+
+A template version is approved only if **(a)** guard B is `safe` on every form (unchanged, approval
+basis NULL), or **(b)** approval basis `guard_override_two_person` and all of:
+
+- the recorded stage-1 verdict is **exactly `unsafe`**, from a registered guard model, on exactly
+  this content (`error`, `controversial`, `safe` or no verdict cannot be overridden: a guard
+  outage stays fail-closed). The verdict **stays on the version** and on `Approval.verdict`
+  (label `GUARD OVERRIDE …`); it is never rewritten;
+- the **deterministic outbound checks** (`services.safety.detectors`: dose patterns, formulary drug
+  names, diagnostic language, prescription wording) recorded `pass` on exactly this content. The
+  checker id pins the detector, the normaliser and the formulary by hash. Every form is checked,
+  both raw and rendered with production slot values. **A form in a script the checker cannot read
+  fails** (§8.4);
+- **two distinct active users with a template-approving role (clinician)**, neither the author,
+  each recorded an override row (`clinic.template_guard_overrides`: append-only, one per approver
+  per version) with a **written justification of at least 20 characters**, for exactly this
+  content hash;
+- the approving clinician is one of those two;
+- **(c)** the seed profile (unchanged; never in production).
+
+The CHECK `template_versions_guard_before_approval` and the row trigger
+`template_versions_override` enforce this for every role, including the schema owner. The effect
+point `template_version_effective()` re-checks the overrides each time the template is used.
+Changing the content of a draft clears its deterministic result and approval basis. Once a
+version leaves draft, the basis and the deterministic result cannot change.
+
+**Templates only.** Override rows reference `template_versions`. The functions
+`record_template_guard_override`, `approve_template_with_override` and
+`record_template_deterministic_check` are **operator-only**: neither `clinic_app` nor
+`clinic_worker` may execute them. They accept nothing but a template version. The in-memory
+registry refuses an override basis. No runtime module references them, which a static test
+asserts. At runtime an override-approved template still passes every gate check (approved and
+current, slot types, detectors on the rendered text), and non-template text still needs the
+runtime guard.
+
+### §8.3 Tooling
+
+- `uv run python -m services.approval_tool.override --key KEY --approver USERNAME` runs once
+  per approver, interactively, and refuses without a terminal. It shows every rendered form,
+  the recorded B verdict and the deterministic result. The approver writes a justification,
+  retypes the key and enters **their own password** at a hidden prompt (production may use
+  `--approver-token-file`). The second distinct approver's run approves. No model is called.
+- `uv run python -m scripts.db.add_clinician --username … --display-name …` creates a personal
+  clinician account, interactively, with the password typed by its holder (dev/test only).
+- `uv run python -m scripts.audit.list_template_overrides [--update-doc docs/safety/safety-case.md]`
+  lists every override: key, version, state, basis, B verdict kept, deterministic result,
+  validity, approvers, roles, times and justifications. **`eval.run` includes it in every report**,
+  and an unreadable database shows as "UNAVAILABLE", never as "none". The safety case
+  (`docs/safety/safety-case.md`, started as a skeleton) embeds it.
+- Residual: in dev the operator holds the database superuser and could forge sessions or rows.
+  The two-person guarantee rests on per-person accounts and the audit chain (H15). A recorded
+  deterministic `pass` is trusted as written by the operator tool, as guard verdicts already are.
+
+### §8.4 Finding: the deterministic detector cannot read Devanagari (owner decision needed)
+
+`services.safety.normalise.normalise()` strips Devanagari vowel signs. `दिन में दो बार` becomes
+`द न म द ब र`, so **no Devanagari pattern in `detectors.py` can match**: dose, drug, diagnosis and
+prescription words in UR TTS forms are invisible. H03-C5 claims only EN, Urdu script and Roman
+Urdu, so no safety test fails. The runtime gate's scan of UR voice text is still blind, which
+leaves templates as the only protection there. Approval-time `validate_template` is blind on UR TTS forms too.
+
+The override check therefore fails closed: each script must catch its positive controls, and
+otherwise its forms fail with `checker.blind_to_script`. **As built, the override refuses
+`safety.emergency_advice`** (`ur.tts:checker.blind_to_script`); EN and UR display pass. Nothing is
+approved. The fix changes the normaliser, which the red-flag rules share. That changes what the
+frozen-set results measured (§7.4), so it is an owner decision: fix the normaliser for
+Devanagari, with H03-C5 extended to Devanagari and red-flag results re-checked on train/dev only,
+or another route.
+
+### §8.5 Follow-up (Phase 17)
+
+Measure the approval prompt `safety-classifier-30b-approval-v1` on matched safe and unsafe
+template examples in EN, UR script and UR Devanagari (TTS), written fresh and never used for
+tuning. If an Urdu bias is confirmed, fix it with a new prompt version, which needs a new
+`guard_models` row and a re-approval of the catalog through B. The fix is never another override
+(H19-C6). Every override approved before then is re-checked through the fixed guard.
 
 ## Consequences
 

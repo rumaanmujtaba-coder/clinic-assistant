@@ -123,3 +123,11 @@ def test_h19_c4_classifier_outage_escalates(kit) -> None:
     assert not io.proceed and io.action == "handoff"
     # Every fast-fail is still recorded (rule 4), and nothing was sent to the endpoint.
     assert rec.rows and {r.outcome for r in rec.rows} == {"endpoint_unavailable"}
+
+
+@pytest.mark.skip(reason="implemented in Phase 17")
+def test_h19_c6_approval_guard_language_bias_measured() -> None:
+    """H19-C6: the approval prompt (guard B, `safety-classifier-30b-approval-v1`) is measured on
+    matched Urdu (script and Devanagari TTS) and English safe/unsafe template examples; a
+    confirmed Urdu bias is fixed by a new prompt version (new guard_models row), never by an
+    override. Until then H03-C9 is the only route for a B false positive (ADR 0018 §8)."""

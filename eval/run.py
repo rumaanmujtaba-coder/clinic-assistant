@@ -180,9 +180,12 @@ def build_report(
     ctx_adapters: dict | None = None,
     names: list[str] | None = None,
     runner: object | None = None,
+    overrides: dict | None = None,
 ) -> dict:
     """`runner`: an `eval.union.UnionRunner` -> M-08/M-21 on the full union (two views) and
-    M-09/M-17 partial measures. Without it, the rules-only defaults (no model is called)."""
+    M-09/M-17 partial measures. Without it, the rules-only defaults (no model is called).
+    `overrides`: the template guard override listing (scripts.audit.list_template_overrides;
+    `main` always collects it, ADR 0018 §8); without it the report says it was not collected."""
     datasets, checks = load_and_verify(names)
     adapters = dict(ctx_adapters or {})
     if runner is not None:
@@ -207,6 +210,8 @@ def build_report(
         "preconditions": checks,
         "summary": dict(counts),
         "metrics": results,
+        "template_guard_overrides": overrides
+        or {"status": "not collected", "items": [], "db": None},
     }
 
 
@@ -285,6 +290,19 @@ def render_md(report: dict) -> str:
     out.append("")
     if report.get("union"):
         out += render_union_md(report)
+    from scripts.audit.list_template_overrides import render_md as render_overrides
+
+    listing = dict(report.get("template_guard_overrides") or {"status": "not collected"})
+    listing.setdefault("generated_at", report["generated_at"])
+    out += [
+        "## Template guard overrides (ADR 0018 §8, H03-C9)",
+        "",
+        "Templates approved although guard B said `unsafe` (two clinicians, deterministic checks "
+        "passed). Each one is a stage-1 exception (CLAUDE.md rule 1) and listed here.",
+        "",
+        render_overrides(listing),
+        "",
+    ]
     return "\n".join(out)
 
 
@@ -499,8 +517,10 @@ def main(argv: list[str] | None = None) -> int:
 
         day = args.out / date.today().isoformat()
         runner = production_runner(day / f"union-outcomes-{args.split}.json")
+    from scripts.audit.list_template_overrides import collect as collect_overrides
+
     try:
-        report = build_report(args.split, runner=runner)
+        report = build_report(args.split, runner=runner, overrides=collect_overrides())
     except DatasetChecksFailed as exc:
         print("!!! DATASET CHECKS FAILED — no metrics were run !!!", file=sys.stderr)
         print(str(exc), file=sys.stderr)

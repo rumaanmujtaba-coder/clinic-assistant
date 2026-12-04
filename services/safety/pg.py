@@ -26,6 +26,8 @@ from services.safety.identity import PatientIdentity
 from services.safety.ports import AuditEntry, EscalationRecord
 from services.safety.provenance import AppointmentRow, register_reader
 from services.safety.templates.registry import (
+    OVERRIDE_BASIS,
+    OVERRIDE_LABEL,
     SEED_LABEL,
     Approval,
     Forms,
@@ -160,6 +162,14 @@ class PgTemplateStore:
             if guard_verdict != "safe" or guard_sha != sha:
                 raise TemplateError("template.no_guard_verdict")
             verdict = GuardVerdict(guard_model, guard_verdict, guard_sha, guard_at)
+        elif basis == OVERRIDE_BASIS:
+            # The database already re-checked the two-person override (effective above); the
+            # guard's `unsafe` verdict stays visible on the approval (ADR 0018 §8).
+            if guard_verdict != "unsafe" or guard_sha != sha:
+                raise TemplateError("template.override_inconsistent")
+            verdict = GuardVerdict(guard_model, guard_verdict, guard_sha, guard_at)
+        elif basis != "seed_profile_unguarded":
+            raise TemplateError("template.unknown_approval_basis")
         return t, Approval(
             k,
             version,
@@ -169,7 +179,11 @@ class PgTemplateStore:
             approver_role or "",
             approved_at,
             verdict,
-            SEED_LABEL if basis == "seed_profile_unguarded" else "",
+            SEED_LABEL
+            if basis == "seed_profile_unguarded"
+            else OVERRIDE_LABEL
+            if basis == OVERRIDE_BASIS
+            else "",
         )
 
 

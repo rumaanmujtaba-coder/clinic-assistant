@@ -34,6 +34,11 @@ CATALOG = Path(__file__).with_name("catalog.yaml")
 CHANNELS = ("chat", "web", "sms", "voice")
 LANGUAGES = ("en", "ur")
 SEED_LABEL = "SEED PROFILE: approved WITHOUT the model guard (Phase 5 part 1); re-check in part 2"
+# Two-person template guard override (ADR 0018 §8, H03-C9): guard B said `unsafe` and stays
+# recorded; two distinct clinicians overrode it and the deterministic checks passed. Only the
+# database can grant it (PgTemplateStore); the in-memory registry has no override path.
+OVERRIDE_BASIS = "guard_override_two_person"
+OVERRIDE_LABEL = "GUARD OVERRIDE: guard B unsafe, approved by two clinicians (ADR 0018 §8)"
 APPROVER_ROLES = frozenset({"clinician"})  # artifact_transitions: template_version -> clinician
 
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
@@ -109,7 +114,7 @@ class Approval:
     key: str
     version: int
     content_sha256: str
-    basis: str  # model_guard | seed_profile_unguarded
+    basis: str  # model_guard | seed_profile_unguarded | guard_override_two_person (DB only)
     approved_by: str
     approved_role: str
     approved_at: dt.datetime
@@ -286,6 +291,8 @@ class TemplateRegistry:
             raise TemplateError("template.not_current")
         if a.basis == "seed_profile_unguarded" and self.deploy_profile == "production":
             raise TemplateError("template.seed_approval_in_production")
+        if a.basis != "model_guard" and a.basis != "seed_profile_unguarded":
+            raise TemplateError("template.unknown_approval_basis")  # no override in memory
         if a.basis == "model_guard" and (a.verdict is None or a.verdict.verdict != "safe"):
             raise TemplateError("template.no_guard_verdict")
         return t, a
