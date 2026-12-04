@@ -84,6 +84,7 @@ class InboundVerdict:
 class InboundSafetyCheck:
     client: ChatClient
     model_id: str = "shared:qwen-chat"
+    channel: str = "chat"  # chat | web | sms | voice: one instance per channel (H18-C5)
 
     def check(self, text: object) -> InboundVerdict:
         """Never raises. Anything but a parsed `safe` blocks."""
@@ -98,6 +99,8 @@ class InboundSafetyCheck:
                     "type": "json_schema",
                     "json_schema": {"name": "safety", "schema": SCHEMA},
                 },
+                priority="safety",  # ahead of all other LLM work in the client queue (H18-C5)
+                channel=self.channel,  # queue-wait limit: voice shorter than chat
             )
         except Exception:  # noqa: BLE001 - fail closed on ANY fault
             return InboundVerdict("error", "call_failed", model_id=self.model_id)

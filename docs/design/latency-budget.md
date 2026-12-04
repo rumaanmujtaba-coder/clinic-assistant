@@ -99,6 +99,31 @@ proxy, same method, p50 / p95: **1 concurrent 0.077 / 0.160 s; 10 concurrent 0.4
 p95 alone (inside the 0.35 s stage budget). DGX-4 does not expose `max-num-seqs`, but at most 4
 requests ran at once while up to 16 waited, so the constraint above still holds.
 
+### Update 2026-12-04: safety checks under load, client-side limiter (ADR 0020 §8, H18-C5)
+
+Per message the AI safety layer adds two 30B calls in parallel (red-flag classifier ‖ inbound
+guard B). Our client now keeps at most 4 requests in flight (= the server's limit), queues the
+rest briefly with **safety calls first**, and counts the queue wait in the 5 s call budget. A
+queued safety check waits at most **3.0 s on chat/web/SMS and 1.0 s on voice**
+(`CLINIC_SAFETY_WAIT_*_S`), then fails safe (hand-off with the emergency numbers + staff alert;
+the rules still run). Added latency (classifier ‖ guard B, rules included), p50 / p95:
+
+| Concurrent messages | Chat channel | Voice channel | Failed safe (chat / voice) |
+|---|---|---|---|
+| 1 | **0.59 / 0.70 s** | (same; no queue) | 0/20 |
+| 10 | 3.42 / 3.79 s | 1.03 / 2.08 s (answered: 1.50 / 1.83 s) | **2/40 / 29/40** |
+| 20 | 0.04 / 3.33 s (answered 2.02 / 3.68 s) | 0.04 / 1.20 s (answered 1.20 / 1.49 s) | **32/40 / 37/40** |
+
+(p50 0.04 s at 20 = messages that failed fast on a full queue.) Even at 1 concurrent, 0.59 s is
+above the 0.35 s LLM stage budget: the voice turn cannot meet 1.2 s p95 with these two calls
+on the shared 30B, before any load.
+
+**Honest note: 20 concurrent voice calls cannot all get real-time AI checks while the shared
+server allows 4 concurrent requests.** 20 calls = 40 requests for 4 slots ≈ 5 s for the last
+check; capacity is ≈ 3 messages/s. Most of those callers get the deterministic rules plus the
+fail-safe hand-off (front desk), not an AI check. Closing this needs ≈ 5× the server
+concurrency (the other team's `max-num-seqs`) or our own instance (ADR 0017); not tuning.
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

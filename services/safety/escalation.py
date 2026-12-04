@@ -4,8 +4,12 @@ EMERGENCY (true emergencies only):
   1. escalation row (severity `emergency`, source rules);
   2. alert the front desk AND a clinician;
   3. approved emergency template to the patient (EN/UR; display on text channels, TTS form on
-     voice), emergency numbers from configuration (default Rescue 1122, Edhi 115);
-  4. offer an immediate human handoff (approved template + front-desk handoff alert).
+     voice), emergency numbers from configuration (default Rescue 1122, Edhi 115); if it does
+     not pass the gate (e.g. no approved emergency template yet), the front desk gets an
+     `emergency_template_unavailable` alert and the patient gets the approved
+     `safety.ai_unavailable_handoff` (hand-off + "If this is an emergency, call …") instead;
+  4. offer an immediate human handoff (approved template + front-desk handoff alert); skipped
+     when the fallback hand-off above was delivered (it already offers STAFF / 0).
 URGENT_REVIEW (e.g. suspected-cancer signs): escalation row (severity `urgent`) + clinician
   alert for same-day review; the patient gets the approved urgent-review notice. NEVER the
   emergency message, never routine.
@@ -90,6 +94,10 @@ class EscalationOutcome:
 
 
 AI_UNAVAILABLE_ALERT = "ai_check_unavailable"  # staff text: "AI check unavailable — review"
+# Staff text: "Emergency message not sent — call the patient". Raised when the emergency template
+# is not approved/current or the gate blocks it; the patient then gets safety.ai_unavailable_
+# handoff (hand-off + "If this is an emergency, call …") instead (owner 2026-12-04, ADR 0018 §7.2).
+EMERGENCY_TEMPLATE_BLOCKED_ALERT = "emergency_template_unavailable"
 
 
 class EscalationService:
@@ -258,10 +266,23 @@ class EscalationService:
         # message for an urgent-only route).
         if route > before:
             if level == Route.EMERGENCY:
-                out.patient_messages.append(
-                    self._send(ctx, "safety.emergency_advice", emergency_slots(self.config))
-                )
-                if ctx.channel != "sms":
+                emergency = self._send(ctx, "safety.emergency_advice", emergency_slots(self.config))
+                out.patient_messages.append(emergency)
+                fallback = None
+                if not emergency.allowed:
+                    # No approved emergency template (or it was blocked): the staff alerts above
+                    # already went out; the patient gets the approved AI-unavailable hand-off,
+                    # which carries "If this is an emergency, call …" (owner 2026-12-04).
+                    self._alert(
+                        out, EMERGENCY_TEMPLATE_BLOCKED_ALERT, "front_desk", "emergency", ctx,
+                        [*reasons, emergency.reason_code],
+                    )  # fmt: skip
+                    if ctx.channel != "sms":
+                        fallback = self._send(
+                            ctx, "safety.ai_unavailable_handoff", emergency_slots(self.config)
+                        )
+                        out.patient_messages.append(fallback)
+                if ctx.channel != "sms" and not (fallback and fallback.allowed):
                     out.patient_messages.append(self._send(ctx, "safety.handoff_offer", {}))
                 self._alert(out, "handoff_offered", "front_desk", "emergency", ctx, reasons)
             elif level == Route.URGENT_REVIEW:

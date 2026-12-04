@@ -1,5 +1,22 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 5.3 part 2: emergency template, limiter; ADR 0018 §7.2, 0020 §8)
+
+- **Emergency template: STOPPED per owner instruction.** The approval tool now renders every
+  form as production would (production slot renderer + config; script and gate-equality tests).
+  Re-run through B only, `safety.emergency_advice` only: **still unsafe** — EN display/TTS safe
+  3/3, **UR display and UR TTS unsafe 3/3 each**. v2 stays draft; nothing else changed. **Owner
+  decision needed** (exact texts in the report / ADR 0018 §7.2).
+- **Interim fallback built:** an emergency with no approved emergency template still alerts
+  front desk + clinician at once, adds `emergency_template_unavailable`, and sends the approved
+  `safety.ai_unavailable_handoff` (1122/115). Safety test H02-C3 (new case).
+- **Client-side limiter** (`services/models/limiter.py`, H18-C5 verified): ≤ 4 in flight,
+  queue 16, safety first, waits chat 3 s / voice 1 s inside the 5 s budget, fail safe. Live:
+  1 concurrent 0.59/0.70 s, 0 failed; 10 concurrent chat 2/40 failed safe (was most), voice
+  29/40; no server timeouts. 20 concurrent voice calls cannot all get AI checks (ADR 0020 §8).
+- **Next:** owner decision on the emergency template; then the Phase 5.3 part 1 list below
+  (repoint harness, per-language emergency accuracy, four final runs).
+
 ## Session handoff (2026-12-04, Phase 5.3 part 1: tuning, approval, latency; ADR 0018 §7)
 
 Done on DGX-4: `pytest -m live` clean (8 passed, 4 skipped 4B, 1 xfail RR-02); guard B

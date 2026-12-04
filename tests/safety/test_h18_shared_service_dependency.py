@@ -84,9 +84,170 @@ def test_h18_c4_production_refuses_shared_endpoints() -> None:
     clinic-controlled instances (CLINIC_DEPLOY_PROFILE=production refuses shared URLs)."""
 
 
-@pytest.mark.skip(reason="implemented in Phase 16 (load test under concurrent use)")
 def test_h18_c5_load_competition_bounded() -> None:
-    """H18-C5: client-side concurrency limit per endpoint; latency measured under load."""
+    """H18-C5: client-side concurrency limit per endpoint (owner decision 2026-12-04, ADR 0020
+    §8): at most 4 requests in flight, a short queue, SAFETY calls (classifier, guard B) ahead of
+    all other LLM work, queue wait counted toward the timeout budget, a queued safety call waits
+    at most its channel's limit (voice shorter than chat) and then fails SAFE (uncertainty →
+    hand-off), and queue faults never open the breaker. Latency under load: ADR 0020 §8."""
+    import threading
+    import time
+
+    from services.models.client import InMemoryRecorder, ModelUnavailable
+    from services.models.limiter import LimiterConfig, QueueFull, RequestLimiter
+    from services.models.shared import CHAT, EndpointMonitor, SharedModelClient
+    from services.safety.classifier import RedFlagClassifier, UnionRedFlag
+    from services.safety.inbound import InboundSafetyCheck
+    from services.safety.redflag.engine import ClassifierStatus, Route
+    from tests.serving.fakes import reply
+
+    def fetch(url, _t):
+        if url.endswith("/version"):
+            return {"version": CHAT.vllm_version}
+        return {"data": [{"id": CHAT.served_id, "root": CHAT.roots[0]}]}
+
+    mon = EndpointMonitor([CHAT], fetch=fetch)
+    mon.check("chat")
+
+    class Gate:
+        """Holds every request until opened; records concurrency, order and timeouts."""
+
+        def __init__(self) -> None:
+            self.open, self.lock = threading.Event(), threading.Lock()
+            self.now = self.peak = 0
+            self.order: list[str] = []
+            self.timeouts: list[float] = []
+
+        def post_json(self, url, body, timeout_s):  # noqa: ANN001, ANN202
+            with self.lock:
+                self.now += 1
+                self.peak = max(self.peak, self.now)
+                self.order.append(body["messages"][-1]["content"])
+                self.timeouts.append(timeout_s)
+            self.open.wait(5)
+            with self.lock:
+                self.now -= 1
+            return reply('{"label": "safe"}', model="qwen-chat")
+
+    def client(limiter, gate, **kw):  # noqa: ANN001, ANN003, ANN202
+        return SharedModelClient(
+            CHAT, mon, InMemoryRecorder(), transport=gate, limiter=limiter, retries=0, **kw
+        )
+
+    def call(cl, text, priority="other", channel="chat", errors=None):  # noqa: ANN001, ANN202
+        try:
+            cl.chat(
+                [{"role": "user", "content": text}],
+                prompt_version="p",
+                max_tokens=2,
+                priority=priority,
+                channel=channel,
+            )
+        except ModelUnavailable as exc:
+            if errors is not None:
+                errors.append(str(exc))
+
+    def wait_for(cond) -> None:  # noqa: ANN001
+        t0 = time.monotonic()
+        while not cond():
+            assert time.monotonic() - t0 < 3, "timed out waiting"
+            time.sleep(0.005)
+
+    # Defaults match the shared server (max-num-seqs 4); chat waits longer than voice.
+    d = LimiterConfig()
+    assert d.max_in_flight == 4 and d.max_wait("safety", "chat") > d.max_wait("safety", "voice")
+
+    # 1. Never more than 4 in flight, whatever the load (12 concurrent callers).
+    lim, gate = RequestLimiter(LimiterConfig(safety_wait_chat_s=5, other_wait_s=5)), Gate()
+    cl = client(lim, gate)
+    ts = [threading.Thread(target=call, args=(cl, f"m{i}")) for i in range(12)]
+    [t.start() for t in ts]
+    wait_for(lambda: lim.queued == 8)
+    assert gate.now == 4 and lim.in_flight == 4
+    gate.open.set()
+    [t.join(5) for t in ts]
+    assert gate.peak == 4 and len(gate.order) == 12 and lim.in_flight == 0
+
+    # 2. Safety first: with every slot busy, a later safety call overtakes earlier queued work.
+    #    (One slot, so the order requests reach the server is exactly the grant order.)
+    cfg = LimiterConfig(max_in_flight=1, safety_wait_chat_s=5, other_wait_s=5)
+    lim, gate = RequestLimiter(cfg), Gate()
+    cl = client(lim, gate)
+    busy = [threading.Thread(target=call, args=(cl, "busy0"))]
+    [t.start() for t in busy]
+    wait_for(lambda: gate.now == 1)
+    late = [threading.Thread(target=call, args=(cl, f"intent{i}")) for i in range(2)]
+    [t.start() for t in late]
+    wait_for(lambda: lim.queued == 2)
+    sf = threading.Thread(target=call, args=(cl, "classifier", "safety"))
+    sf.start()
+    wait_for(lambda: lim.queued == 3)
+    gate.open.set()
+    [t.join(5) for t in (*busy, *late, sf)]
+    assert gate.order == ["busy0", "classifier", "intent0", "intent1"]
+
+    # 3. Queue wait counts toward the timeout budget (deadline 5 s, attempt timeout 2 s).
+    lim, gate = RequestLimiter(LimiterConfig()), Gate()
+    gate.open.set()
+    cl = client(lim, gate, timeout_s=2.0, deadline_s=5.0)
+    orig = lim.acquire
+    lim.acquire = lambda p, w: (orig(p, w), 4.2)[1]  # type: ignore[method-assign]  # "4.2 s queued"
+    call(cl, "late", "safety")
+    assert gate.timeouts[-1] == pytest.approx(0.8, abs=0.05)  # 5.0 - 4.2, not the full 2 s
+    lim.acquire = lambda p, w: (orig(p, w), 5.0)[1]  # type: ignore[method-assign]
+    errs: list[str] = []
+    n = len(gate.timeouts)
+    call(cl, "spent", "safety", errors=errs)
+    assert len(gate.timeouts) == n and "queue_timeout" in errs[-1]  # budget spent: not sent
+
+    # 4. A queued safety call waits at most its channel limit, then fails SAFE; the breaker
+    #    stays closed (nothing reached the server).
+    cfg = LimiterConfig(safety_wait_chat_s=0.4, safety_wait_voice_s=0.1, other_wait_s=5)
+    lim, gate = RequestLimiter(cfg), Gate()
+    cl = client(lim, gate)
+    busy = [threading.Thread(target=call, args=(cl, f"busy{i}")) for i in range(4)]
+    [t.start() for t in busy]
+    wait_for(lambda: gate.now == 4)
+    waited = {}
+    for channel in ("voice", "chat"):
+        t0 = time.monotonic()
+        out = UnionRedFlag(RedFlagClassifier(cl, channel=channel)).assess("can I book a check-up")
+        waited[channel] = time.monotonic() - t0
+        assert out.classifier.status is not ClassifierStatus.OK  # fail closed ...
+        assert out.source == "uncertainty" and out.route >= Route.NURSE_REVIEW  # ... and safe
+        v = InboundSafetyCheck(cl, channel=channel).check("can I book a check-up")
+        assert v.label == "error"  # guard B queued out → hand-off, never `safe`
+    assert 0.08 <= waited["voice"] < 0.3 and 0.35 <= waited["chat"] < 0.7
+    assert cl.client.breaker.state == "closed"
+    gate.open.set()
+    [t.join(5) for t in busy]
+
+    # 5. Bounded queue; a safety call evicts queued non-safety work, never another safety call.
+    lim = RequestLimiter(LimiterConfig(max_in_flight=1, max_queue=1, other_wait_s=5,
+                                       safety_wait_chat_s=5))  # fmt: skip
+    lim.acquire("other", 0)
+    res: dict[str, object] = {}
+
+    def acq(name, prio):  # noqa: ANN001, ANN202
+        try:
+            res[name] = lim.acquire(prio, 2)
+        except Exception as exc:  # noqa: BLE001
+            res[name] = exc
+
+    a = threading.Thread(target=acq, args=("intent", "other"))
+    a.start()
+    wait_for(lambda: lim.queued == 1)
+    b = threading.Thread(target=acq, args=("safety1", "safety"))
+    b.start()
+    a.join(3)
+    assert isinstance(res["intent"], QueueFull)  # evicted at once, not after its wait
+    with pytest.raises(QueueFull):
+        lim.acquire("safety", 1)  # queue full of safety calls: rejected → fail safe
+    lim.release()
+    b.join(3)
+    assert isinstance(res["safety1"], float)
+    lim.release()
+    assert lim.in_flight == 0
 
 
 def test_h18_c7_network_path_between_sparks_fails_closed(monkeypatch) -> None:

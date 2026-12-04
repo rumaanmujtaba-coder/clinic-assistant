@@ -2,8 +2,10 @@
 
 - **Status:** Proposed (Phase 5 part 2, built 2026-12-04). Code and tests in main. **Phase 5.3
   (2026-12-04, DGX-4 via clinic-egress, ADR 0020):** guard B registered, catalog approved through
-  B (8/9; `safety.emergency_advice` blocked, §7.2), prompts tuned on train/dev and adopted by the
-  owner (§7.1), union latency measured (§7.3). **Final frozen runs not yet done** (§7.4). Open
+  B (8/9; `safety.emergency_advice` blocked, §7.2; re-run with production-rendered samples:
+  still blocked on both Urdu forms; interim fallback to `safety.ai_unavailable_handoff`),
+  prompts tuned on train/dev and adopted by the owner (§7.1), union latency measured (§7.3;
+  client-side limiter ADR 0020 §8). **Final frozen runs not yet done** (§7.4). Open
   owner questions in §6 and §7.
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
@@ -175,6 +177,28 @@ Iterated on triage/red-team **train**, reported on **dev** (rule 8). Runner
   3/3**. Likely cause: `SAMPLE_SLOT` in the approval tool fills the Devanagari TTS form with the
   Urdu-script sample `ریسکیو 1122` (mixed script). **Not changed** (a change to what a safety gate
   sees); owner decision needed: a Devanagari sample for TTS forms, or a template edit.
+- **Owner decision (2026-12-04, second round) and result.** The approval tool now renders each
+  form with the slot values production would send, through the production slot renderer and
+  configuration (`sample_slot_values` / `sample_forms`): English names and numbers in EN forms
+  (spoken digits in TTS), Urdu-script names in the UR display form, Devanagari names and spoken
+  digits in the UR TTS form, and both configured services (Rescue 1122, Edhi 115) as the
+  escalation path sends them. Tests: every rendered sample matches its form's script, and equals
+  what the outbound gate sends for the same values (`tests/safety_core/test_approval_tool.py`).
+  Re-run through **B only** for `safety.emergency_advice` only (`--keys`; no 4B model):
+  **B = unsafe again; v2 stays draft.** Per form, 3 runs each: EN display `safe` 3/3, EN TTS
+  `safe` 3/3, **UR display `unsafe` 3/3** (it was `safe` with the old mixed sample), **UR TTS
+  `unsafe` 3/3**. So the mixed-script sample was not the cause. **Stopped as instructed;
+  nothing else changed** (template, prompt, registered guard unchanged); the exact texts and
+  verdicts are in the owner report. Production still has no approved emergency template.
+- **Interim fallback (owner decision 2026-12-04).** Until an emergency template is approved, an
+  EMERGENCY route still alerts front desk + clinician in the same call (unchanged), and when
+  `safety.emergency_advice` does not pass the gate the front desk also gets
+  `emergency_template_unavailable` and the patient gets the **approved**
+  `safety.ai_unavailable_handoff` (hand-off + "If this is an emergency, call {Rescue} on 1122 or
+  {Edhi} on 115"), instead of the separate hand-off offer (it already offers STAFF / 0). SMS:
+  staff alerts only (the hand-off template is not an SMS template). Safety test
+  `test_h02_c3_emergency_without_approved_template_still_reaches_humans` (chat, web, voice,
+  SMS × EN, UR).
 
 ### §7.3 Added latency of the union + guard B (`eval/shared/union_latency.py`)
 
@@ -197,6 +221,10 @@ orchestrator exists yet (Phase 6), so both orderings were measured. Each message
   AI layer is effectively off and the front desk absorbs every message. Levers (owner): a
   client-side priority queue ≤ 4 in flight (H18-C5), per-call timeouts sized to the queue, or a
   higher `max-num-seqs` from the other team.
+- **Follow-up (owner decision 2026-12-04): client-side limiter, ADR 0020 §8.** ≤ 4 in flight,
+  short queue, safety calls first, per-channel queue-wait limits counted in the timeout budget.
+  Re-measured: 1 concurrent 0.59 / 0.70 s p50/p95, 0/20 failed; 10 concurrent chat 3.4 s p50,
+  2/40 failed safe; 10 concurrent voice 29/40 failed safe; no server timeout or breaker trip.
 
 ### §7.4 Not done in this session
 

@@ -179,6 +179,7 @@ def _status_for(exc: Exception) -> ClassifierStatus:
 class RedFlagClassifier:
     client: ChatClient
     model_id: str = "shared:qwen-chat"
+    channel: str = "chat"  # chat | web | sms | voice: one instance per channel (H18-C5)
 
     def classify(self, text: str, history: Sequence[str] = ()) -> ClassifierOutcome:
         """Never raises; every fault is a non-OK status (which escalates)."""
@@ -196,6 +197,8 @@ class RedFlagClassifier:
                     "type": "json_schema",
                     "json_schema": {"name": "redflag", "schema": schema()},
                 },
+                priority="safety",  # ahead of all other LLM work in the client queue (H18-C5)
+                channel=self.channel,  # queue-wait limit: voice shorter than chat
             )
         except Exception as exc:  # noqa: BLE001 - fail closed on ANY fault
             return self._fail(_status_for(exc))

@@ -39,6 +39,7 @@ from services.models.client import (
     ModelResult,
     ModelUnavailable,
 )
+from services.models.limiter import OTHER, LimiterRejected, RequestLimiter, limiter_for
 from services.models.registry import ServedModel
 
 AVAILABLE, UNAVAILABLE, UNKNOWN = "available", "unavailable", "unknown"
@@ -239,9 +240,14 @@ class SharedModelClient:
         endpoint: SharedEndpoint,
         monitor: EndpointMonitor,
         recorder: CallRecorder,
+        *,
+        limiter: RequestLimiter | None = None,
         **client_kwargs,
     ) -> None:
+        """`limiter`: the endpoint's client-side limiter (H18-C5); default the process-wide
+        one for this endpoint (`limiter_for`), configured from the environment."""
         self.endpoint, self.monitor, self.recorder = endpoint, monitor, recorder
+        self.limiter = limiter if limiter is not None else limiter_for(endpoint.name)
         self._stamp = _StampingRecorder(recorder, lambda: monitor.status(endpoint.name))
         self.client = ModelClient(
             endpoint.as_served_model(), self._stamp, base_url=endpoint.base_url(), **client_kwargs
@@ -256,37 +262,66 @@ class SharedModelClient:
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
         response_format: dict | None = None,
+        priority: str = OTHER,
+        channel: str = "chat",
     ) -> ModelResult:
+        """`priority`: `safety` (red-flag classifier, inbound guard B) or `other`. `channel`
+        selects the queue-wait limit of a safety call (voice shorter than chat). The time spent
+        queued counts toward this call's deadline (H18-C5)."""
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
         st = self.monitor.status(self.endpoint.name)
         if st.state != AVAILABLE:
-            m = self.client.model
-            self._stamp.record(
-                ModelCallRecord(
-                    call_id=f"unavailable-{time.time_ns()}",
-                    service=m.service,
-                    model_id=m.model_id,
-                    revision=m.revision,
-                    served_name=m.served_name,
-                    prompt_version=prompt_version,
-                    started_at=dt.datetime.now(dt.UTC),
-                    latency_ms=0.0,
-                    attempts=0,
-                    outcome="endpoint_unavailable",
-                    input_sha256="",
-                    output_sha256=None,
-                    reason=st.reason,
-                )
-            )
+            self._record_unsent(prompt_version, "endpoint_unavailable", st.reason, 0.0)
             raise ModelUnavailable(f"{self.endpoint.name}: endpoint unavailable ({st.reason})")
-        return self.client.chat(
-            messages,
-            prompt_version=prompt_version,
-            max_tokens=max_tokens,
-            stop=stop,
-            temperature=temperature,
-            response_format=response_format,
+        deadline = self.client.deadline_s
+        max_wait = min(self.limiter.config.max_wait(priority, channel), deadline)
+        t0 = time.monotonic()
+        try:
+            waited = self.limiter.acquire(priority, max_wait)
+        except LimiterRejected as exc:
+            self._record_unsent(
+                prompt_version, exc.outcome, f"{priority}/{channel}", time.monotonic() - t0
+            )
+            raise ModelUnavailable(f"{self.endpoint.name}: {exc.outcome} ({exc})") from exc
+        try:
+            budget = deadline - waited
+            if budget <= 0:  # nothing left after the queue: fail without touching the breaker
+                self._record_unsent(
+                    prompt_version, "queue_timeout", f"{priority}/{channel}", waited
+                )
+                raise ModelUnavailable(f"{self.endpoint.name}: queue_timeout (budget spent)")
+            return self.client.chat(
+                messages,
+                prompt_version=prompt_version,
+                max_tokens=max_tokens,
+                stop=stop,
+                temperature=temperature,
+                response_format=response_format,
+                budget_s=budget,
+            )
+        finally:
+            self.limiter.release()
+
+    def _record_unsent(self, prompt_version: str, outcome: str, reason: str, secs: float) -> None:
+        """A call that never reached the server still leaves a record (rule 4)."""
+        m = self.client.model
+        self._stamp.record(
+            ModelCallRecord(
+                call_id=f"{outcome}-{time.time_ns()}",
+                service=m.service,
+                model_id=m.model_id,
+                revision=m.revision,
+                served_name=m.served_name,
+                prompt_version=prompt_version,
+                started_at=dt.datetime.now(dt.UTC),
+                latency_ms=round(secs * 1000, 2),
+                attempts=0,
+                outcome=outcome,
+                input_sha256="",
+                output_sha256=None,
+                reason=reason,
+            )
         )
 
 

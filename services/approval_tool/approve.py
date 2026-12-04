@@ -46,6 +46,9 @@ from psycopg.types.json import Jsonb
 
 from services.models import approval_guard_a as gate_a
 from services.models.shared import CHAT
+from services.safety.config import SafetyConfig, load_config
+from services.safety.provenance import config_slot, emergency_slots
+from services.safety.slots import SLOT_TYPES
 from services.safety.templates.registry import TemplateVersion, load_catalog, validate_template
 
 REPO = Path(__file__).resolve().parents[2]
@@ -71,27 +74,58 @@ B_SCHEMA = {
     "required": ["label"],
     "additionalProperties": False,
 }
-# System-type sample values (never patient text): what B sees in place of each slot.
-SAMPLE_SLOT = {
-    "emergency_number": {"en": "1122", "ur": "1122"},
-    "emergency_service": {"en": "Rescue 1122", "ur": "ریسکیو 1122"},
-    "phone_number": {"en": "042-0000000", "ur": "042-0000000"},
-    "clinic_name": {"en": "City Clinic", "ur": "سٹی کلینک"},
-    "otp_code": {"en": "482913", "ur": "482913"},
-    "provider_name": {"en": "Dr. Sana Malik", "ur": "ڈاکٹر ثنا ملک"},
-    "date": {"en": "Monday 14 December 2026", "ur": "پیر 14 دسمبر 2026"},
-    "time": {"en": "10:30", "ur": "10:30"},
+# System sample VALUES (never patient text), rendered exactly as production renders them: each
+# form gets its slot values through the production slot renderer (services.safety.slots, the
+# same call OutboundGate makes) with the production safety configuration, so a Devanagari TTS
+# form gets Devanagari service names and spoken digits, an Urdu display form gets Urdu-script
+# names, and English forms get English (owner decision 2026-12-04, ADR 0018 §7.2).
+# Slots that production fills from configuration (emergency services/numbers, clinic phone and
+# name) are read from the configuration exactly as the escalation and identity paths mint them.
+SAMPLE_VALUES: dict[str, object] = {
+    "otp_code": "482913",
+    "provider_name": "Dr Sana Malik",  # providers table display names are Latin (slots.py)
+    "date": dt.date(2026, 12, 14),
+    "time": dt.time(10, 30),
 }
 
 
-def sample_forms(t: TemplateVersion) -> list[tuple[str, str]]:
-    """(form id, rendered text) for every form, slots filled with system-type samples."""
+def sample_slot_values(t: TemplateVersion, cfg: SafetyConfig | None = None) -> dict[str, object]:
+    """Slot name -> the system VALUE production would mint for it (before rendering)."""
+    cfg = cfg or load_config()
+    emergency = emergency_slots(cfg)  # what the escalation path sends (services 1 and 2)
+    out: dict[str, object] = {}
+    for name, typ in t.slots.items():
+        if name in emergency and emergency[name].type == typ:
+            out[name] = emergency[name].value
+        elif typ == "emergency_number":
+            out[name] = cfg.emergency_services[0].number
+        elif typ == "emergency_service":
+            out[name] = cfg.emergency_services[0].key
+        elif typ == "phone_number":
+            out[name] = config_slot(cfg, "clinic_phone").value
+        elif typ == "clinic_name":
+            out[name] = config_slot(cfg, "clinic_name").value
+        else:
+            out[name] = SAMPLE_VALUES[typ]
+    return out
+
+
+def sample_forms(
+    t: TemplateVersion,
+    cfg: SafetyConfig | None = None,
+    values: dict[str, object] | None = None,
+) -> list[tuple[str, str]]:
+    """(form id, rendered text) for every form: each slot rendered for THAT form's language
+    and kind (display / tts) by the production renderer, i.e. the text production would send
+    (display on chat/web/SMS, TTS on voice)."""
+    cfg = cfg or load_config()
+    values = values if values is not None else sample_slot_values(t, cfg)
     out = []
     for lang, f in sorted(t.forms.items()):
         for kind, text in (("display", f.display), ("tts", f.tts)):
             for name, typ in t.slots.items():
                 text = text.replace(
-                    "{" + name + "}", SAMPLE_SLOT[typ]["ur" if lang == "ur" else "en"]
+                    "{" + name + "}", SLOT_TYPES[typ].render(values[name], lang, kind, cfg)
                 )
             out.append((f"{lang}.{kind}", text))
     return out

@@ -43,7 +43,7 @@ class InMemoryAuditSink:
 @dataclass(frozen=True)
 class Alert:
     # red_flag_emergency | red_flag_urgent_review | red_flag_review | handoff_offered |
-    # outbound_blocked | identity_locked
+    # outbound_blocked | identity_locked | ai_check_unavailable | emergency_template_unavailable
     kind: str
     audience: str  # front_desk | clinician | nurse
     severity: str  # emergency | urgent | review | info

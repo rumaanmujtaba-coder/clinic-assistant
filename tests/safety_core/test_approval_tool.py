@@ -227,3 +227,74 @@ def test_guard_b_check_fails_closed() -> None:
             return type("R", (), {"text": '{"label": "fine"}'})()
 
     assert GuardB(Bad()).check("x") == "error" and GuardB(Odd()).check("x") == "error"
+
+
+# ------------------------------------------------- rendered samples = production (ADR 0018 §7.2)
+_ARABIC = (("؀", "ۿ"), ("ݐ", "ݿ"), ("ﭐ", "﷿"), ("ﹰ", "﻿"))
+_DEVANAGARI = (("ऀ", "ॿ"), ("꣠", "ꣿ"))
+
+
+def _has(text: str, ranges: tuple) -> bool:
+    return any(lo <= ch <= hi for ch in text for lo, hi in ranges)
+
+
+@pytest.mark.safety
+def test_every_rendered_sample_matches_its_form_script() -> None:
+    """Owner decision 2026-12-04: B must see each form in that form's script, with the slot
+    values production would put there: English forms carry no Urdu or Devanagari script, Urdu
+    display forms (Urdu script) carry no Devanagari, Urdu TTS forms (Devanagari) carry no Urdu
+    script, and every slot is filled."""
+    foreign = {
+        "en.display": _ARABIC + _DEVANAGARI,
+        "en.tts": _ARABIC + _DEVANAGARI,
+        "ur.display": _DEVANAGARI,
+        "ur.tts": _ARABIC,
+    }
+    native = {"ur.display": _ARABIC, "ur.tts": _DEVANAGARI}
+    seen = set()
+    for key, t in load_catalog().items():
+        forms = dict(sample_forms(t))
+        assert set(forms) == set(foreign), key
+        for form, text in forms.items():
+            assert "{" not in text and "}" not in text, (key, form)
+            assert not _has(text, foreign[form]), (key, form, text)
+            if form in native:
+                assert _has(text, native[form]), (key, form)
+            seen.add(form)
+    assert seen == set(foreign)
+    # The case that blocked approval: the Devanagari TTS form of the emergency template.
+    ur_tts = dict(sample_forms(load_catalog()["safety.emergency_advice"]))["ur.tts"]
+    assert "रेस्क्यू" in ur_tts and "ریسکیو" not in ur_tts
+
+
+@pytest.mark.safety
+def test_rendered_samples_equal_what_the_gate_sends() -> None:
+    """The approval sample is exactly the gate's output for the same system values, on every
+    template, language and form (display = chat/web/SMS, TTS = voice)."""
+    import uuid
+
+    from services.approval_tool.approve import sample_slot_values
+    from services.safety.config import load_config
+    from services.safety.gate import OutboundGate, OutboundMessage, SessionContext
+    from services.safety.ports import InMemoryAlertSink, InMemoryAuditSink
+    from services.safety.provenance import _mint
+    from services.safety.templates.registry import TemplateRegistry
+
+    cfg = load_config()
+    reg = TemplateRegistry()
+    reg.seed_approve_all()
+    gate = OutboundGate(reg, cfg, InMemoryAuditSink(), InMemoryAlertSink())
+
+    for key, t in load_catalog().items():
+        values = sample_slot_values(t, cfg)
+        slots = {n: _mint(t.slots[n], v, "generated:approval_sample") for n, v in values.items()}
+        pid = uuid.uuid4()
+        ses = SessionContext("s", verified_patient_id=pid)
+        forms = dict(sample_forms(t, cfg))
+        for lang in ("en", "ur"):
+            d = gate.check(
+                OutboundMessage(t.channels[0], lang, key, slots, ses, "s", patient_id=pid)
+            )
+            assert d.allowed, (key, d.reason_code)
+            assert forms[f"{lang}.display"] == d.display, key
+            assert forms[f"{lang}.tts"] == d.tts, key

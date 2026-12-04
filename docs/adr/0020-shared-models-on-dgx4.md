@@ -1,6 +1,7 @@
 # ADR 0020: Shared model services moved to DGX-4; the evaluated pipeline spans two Sparks
 
-- **Status:** Accepted (owner decision, 2026-12-04). **Amends ADR 0016** §1 (what runs where),
+- **Status:** Accepted (owner decision, 2026-12-04; §8 client-side limiter added the same day,
+  owner decision). **Amends ADR 0016** §1 (what runs where),
   §2 (discovered endpoints), §3 (version pinning), §5 (egress upstreams, H11-C1 exception) and
   §8 (latency). **Open deviation** from the brief's "One DGX Spark. Shared." (§7): the owner is
   negotiating it with the evaluator.
@@ -149,6 +150,69 @@ Until resolved, every report states it. ADR 0016 option 3 ("models on other Spar
 for breaking the one-Spark constraint) is now what happens, by necessity rather than choice; the
 single-Spark answer remains the standalone profile on a dedicated machine (ADR 0017).
 
+### §8 Client-side limiter for the shared chat endpoint (owner decision 2026-12-04, H18-C5)
+
+**Why.** ADR 0018 §7.3: at 10 concurrent messages (20 requests against 4 server slots) the
+production client timed out in the server queue (2 s per attempt), the breaker opened, and the
+AI layer was off for most messages (classifier 28/40 faults, guard B 25/40 errors).
+
+**Decision** (`services/models/limiter.py`, wired into `SharedModelClient`):
+- At most **4 requests in flight** per endpoint per process (`CLINIC_LLM_MAX_IN_FLIGHT`, = the
+  server's observed `max-num-seqs`), then a **short queue** (`CLINIC_LLM_QUEUE_MAX`, 16).
+- **Safety first:** the red-flag classifier and inbound guard B call with priority `safety` and
+  are granted a free slot before any queued other work (intent, staff features, approval
+  batches); FIFO within a priority. A safety call at a full queue evicts the newest queued
+  non-safety request; it is rejected only if the queue is full of safety calls.
+- **Queue wait counts toward the timeout budget:** the call's 5 s deadline includes the wait;
+  the attempt gets `min(2 s, deadline − waited)`; nothing left → not sent.
+- **A queued safety call waits at most its channel's limit**, then fails safe:
+  `CLINIC_SAFETY_WAIT_CHAT_S` 3.0 s (chat, web, SMS) and `CLINIC_SAFETY_WAIT_VOICE_S` 1.0 s
+  (voice); other work `CLINIC_LLM_WAIT_OTHER_S` 1.0 s. Failing safe = classifier → uncertainty
+  (`safety.ai_unavailable_handoff` + staff alert, ADR 0013 §4a); guard B → hand-off.
+- **Queue faults never count as breaker failures** (the request never reached the server), and
+  every unsent call still leaves a call record (`queue_full` / `queue_timeout`, rule 4).
+- The classifier and guard B take a `channel` (one instance per channel); the turn orchestrator
+  (Phase 6) builds them per channel.
+- **Limits of the control:** the limit is per process (the backend runs one worker; more
+  workers must split it), and it bounds **our** requests only: the other team shares the same 4
+  server slots, so our 4 can still queue behind theirs (then the 2 s attempt timeout applies).
+- Test: `test_h18_c5_load_competition_bounded` (≤ 4 in flight under 12 callers, safety
+  overtakes queued work, queue wait shortens the attempt timeout, voice gives up before chat and
+  both fail safe with the breaker closed, bounded queue with safety eviction).
+
+**Re-measured** (`eval/shared/union_latency.py` → `eval/shared/results/2026-12-04/
+union-latency-limiter.json`, second run of two, synthetic triage dev texts, DGX-4 via
+clinic-egress; parallel classifier ‖ guard B, both `safety`; 2 requests per message). "Failed"
+= at least one of the two checks gave no answer, so the message took the fail-safe path.
+
+| Channel, concurrent messages | Added latency p50 / p95 / max (all) | Answered only p50 / p95 | Failed messages | Call outcomes (2 per message) |
+|---|---|---|---|---|
+| chat, 1 | **0.59 / 0.70 / 0.76 s** | same | **0/20 (0 %)** | ok 40 |
+| chat, 10 | 3.42 / 3.79 / 3.87 s | 3.40 / 3.72 s | **2/40 (5 %)** | ok 78, queue_timeout 2 |
+| voice, 10 | 1.03 / 2.08 / 2.15 s | 1.50 / 1.83 s | **29/40 (73 %)** | ok 29, queue_timeout 51 |
+| chat, 20 | 0.04 / 3.33 / 3.87 s | 2.02 / 3.68 s | **32/40 (80 %)** | ok 20, queue_full 60 |
+| voice, 20 | 0.04 / 1.20 / 1.73 s | 1.20 / 1.49 s | **37/40 (93 %)** | ok 7, queue_full 60, queue_timeout 13 |
+
+(First run, same day: chat 10 2/40 failed, voice 10 27/40, chat 20 30/40, voice 20 36/40.)
+- **Before (ADR 0018 §7.3, no limiter), 10 concurrent:** most messages failed through server
+  timeouts and an open breaker. **Now:** no server timeout and no breaker trip in any run;
+  every failure is a client-side queue fault, decided within the channel's wait limit, and
+  takes the fail-safe path. Chat at 10 concurrent: 95 % of messages get both AI checks, at
+  ≈ 3.4 s p50 added (inside the chat wait, far outside any voice budget).
+- Throughput is the ceiling: ≈ 0.3–0.6 s per request × 2 requests per message over 4 slots
+  ≈ **3 messages/s** (chat 10: 40 messages in 13.9 s). Above that, messages wait, and the
+  wait limit decides how many fail safe.
+- **Honest limit: 20 concurrent voice calls cannot all get real-time AI checks while the
+  shared server allows 4 concurrent requests.** At 20 concurrent, 40 requests compete for 4
+  slots; the last turn would wait ≈ 5 s for its checks, beyond any voice budget (1.2 s p95 for
+  the whole turn, 0.35 s for the LLM stage) and beyond the 1 s voice wait. Measured: 37/40
+  voice messages failed safe; even at 10 concurrent, 73 % did, and the answered ones took
+  1.5 s p50. Those callers still get the deterministic red-flag rules (no model; ≤ 2.7 ms) and,
+  for anything the AI could not check, the hand-off with the emergency numbers and a staff
+  alert, so the front desk absorbs them. Real-time AI checks for 20 voice calls need about 5×
+  the current server concurrency: a higher `max-num-seqs` from the other team, or our own
+  instance on a dedicated host (ADR 0017).
+
 ## Consequences
 
 - The AI layer is unblocked: the 30B answers again (Phase 5.3 can resume, in the order in
@@ -158,6 +222,8 @@ single-Spark answer remains the standalone profile on a dedicated machine (ADR 0
   control (H18). Acceptable only for synthetic data; a production deployment would need
   clinic-controlled instances on the clinic's own host (H18-C4).
 - RR-02 (wildcard host ports on DGX-3 reachable from bridge gateways) is unchanged.
+- The AI checks are bounded to ≈ 3 messages/s by the shared server's 4 slots (§8); above that
+  the client fails safe to the front desk instead of timing out against the server.
 - Revisit when: the evaluator rules on §7, the other team changes the build, port, root or
   `max-num-seqs`, or a dedicated Spark becomes available.
 
@@ -171,5 +237,6 @@ single-Spark answer remains the standalone profile on a dedicated machine (ADR 0
   `test_h11_c7_egress_proxy_only_three_endpoints` passed (all three 200 with the expected ids;
   pypi DNS/HTTPS/IP, this host's LAN IP :8103/:22, DGX-4 direct and its other ports, loopback-only
   host ports blocked); `test_shared_endpoints_identity_from_host` passed against DGX-4.
+- §8: `eval/shared/results/2026-12-04/union-latency-limiter.json`; H18-C5 safety test.
 - Tests: `tests/serving/test_shared_endpoints.py`, `tests/safety/test_h11_phi_leaves_premises.py`,
   `tests/safety/test_h18_shared_service_dependency.py` (H18-C2 pin literal updated; new H18-C7).

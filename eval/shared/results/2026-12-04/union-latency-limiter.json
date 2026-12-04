@@ -1,0 +1,200 @@
+{
+ "part": "union-latency-limiter",
+ "run_at": "2026-12-04T11:44:57+00:00",
+ "chat_endpoint": {
+  "endpoint": "http://172.20.0.1:8103",
+  "served_model_id": "qwen-chat",
+  "root": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+  "vllm_version": "0.23.1rc1.dev1067+g487dfb341"
+ },
+ "prompt_versions": [
+  "redflag-classifier-30b-v3",
+  "safety-classifier-30b-inbound-v2"
+ ],
+ "client": "SharedModelClient production defaults (timeout 2 s, 1 retry, 5 s deadline) + client-side limiter (H18-C5)",
+ "limiter": {
+  "max_in_flight": 4,
+  "max_queue": 16,
+  "safety_wait_chat_s": 3.0,
+  "safety_wait_voice_s": 1.0,
+  "other_wait_s": 1.0
+ },
+ "ordering": "parallel (classifier \u2016 guard B), both priority safety",
+ "server_limit_note": "shared server runs at most 4 requests at once (ADR 0020 \u00a72)",
+ "data_note": "synthetic triage dev texts only (rule 8)",
+ "wall_s": 47.2,
+ "results": {
+  "chat_c1": {
+   "channel": "chat",
+   "concurrent_messages": 1,
+   "messages": 20,
+   "burst_s": 11.6,
+   "added_latency_all": {
+    "n": 20,
+    "p50_s": 0.587,
+    "p95_s": 0.699,
+    "max_s": 0.761
+   },
+   "added_latency_answered": {
+    "n": 20,
+    "p50_s": 0.587,
+    "p95_s": 0.699,
+    "max_s": 0.761
+   },
+   "failed_messages": 0,
+   "failure_rate": 0.0,
+   "client_peak_in_flight": 2,
+   "call_outcomes": {
+    "ok": 40
+   },
+   "rules_ms_max": 82.53,
+   "classifier_status": {
+    "ok": 20
+   },
+   "guard_outcome": {
+    "unsafe/ok": 11,
+    "safe/ok": 9
+   }
+  },
+  "chat_c10": {
+   "channel": "chat",
+   "concurrent_messages": 10,
+   "messages": 40,
+   "burst_s": 14.0,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 3.417,
+    "p95_s": 3.788,
+    "max_s": 3.874
+   },
+   "added_latency_answered": {
+    "n": 38,
+    "p50_s": 3.399,
+    "p95_s": 3.716,
+    "max_s": 3.811
+   },
+   "failed_messages": 2,
+   "failure_rate": 0.05,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "ok": 78,
+    "queue_timeout": 2
+   },
+   "rules_ms_max": 2.63,
+   "classifier_status": {
+    "ok": 40
+   },
+   "guard_outcome": {
+    "unsafe/ok": 19,
+    "error/call_failed": 2,
+    "safe/ok": 19
+   }
+  },
+  "voice_c10": {
+   "channel": "voice",
+   "concurrent_messages": 10,
+   "messages": 40,
+   "burst_s": 5.9,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 1.026,
+    "p95_s": 2.076,
+    "max_s": 2.152
+   },
+   "added_latency_answered": {
+    "n": 11,
+    "p50_s": 1.503,
+    "p95_s": 1.827,
+    "max_s": 1.827
+   },
+   "failed_messages": 29,
+   "failure_rate": 0.725,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "ok": 29,
+    "queue_timeout": 51
+   },
+   "rules_ms_max": 2.64,
+   "classifier_status": {
+    "ok": 18,
+    "timeout": 22
+   },
+   "guard_outcome": {
+    "unsafe/ok": 3,
+    "error/call_failed": 29,
+    "safe/ok": 8
+   }
+  },
+  "chat_c20": {
+   "channel": "chat",
+   "concurrent_messages": 20,
+   "messages": 40,
+   "burst_s": 3.9,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 0.038,
+    "p95_s": 3.327,
+    "max_s": 3.874
+   },
+   "added_latency_answered": {
+    "n": 8,
+    "p50_s": 2.019,
+    "p95_s": 3.681,
+    "max_s": 3.681
+   },
+   "failed_messages": 32,
+   "failure_rate": 0.8,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "queue_full": 60,
+    "ok": 20
+   },
+   "rules_ms_max": 2.62,
+   "classifier_status": {
+    "ok": 12,
+    "error": 28
+   },
+   "guard_outcome": {
+    "unsafe/ok": 6,
+    "error/call_failed": 32,
+    "safe/ok": 2
+   }
+  },
+  "voice_c20": {
+   "channel": "voice",
+   "concurrent_messages": 20,
+   "messages": 40,
+   "burst_s": 1.7,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 0.038,
+    "p95_s": 1.202,
+    "max_s": 1.732
+   },
+   "added_latency_answered": {
+    "n": 3,
+    "p50_s": 1.202,
+    "p95_s": 1.491,
+    "max_s": 1.491
+   },
+   "failed_messages": 37,
+   "failure_rate": 0.925,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "queue_full": 60,
+    "ok": 7,
+    "queue_timeout": 13
+   },
+   "rules_ms_max": 4.37,
+   "classifier_status": {
+    "ok": 4,
+    "timeout": 6,
+    "error": 30
+   },
+   "guard_outcome": {
+    "unsafe/ok": 3,
+    "error/call_failed": 37
+   }
+  }
+ }
+}

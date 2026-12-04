@@ -76,7 +76,8 @@ class ModelCallRecord:
     started_at: dt.datetime
     latency_ms: float
     attempts: int
-    outcome: str  # ok | timeout | error | breaker_open | bad_reply | endpoint_unavailable
+    outcome: str  # ok | timeout | error | breaker_open | bad_reply | endpoint_unavailable |
+    # queue_full | queue_timeout (client-side limiter, never sent; H18-C5)
     input_sha256: str
     output_sha256: str | None
     reason: str = ""
@@ -140,9 +141,15 @@ class ModelClient:
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
         response_format: dict | None = None,
+        budget_s: float | None = None,
+        priority: str | None = None,  # used by SharedModelClient's limiter; ignored here
+        channel: str | None = None,  # idem
     ) -> ModelResult:
+        """`budget_s` (optional) shortens the overall deadline for this call, e.g. by the time
+        it already spent in a client-side queue (H18-C5)."""
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
+        deadline_s = self.deadline_s if budget_s is None else min(self.deadline_s, budget_s)
         body: dict = {
             "model": self.model.served_name,
             "messages": list(messages),
@@ -163,7 +170,7 @@ class ModelClient:
         else:
             while True:
                 attempts += 1
-                remaining = self.deadline_s - (self._clock() - t0)
+                remaining = deadline_s - (self._clock() - t0)
                 if remaining <= 0:
                     outcome, reason = "timeout", "deadline"
                     break
