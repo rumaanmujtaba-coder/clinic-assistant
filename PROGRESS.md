@@ -2,13 +2,10 @@
 
 ## Session handoff (2026-12-03, second round)
 
-Owner decisions applied (4.4 below, committed 2026-12-04). **STOPPED for the owner on one item
-(rule 7):** the approved egress proxy (ADR 0016 §5, option B) worked in a 2026-12-03 trial (three
-shared endpoints reachable, DNS/internet/LAN/bridge blocked) but **fails the H11-C1 safety test**
-(every non-gateway service must be on `clinic-internal` only, no `network_mode`; option B needs a
-host-networked proxy). The trial was never committed and its branch never created: lost. Not
-rebuilt. Owner: decide whether H11-C1 may allow exactly that topology; then it is rebuilt from the
-design in ADR 0016 §5. Containers cannot reach the shared services until then (§4 degradation).
+Step 4.5 done (2026-12-04): egress proxy `clinic-egress` (ADR 0016 §5 option B) in main under
+the owner's narrow H11-C1 exception. **Waiting on the other team:** their qwen3-30b, qwen-embed
+and qwen-rerank have been stopped since 2026-12-03 (host rebooted 2026-12-04 05:40). The proxy
+answers 502 until they are back; then re-run `uv run pytest -m live` (we never start them, H18-C6).
 New residual RR-02: host wildcard ports (22, 3000, 3100 Loki, 8000, 9090 …) are reachable from any
 Docker bridge gateway, `clinic-internal` included; closes with firewall rules (Phase 16).
 
@@ -360,6 +357,28 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     Qwen3-Embedding-0.6B 11/11 OK, Qwen3-Reranker-0.6B 13/13 OK, 0 selected failing → manifest
     `completeness: complete`, `docs/licences.md` regenerated.
   - Tests: 708 passed, 48 skipped (safety: 66 passed); pre-commit clean; dataset check PASS.
+
+- [x] 4.5 **Egress proxy, option B (owner decision on H11-C1, 2026-12-04)**, ADR 0016 §5
+  - H11-C1 owner exception, narrowly scoped: exactly one host-networked service (`clinic-egress`),
+    listening only on the clinic-internal gateway, forwarding only to 127.0.0.1:8103/8105/8106,
+    read-only, cap_drop ALL, no-new-privileges, digest-pinned minimal image. Each condition is
+    tested, plus 20 mutation cases (second host service, extra network, 0.0.0.0 / LAN / extra
+    listen, extra or variable upstream, resolver, include, stream, cap_add, writable, root, tag-only
+    image, unpinned gateway) that must fail.
+  - Feasibility first: a container on `internal: true` reaches a host listener on its gateway
+    172.20.0.1, so no extra bridge is needed and the backend stays on `clinic-internal` only.
+    `clinic-internal` IPAM pinned to the subnet it already had (network kept).
+  - `clinic-egress`: nginx 1.28.0-alpine by digest, `network_mode: host`, uid 101, no
+    capabilities, read-only, 64 MiB, profile `app`. `deploy/egress/nginx.conf` is static (the
+    envsubst draft was removed). `deploy/.env` URLs → `http://172.20.0.1:810{3,5,6}`.
+  - Live probe from clinic-backend: pypi.org (DNS, HTTPS, IP), the LAN IP 10.170.1.132 and
+    loopback-only host ports **blocked**; the proxy reachable on all three ports. Real upstreams
+    are down (other team, see handoff), so they return 502 and the test skips. **End to end with
+    40 s stubs on 127.0.0.1:8103/8105/8106: passed** (200, expected served ids).
+  - RR-02 is unchanged by option B (wildcard host ports such as 22, 3100 and 9090 stay reachable
+    from bridge gateways until the Phase 16 firewall): new strict-xfail live test.
+  - A plain `docker compose up` still starts only gateway, postgres and valkey (checked).
+  - Tests: 728 passed, 49 skipped, 1 xfailed (RR-02, strict); safety 86 passed; pre-commit clean.
 
 ## Phase 5: Safety core
 - [x] 5.1 Deterministic safety core (part 1), ADR 0013

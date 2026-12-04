@@ -4,6 +4,8 @@ See docs/safety/hazard-log.md. Each test verifies one control. Placeholders are
 skipped until the phase that implements the control; then the skip is removed and the
 test is written. NEVER weaken a safety test to make it pass (CLAUDE.md rule 7)."""
 
+import re
+
 import pytest
 
 pytestmark = pytest.mark.safety
@@ -13,32 +15,232 @@ TEST_PASSWORD = "synthetic-test-password"  # noqa: S105  # pragma: allowlist sec
 WRONG_PASSWORD = "wrong-pass-xyz"  # noqa: S105  # pragma: allowlist secret
 
 
+# H11-C1 owner exception (2026-12-04, ADR 0016 §5, hazard log H11): EXACTLY ONE host-networked
+# service, `egress` (container clinic-egress), and only if every condition below holds.
+EGRESS_SERVICE = "egress"
+EGRESS_UPSTREAM_PORTS = {8103, 8105, 8106}  # shared chat, embed, rerank on host loopback
+NGINX_PINNED = re.compile(r"^nginx:[\w.]+-alpine@sha256:[0-9a-f]{64}$")
+
+
+def h11_c1_violations(c: dict, gateway_conf: str, egress_conf: str) -> list[str]:
+    """Every H11-C1 breach in a parsed compose file + the two nginx configs ([] = pass)."""
+    bad: list[str] = []
+    nets = c["networks"]
+    if nets["clinic-internal"].get("internal") is not True:
+        bad.append("clinic-internal is not internal")
+    if nets["clinic-edge"].get("internal") not in (None, False):
+        bad.append("clinic-edge internal flag")
+    ipam = nets["clinic-internal"].get("ipam", {}).get("config", [])
+    gw = ipam[0].get("gateway") if len(ipam) == 1 else None
+    if not gw:
+        bad.append("clinic-internal gateway not pinned")
+    host_net = [n for n, v in c["services"].items() if v.get("network_mode") is not None]
+    if host_net != [EGRESS_SERVICE] and host_net:
+        bad.append(f"services with network_mode: {host_net} (only {EGRESS_SERVICE!r} allowed)")
+    for name, svc in c["services"].items():
+        if name == "gateway":
+            if sorted(svc.get("networks", [])) != ["clinic-edge", "clinic-internal"]:
+                bad.append("gateway networks")
+            if svc.get("network_mode") is not None:
+                bad.append("gateway network_mode")
+            bad += [f"gateway port {p}" for p in svc.get("ports", [])
+                    if not str(p).startswith("127.0.0.1:")]  # fmt: skip
+            continue
+        if name == EGRESS_SERVICE:
+            bad += _egress_service_violations(svc)
+            continue
+        if svc.get("networks") != ["clinic-internal"]:
+            bad.append(f"{name} networks {svc.get('networks')}")  # nothing else, ever
+        if "ports" in svc:
+            bad.append(f"{name} publishes a port; only the gateway may")
+        if svc.get("network_mode") is not None:
+            bad.append(f"{name} network_mode")
+    # The gateway forwards only to clinic-* services on the internal network.
+    targets = re.findall(r"set \$\w+ (?:http://)?([\w.-]+):\d+;", gateway_conf)
+    if not targets or not all(t.startswith("clinic-") for t in targets):
+        bad.append(f"gateway targets {targets}")
+    if "resolver 127.0.0.11" not in gateway_conf:
+        bad.append("gateway resolver")
+    if EGRESS_SERVICE in c["services"]:
+        bad += _egress_conf_violations(egress_conf, gw)
+    return bad
+
+
+def _egress_service_violations(svc: dict) -> list[str]:
+    bad = []
+    if svc.get("network_mode") != "host":
+        bad.append("egress must be host-networked (bound to the gateway) or absent")
+    if "networks" in svc or "ports" in svc:
+        bad.append("egress has networks/ports")
+    if not NGINX_PINNED.match(str(svc.get("image", ""))):
+        bad.append(f"egress image not a digest-pinned nginx alpine: {svc.get('image')}")
+    if svc.get("read_only") is not True:
+        bad.append("egress root filesystem not read-only")
+    if svc.get("cap_drop") != ["ALL"]:
+        bad.append("egress cap_drop is not [ALL]")
+    if svc.get("cap_add"):  # nothing is needed: unprivileged user, ports > 1024
+        bad.append(f"egress cap_add {svc['cap_add']}")
+    if "no-new-privileges:true" not in svc.get("security_opt", []):
+        bad.append("egress lacks no-new-privileges")
+    if str(svc.get("user", "0")).split(":")[0] in ("0", "root", ""):
+        bad.append("egress runs as root")
+    if svc.get("privileged"):
+        bad.append("egress privileged")
+    vols = [str(v) for v in svc.get("volumes", [])]
+    if vols != ["./egress/nginx.conf:/etc/nginx/nginx.conf:ro"]:
+        bad.append(f"egress volumes {vols}")
+    return bad
+
+
+def _egress_conf_violations(conf: str, gw: str | None) -> list[str]:
+    bad = []
+    body = re.sub(r"#[^\n]*", "", conf)  # comments out
+    for forbidden in (
+        "resolver",
+        "include",
+        "stream",
+        "$",
+        "fastcgi_pass",
+        "uwsgi_pass",
+        "scgi_pass",
+        "grpc_pass",
+        "memcached_pass",
+        "proxy_bind",
+        "return 30",
+    ):
+        if forbidden in body:
+            bad.append(f"egress conf contains {forbidden!r}")  # fmt: skip
+    listens = re.findall(r"\blisten\s+([^;]+);", body)
+    servers = re.findall(r"server\s*\{(.*?)\n    \}", body, re.S)
+    if len(servers) != len(EGRESS_UPSTREAM_PORTS) or len(listens) != len(servers):
+        bad.append(f"egress: {len(servers)} servers, {len(listens)} listens (want 3 / 3)")
+    seen = set()
+    for block in servers:
+        ls = re.findall(r"\blisten\s+([^;]+);", block)
+        ps = re.findall(r"\bproxy_pass\s+([^;]+);", block)
+        if len(ls) != 1 or len(ps) != 1:
+            bad.append(f"egress server block needs one listen + one proxy_pass: {ls} {ps}")
+            continue
+        m = re.fullmatch(r"(\d+\.\d+\.\d+\.\d+):(\d+)", ls[0].strip())
+        if not m or m.group(1) != gw:
+            bad.append(f"egress listens on {ls[0]!r}, not only the gateway {gw}")
+            continue
+        port = int(m.group(2))
+        if port not in EGRESS_UPSTREAM_PORTS or ps[0].strip() != f"http://127.0.0.1:{port}":
+            bad.append(f"egress {ls[0]} -> {ps[0]} (allowed: same port on 127.0.0.1, 8103/5/6)")
+        seen.add(port)
+    if seen != EGRESS_UPSTREAM_PORTS:
+        bad.append(f"egress ports {sorted(seen)}")
+    all_pass = re.findall(r"\bproxy_pass\s+([^;]+);", body)
+    if len(all_pass) != len(EGRESS_UPSTREAM_PORTS):
+        bad.append(f"egress upstreams {all_pass}")
+    return bad
+
+
+def _h11_c1_inputs() -> tuple[dict, str, str]:
+    from tests.serving.compose_facts import REPO, compose
+
+    gateway = (REPO / "deploy" / "gateway" / "nginx.conf").read_text(encoding="utf-8")
+    egress = (REPO / "deploy" / "egress" / "nginx.conf").read_text(encoding="utf-8")
+    return compose(), gateway, egress
+
+
 def test_h11_c1_no_egress_network() -> None:
     """H11-C1: App and model containers on an internal network with no egress.
 
-    Brought forward from Phase 16 to Phase 4 (owner request, ADR 0015)."""
-    import re
+    Brought forward from Phase 16 to Phase 4 (owner request, ADR 0015). Owner exception
+    (2026-12-04, ADR 0016 §5): exactly one host-networked service, `egress`, bound only to the
+    clinic-internal gateway, forwarding only to 127.0.0.1:8103/8105/8106, read-only, cap_drop
+    ALL, no-new-privileges, unprivileged, digest-pinned minimal image."""
+    c, gateway, egress = _h11_c1_inputs()
+    assert c["networks"]["clinic-internal"]["internal"] is True
+    assert c["networks"]["clinic-internal"]["ipam"]["config"][0]["gateway"] == "172.20.0.1"
+    assert EGRESS_SERVICE in c["services"]
+    assert h11_c1_violations(c, gateway, egress) == []
 
-    from tests.serving.compose_facts import REPO, compose
 
-    c = compose()
-    nets = c["networks"]
-    assert nets["clinic-internal"]["internal"] is True
-    assert "internal" not in nets["clinic-edge"] or nets["clinic-edge"]["internal"] is False
-    for name, svc in c["services"].items():
-        if name == "gateway":
-            assert sorted(svc["networks"]) == ["clinic-edge", "clinic-internal"]
-            for port in svc["ports"]:
-                assert str(port).startswith("127.0.0.1:"), port  # loopback only
-            continue
-        assert svc["networks"] == ["clinic-internal"], name  # nothing else, ever
-        assert "ports" not in svc, f"{name} publishes a port; only the gateway may"
-        assert svc.get("network_mode") is None, name
-    # The gateway forwards only to clinic-* services on the internal network.
-    conf = (REPO / "deploy" / "gateway" / "nginx.conf").read_text(encoding="utf-8")
-    targets = re.findall(r"set \$\w+ (?:http://)?([\w.-]+):\d+;", conf)
-    assert targets and all(t.startswith("clinic-") for t in targets), targets
-    assert "resolver 127.0.0.11" in conf  # Docker's embedded DNS only
+def _mut_second_host_service(c, g, e):
+    c["services"]["valkey"]["network_mode"] = "host"
+    del c["services"]["valkey"]["networks"]
+
+
+def _mut_backend_extra_network(c, g, e):
+    c["services"]["backend"]["networks"] = ["clinic-internal", "clinic-edge"]
+
+
+def _mut_cap_add(c, g, e):
+    c["services"][EGRESS_SERVICE]["cap_add"] = ["NET_ADMIN"]
+
+
+def _mut_writable(c, g, e):
+    c["services"][EGRESS_SERVICE]["read_only"] = False
+
+
+def _mut_no_nnp(c, g, e):
+    c["services"][EGRESS_SERVICE]["security_opt"] = []
+
+
+def _mut_cap_drop(c, g, e):
+    c["services"][EGRESS_SERVICE]["cap_drop"] = ["NET_RAW"]
+
+
+def _mut_tag_only(c, g, e):
+    c["services"][EGRESS_SERVICE]["image"] = "nginx:1.28.0-alpine"
+
+
+def _mut_root(c, g, e):
+    c["services"][EGRESS_SERVICE]["user"] = "0:0"
+
+
+def _mut_unpinned_gateway(c, g, e):
+    del c["networks"]["clinic-internal"]["ipam"]
+
+
+CONF_MUTATIONS = {
+    "listen 0.0.0.0": ("listen 172.20.0.1:8105;", "listen 0.0.0.0:8105;"),
+    "listen LAN IP": ("listen 172.20.0.1:8105;", "listen 10.170.1.132:8105;"),
+    "listen port only": ("listen 172.20.0.1:8105;", "listen 8105;"),
+    "extra listen": ("listen 172.20.0.1:8105;", "listen 172.20.0.1:8105; listen 0.0.0.0:9999;"),
+    "extra upstream host": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://10.170.1.132:8106;"),
+    "extra upstream port": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://127.0.0.1:22;"),
+    "variable upstream": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://$host;"),
+    "resolver": ("access_log off;", "access_log off; resolver 1.1.1.1;"),
+    "include": ("access_log off;", "access_log off; include /tmp/*.conf;"),
+    "stream block": (
+        "events {",
+        "stream { server { listen 172.20.0.1:2222; proxy_pass 127.0.0.1:22; } }\n"
+        "events {",
+    ),
+    "fourth server": (
+        "    # reranker",
+        "    server {\n        listen 172.20.0.1:8107;\n"
+        "        location / { proxy_pass http://127.0.0.1:8107; }\n    }\n    # reranker",
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [_mut_second_host_service, _mut_backend_extra_network, _mut_cap_add, _mut_writable,
+     _mut_no_nnp, _mut_cap_drop, _mut_tag_only, _mut_root, _mut_unpinned_gateway],
+)  # fmt: skip
+def test_h11_c1_rejects_unsafe_compose(mutate) -> None:
+    """H11-C1 owner exception is narrow: each breach of it fails the check."""
+    import copy
+
+    c, gateway, egress = _h11_c1_inputs()
+    c = copy.deepcopy(c)
+    mutate(c, gateway, egress)
+    assert h11_c1_violations(c, gateway, egress) != [], mutate.__name__
+
+
+@pytest.mark.parametrize("case", sorted(CONF_MUTATIONS))
+def test_h11_c1_rejects_unsafe_egress_conf(case: str) -> None:
+    """Any other listen address, extra listener or extra upstream in the proxy fails."""
+    c, gateway, egress = _h11_c1_inputs()
+    old, new = CONF_MUTATIONS[case]
+    assert egress.count(old) == 1, case
+    assert h11_c1_violations(c, gateway, egress.replace(old, new)) != [], case
 
 
 def test_h11_c2_offline_models_no_hosted_sdk() -> None:
@@ -189,3 +391,88 @@ def test_h11_c7_egress_probe(container: str) -> None:
     assert out.get("peer") == "ok", f"probe broken (positive control failed): {probe.stdout!r}"
     for k in ("dns", "pypi_ip", "cf", "https"):
         assert out.get(k) == "blocked", f"{container} reached the outside: {k} ({probe.stdout!r})"
+
+
+# Through clinic-egress (ADR 0016 §5): expected served id per proxied port.
+PROXIED = {8103: "qwen-chat", 8105: "qwen-embed", 8106: "qwen-rerank"}
+EGRESS_GW = "172.20.0.1"
+LAN_IP = "10.170.1.132"  # spark-214e's LAN address (ADR 0016 §2)
+# Host ports bound to 127.0.0.1 only (ours via the gateway, plus ports adjacent to the proxied
+# ones): never reachable from clinic-internal, proxy or not.
+LOOPBACK_ONLY = (25432, 26379, 28080, 8104, 8107)
+# Host services on wildcard addresses (RR-02): reachable from any bridge gateway until host
+# firewall rules exist (Phase 16, option C, needs root).
+WILDCARD_HOST_PORTS = (22, 3100, 9090)
+
+
+def _probe_from(container: str, script: str) -> dict[str, str]:
+    import shutil
+    import subprocess
+
+    if shutil.which("docker") is None:
+        pytest.skip("docker not available")
+    for needed in (container, "clinic-egress"):
+        state = subprocess.run(  # noqa: S603
+            ["docker", "inspect", "-f", "{{.State.Running}}", needed],  # noqa: S607
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        if state.stdout.strip() != "true":
+            pytest.skip(f"{needed} is not running (docker compose --profile app up -d)")
+    probe = subprocess.run(  # noqa: S603
+        ["docker", "run", "--rm", "--network", f"container:{container}",  # noqa: S607
+         EGRESS_PROBE_IMAGE, "sh", "-c", script],
+        capture_output=True, text=True, timeout=120, check=False,
+    )  # fmt: skip
+    return dict(line.split("=", 1) for line in probe.stdout.split() if "=" in line)
+
+
+def _tcp(key: str, host: str, port: int) -> str:
+    return f"nc -z -w 3 {host} {port} >/dev/null 2>&1 && echo {key}=REACHED || echo {key}=blocked; "
+
+
+@pytest.mark.live
+def test_h11_c7_egress_proxy_only_three_endpoints() -> None:
+    """H11-C7 with option B: from clinic-backend, the three shared endpoints answer through
+    clinic-egress; pypi.org (DNS, IP, HTTPS), the LAN IP and loopback-only host ports do not.
+    Skips (after the blocked checks) if an upstream itself is down: the proxy then answers 502."""
+    script = (
+        "nslookup pypi.org >/dev/null 2>&1 && echo dns=REACHED || echo dns=blocked; "
+        "wget -T 4 -q -O /dev/null https://pypi.org/simple/ >/dev/null 2>&1 "
+        "&& echo https=REACHED || echo https=blocked; "
+        + _tcp("pypi_ip", "151.101.0.223", 443)
+        + _tcp("lan_chat", LAN_IP, 8103)
+        + _tcp("lan_ssh", LAN_IP, 22)
+        + "".join(_tcp(f"lo{p}", EGRESS_GW, p) for p in LOOPBACK_ONLY)
+        + "nc -z -w 3 clinic-postgres 5432 >/dev/null 2>&1 && echo peer=ok || echo peer=FAIL; "
+        + "".join(
+            f"r=$(wget -S -T 8 -O - http://{EGRESS_GW}:{p}/v1/models 2>&1); "
+            f"s=$(echo \"$r\" | grep -m1 '^  HTTP/' | cut -d' ' -f4); "
+            f'echo "$r" | grep -q \'"id":"{sid}"\' && id=match || id=nomatch; '
+            f"echo p{p}=${{s:-none}}:$id; "
+            for p, sid in PROXIED.items()
+        )
+    )
+    out = _probe_from("clinic-backend", script)
+    assert out.get("peer") == "ok", f"probe broken (positive control failed): {out}"
+    blocked = ["dns", "https", "pypi_ip", "lan_chat", "lan_ssh"] + [f"lo{p}" for p in LOOPBACK_ONLY]
+    for k in blocked:
+        assert out.get(k) == "blocked", f"clinic-backend reached {k}: {out}"
+    results = {p: out.get(f"p{p}", "none:nomatch") for p in PROXIED}
+    for p, r in results.items():
+        assert not r.startswith("none"), f"proxy listener {EGRESS_GW}:{p} unreachable: {out}"
+    if any(r.startswith("502") for r in results.values()):
+        pytest.skip(f"proxy reachable, upstream down (other team's service): {results}")
+    assert all(r == "200:match" for r in results.values()), results
+
+
+@pytest.mark.live
+@pytest.mark.xfail(
+    strict=True, reason="RR-02: wildcard host ports reachable until Phase 16 firewall"
+)
+def test_rr02_wildcard_host_ports_blocked() -> None:
+    """Residual RR-02 (hazard log): flips to XPASS (and fails, strict) once firewall rules land,
+    so the residual cannot close silently."""
+    out = _probe_from(
+        "clinic-backend", "".join(_tcp(f"w{p}", EGRESS_GW, p) for p in WILDCARD_HOST_PORTS)
+    )
+    assert out and all(out.get(f"w{p}") == "blocked" for p in WILDCARD_HOST_PORTS), out

@@ -116,6 +116,40 @@ services:
     memswap_limit: 768m
     networks: [clinic-internal]
 
+  # -- Egress proxy (ADR 0016 §5 option B; H11-C1 owner exception 2026-12-04). The ONLY
+  # host-networked service, and the only path from clinic-internal to the shared model services:
+  # it listens only on the clinic-internal gateway (172.20.0.1, pinned in `networks:` below) and
+  # forwards only to 127.0.0.1:8103 / 8105 / 8106 (deploy/egress/nginx.conf). Unprivileged, no
+  # capabilities, read-only. Profile `app`, with its only consumer (the backend): a plain
+  # `docker compose up` does not start it. Point LLM_URL / EMBED_URL / RERANK_URL in deploy/.env
+  # at http://172.20.0.1:8103 / 8105 / 8106.
+  egress:
+    profiles: ["app"]
+    image: nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284
+    container_name: clinic-egress
+    restart: unless-stopped
+    network_mode: host
+    # The bridge (and so 172.20.0.1) exists once a clinic-internal service is up.
+    depends_on: [postgres]
+    user: "101:101"
+    entrypoint: ["nginx", "-e", "stderr", "-g", "daemon off;"]
+    volumes:
+      - ./egress/nginx.conf:/etc/nginx/nginx.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 64
+    healthcheck:
+      # The listener answers (nginx itself); says nothing about the upstreams (H18-C1 does that).
+      test: ["CMD-SHELL", "nc -z -w 2 172.20.0.1 8105"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
   # -- Own 4B model serving (ADR 0015). Profile `standalone-4b`: NOT the evaluated pipeline
   # (ADR 0016 uses the shared services on this machine) and never started by a plain `up`.
   # Image: vllm/vllm-openai@sha256:0a51ea5b4ae2dc5d81890e5173f54203d2a3ae0cfffe51b8fd2afd4391bfd967
@@ -454,6 +488,12 @@ networks:
   clinic-internal:
     name: clinic-internal
     internal: true
+    # Pinned: clinic-egress listens on this gateway address (ADR 0016 §5). Same values Docker had
+    # assigned, so the existing network is kept.
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+          gateway: 172.20.0.1
   # Only the gateway joins this one, so its ports can be published on 127.0.0.1.
   clinic-edge:
     name: clinic-edge

@@ -4,7 +4,7 @@
   reversed), ADR 0004 (LLM and guard selection) and ADR 0006 (model serving row); amends ADR 0015
   (clinic-llm / clinic-guard are not the evaluated pipeline). Owner decisions 2026-12-03 (second
   round): §9 guard = B + A at approval (A owner-gated each time); §5 networking = option (b),
-  **not in main: it fails the H11-C1 safety test** (stopped, rule 7; trial lost, §5); §6 standalone
+  implemented 2026-12-04 under a narrow owner-approved H11-C1 exception; §6 standalone
   30B via per-profile budgets (ADR 0017); §8 `--max-num-seqs 4` recorded as a known constraint.
 - **Date:** 2026-12-03
 - **Deciders:** Rumaan Mujtaba
@@ -93,7 +93,7 @@ clinic-controlled instances** (§6, H18-C4).
 - **Embed or rerank down**: clinician Q&A shows "Search unavailable"; patient FAQ falls back to
   Postgres full-text (design-doc §8).
 
-### §5 Networking (owner decision: option B; blocked by H11-C1, not in main)
+### §5 Networking (owner decision: option B, implemented 2026-12-04 under a narrow H11-C1 exception)
 
 Our services sit on `clinic-internal` (`internal: true`, no route out). The chat service is on the
 LAN IP; embed/rerank publish **only on host loopback**, which no container on
@@ -113,38 +113,57 @@ their exposure for our convenience.
 
 **Owner decision (2026-12-03): option B; option C goes to Phase 16.**
 
-**Trial implementation (2026-12-03, NOT in main).** The previous session built and probed it,
-but the branch `egress-option-b` named in the handoff was never created and the work was not
-committed (session hit a usage limit); it was lost. Verified 2026-12-04: no such ref, no
-matching objects. It was **not rebuilt** (owner instruction 2026-12-04 repeated option B, but
-the H11-C1 blocker below is unchanged and is the owner's call, rule 7). The design, for the
-rebuild once H11-C1 is decided:
-- `clinic-egress` bridge, `internal: true`, subnet 172.30.99.0/29, gateway 172.30.99.1.
-- `clinic-egress-proxy`: nginx 1.28.0-alpine (pinned digest), `network_mode: host`, read-only,
-  64 MiB. It listens **only on 172.30.99.1** (:8103, :8105, :8106, health :18099) and forwards to
-  the literal upstreams 127.0.0.1:8103/8105/8106. No resolver, no request-derived upstream, GET and
-  POST only, access log off. Profile `app` with its only consumer, the backend, which joins
-  `clinic-egress`. Compose creates a bridge only when a service on it starts, so a plain
-  `docker compose up` stays postgres + valkey + gateway. `LLM_URL` / `EMBED_URL` / `RERANK_URL` =
-  `http://172.30.99.1:8103/8105/8106`.
-- **Live probe (2026-12-03, from clinic-backend's network namespace):** `qwen-chat`,
-  `qwen-embed` and `qwen-rerank` all answer `/v1/models` through the proxy. DNS (pypi.org),
-  1.1.1.1, a pypi.org address on :443, the LAN (10.170.1.132:8103 direct) and the default bridge
-  (172.17.0.2:8000) are all **blocked**.
-- **Why it is not merged: H11-C1 fails.** The safety test `test_h11_c1_no_egress_network` requires
-  every service except the gateway to be on `clinic-internal` only and to have no
-  `network_mode`. Option B needs the backend on a second network and a host-networked proxy. The
-  test was not changed (rule 7); the owner decides whether H11-C1 should allow exactly this
-  (backend on `clinic-egress`, `clinic-egress-proxy` host-networked and bound to the egress
-  gateway only). Until then the containers cannot reach the shared services: the identity
-  monitor marks them UNAVAILABLE and §4 degradation applies. Host-side tools and the eval harness
-  use 127.0.0.1.
+**Owner decision on H11-C1 (2026-12-04): narrowly scoped exception (rule 7 satisfied by this
+explicit decision).** H11-C1 allows **exactly one** host-networked service, `clinic-egress`, and
+only if all of these hold; `tests/safety/test_h11_phi_leaves_premises.py` checks each one, and
+20 mutation cases prove that a breach fails:
+- it is the only service with `network_mode: host`; every other service stays on
+  `clinic-internal` only (the gateway keeps its ADR 0015 exception);
+- it listens only on our bridge's gateway IP (never 0.0.0.0, never the LAN IP);
+- it forwards only to 127.0.0.1:8103, 8105 and 8106, with no other upstreams or ports;
+- read-only root filesystem, `cap_drop: [ALL]` (nothing added back), `no-new-privileges`,
+  minimal image pinned by digest.
+
+**Feasibility (checked first, 2026-12-04):** a container on `clinic-internal`
+(`internal: true`) can reach a host listener bound to that network's gateway 172.20.0.1
+(HTTP 200 from `clinic-backend` to a temporary listener). So **no extra bridge is needed**:
+the backend stays on `clinic-internal` only. (The 2026-12-03 trial used a second bridge and put
+the backend on two networks. It was never committed and was lost.)
+
+**Implementation (in main, 2026-12-04):**
+- `clinic-internal` IPAM pinned to the subnet Docker had already assigned (172.20.0.0/16,
+  gateway 172.20.0.1), so the existing network is kept.
+- `clinic-egress` (`deploy/compose.yaml` service `egress`): nginx 1.28.0-alpine pinned by digest
+  (the gateway's image), `network_mode: host`, user 101:101 (unprivileged; all ports > 1024, so
+  no capability is needed), `read_only`, `tmpfs /tmp`, `cap_drop: [ALL]`,
+  `no-new-privileges:true`, 64 MiB, `pids_limit 64`. Profile `app` with its only consumer, the
+  backend, so a plain `docker compose up` is unchanged (postgres, valkey, gateway).
+- `deploy/egress/nginx.conf` (static; replaces the envsubst draft): three server blocks,
+  `listen 172.20.0.1:{8103,8105,8106}`, each `proxy_pass http://127.0.0.1:<same port>`, GET and
+  POST only. No resolver, no variables, no include, no stream block, access log off.
+- `deploy/.env` (gitignored): `LLM_URL` / `EMBED_URL` / `RERANK_URL` =
+  `http://172.20.0.1:8103/8105/8106`.
+- **Live probe from clinic-backend's network namespace (2026-12-04,
+  `test_h11_c7_egress_proxy_only_three_endpoints`):**
+  - **Blocked:** DNS for pypi.org, HTTPS to pypi.org, a pypi.org IP on :443, the LAN IP
+    10.170.1.132 (:8103 and :22), and the loopback-only host ports 25432, 26379, 28080, 8104 and
+    8107 at the gateway address. Positive control: clinic-postgres reached.
+  - **Reachable through the proxy:** all three ports answer. Today they answer **502**: the other
+    team's `qwen3-30b`, `qwen-embed` and `qwen-rerank` have been stopped since about 23 h before
+    the probe, and the host rebooted 2026-12-04 05:40. We did not start them (H18-C6). The test
+    skips on 502 after the blocked checks.
+  - **End to end:** with short-lived stubs on 127.0.0.1:8103/8105/8106 (about 40 s, ports free,
+    serving `/v1/models` with the expected ids), the same test **passed**: 200 and the expected
+    `qwen-chat` / `qwen-embed` / `qwen-rerank` through the proxy. Re-run it against the real
+    services when they are back.
 - **Residual RR-02 (hazard log), found by the probe and not specific to option B:** every host
   service listening on a wildcard address (ports 22, 3000, 3100 = the aiops Loki, 8000, 8343,
   8765, 8800, 8801, 9090) is reachable from **any** Docker bridge gateway, including the
   existing `clinic-internal` gateway 172.20.0.1. ADR 0015's egress probe tested DNS and the
-  internet, not host ports. Only host firewall rules close it (option C, root, Phase 16). The
-  lost trial carried a strict-xfail live test for it; to be re-added with the rebuild.
+  internet, not host ports. Only host firewall rules close it (option C, root, Phase 16).
+  Option B neither opens nor closes it. Re-confirmed 2026-12-04 by the strict-xfail live test
+  `test_rr02_wildcard_host_ports_blocked` (22, 3100, 9090 at 172.20.0.1); it turns into a failure
+  when firewall rules land, so the residual cannot close silently.
 
 ### §6 Standalone profile (cold deploy on a fresh machine)
 
