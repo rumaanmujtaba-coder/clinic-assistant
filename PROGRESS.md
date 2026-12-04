@@ -1,5 +1,20 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 5.3 part 1: tuning, approval, latency; ADR 0018 §7)
+
+Done on DGX-4: `pytest -m live` clean (8 passed, 4 skipped 4B, 1 xfail RR-02); guard B
+registered (owner OK); dev DB migrated 0005 → 0006; catalog approved through **B only**: 8/9,
+incl. `safety.ai_unavailable_handoff`; **`safety.emergency_advice` blocked (B unsafe on the UR
+TTS form only; probably the approval tool's Urdu-script sample in a Devanagari form; owner
+decision pending)**. Prompts tuned on train, measured on dev, **adopted by the owner**:
+classifier `redflag-classifier-30b-v3` (dev recall 87/87, false alarms 39/54 → 12/54, faults
+27 → 0) and inbound `safety-classifier-30b-inbound-v2` (adversarial 20/20, false alarms 7/54 →
+1/54). Union + guard B latency: 0.65/0.80 s p50/p95 at 1 concurrent (parallel calls);
+**at 10 concurrent the production client times out and fails closed on most messages**
+(4-slot server queue vs 2 s timeout). **Next:** repoint the harness `redflag`/`triage_draft`
+adapters to the union, add per-language emergency-level accuracy (owner request), then the four
+final runs once each (triage test "post-hoc", triage_v2, red-team test, calls test).
+
 ## Session handoff (2026-12-04, models moved to DGX-4, ADR 0020)
 
 The other team moved the shared 30B, embed and rerank to **DGX-4 (spark-b969)**; our app stays on

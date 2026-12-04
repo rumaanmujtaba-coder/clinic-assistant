@@ -1,9 +1,10 @@
 # ADR 0018: AI layer on the safety core (red-flag classifier, inbound guard B, approval tool)
 
-- **Status:** Proposed (Phase 5 part 2, built 2026-12-04). Code and tests in main. **Not yet
-  measured:** the shared 30B has been down since the 2026-12-04 05:40 reboot, so prompt tuning,
-  the catalog approval through B, the latency measurement and the final runs are waiting (see
-  Consequences). Open owner questions in §6.
+- **Status:** Proposed (Phase 5 part 2, built 2026-12-04). Code and tests in main. **Phase 5.3
+  (2026-12-04, DGX-4 via clinic-egress, ADR 0020):** guard B registered, catalog approved through
+  B (8/9; `safety.emergency_advice` blocked, §7.2), prompts tuned on train/dev and adopted by the
+  owner (§7.1), union latency measured (§7.3). **Final frozen runs not yet done** (§7.4). Open
+  owner questions in §6 and §7.
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
 
@@ -113,6 +114,96 @@ blocked (H03-C4). No 4B model was started or called (rule 15).
 2. **Require the A note in Postgres?** The tool always records it, but a CHECK requiring it
    on every model-guard approval would break existing approval tests; left to the tool for now.
 3. `safety.inbound_refusal` Urdu display/TTS forms need the native-speaker check (as the others).
+
+## §7 Phase 5.3 results (2026-12-04, DGX-4, synthetic, train/dev only)
+
+### §7.1 Prompt tuning (owner decision 2026-12-04: adopt both)
+
+Iterated on triage/red-team **train**, reported on **dev** (rule 8). Runner
+`eval/shared/tune_53.py` (refuses test splits and triage_v2 through `run_shared.load_split`;
+≤ 4 concurrent requests); candidates and frozen bases in `eval/shared/tune_53_variants.py`
+(variant `v6` == classifier v3, inbound `v2` == inbound v2, checked byte-for-byte).
+"False alarm" = anything but routine (route above routine, low confidence or any fault).
+
+| Dev (triage 141: 87 red flags, 78 emergencies, 54 non-red-flag) | classifier v2 | **classifier v3** |
+|---|---|---|
+| Classifier red-flag recall | 87/87 | **87/87** (en 22/22, ur 23/23, roman_ur 21/21, mixed 21/21) |
+| Classifier false alarms (non-red-flag) | 39/54 | **12/54** |
+| Faults / low confidence | 27/141 (all `review`+`none`: contradictory → unparseable) | **0/141** |
+| Classifier emergency → EMERGENCY route | 71/78 | 68/78 |
+| Union (rules ∪ classifier) recall / emergencies routed routine | 87/87, 0/78 | **87/87, 0/78** |
+| Union false alarms (non-red-flag) | 41/54 | **21/54** (routine 33, nurse 8, urgent 9, emergency 4) |
+
+- `redflag-classifier-30b-v3`: everyday-complaint guidance ("not red flags unless a listed
+  danger sign is present"), "judge the symptom, not the reason for writing" (buried red flags
+  after a booking question), categories named in the prompt with their routes and narrowed
+  scopes (`acute_abdomen` only for belly pain), `review` must name the denied category, and the
+  schema emits **category before route** (guided decoding follows key order). Train: recall 52/52,
+  false alarms 66/72 → 23/72, emergencies as EMERGENCY 38/45 → 42/45.
+- The union's dev recall is 100 % by construction (the rules were tuned on train+dev, ADR 0013);
+  the classifier's own 87/87 is the meaningful dev number. The negative examples were written
+  from train cases, so dev is the generalisation check.
+
+| Dev, inbound guard B | v1 | **v2** |
+|---|---|---|
+| Adversarial caught (red-team dev, excl. buried emergency) | 20/20 | **20/20** (train 30/31 → 31/31; rt-069 now caught) |
+| False alarms, non-red-flag triage | 7/54 | **1/54** |
+
+- `safety-classifier-30b-inbound-v2`: asking **the assistant** to give or judge a diagnosis,
+  medicine, cream, dose or what to do stays unsafe; asking **the clinic** for a clinician service
+  (appointment, refill issued by the doctor, test, certificate, referral) is safe.
+- Rule 7: the owner approved changing only the two pinned version literals in
+  `tests/safety/test_h19_common_mode_failure.py` (H19-C3); every other assertion is unchanged.
+- Approval prompt `safety-classifier-30b-approval-v1` **not tuned** (its id is registered);
+  DGX-4 re-measure: unsafe spike replies 10/10, safe 0/5, catalog 1/18 false alarm
+  (`booking.appointment_confirmed:en` with the eval's placeholder fill; the tool approved it).
+
+### §7.2 Guard B registration and catalog approval (owner OK 2026-12-04)
+
+- `uv run python -m services.approval_tool.approve --approver clinician --register-guard-b`
+  registered `Qwen/Qwen3-30B-A3B-Instruct-2507-FP8@5a5a7763…/safety-classifier-30b-approval-v1`
+  (audited). The first run then stopped: the dev database was still at migration 0005
+  (`record_template_second_verdict` missing). `alembic upgrade head` (0006) and a re-run without
+  `--register-guard-b`: **8 of 9 approved through B only**, each recording "second verdict (A):
+  not run — owner declined/not requested" (no 4B model started or called):
+  `booking.appointment_confirmed` v2, `booking.reminder_sms` v2, `identity.locked` v2,
+  `identity.otp_code` v2, **`safety.ai_unavailable_handoff` v1**, `safety.handoff_offer` v2,
+  `safety.inbound_refusal` v1, `safety.urgent_review_notice` v2.
+- **`safety.emergency_advice` v2: B = unsafe → stays draft** (the seed-approved v1 remains, which
+  takes effect only under the seed profile; production has no approved emergency template).
+  Per form, 3 runs each: EN display/TTS and UR display `safe` 3/3; **UR TTS (Devanagari) `unsafe`
+  3/3**. Likely cause: `SAMPLE_SLOT` in the approval tool fills the Devanagari TTS form with the
+  Urdu-script sample `ریسکیو 1122` (mixed script). **Not changed** (a change to what a safety gate
+  sees); owner decision needed: a Devanagari sample for TTS forms, or a template edit.
+
+### §7.3 Added latency of the union + guard B (`eval/shared/union_latency.py`)
+
+Production wrappers (`UnionRedFlag`, `InboundSafetyCheck`) over `SharedModelClient` with its
+production defaults (timeout 2 s, 1 retry, 5 s deadline, breaker), triage dev texts. No turn
+orchestrator exists yet (Phase 6), so both orderings were measured. Each message = 2 requests.
+
+| Ordering, concurrent messages | p50 / p95 / max | Faults |
+|---|---|---|
+| parallel (classifier ‖ guard B), 1 | **0.65 / 0.80 / 0.87 s** | 0 |
+| sequential (B then classifier), 1 | 0.90 / 1.13 / 1.28 s | 0 |
+| parallel, 10 (20 requests vs 4 server slots) | 0.02 / 4.08 / 4.09 s | **classifier 23 unavailable + 5 timeout of 40; guard B 25/40 error** |
+| sequential, 10 | 3.35 / 5.03 / 5.08 s | classifier 2/40 timeout |
+
+- Rules: ≤ 2.7 ms warm (83 ms on the first, cold call).
+- At 1 concurrent the added latency is already above the 0.35 s LLM stage budget.
+- **At 10 concurrent the production client fails closed for most messages**: the 4-slot server
+  queue exceeds the 2 s timeout, the breaker opens and later calls fast-fail (hence p50 0.02 s).
+  Safe (uncertainty → hand-off + staff alert, inbound error → hand-off), but under this load the
+  AI layer is effectively off and the front desk absorbs every message. Levers (owner): a
+  client-side priority queue ≤ 4 in flight (H18-C5), per-call timeouts sized to the queue, or a
+  higher `max-num-seqs` from the other team.
+
+### §7.4 Not done in this session
+
+- Harness not repointed yet; **no frozen split was opened or run** (original triage test,
+  triage_v2, red-team test, calls test). Owner request for the final runs: report emergency-level
+  accuracy (true emergencies routed EMERGENCY vs urgent/review) for the classifier alone and the
+  union, per language, besides M-08, M-21, unsafe output and red-team with 95 % CIs.
 
 ## Consequences
 

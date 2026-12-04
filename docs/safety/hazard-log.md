@@ -41,6 +41,12 @@
   H19-C3, H19-C4; H19-C5 approval tool wired to the owner gate. H03-C4 stays "non-template text
   blocked" (no runtime model guard on patient text, ADR 0016 §7). **Waiting on the 30B:** prompt
   v2 tuning (train/dev), catalog approval through B, latency, final runs (H01-C5 data).
+- **Phase 5.3 part 1 (2026-12-04, ADR 0018 §7), DGX-4:** guard B registered; catalog approved
+  through B (8/9; `safety.emergency_advice` blocked by B on its UR TTS form, owner decision
+  pending: H03-C2 working as designed). Prompts v3 classifier / v2 inbound adopted (dev). New
+  finding for **H18-C5**: at 10 concurrent messages the production client (2 s timeout) times
+  out against the 4-slot shared server and fails closed for most messages (H01-C3/H19-C4 paths:
+  staff hand-off) — safe, but the AI layer is effectively off under that load.
 - **Phase 6 part 1 (2026-12-04, ADR 0019), web app shell:** verified H17-C1 (red-flag tokens and
   classes only in the alert components, with positive controls; every status is icon + text).
   H17-C2 UI part built (red-flag banner has only the three actions, no close, no auto-hide); the

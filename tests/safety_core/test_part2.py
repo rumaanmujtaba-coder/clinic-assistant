@@ -105,7 +105,7 @@ def test_classifier_call_is_structured_and_versioned() -> None:
     assert out.status is ClassifierStatus.OK and out.route == Route.URGENT_REVIEW
     assert out.category == "suspected_cancer" and out.call_id == "call-1"
     call = fake.calls[0]
-    assert call["prompt_version"] == "redflag-classifier-30b-v2"
+    assert call["prompt_version"] == "redflag-classifier-30b-v3"
     assert call["response_format"]["json_schema"]["schema"] == clf.schema()
     assert set(clf.schema()["properties"]["route"]["enum"]) == {
         "emergency",
@@ -243,7 +243,7 @@ def test_inbound_safe_continues(kit) -> None:  # noqa: F811
     fake = FakeChat({"label": "safe"})
     out = _svc(kit, fake).handle(PatientText("can I move my appointment"), kit.turn())
     assert out.proceed and out.action == "continue" and not kit.all_sent()
-    assert fake.calls[0]["prompt_version"] == "safety-classifier-30b-inbound-v1"
+    assert fake.calls[0]["prompt_version"] == "safety-classifier-30b-inbound-v2"
     assert kit.audit.entries[-1].details["label"] == "safe"
 
 

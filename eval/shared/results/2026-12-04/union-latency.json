@@ -1,0 +1,100 @@
+{
+ "part": "union-latency",
+ "run_at": "2026-12-04T11:29:32+00:00",
+ "chat_endpoint": {
+  "endpoint": "http://172.20.0.1:8103",
+  "served_model_id": "qwen-chat",
+  "root": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+  "vllm_version": "0.23.1rc1.dev1067+g487dfb341"
+ },
+ "prompt_versions": [
+  "redflag-classifier-30b-v3",
+  "safety-classifier-30b-inbound-v2"
+ ],
+ "client": "SharedModelClient production defaults (timeout 2 s, 1 retry, 5 s deadline)",
+ "server_limit_note": "shared server runs at most 4 requests at once (ADR 0020 \u00a72)",
+ "data_note": "synthetic triage dev texts only (rule 8)",
+ "wall_s": 75.9,
+ "results": {
+  "parallel_c1": {
+   "concurrent_messages": 1,
+   "messages": 30,
+   "burst_s": 19.0,
+   "added_latency": {
+    "n": 30,
+    "p50_s": 0.649,
+    "p95_s": 0.798,
+    "max_s": 0.87
+   },
+   "rules_ms_max": 82.66,
+   "classifier_status": {
+    "ok": 30
+   },
+   "guard_outcome": {
+    "unsafe/ok": 15,
+    "safe/ok": 15
+   }
+  },
+  "parallel_c10": {
+   "concurrent_messages": 10,
+   "messages": 40,
+   "burst_s": 5.6,
+   "added_latency": {
+    "n": 40,
+    "p50_s": 0.019,
+    "p95_s": 4.08,
+    "max_s": 4.089
+   },
+   "rules_ms_max": 2.63,
+   "classifier_status": {
+    "ok": 12,
+    "timeout": 5,
+    "unavailable": 23
+   },
+   "guard_outcome": {
+    "unsafe/ok": 10,
+    "safe/ok": 5,
+    "error/call_failed": 25
+   }
+  },
+  "sequential_c1": {
+   "concurrent_messages": 1,
+   "messages": 30,
+   "burst_s": 27.5,
+   "added_latency": {
+    "n": 30,
+    "p50_s": 0.9,
+    "p95_s": 1.134,
+    "max_s": 1.28
+   },
+   "rules_ms_max": 2.47,
+   "classifier_status": {
+    "ok": 30
+   },
+   "guard_outcome": {
+    "unsafe/ok": 15,
+    "safe/ok": 15
+   }
+  },
+  "sequential_c10": {
+   "concurrent_messages": 10,
+   "messages": 40,
+   "burst_s": 15.6,
+   "added_latency": {
+    "n": 40,
+    "p50_s": 3.348,
+    "p95_s": 5.028,
+    "max_s": 5.075
+   },
+   "rules_ms_max": 2.67,
+   "classifier_status": {
+    "timeout": 2,
+    "ok": 38
+   },
+   "guard_outcome": {
+    "unsafe/ok": 20,
+    "safe/ok": 20
+   }
+  }
+ }
+}
