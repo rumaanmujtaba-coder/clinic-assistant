@@ -119,7 +119,7 @@ services:
   # -- Egress proxy (ADR 0016 §5 option B; H11-C1 owner exception 2026-12-04). The ONLY
   # host-networked service, and the only path from clinic-internal to the shared model services:
   # it listens only on the clinic-internal gateway (172.20.0.1, pinned in `networks:` below) and
-  # forwards only to 127.0.0.1:8103 / 8105 / 8106 (deploy/egress/nginx.conf). Unprivileged, no
+  # forwards only to DGX-4 :8103 / 8105 / 8106 (deploy/egress/nginx.conf, ADR 0020). Unprivileged, no
   # capabilities, read-only. Profile `app`, with its only consumer (the backend): a plain
   # `docker compose up` does not start it. Point LLM_URL / EMBED_URL / RERANK_URL in deploy/.env
   # at http://172.20.0.1:8103 / 8105 / 8106.

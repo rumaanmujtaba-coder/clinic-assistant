@@ -73,7 +73,8 @@ def test_shared_endpoints_identity_from_host(monkeypatch) -> None:
     """ADR 0016: the shared services report the pinned identity (read-only GETs only)."""
     from services.models.shared import AVAILABLE, SHARED, EndpointMonitor
 
-    for e in SHARED.values():  # host view: loopback, not the compose-internal names
+    monkeypatch.delenv("CLINIC_MODEL_PROFILE", raising=False)
+    for e in SHARED.values():  # host view: the clinic-egress listeners (ADR 0020)
         monkeypatch.setenv(e.url_env, e.default_url)
     mon = EndpointMonitor()
     status = mon.check_all()

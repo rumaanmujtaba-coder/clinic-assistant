@@ -91,6 +91,14 @@ host, short requests, time to first token (p50 / p95):
   safety call stays separate: ADR 0016 §9), and the standalone instance on a dedicated host
   (ADR 0017).
 
+### Update 2026-12-04: models on DGX-4 (ADR 0020)
+
+Same model, now on DGX-4 behind clinic-egress (one LAN hop). Measured from DGX-3 through the
+proxy, same method, p50 / p95: **1 concurrent 0.077 / 0.160 s; 10 concurrent 0.453 / 0.924 s;
+20 concurrent 1.66 / 1.94 s** (bursts 7.1 / 2.8 / 4.3 s). The hop costs ≈ 36 ms p50 / ≈ 110 ms
+p95 alone (inside the 0.35 s stage budget). DGX-4 does not expose `max-num-seqs`, but at most 4
+requests ran at once while up to 16 waited, so the constraint above still holds.
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

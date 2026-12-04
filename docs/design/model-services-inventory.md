@@ -4,6 +4,10 @@
 - **Every entry below is reference / development only. None is part of the evaluated pipeline.**
   The brief's constraint "One DGX Spark. Shared." means the evaluated pipeline uses only
   services on **spark-214e (DGX-3)**; see ADR 0016.
+- **Changed 2026-12-04 (ADR 0020):** the shared chat/embed/rerank services now run on **DGX-4
+  (spark-b969)** and the evaluated pipeline uses them through clinic-egress: an open deviation
+  from "One DGX Spark". Only those three DGX-4 ports are used; the rest of this list stays
+  reference only.
 - **Never contact or modify other machines.** Endpoints are TODO on purpose: the owner requests
   one only if a later phase needs it. Nothing here was probed.
 - A model on this list is usable only if it is also in `docs/licences.md` with a commercial

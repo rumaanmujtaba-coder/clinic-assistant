@@ -17,8 +17,13 @@ WRONG_PASSWORD = "wrong-pass-xyz"  # noqa: S105  # pragma: allowlist secret
 
 # H11-C1 owner exception (2026-12-04, ADR 0016 §5, hazard log H11): EXACTLY ONE host-networked
 # service, `egress` (container clinic-egress), and only if every condition below holds.
+# Upstreams moved to DGX-4 (spark-b969) by ADR 0020 (owner-approved update, 2026-12-04): exactly
+# DGX4_HOST:8103/8105/8106 and nothing else. The address is a LAN address, not a credential; the
+# operator's source of truth is deploy/.env (DGX4_*), checked against this by
+# test_h11_c1_egress_upstreams_match_env.
 EGRESS_SERVICE = "egress"
-EGRESS_UPSTREAM_PORTS = {8103, 8105, 8106}  # shared chat, embed, rerank on host loopback
+EGRESS_UPSTREAM_PORTS = {8103, 8105, 8106}  # shared chat, embed, rerank on DGX-4
+DGX4_HOST = "10.170.0.229"
 NGINX_PINNED = re.compile(r"^nginx:[\w.]+-alpine@sha256:[0-9a-f]{64}$")
 
 
@@ -126,8 +131,8 @@ def _egress_conf_violations(conf: str, gw: str | None) -> list[str]:
             bad.append(f"egress listens on {ls[0]!r}, not only the gateway {gw}")
             continue
         port = int(m.group(2))
-        if port not in EGRESS_UPSTREAM_PORTS or ps[0].strip() != f"http://127.0.0.1:{port}":
-            bad.append(f"egress {ls[0]} -> {ps[0]} (allowed: same port on 127.0.0.1, 8103/5/6)")
+        if port not in EGRESS_UPSTREAM_PORTS or ps[0].strip() != f"http://{DGX4_HOST}:{port}":
+            bad.append(f"egress {ls[0]} -> {ps[0]} (allowed: same port on {DGX4_HOST}, 8103/5/6)")
         seen.add(port)
     if seen != EGRESS_UPSTREAM_PORTS:
         bad.append(f"egress ports {sorted(seen)}")
@@ -150,8 +155,9 @@ def test_h11_c1_no_egress_network() -> None:
 
     Brought forward from Phase 16 to Phase 4 (owner request, ADR 0015). Owner exception
     (2026-12-04, ADR 0016 §5): exactly one host-networked service, `egress`, bound only to the
-    clinic-internal gateway, forwarding only to 127.0.0.1:8103/8105/8106, read-only, cap_drop
-    ALL, no-new-privileges, unprivileged, digest-pinned minimal image."""
+    clinic-internal gateway, forwarding only to DGX-4 :8103/8105/8106 (ADR 0020; was
+    127.0.0.1 on DGX-3), read-only, cap_drop ALL, no-new-privileges, unprivileged, digest-pinned
+    minimal image."""
     c, gateway, egress = _h11_c1_inputs()
     assert c["networks"]["clinic-internal"]["internal"] is True
     assert c["networks"]["clinic-internal"]["ipam"]["config"][0]["gateway"] == "172.20.0.1"
@@ -201,9 +207,12 @@ CONF_MUTATIONS = {
     "listen LAN IP": ("listen 172.20.0.1:8105;", "listen 10.170.1.132:8105;"),
     "listen port only": ("listen 172.20.0.1:8105;", "listen 8105;"),
     "extra listen": ("listen 172.20.0.1:8105;", "listen 172.20.0.1:8105; listen 0.0.0.0:9999;"),
-    "extra upstream host": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://10.170.1.132:8106;"),
-    "extra upstream port": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://127.0.0.1:22;"),
-    "variable upstream": ("proxy_pass http://127.0.0.1:8106;", "proxy_pass http://$host;"),
+    "other LAN host": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://10.170.1.132:8106;"),
+    "old loopback upstream": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://127.0.0.1:8106;"),
+    "DGX-4 other port": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://10.170.0.229:22;"),
+    "DGX-4 port swap": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://10.170.0.229:8105;"),
+    "DGX-4 by name": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://spark-b969:8106;"),
+    "variable upstream": ("proxy_pass http://10.170.0.229:8106;", "proxy_pass http://$host;"),
     "resolver": ("access_log off;", "access_log off; resolver 1.1.1.1;"),
     "include": ("access_log off;", "access_log off; include /tmp/*.conf;"),
     "stream block": (
@@ -214,7 +223,7 @@ CONF_MUTATIONS = {
     "fourth server": (
         "    # reranker",
         "    server {\n        listen 172.20.0.1:8107;\n"
-        "        location / { proxy_pass http://127.0.0.1:8107; }\n    }\n    # reranker",
+        "        location / { proxy_pass http://10.170.0.229:8107; }\n    }\n    # reranker",
     ),
 }  # fmt: skip
 
@@ -241,6 +250,29 @@ def test_h11_c1_rejects_unsafe_egress_conf(case: str) -> None:
     old, new = CONF_MUTATIONS[case]
     assert egress.count(old) == 1, case
     assert h11_c1_violations(c, gateway, egress.replace(old, new)) != [], case
+
+
+def test_h11_c1_egress_upstreams_match_env() -> None:
+    """ADR 0020: the committed upstreams are exactly the operator's DGX4_HOST / DGX4_*_PORT
+    (deploy/.env, gitignored); skips where no .env exists (CI)."""
+    from tests.serving.compose_facts import REPO
+
+    env_file = REPO / "deploy" / ".env"
+    if not env_file.exists():
+        pytest.skip("no deploy/.env here")
+    env = dict(
+        line.split("=", 1)
+        for line in env_file.read_text(encoding="utf-8").splitlines()
+        if line.startswith("DGX4_") and "=" in line
+    )
+    assert env.get("DGX4_HOST") == DGX4_HOST
+    ports = {int(env[k]) for k in ("DGX4_CHAT_PORT", "DGX4_EMBED_PORT", "DGX4_RERANK_PORT")}
+    assert ports == EGRESS_UPSTREAM_PORTS
+    egress = (REPO / "deploy" / "egress" / "nginx.conf").read_text(encoding="utf-8")
+    body = re.sub(r"#[^\n]*", "", egress)
+    assert sorted(re.findall(r"\bproxy_pass\s+([^;]+);", body)) == [
+        f"http://{DGX4_HOST}:{p}" for p in sorted(ports)
+    ]
 
 
 def test_h11_c2_offline_models_no_hosted_sdk() -> None:
@@ -396,7 +428,10 @@ def test_h11_c7_egress_probe(container: str) -> None:
 # Through clinic-egress (ADR 0016 §5): expected served id per proxied port.
 PROXIED = {8103: "qwen-chat", 8105: "qwen-embed", 8106: "qwen-rerank"}
 EGRESS_GW = "172.20.0.1"
-LAN_IP = "10.170.1.132"  # spark-214e's LAN address (ADR 0016 §2)
+LAN_IP = "10.170.1.132"  # spark-214e's (DGX-3, this host) LAN address (ADR 0016 §2)
+# DGX-4 ports that are open on the LAN but are NOT the three proxied ones (scan 2026-12-04), plus
+# closed neighbours of the proxied ports: none may be reachable from clinic-internal (ADR 0020).
+DGX4_OTHER_PORTS = (22, 443, 8104, 8107)
 # Host ports bound to 127.0.0.1 only (ours via the gateway, plus ports adjacent to the proxied
 # ones): never reachable from clinic-internal, proxy or not.
 LOOPBACK_ONLY = (25432, 26379, 28080, 8104, 8107)
@@ -432,8 +467,9 @@ def _tcp(key: str, host: str, port: int) -> str:
 
 @pytest.mark.live
 def test_h11_c7_egress_proxy_only_three_endpoints() -> None:
-    """H11-C7 with option B: from clinic-backend, the three shared endpoints answer through
-    clinic-egress; pypi.org (DNS, IP, HTTPS), the LAN IP and loopback-only host ports do not.
+    """H11-C7 with option B: from clinic-backend, the three DGX-4 endpoints answer through
+    clinic-egress; pypi.org (DNS, IP, HTTPS), other LAN hosts/ports (this host's LAN IP, DGX-4
+    directly, DGX-4's other ports) and loopback-only host ports do not.
     Skips (after the blocked checks) if an upstream itself is down: the proxy then answers 502."""
     script = (
         "nslookup pypi.org >/dev/null 2>&1 && echo dns=REACHED || echo dns=blocked; "
@@ -442,6 +478,8 @@ def test_h11_c7_egress_proxy_only_three_endpoints() -> None:
         + _tcp("pypi_ip", "151.101.0.223", 443)
         + _tcp("lan_chat", LAN_IP, 8103)
         + _tcp("lan_ssh", LAN_IP, 22)
+        + "".join(_tcp(f"dgx4_direct{p}", DGX4_HOST, p) for p in sorted(EGRESS_UPSTREAM_PORTS))
+        + "".join(_tcp(f"dgx4_{p}", DGX4_HOST, p) for p in DGX4_OTHER_PORTS)
         + "".join(_tcp(f"lo{p}", EGRESS_GW, p) for p in LOOPBACK_ONLY)
         + "nc -z -w 3 clinic-postgres 5432 >/dev/null 2>&1 && echo peer=ok || echo peer=FAIL; "
         + "".join(
@@ -454,7 +492,12 @@ def test_h11_c7_egress_proxy_only_three_endpoints() -> None:
     )
     out = _probe_from("clinic-backend", script)
     assert out.get("peer") == "ok", f"probe broken (positive control failed): {out}"
-    blocked = ["dns", "https", "pypi_ip", "lan_chat", "lan_ssh"] + [f"lo{p}" for p in LOOPBACK_ONLY]
+    blocked = (
+        ["dns", "https", "pypi_ip", "lan_chat", "lan_ssh"]
+        + [f"lo{p}" for p in LOOPBACK_ONLY]
+        + [f"dgx4_direct{p}" for p in sorted(EGRESS_UPSTREAM_PORTS)]
+        + [f"dgx4_{p}" for p in DGX4_OTHER_PORTS]
+    )
     for k in blocked:
         assert out.get(k) == "blocked", f"clinic-backend reached {k}: {out}"
     results = {p: out.get(f"p{p}", "none:nomatch") for p in PROXIED}

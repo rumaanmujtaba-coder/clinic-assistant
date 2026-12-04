@@ -6,6 +6,10 @@
   round): §9 guard = B + A at approval (A owner-gated each time); §5 networking = option (b),
   implemented 2026-12-04 under a narrow owner-approved H11-C1 exception; §6 standalone
   30B via per-profile budgets (ADR 0017); §8 `--max-num-seqs 4` recorded as a known constraint.
+- **Amended by ADR 0020 (owner, 2026-12-04):** the three shared services moved to **DGX-4
+  (spark-b969)**; §1/§2/§3/§5/§8 below describe DGX-3 as it was. Current endpoints, pins (vLLM
+  `0.23.1rc1.dev1067+g487dfb341`, DGX-4 roots), egress upstreams (DGX-4 :8103/8105/8106 only)
+  and latency: ADR 0020. Open deviation from "One DGX Spark" (ADR 0020 §7).
 - **Date:** 2026-12-03
 - **Deciders:** Rumaan Mujtaba
 

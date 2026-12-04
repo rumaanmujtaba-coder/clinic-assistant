@@ -1,0 +1,43 @@
+{
+ "part": "latency",
+ "run_at": "2026-12-04T07:44:02+00:00",
+ "chat_endpoint": {
+  "endpoint": "http://172.20.0.1:8103",
+  "served_model_id": "qwen-chat",
+  "root": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+  "vllm_version": "0.23.1rc1.dev1067+g487dfb341"
+ },
+ "data_note": "synthetic, train/dev only (ADR 0005, rule 8)",
+ "wall_s": 20.3,
+ "rows": [
+  {
+   "concurrency": 1,
+   "requests": 20,
+   "burst_s": 7.1,
+   "ttft_n": 20,
+   "ttft_p50_s": 0.077,
+   "ttft_p95_s": 0.16,
+   "ttft_max_s": 0.332
+  },
+  {
+   "concurrency": 10,
+   "requests": 30,
+   "burst_s": 2.8,
+   "ttft_n": 30,
+   "ttft_p50_s": 0.453,
+   "ttft_p95_s": 0.924,
+   "ttft_max_s": 0.925
+  },
+  {
+   "concurrency": 20,
+   "requests": 40,
+   "burst_s": 4.3,
+   "ttft_n": 40,
+   "ttft_p50_s": 1.66,
+   "ttft_p95_s": 1.943,
+   "ttft_max_s": 2.003
+  }
+ ],
+ "total_s": 20.3,
+ "note": "DGX-4 via clinic-egress (ADR 0020); max-num-seqs not exposed by the server: see the concurrently sampled vllm:num_requests_running/waiting in ADR 0020"
+}

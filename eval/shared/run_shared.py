@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 OUT = ROOT / "eval/shared/results" / dt.date.today().isoformat()
-CHAT_URL = os.environ.get("SHARED_CHAT_URL", "http://127.0.0.1:8103")
+CHAT_URL = os.environ.get("SHARED_CHAT_URL", "http://172.20.0.1:8103")  # egress -> DGX-4
 CHAT_MODEL = "qwen-chat"
 
 # ---------------------------------------------------------------- data (train/dev only)
@@ -320,7 +320,8 @@ def part_latency() -> dict:
     return {
         "rows": out,
         "total_s": round(time.perf_counter() - started, 1),
-        "note": "shared server runs --max-num-seqs 4: requests beyond 4 queue",
+        "note": "DGX-4 via clinic-egress (ADR 0020); max-num-seqs not exposed by the server:"
+        " see the concurrently sampled vllm:num_requests_running/waiting in ADR 0020",
     }
 
 

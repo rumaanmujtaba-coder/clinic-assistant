@@ -1,5 +1,16 @@
 # Progress
 
+## Session handoff (2026-12-04, models moved to DGX-4, ADR 0020)
+
+The other team moved the shared 30B, embed and rerank to **DGX-4 (spark-b969)**; our app stays on
+DGX-3 and reaches them only through clinic-egress (upstreams now exactly DGX-4 :8103/8105/8106,
+owner-approved H11-C1 update). Pins updated to what DGX-4 reports (vLLM
+`0.23.1rc1.dev1067+g487dfb341`, local-folder roots for embed/rerank: weight revision not
+verifiable remotely). **Open deviation from "One DGX Spark"** (owner negotiating with the
+evaluator). All three answer from clinic-backend; `pytest -m live` passes. **Phase 5.3 is
+unblocked:** resume with the list in the Phase 5 part 2 handoff below (DGX-3 quality numbers are
+re-measured there, not assumed to carry over).
+
 ## Session handoff (2026-12-04, Phase 6 part 1)
 
 Web app shell done (6.1, ADR 0019): open **http://127.0.0.1:28000/** (seed users; passwords in
@@ -396,6 +407,21 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     from bridge gateways until the Phase 16 firewall): new strict-xfail live test.
   - A plain `docker compose up` still starts only gateway, postgres and valkey (checked).
   - Tests: 728 passed, 49 skipped, 1 xfailed (RR-02, strict); safety 86 passed; pre-commit clean.
+
+- [x] 4.6 **Shared models moved to DGX-4 (owner decision 2026-12-04), ADR 0020** (amends ADR 0016)
+  - Discovery (read-only): `qwen-chat` (Qwen/Qwen3-30B-A3B-Instruct-2507-FP8, len 16384),
+    `qwen-embed`, `qwen-rerank` (roots `/home/tmc/Desktop/models/…`), all vLLM
+    `0.23.1rc1.dev1067+g487dfb341`. max-num-seqs not exposed; observed ≤ 4 running, up to 16
+    waiting → still 4.
+  - `services/models/shared.py`: DGX-4 identity for the shared profile; `CLINIC_MODEL_PROFILE`
+    (shared | standalone) selects which identity is accepted; default URLs = egress listeners.
+  - clinic-egress forwards only to DGX-4 :8103/8105/8106; H11-C1 test asserts exactly that
+    (+ 5 new mutation cases, + `.env` cross-check); C7 live probe also blocks DGX-4 direct and its
+    other ports (22, 443, 8104, 8107). Stale `CLINIC_SHARED_*_UPSTREAM` in `deploy/.env` replaced.
+  - Restart: all default/`app` services `unless-stopped`; 4B and standalone stay `"no"` (rule 15,
+    ADR 0017).
+  - TTFT p50/p95 via egress: 1 conc 0.077/0.160 s, 10 conc 0.453/0.924 s, 20 conc 1.66/1.94 s.
+  - Hazard log: H18 covers the remote machine; new H18-C7 (LAN path failure fails closed), verified.
 
 ## Phase 5: Safety core
 - [x] 5.1 Deterministic safety core (part 1), ADR 0013

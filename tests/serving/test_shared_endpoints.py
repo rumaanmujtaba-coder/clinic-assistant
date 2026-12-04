@@ -46,20 +46,40 @@ class FakeServers:
         return {"version": ver}
 
 
+DGX4 = "0.23.1rc1.dev1067+g487dfb341"  # discovered on DGX-4 2026-12-04 (ADR 0020)
+
+
 @pytest.fixture(autouse=True)
 def _urls(monkeypatch):
     for e in SHARED.values():
         monkeypatch.delenv(e.url_env, raising=False)
+    monkeypatch.delenv("CLINIC_MODEL_PROFILE", raising=False)
 
 
 def test_expected_identities_are_the_discovered_ones():
+    """ADR 0020: served id + root + vLLM version exactly as DGX-4 reported them."""
     assert (CHAT.served_id, CHAT.roots, CHAT.vllm_version) == (
         "qwen-chat",
         ("Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",),
-        "0.27.1",
+        DGX4,
     )
-    assert EMBED.served_id == "qwen-embed" and RERANK.served_id == "qwen-rerank"
+    assert (EMBED.served_id, EMBED.roots, EMBED.vllm_version) == (
+        "qwen-embed",
+        ("/home/tmc/Desktop/models/Qwen3-Embedding-0.6B",),
+        DGX4,
+    )
+    assert (RERANK.served_id, RERANK.roots, RERANK.vllm_version) == (
+        "qwen-rerank",
+        ("/home/tmc/Desktop/models/Qwen3-Reranker-0.6B",),
+        DGX4,
+    )
     assert all(len(e.revision) == 40 for e in SHARED.values())
+    # Defaults are the clinic-egress listeners, never a DGX-4 address (that lives in .env).
+    assert [e.default_url for e in (CHAT, EMBED, RERANK)] == [
+        "http://172.20.0.1:8103",
+        "http://172.20.0.1:8105",
+        "http://172.20.0.1:8106",
+    ]
 
 
 def test_unknown_until_checked_then_available():
@@ -67,7 +87,7 @@ def test_unknown_until_checked_then_available():
     mon = EndpointMonitor(fetch=srv)
     assert not mon.available("chat")
     st = mon.check("chat")
-    assert st.state == AVAILABLE and st.observed_version == "0.27.1"
+    assert st.state == AVAILABLE and st.observed_version == DGX4
 
 
 @pytest.mark.parametrize(
@@ -76,6 +96,8 @@ def test_unknown_until_checked_then_available():
         (0, "qwen-other", "model_mismatch"),
         (1, "Qwen/Qwen3-32B", "root_mismatch"),
         (2, "0.28.0", "version_mismatch"),
+        (2, "0.27.1", "version_mismatch"),  # the old DGX-3 / our standalone version
+        (1, "/models/Qwen3-30B", "root_mismatch"),
     ],
 )
 def test_identity_drift_marks_unavailable(field, value, reason):
@@ -117,9 +139,9 @@ def test_call_record_carries_endpoint_served_id_and_version():
     stored = rec.rows[-1]
     assert r.outcome == "ok"
     assert (stored.endpoint, stored.served_name, stored.server_version) == (
-        "http://127.0.0.1:8103",
+        "http://172.20.0.1:8103",
         "qwen-chat",
-        "0.27.1",
+        DGX4,
     )
     assert stored.model_id.startswith("Qwen/Qwen3-30B-A3B-Instruct-2507-FP8@5a5a7763")
 
@@ -225,10 +247,18 @@ def test_transport_errors_open_breaker_then_fast_fail():
     assert [r.outcome for r in rec.rows] == ["error", "error", "breaker_open"]
 
 
-def test_standalone_root_is_accepted():
+def test_standalone_identity_only_under_standalone_profile(monkeypatch):
+    """Our own instance (Hub root, vLLM 0.27.1) is accepted only with CLINIC_MODEL_PROFILE=
+    standalone; under the shared profile it is drift, and the DGX-4 identity is drift under
+    standalone. An unknown profile accepts nothing."""
     srv = FakeServers()
-    srv.ident[EMBED.base_url()][1] = "Qwen/Qwen3-Embedding-0.6B"
+    srv.ident[EMBED.base_url()][1:] = ["Qwen/Qwen3-Embedding-0.6B", "0.27.1"]
+    assert EndpointMonitor(fetch=srv).check("embed").state == UNAVAILABLE
+    monkeypatch.setenv("CLINIC_MODEL_PROFILE", "standalone")
     assert EndpointMonitor(fetch=srv).check("embed").state == AVAILABLE
+    assert EndpointMonitor(fetch=FakeServers()).check("embed").state == UNAVAILABLE
+    monkeypatch.setenv("CLINIC_MODEL_PROFILE", "other")
+    assert EndpointMonitor(fetch=srv).check("embed").state == UNAVAILABLE
 
 
 def test_standalone_compose_matches_shared_identity():

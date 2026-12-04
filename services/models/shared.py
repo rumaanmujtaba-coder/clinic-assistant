@@ -1,6 +1,7 @@
-"""Shared model endpoints on spark-214e: identity pinning, availability, degradation (ADR 0016).
+"""Shared model endpoints on DGX-4: identity pinning, availability, degradation (ADR 0016, 0020).
 
-The evaluated pipeline uses three services run by another team on this machine. We cannot pin
+The evaluated pipeline uses three services run by another team on DGX-4 (spark-b969), reached
+from this machine (DGX-3) through clinic-egress (ADR 0020). We cannot pin
 their image or revision, so we pin what they REPORT and refuse to use them when it changes:
 
 - `EndpointMonitor.check()` reads `/v1/models` (served id + root) and `/version` (vLLM version)
@@ -13,7 +14,11 @@ their image or revision, so we pin what they REPORT and refuse to use them when 
   front-desk paths and the red-flag rules never depend on a model endpoint.
 
 No request text is ever logged here (H11-C6). Base URLs come from LLM_URL / EMBED_URL /
-RERANK_URL, set in the gitignored deploy/.env; the defaults are the host-loopback addresses.
+RERANK_URL, set in the gitignored deploy/.env (the clinic-egress listeners).
+
+Accepted identity depends on CLINIC_MODEL_PROFILE: `shared` (default) accepts ONLY what DGX-4
+reported at discovery; `standalone` accepts ONLY our own pinned instances (vLLM 0.27.1, Hub
+roots; ADR 0016 §6 / 0017). An unknown profile accepts nothing.
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ from services.models.client import (
 from services.models.registry import ServedModel
 
 AVAILABLE, UNAVAILABLE, UNKNOWN = "available", "unavailable", "unknown"
+STANDALONE_VLLM = "0.27.1"  # clinic-vllm:0.27.1, our own image (ADR 0015)
 
 
 @dataclass(frozen=True)
@@ -45,10 +51,21 @@ class SharedEndpoint:
     url_env: str
     default_url: str
     served_id: str
-    roots: tuple[str, ...]  # accepted /v1/models root: shared instance, standalone profile
-    vllm_version: str
+    roots: tuple[str, ...]  # accepted /v1/models root on the shared (DGX-4) instance
+    vllm_version: str  # /version reported by the shared (DGX-4) instance
     repo_id: str
-    revision: str  # manifest pin; the shared HF cache snapshot / files were checked at discovery
+    revision: str  # manifest pin (our standalone instances serve exactly this)
+    standalone_root: str = ""  # /v1/models root of our standalone instance (Hub repo id)
+    standalone_version: str = STANDALONE_VLLM
+
+    def expected(self, profile: str | None = None) -> tuple[tuple[str, ...], str | None]:
+        """(accepted roots, accepted vLLM version) for the deployment profile."""
+        profile = profile or os.environ.get("CLINIC_MODEL_PROFILE", "shared")
+        if profile == "shared":
+            return self.roots, self.vllm_version
+        if profile == "standalone":
+            return (self.standalone_root or self.repo_id,), self.standalone_version
+        return (), None  # unknown profile: nothing matches (fail closed)
 
     def base_url(self) -> str:
         return os.environ.get(self.url_env, self.default_url).rstrip("/")
@@ -57,34 +74,37 @@ class SharedEndpoint:
         return ServedModel(self.name, self.served_id, self.repo_id, self.revision)
 
 
-# Discovered 2026-12-03 (ADR 0016). A change here is a reviewed decision, not a config tweak.
+# Discovered on DGX-4 2026-12-04 (ADR 0020, amending ADR 0016 §2). A change here is a reviewed
+# decision, not a config tweak. Embed/rerank serve from local folders on DGX-4: their weight
+# revision cannot be verified remotely (ADR 0020 known limitation); the root path is what we pin.
+DGX4_VLLM = "0.23.1rc1.dev1067+g487dfb341"
 CHAT = SharedEndpoint(
     "chat",
     "LLM_URL",
-    "http://127.0.0.1:8103",
+    "http://172.20.0.1:8103",
     "qwen-chat",
     ("Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",),
-    "0.27.1",
+    DGX4_VLLM,
     "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
     "5a5a776300a41aaa681dd7ff0106608ef2bc90db",  # public Hub revision  # pragma: allowlist secret
 )
 EMBED = SharedEndpoint(
     "embed",
     "EMBED_URL",
-    "http://127.0.0.1:8105",
+    "http://172.20.0.1:8105",
     "qwen-embed",
-    ("/models/Qwen3-Embedding-0.6B", "Qwen/Qwen3-Embedding-0.6B"),
-    "0.27.1",
+    ("/home/tmc/Desktop/models/Qwen3-Embedding-0.6B",),
+    DGX4_VLLM,
     "Qwen/Qwen3-Embedding-0.6B",
     "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",  # public Hub revision  # pragma: allowlist secret
 )
 RERANK = SharedEndpoint(
     "rerank",
     "RERANK_URL",
-    "http://127.0.0.1:8106",
+    "http://172.20.0.1:8106",
     "qwen-rerank",
-    ("/models/Qwen3-Reranker-0.6B", "Qwen/Qwen3-Reranker-0.6B"),
-    "0.27.1",
+    ("/home/tmc/Desktop/models/Qwen3-Reranker-0.6B",),
+    DGX4_VLLM,
     "Qwen/Qwen3-Reranker-0.6B",
     "e61197ed45024b0ed8a2d74b80b4d909f1255473",  # public Hub revision  # pragma: allowlist secret
 )
@@ -145,9 +165,9 @@ class EndpointMonitor:
                 reason = "model_count"
             elif served != e.served_id:
                 reason = "model_mismatch"
-            elif root not in e.roots:
+            elif root not in (exp := e.expected())[0]:
                 reason = "root_mismatch"
-            elif version != e.vllm_version:
+            elif version != exp[1]:
                 reason = "version_mismatch"
             else:
                 reason = "ok"
