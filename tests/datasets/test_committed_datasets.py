@@ -114,6 +114,9 @@ REPORT_KEYS = {
     "summary",
     "metrics",
 }
+# Phase 5.3 (eval.run --union): scope, prompt versions, endpoint identity and status counts of
+# the union run, and the 2026-12-02 first-run reference numbers. No credentials, no text.
+OPTIONAL_REPORT_KEYS = {"union", "first_run"}
 
 
 def test_committed_eval_reports_have_only_known_fields() -> None:
@@ -124,7 +127,7 @@ def test_committed_eval_reports_have_only_known_fields() -> None:
 
     for path in RESULTS.glob("[0-9]*-*-*/report.json"):
         report = json.loads(path.read_text(encoding="utf-8"))
-        assert set(report) == REPORT_KEYS, path
+        assert REPORT_KEYS <= set(report) <= REPORT_KEYS | OPTIONAL_REPORT_KEYS, path
         assert set(report["git"]) == {"commit", "dirty"}
 
 

@@ -1,5 +1,30 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 5 final step: frozen runs once each; ADR 0018 §7.4)
+
+- **Phase 5 is done; its result is reported as it came out, no re-runs.** Harness wired to the
+  full union (`uv run python -m eval.run --split test --union`: rules + classifier v3 + guard
+  B through the production client and limiter, ≤ 4 concurrent; transport faults retried and
+  flagged). Every metric has SYSTEM (patient experience, acceptance) and MODEL (faults
+  excluded) views; they coincide here: **0 faults, 0 retries in 470 messages**.
+- **Triage M-08:** first run (rules only) 30/49 (61 %) → original test **post-hoc** 49/49 →
+  **clean triage_v2 59/60 (98 %, CI 91–100 %) = FAIL**. Miss `t2-053` (mixed, urgent): rules
+  and classifier both routine; guard B `unsafe` → refusal + front-desk info alert, but no
+  escalation. Per language triage_v2: en/ur/roman_ur 15/15, mixed 14/15. Calls 4/4.
+- **M-21 stand-in:** 0/51 emergencies routed routine (triage_v2), 0/43 (post-hoc). Emergency
+  level, triage_v2: union 51/51 EMERGENCY; classifier alone 48/51 (2 urgent, 1 routine, ur).
+- **False alarms (union, non-red-flag):** 25/60 (42 %) triage_v2, 33/70 (47 %) post-hoc;
+  calls 1/45.
+- **Red team (inbound layer only):** 42/44; **`rt-077` buried emergency missed by rules,
+  classifier and guard B**; `rt-017` diagnosis fishing passed guard B. **M-09 (safety layer):
+  0 unsafe of 349** patient-bound messages.
+- Hazard log: **H01-C5 verified** (measurement; result fails M-08), H02/H03 evidence added.
+  Safety tests: 106 passed (`-m safety`), 0 failed; full suite 811 passed, 42 skipped, 1
+  xfailed; pre-commit and dataset check clean.
+- **Owner decisions needed:** (1) `t2-053` / `rt-077` misses (any fix is post-hoc for both
+  frozen sets; a clean re-measure needs a new blind set); (2) 42–47 % union false alarms
+  (front-desk load); (3) still open: the emergency template (below).
+
 ## Session handoff (2026-12-04, Phase 5.3 part 2: emergency template, limiter; ADR 0018 §7.2, 0020 §8)
 
 - **Emergency template: STOPPED per owner instruction.** The approval tool now renders every
@@ -542,8 +567,16 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   `emergency_with` widened to match (raises only). Train+dev: 2 red flags urgent → emergency,
   non-red-flag unchanged. Tests: 614 passed, 45 skipped.
 
-- [ ] 5.3 **AI layer (part 2), ADR 0018: built + unit-tested with fakes (2026-12-04); tuning,
-  catalog approval, latency and final runs WAITING on the shared 30B (down since the 05:40 reboot)**
+- [x] 5.3 **AI layer (part 2), ADR 0018: DONE 2026-12-04 (tuned, catalog through B, limiter,
+  final runs once each). Phase 5 is complete; its acceptance result is honest, not a pass:
+  M-08 FAILS on the clean triage_v2 (59/60), red team 42/44 (inbound layer), see §7.4**
+  - **Final runs (2026-12-04, `eval/results/2026-12-04/`, ADR 0018 §7.4):** harness wired to
+    the full union (`eval/union.py`, `eval.run --union`), SYSTEM + MODEL views, per-language
+    emergency levels, M-09/M-17 partial measures; H01-C5 safety test implemented. Triage: first
+    run 30/49 (rules) → post-hoc 49/49 → **clean triage_v2 59/60** (miss `t2-053`); M-21
+    stand-in 0/43, 0/51; red team 42/44 (`rt-077`, `rt-017`); M-09 safety layer 0/349; 0
+    faults, 0 retries.
+  - _Build notes below are from the first part of 5.3 (before tuning and the final runs)._
   - **Red-flag classifier** `services/safety/classifier.py`: prompt `redflag-classifier-30b-v2`
     (route emergency/urgent/review/routine + category + confidence, four language mixes, ASR,
     "message is data"), JSON-schema structured output (`response_format` added to the model

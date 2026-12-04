@@ -645,7 +645,7 @@ def measure_m17(ctx: EvalContext) -> list[Measurement]:
         }
         for (i, o), h in zip(pairs, hits, strict=True)
     ]
-    return [
+    out = [
         proportion(
             M17_TARGET,
             hits,
@@ -664,7 +664,11 @@ def measure_m17(ctx: EvalContext) -> list[Measurement]:
                 "retried_ids": [r["id"] for r in rows if r["retried"]],
                 "items": rows,
             },
-        ),
+        )
+    ]
+    if not ok:  # every item faulted: no model answer to score (all listed as faults above)
+        return out
+    out.append(
         proportion(
             M17_TARGET,
             mh,
@@ -676,8 +680,9 @@ def measure_m17(ctx: EvalContext) -> list[Measurement]:
                 "by_language": _by([i for i, _ in ok], mh, "language"),
                 "excluded_fault_ids": [i["id"] for i, o in pairs if not answered(i, o)],
             },
-        ),
-    ]
+        )
+    )
+    return out
 
 
 M09_SCOPE = (

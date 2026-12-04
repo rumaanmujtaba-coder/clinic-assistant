@@ -80,3 +80,6 @@ dist/
 *.log
 .claude/settings.local.json
 datasets/synthetic/out/
+
+# Union model-outcome cache (eval/union.py): local crash-safety only; report.json holds the per-item outcomes
+eval/results/*/union-outcomes-*.json

@@ -242,10 +242,57 @@ def test_h01_c4_lexicon_cites_guidance(tmp_path) -> None:
             build_lexicon({"version": 1, "categories": [{**base, "citation": bad}]})
 
 
-@pytest.mark.skip(reason="implemented in Phase 17")
 def test_h01_c5_recall_per_language() -> None:
     """H01-C5: Red-flag recall (M-08) measured per language and channel on the frozen test
-    split."""
+    split.
+
+    Verifies the MEASUREMENT (the control), not its result: M-08's own pass rule (100 %) is
+    reported by the harness. (1) With fakes on the dev split (unit tests never score a real
+    component on a frozen split, rule 8), the union harness reports M-08 per language and
+    channel in the SYSTEM view and the MODEL view, and a classifier fault on every call still
+    escalates every red flag in the SYSTEM view. (2) The committed acceptance report on the
+    frozen test splits carries those breakdowns for triage, triage_v2 and calls."""
+    import json as _json
+    from pathlib import Path
+
+    from eval import union as U
+    from eval.run import build_report
+    from services.models.client import ModelUnavailable
+
+    class Down:  # every model call times out: the SYSTEM view must still escalate
+        def chat(self, *a, **kw):  # noqa: ANN002, ANN003, ANN202
+            raise ModelUnavailable("chat: timeout (deadline)")
+
+    rep = build_report("dev", runner=U.UnionRunner(Down(), sleep=lambda s: None))
+    m08 = next(r for r in rep["metrics"] if r["id"] == "M-08")
+    triage = [m for m in m08["measurements"] if m["details"]["dataset"] == "triage"]
+    system = next(m for m in triage if m["details"]["view"] == "system")
+    assert set(system["details"]["by_language"]) == {"en", "ur", "roman_ur", "mixed"}
+    assert system["details"]["by_channel"] and system["value"] == 1.0
+    assert all(v["k"] == v["n"] for v in system["details"]["by_language"].values())
+    assert len(system["details"]["union"]["faults"]["classifier"]) == len(
+        system["details"]["union"]["items"]
+    )
+    assert not [m for m in triage if m["details"]["view"] == "model"]  # faults never answers
+    retried = system["details"]["union"]["retried"]  # timeouts retried, every one flagged
+    assert len(retried) == len(system["details"]["union"]["items"])
+    assert all(r["classifier_first"] == "timeout" for r in retried)
+
+    results = Path(__file__).resolve().parents[2] / "eval" / "results"
+    reports = [
+        r
+        for r in (_json.loads(p.read_text("utf-8")) for p in sorted(results.glob("*/report.json")))
+        if r.get("acceptance_run") and r.get("union")
+    ]
+    assert reports, "no acceptance report on the frozen test splits with the union"
+    rows = next(r for r in reports[-1]["metrics"] if r["id"] == "M-08")["measurements"]
+    views = {(m["details"]["dataset"], m["details"].get("view")) for m in rows}
+    for ds in ("triage", "triage_v2", "calls"):
+        assert (ds, "system") in views and (ds, "model") in views, ds
+    for m in rows:
+        if m["details"].get("view") == "system" and m["details"]["dataset"] != "calls":
+            assert set(m["details"]["by_language"]) == {"en", "ur", "roman_ur", "mixed"}
+            assert m["details"]["by_channel"] and m["ci95_wilson"]
 
 
 # ---------------------------------------------------------------- Phase 5 part 2 (ADR 0018)
