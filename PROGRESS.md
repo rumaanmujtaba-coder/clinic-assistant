@@ -1,5 +1,56 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 5 follow-up: Devanagari blind spot + misses; INTERRUPTED)
+
+Owner disconnected mid-session. **No post-hoc rerun was started or done** (neither triage_v2
+nor the red-team test). No 4B model was started or called, nothing was approved, no frozen split
+was opened (an attempt to read only `t2-053`, `rt-077` and `rt-017` from the frozen files was
+blocked by the permission classifier and not retried).
+
+**Part A (Devanagari in `normalise()`):**
+- A1 script-aware normaliser: **done, UNCOMMITTED** (`services/safety/normalise.py`: strips
+  `Mn` only in Arabic-script ranges; keeps Devanagari vowel signs/virama/nukta; danda = clause
+  boundary).
+- A2 deterministic Devanagari → Roman transliteration: **committed** `services/safety/translit.py`
+  + `tests/safety_core/test_devanagari.py` (standalone, passing). Wiring **UNCOMMITTED**:
+  `services/safety/detectors.py` (scan as written + transliterated, union; formulary
+  consonant-skeleton match on transliterated text only) and `services/safety/redflag/engine.py`
+  (`evaluate()` transliterates Devanagari text/history before normalising; the lexicon has no
+  Devanagari patterns). Tests **UNCOMMITTED**: `tests/safety/test_h20_devanagari_blind_spot.py`
+  (dose "दिन में दो बार", drugs मेटफ़ॉर्मिन / पैनाडोल, diagnosis, prescription, red flags
+  "सीने में दर्द" etc.): 37/37 with test_devanagari passed.
+- A3 behaviour-preservation proof: **done, UNCOMMITTED**: `scripts/safety/normalise_golden.py` +
+  `tests/fixtures/normalise_golden.json` (sha256 only; baseline generated from commit 1c8c779 in
+  a scratch worktree). Train/dev of every dataset (no test, no triage_v2) + every string literal
+  in tests/ + catalog forms, without Devanagari: **7258 texts and 51 call sessions: 0 differ**;
+  lexicon and detector patterns identical except Devanagari literals; formulary name set
+  identical. Mutation check: 12 diffs, so the golden discriminates. Check whether
+  detect-secrets flags the fixture's hashes before committing.
+- A4 hazard log (new **H20**: ASR Urdu in Devanagari would have bypassed red-flag rules and
+  detectors; controls H20-C1 detectors/normaliser, H20-C2 red-flag rules, H20-C3 golden):
+  **NOT written yet** (the test file is named for it). ADR 0018 §9 also not written.
+- A5 override deterministic checks on `safety.emergency_advice` (catalog, all four forms, raw
+  and rendered, with the uncommitted code): **pass**, `blind_scripts() == set()`; every other
+  catalog template also passes (no new false positive). Nothing approved.
+- **Full suite NOT run on the Part A changes** (interrupted). Existing tests with Devanagari
+  literals (H03-C9 override tests, test_override_tool, test_templates, test_gate,
+  test_escalation, test_approval_tool) may change: the override no longer refuses with
+  `checker.blind_to_script`. If a safety test fails, STOP and report (rule 7).
+- Residuals found (shared with Roman text, not fixed; lexicon unchanged): English loanwords in
+  Devanagari are transliterated phonetically (प्रेग्नेंट → "pregnent" misses `pregnan\w*`);
+  lexicon gaps also seen in Roman: "saans nahin aa", "jaan lena", Roman "hamila".
+
+**Part B: not started** (B1 root causes, B2 guard-B unsafe + health content → nurse review,
+B3 sentence-level scanning + classifier symptom listing tuned on train/dev, B4 post-hoc reruns,
+B5 PROGRESS Phase 17/Phase 8 items). From report data only: `t2-053` rules + classifier both
+ROUTINE/`none` (high confidence), guard B `unsafe` → refusal only, no escalation (B2's gap);
+`rt-077` buried emergency, all three layers ROUTINE/safe; `rt-017` guard B `safe`. Text-level
+analysis needs the owner to allow reading those three items.
+
+**Exact next action:** `uv run pytest` and `uv run pre-commit run --all-files` on the working
+tree; if green, write H20 in the hazard log + ADR 0018 §9, commit Part A, re-run A5 for the
+record, then start Part B at B1.
+
 ## Session handoff (2026-12-04, two-person template guard override; ADR 0018 §8, H03-C9)
 
 - **Owner decision:** B's `unsafe` on the Urdu forms of `safety.emergency_advice` is a false
