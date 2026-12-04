@@ -50,9 +50,8 @@ only with the owner's go-ahead).
   UNAVAILABLE; timeout → TIMEOUT; other faults → ERROR; non-schema, contradictory
   (`routine` + a category, red flag + `none`) or non-text → UNPARSEABLE.
 - `combine()` (engine) gained the structured case: **final route = max(rules, classifier)**.
-  Every non-OK status, low confidence, a malformed route or a contradictory answer →
-  EMERGENCY path (a human: front desk + clinician alerted, handoff offered). Part 1 behaviour for
-  route-less outcomes is unchanged (existing H01-C2/C3/H10-C3 assertions untouched).
+  Every non-OK status, low confidence, a malformed route or a contradictory answer is
+  uncertainty: handled per §6.1 (owner decision 2026-12-04).
 - `EscalationService.process_turn_union()`: rules run and act first; on final turns the
   classifier runs; if the union is higher, a new escalation row (source `classifier` or
   `uncertainty`, reason `classifier.<category|status>`) and its alerts/templates follow through
@@ -102,13 +101,15 @@ blocked (H03-C4). No 4B model was started or called (rule 15).
 
 ### §6 Open questions for the owner
 
-1. **Classifier outage → which patient message?** `combine()` maps any classifier fault to the
-   EMERGENCY path (H01-C3 asserts this), so the patient also gets `safety.emergency_advice`
-   (1122/115) plus the handoff offer. The brief says a failure should "go to a human (front
-   desk) rather than be auto-handled", which this satisfies, but during a long 30B outage every
-   free-text message would show the emergency-numbers message. Alternative: on source
-   `uncertainty`, alert front desk + clinician and send only `safety.handoff_offer`. Changing it
-   alters what H01-C3 / H19-C4 assert, so it needs your decision (rule 7).
+1. **Classifier outage: DECIDED (owner, 2026-12-04; ADR 0013 §4a).** A rules hit keeps its full
+   path, unaffected. Classifier uncertainty with no rules hit → `safety.ai_unavailable_handoff`
+   (hand-off + "If this is an emergency, call …" from configuration, EN/UR), front-desk alert
+   "AI check unavailable — review", escalation `review` / source `uncertainty`, latch
+   NURSE_REVIEW (never routine, never auto-handled), no emergency alert or template; once per
+   session per reason. `combine()` returns max(rules, NURSE_REVIEW) for uncertainty. H01-C3 and
+   H19-C4 assert exactly this (owner-approved change, rule 7), plus a long-outage test (20
+   sessions × 5 turns: 0 emergency alerts, 20 hand-offs, 20 staff alerts). The new template is
+   in the catalog and will be approved through B with the rest.
 2. **Require the A note in Postgres?** The tool always records it, but a CHECK requiring it
    on every model-guard approval would break existing approval tests; left to the tool for now.
 3. `safety.inbound_refusal` Urdu display/TTS forms need the native-speaker check (as the others).

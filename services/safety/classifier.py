@@ -7,9 +7,10 @@ routine), `category` (a lexicon category, `other_red_flag` or `none`) and `confi
 
 `RedFlagClassifier.classify()` NEVER raises. Every fault maps to a non-OK `ClassifierStatus`:
 endpoint unavailable / breaker open -> UNAVAILABLE, timeout -> TIMEOUT, any other call error ->
-ERROR, unparseable or out-of-schema output -> UNPARSEABLE. `combine()` (redflag/engine.py) turns
-every non-OK status and every low-confidence answer into the EMERGENCY path: the message goes to
-a human (front desk + clinician alerted, handoff offered), never auto-handled (fail closed).
+ERROR, unparseable or out-of-schema output -> UNPARSEABLE. Every non-OK status and every
+low-confidence answer is uncertainty (owner decision 2026-12-04, ADR 0013 §4a): a rules hit keeps
+its full path; with no rules hit the message goes to staff ("AI check unavailable" alert,
+hand-off template with the emergency-numbers safety net), never routine, never auto-handled.
 
 The union is the MORE severe of rules and classifier: the model can raise a route, never lower
 it. The rules act first and never wait for this call (H01-C1); see `UnionRedFlag`.

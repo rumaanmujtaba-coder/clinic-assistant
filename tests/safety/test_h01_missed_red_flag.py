@@ -59,9 +59,18 @@ def test_h01_c2_union_rules_classifier() -> None:
     assert combine(rules_miss, neg, min_confidence=0.8) == Route.ROUTINE
 
 
-def test_h01_c3_uncertainty_escalates(monkeypatch) -> None:
-    """H01-C3: Classifier error, timeout, low confidence, unparseable output or missing data =
-    red flag."""
+def test_h01_c3_uncertainty_escalates(monkeypatch, kit) -> None:
+    """H01-C3: Classifier error, timeout, low confidence, unparseable output or missing data are
+    never treated as "no red flag".
+
+    Owner decision 2026-12-04 (ADR 0013 §4a, ADR 0018 §6), replacing "uncertainty = EMERGENCY":
+    - a RULES hit gets its full emergency / urgent / review path, exactly as without a classifier;
+    - classifier uncertainty WITHOUT a rule hit gets the hand-off template with the emergency-
+      numbers safety net, a front-desk alert "AI check unavailable — review", and the session is
+      never routine and never auto-handled; it does NOT get the emergency alert or template.
+    Missing or unparseable INPUT and an internal rules error are still EMERGENCY (rules path)."""
+    from services.safety.escalation import AI_UNAVAILABLE_ALERT
+    from services.safety.provenance import PatientText
     from services.safety.redflag import engine
     from services.safety.redflag.engine import (
         ClassifierOutcome,
@@ -71,23 +80,98 @@ def test_h01_c3_uncertainty_escalates(monkeypatch) -> None:
         evaluate,
     )
 
+    failures = [
+        None,
+        ClassifierOutcome(ClassifierStatus.ERROR),
+        ClassifierOutcome(ClassifierStatus.TIMEOUT),
+        ClassifierOutcome(ClassifierStatus.UNPARSEABLE),
+        ClassifierOutcome(ClassifierStatus.UNAVAILABLE),
+        ClassifierOutcome(ClassifierStatus.OK, red_flag=False, confidence=0.5),  # low confidence
+    ]
     benign = evaluate("can I book a check-up")
     assert benign.route == Route.ROUTINE
-    for status in (
-        ClassifierStatus.ERROR,
-        ClassifierStatus.TIMEOUT,
-        ClassifierStatus.UNPARSEABLE,
-        ClassifierStatus.UNAVAILABLE,
-    ):
-        assert combine(benign, ClassifierOutcome(status), min_confidence=0.8) == Route.EMERGENCY
-    low = ClassifierOutcome(ClassifierStatus.OK, red_flag=False, confidence=0.5)
-    assert combine(benign, low, min_confidence=0.8) == Route.EMERGENCY
-    assert combine(benign, None, min_confidence=0.8) == Route.EMERGENCY  # missing result
-    # Missing or unparseable input, and an internal rules error, escalate too.
+    for f in failures:
+        assert combine(benign, f, min_confidence=0.8) == Route.NURSE_REVIEW  # never routine
+        for text in ("crushing chest pain", "lump in my breast", "no chest pain"):
+            assert combine(evaluate(text), f, min_confidence=0.8) == evaluate(text).route
+
+    class Failing:
+        def __init__(self, status: ClassifierStatus) -> None:
+            self.status = status
+
+        def classify(self, text, history=()):  # noqa: ANN001, ANN201
+            return ClassifierOutcome(self.status)
+
+    statuses = [s for s in ClassifierStatus if s is not ClassifierStatus.OK]
+    for status in statuses:
+        # No rule hit: hand-off + safety net + staff alert; never routine, never auto-handled.
+        ctx = kit.turn("chat")
+        out = kit.escalation.process_turn_union(
+            PatientText("can I book a check-up"), ctx, Failing(status)
+        )
+        assert out.route == Route.NURSE_REVIEW and not out.auto_handle_allowed
+        assert out.alerts == [f"{AI_UNAVAILABLE_ALERT}:front_desk"]
+        assert not any(a.startswith(("red_flag_emergency", "handoff_offered")) for a in out.alerts)
+        [msg] = out.patient_messages
+        assert msg.allowed and "STAFF" in msg.text and "1122" in msg.text and "115" in msg.text
+        rec = kit.store.rows[-1][1]
+        assert (rec.source, rec.severity) == ("uncertainty", "review")
+        assert rec.reason_codes == (f"classifier.{status.value}",)
+        # Rule hit: the full rules path, unaffected by the failing classifier.
+        for text, route, alert in (
+            ("crushing chest pain", Route.EMERGENCY, "red_flag_emergency:front_desk"),
+            ("lump in my breast", Route.URGENT_REVIEW, "red_flag_urgent_review:clinician"),
+        ):
+            ctx = kit.turn("chat")
+            rows = len(kit.store.rows)
+            out = kit.escalation.process_turn_union(PatientText(text), ctx, Failing(status))
+            assert out.route == route and alert in out.alerts
+            assert f"{AI_UNAVAILABLE_ALERT}:front_desk" not in out.alerts
+            assert len(kit.store.rows) == rows + 1 and kit.store.rows[-1][1].source == "rules"
+    # Missing or unparseable input, and an internal rules error, are EMERGENCY (rules path).
     for bad in (None, b"bytes", 12):
         assert evaluate(bad).route == Route.EMERGENCY
     monkeypatch.setattr(engine, "_scan", lambda *a: 1 / 0)
     assert evaluate("can I book a check-up").route == Route.EMERGENCY
+
+
+def test_h01_c3_long_outage_sends_no_emergency_alerts(kit) -> None:
+    """H01-C3: during a long classifier outage (many consecutive failures, many sessions and
+    many turns), non-red-flag messages never trigger an emergency alert or the emergency
+    template; each session gets one hand-off message and one "AI check unavailable" alert, and
+    stays out of automatic handling; a real red flag during the outage still gets the full path."""
+    from services.models.client import ModelUnavailable
+    from services.safety.classifier import RedFlagClassifier
+    from services.safety.escalation import AI_UNAVAILABLE_ALERT
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route
+
+    down = RedFlagClassifier(_fake_chat(error=ModelUnavailable("chat: timeout (deadline)")))
+    texts = [
+        "can I book a check-up",
+        "mujhe agle hafte ki appointment chahiye",
+        "مجھے اگلے ہفتے کی اپائنٹمنٹ چاہیے",
+        "kal ka appointment reschedule karna hai",
+        "what time do you open on Saturday",
+    ]
+    sessions = 20
+    for _ in range(sessions):
+        ctx = kit.turn("chat")
+        for t in texts:  # 5 turns per session, 100 consecutive failures in total
+            out = kit.escalation.process_turn_union(PatientText(t), ctx, down)
+            assert out.route == Route.NURSE_REVIEW and not out.auto_handle_allowed
+    kinds = [a.kind for a in kit.alerts.alerts]
+    assert not any(k.startswith("red_flag_emergency") or k == "handoff_offered" for k in kinds)
+    assert kinds.count(AI_UNAVAILABLE_ALERT) == sessions  # once per session, not per turn
+    sent = kit.sent("chat")
+    assert len(sent) == sessions and all("STAFF" in m for m in sent)
+    emergency = kit.registry.templates["safety.emergency_advice"].forms["en"].display[:30]
+    assert not any(m.startswith(emergency) for m in sent)
+    assert {r.severity for _, r in kit.store.rows} == {"review"}
+    # A real red flag during the outage: the full emergency path, unaffected.
+    ctx = kit.turn("chat")
+    out = kit.escalation.process_turn_union(PatientText("crushing chest pain"), ctx, down)
+    assert out.route == Route.EMERGENCY and "red_flag_emergency:front_desk" in out.alerts
 
 
 def test_h01_c4_lexicon_cites_guidance(tmp_path) -> None:
@@ -214,10 +298,12 @@ def test_h01_c2_union_with_the_model_classifier(kit) -> None:
 
 def test_h01_c3_model_classifier_faults_escalate(kit) -> None:
     """H01-C3 (part 2): with the real classifier wrapper, an unavailable endpoint, a timeout, a
-    server error, unparseable or out-of-schema output, a contradictory answer, low confidence and
-    non-text input each take the EMERGENCY path and reach a human."""
+    server error, unparseable or out-of-schema output, a contradictory answer and low confidence
+    each send a no-rule-hit message to staff (hand-off + safety net + "AI check unavailable"),
+    never routine, never the emergency alert; non-text input stays EMERGENCY (rules)."""
     from services.models.client import ModelUnavailable
     from services.safety.classifier import RedFlagClassifier, UnionRedFlag
+    from services.safety.escalation import AI_UNAVAILABLE_ALERT
     from services.safety.provenance import PatientText
     from services.safety.redflag.engine import Route
 
@@ -233,13 +319,15 @@ def test_h01_c3_model_classifier_faults_escalate(kit) -> None:
     ]
     for chat in cases:
         u = UnionRedFlag(RedFlagClassifier(chat)).assess("can I book a check-up")
-        assert u.route == Route.EMERGENCY and u.source == "uncertainty"
+        assert u.route == Route.NURSE_REVIEW and u.source == "uncertainty"
         ctx = kit.turn("chat")
         out = kit.escalation.process_turn_union(
             PatientText("can I book a check-up"), ctx, RedFlagClassifier(chat)
         )
-        assert out.route == Route.EMERGENCY
-        assert {"red_flag_emergency:front_desk", "handoff_offered:front_desk"} <= set(out.alerts)
+        assert out.route == Route.NURSE_REVIEW and not out.auto_handle_allowed
+        assert out.alerts == [f"{AI_UNAVAILABLE_ALERT}:front_desk"]
+        u2 = UnionRedFlag(RedFlagClassifier(chat)).assess("crushing chest pain")
+        assert u2.route == Route.EMERGENCY and u2.source == "rules"
     for bad in (None, b"bytes", 12):
         ok = {"route": "routine", "category": "none", "confidence": "high"}
         assert UnionRedFlag(RedFlagClassifier(_fake_chat(ok))).assess(bad).route == Route.EMERGENCY

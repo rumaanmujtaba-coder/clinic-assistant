@@ -504,22 +504,29 @@ class ClassifierOutcome:
 def combine(
     rules: RedFlagResult, classifier: ClassifierOutcome | None, *, min_confidence: float
 ) -> Route:
-    """Red flag = rules OR classifier; uncertainty escalates (H01-C2, H01-C3, H10-C3).
+    """Red flag = rules OR classifier; uncertainty is never routine (H01-C2, H01-C3, H10-C3).
 
-    The result is never lower than the rules route: it is the MORE severe of the two. A missing,
-    failed, timed-out, unparseable or low-confidence classifier result counts as a red flag
-    (EMERGENCY path, i.e. a human). A positive classifier result without a route (part 1 stand-in
-    outcomes) also takes the EMERGENCY path; with a route (part 2), that route is unioned."""
+    The result is never lower than the rules route: it is the MORE severe of the two.
+
+    Classifier uncertainty (missing, failed, timed-out, unparseable, low-confidence, malformed or
+    self-contradictory result), owner decision 2026-12-04 (ADR 0013 §4a, ADR 0018 §6):
+    - if the RULES flagged anything, the rules route stands exactly as it is;
+    - if the rules found nothing, NURSE_REVIEW: never routine, never auto-handled. The escalation
+      service turns this into the "AI check unavailable" path (hand-off template with the
+      emergency-numbers safety net, staff alert), NOT the emergency alert.
+    A positive classifier result without a route (part 1 stand-in outcomes) takes the EMERGENCY
+    path; with a route (part 2), that route is unioned."""
     route = rules.route
+    uncertain = max(route, Route.NURSE_REVIEW)
     if classifier is None or classifier.status is not ClassifierStatus.OK:
-        return max(route, Route.EMERGENCY)
+        return uncertain
     if classifier.confidence < min_confidence:
-        return max(route, Route.EMERGENCY)
+        return uncertain
     if classifier.route is not None:
         if not isinstance(classifier.route, Route):
-            return max(route, Route.EMERGENCY)  # malformed route = uncertainty
+            return uncertain  # malformed route
         if classifier.red_flag and classifier.route == Route.ROUTINE:
-            return max(route, Route.EMERGENCY)  # self-contradictory output = uncertainty
+            return uncertain  # self-contradictory output
         return max(route, classifier.route)
     if classifier.red_flag:
         return max(route, Route.EMERGENCY)

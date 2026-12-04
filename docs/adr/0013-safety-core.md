@@ -175,6 +175,23 @@ nurse review; with sweating, chest or arm pain → emergency).
   `raised_by_service` records the lexicon version (`safety.redflag.lexicon_v2`). Only
   `clinic.resolve_escalation` (an active clinician, with a reason, as a new row) closes one.
 
+### §4a Classifier uncertainty (owner decision 2026-12-04, amends §4 and the part 1 `combine()`)
+
+Part 1 sent any classifier fault to EMERGENCY. Replaced (owner approved changing what H01-C3
+asserts; rule 7 satisfied by this explicit decision):
+- If the **rules** flagged anything, their full emergency / urgent / review path runs exactly as
+  without a classifier, unaffected by it.
+- If the classifier fails, times out, is unreadable, malformed, contradictory or low-confidence
+  **and the rules found nothing**: the patient gets `safety.ai_unavailable_handoff` (hand-off
+  plus the safety-net line "If this is an emergency, call …", numbers from configuration, EN/UR
+  forms), the front desk gets the alert "AI check unavailable — review" (`ai_check_unavailable`),
+  an escalation row (`review`, source `uncertainty`) is written, and the session latch rises to
+  NURSE_REVIEW: never routine, never auto-handled. **No emergency alert or emergency template.**
+  Once per session per reason, so a long outage does not repeat it every turn.
+- Missing or unparseable **input** and an internal rules error stay EMERGENCY (rules path).
+- Tests: H01-C3 (`test_h01_c3_uncertainty_escalates`, `test_h01_c3_long_outage_sends_no_
+  emergency_alerts`, `test_h01_c3_model_classifier_faults_escalate`), H19-C4.
+
 ### §5 Templates in the database (owner decision 2026-12-02)
 
 Migration 0005 moves templates into `clinic.templates` (key, purpose) and

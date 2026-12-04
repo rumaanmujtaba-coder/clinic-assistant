@@ -301,8 +301,19 @@ def test_latch_only_rises() -> None:
         ClassifierOutcome(ClassifierStatus.OK, red_flag=False, confidence=0.2),
     ],
 )
-def test_classifier_failure_low_confidence_or_positive_is_an_emergency(rules_text, outcome) -> None:
-    assert combine(evaluate(rules_text), outcome, min_confidence=0.8) == E
+def test_classifier_failure_or_low_confidence_never_routine_and_positive_is_an_emergency(
+    rules_text, outcome
+) -> None:
+    """Owner decision 2026-12-04 (ADR 0013 §4a): uncertainty keeps a rules route as it is and
+    turns a no-hit message into NURSE_REVIEW (never routine); a route-less positive = EMERGENCY."""
+    rules = evaluate(rules_text)
+    got = combine(rules, outcome, min_confidence=0.8)
+    if outcome is not None and outcome.status is ClassifierStatus.OK and outcome.red_flag:
+        assert got == E
+    elif rules.route > Route.ROUTINE:
+        assert got == rules.route
+    else:
+        assert got == Route.NURSE_REVIEW
 
 
 def test_a_confident_negative_classifier_never_lowers_the_rules_route() -> None:

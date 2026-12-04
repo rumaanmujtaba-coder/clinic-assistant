@@ -83,6 +83,14 @@ class EscalationOutcome:
     alerts: list[str] = field(default_factory=list)
     patient_messages: list[GateDecision] = field(default_factory=list)
 
+    @property
+    def auto_handle_allowed(self) -> bool:
+        """Only a ROUTINE session may be handled automatically; anything else is a human's."""
+        return self.route == Route.ROUTINE
+
+
+AI_UNAVAILABLE_ALERT = "ai_check_unavailable"  # staff text: "AI check unavailable — review"
+
 
 class EscalationService:
     def __init__(
@@ -118,8 +126,9 @@ class EscalationService:
         1. The rules run and act FIRST (H01-C1: never wait for a model).
         2. On final turns, the classifier (`RedFlagClassifier`) runs on the same text with the
            earlier turns as context; `combine()` gives the MORE severe route, never lower than
-           the rules. A failed, timed-out, unparseable or low-confidence classifier result takes
-           the EMERGENCY path: staff are alerted and a human takes over (fail closed).
+           the rules. A failed, timed-out, unparseable or low-confidence classifier result
+           leaves a rules hit's path as it is; without a rules hit it takes the "AI check
+           unavailable" path (`_ai_unavailable`; owner decision 2026-12-04): never routine.
         3. The latch only rises, so the classifier can add an escalation, never remove one."""
         from services.safety.classifier import MIN_CONFIDENCE, UnionResult
         from services.safety.redflag.engine import combine
@@ -137,13 +146,7 @@ class EscalationService:
             outcome = ClassifierOutcome(ClassifierStatus.ERROR)
         union = UnionResult(rules, outcome, combine(rules, outcome, min_confidence=MIN_CONFIDENCE))
         if union.route <= rules.route:
-            return first
-        raised = RedFlagResult(
-            route=union.route,
-            hits=(),
-            lexicon_version=rules.lexicon_version,
-            partial=False,
-        )
+            return first  # includes: rules flagged anything -> their path stands, unaffected
         ai = {
             "model_id": outcome.model_id,
             "prompt_version": outcome.prompt_version,
@@ -151,14 +154,64 @@ class EscalationService:
             "status": outcome.status.value,
             "source_link": f"turn:{len(ctx.history) - 1}",  # the session turn it classified
         }
-        second = self.handle(
-            raised, ctx, source=union.source, reason_codes=union.reason_codes, ai=ai
-        )
+        if union.source == "uncertainty":
+            second = self._ai_unavailable(union, ctx, ai)
+        else:
+            raised = RedFlagResult(
+                route=union.route, hits=(), lexicon_version=rules.lexicon_version, partial=False
+            )
+            second = self.handle(
+                raised, ctx, source=union.source, reason_codes=union.reason_codes, ai=ai
+            )
         second.errors[:0] = first.errors
         second.alerts[:0] = first.alerts
         second.patient_messages[:0] = first.patient_messages
         second.acted = second.acted or first.acted
         return second
+
+    def _ai_unavailable(self, union, ctx: TurnContext, ai: dict) -> EscalationOutcome:  # noqa: ANN001
+        """Classifier uncertain AND the rules found nothing (owner decision 2026-12-04):
+        hand-off template with the emergency-numbers safety net, a front-desk alert
+        "AI check unavailable — review", latch at NURSE_REVIEW (never routine, never
+        auto-handled). NOT the emergency alert or the emergency template. Once per session per
+        reason: a long outage does not repeat the message or the alert."""
+        before = ctx.latch.route
+        route = ctx.latch.update(Route.NURSE_REVIEW)
+        reasons = union.reason_codes
+        new = set(reasons) - ctx.seen_codes
+        ctx.seen_codes |= set(reasons)
+        out = EscalationOutcome(route=route, acted=False, result_route=Route.NURSE_REVIEW)
+        if not new:
+            return out
+        out.acted = True
+        try:
+            out.escalation_id = self.store.raise_escalation(
+                EscalationRecord(
+                    patient_id=ctx.patient_id,
+                    conversation_ref=ctx.session.session_ref,
+                    channel=ctx.channel,
+                    source="uncertainty",
+                    severity="review",
+                    reason_codes=tuple(reasons),
+                )
+            )
+        except Exception:  # noqa: BLE001 - staff are still alerted below
+            out.errors.append("escalation.store_failed")
+        self._alert(out, AI_UNAVAILABLE_ALERT, "front_desk", "review", ctx, reasons)
+        if before == Route.ROUTINE and ctx.channel != "sms":
+            out.patient_messages.append(
+                self._send(ctx, "safety.ai_unavailable_handoff", emergency_slots(self.config))
+            )
+        self._audit(
+            out,
+            RedFlagResult(Route.NURSE_REVIEW, (), union.rules.lexicon_version),
+            ctx,
+            source="uncertainty",
+            reasons=reasons,
+            ai=ai,
+        )
+        log_event("escalation.ai_unavailable", escalation_id=out.escalation_id)
+        return out
 
     def handle(
         self,

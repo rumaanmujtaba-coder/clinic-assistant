@@ -173,7 +173,7 @@ def test_union_low_confidence_and_faults_go_to_a_human() -> None:
         FakeChat("garbage"),
     ):
         u = UnionRedFlag(RedFlagClassifier(chat)).assess("can I book a check-up")
-        assert u.route == Route.EMERGENCY and u.source == "uncertainty"
+        assert u.route == Route.NURSE_REVIEW and u.source == "uncertainty"
 
 
 # ------------------------------------------------------------------ escalation service wiring
@@ -195,10 +195,11 @@ def test_process_turn_union_classifier_outage_goes_to_staff(kit) -> None:  # noq
     ctx = kit.turn("chat")
     c = RedFlagClassifier(FakeChat(error=ModelUnavailable("chat: endpoint unavailable (x)")))
     out = kit.escalation.process_turn_union(PatientText("can I book a check-up"), ctx, c)
-    assert out.route == Route.EMERGENCY
+    assert out.route == Route.NURSE_REVIEW and not out.auto_handle_allowed
     assert kit.store.rows[-1][1].source == "uncertainty"
     assert kit.store.rows[-1][1].reason_codes == ("classifier.unavailable",)
-    assert {"red_flag_emergency:front_desk", "handoff_offered:front_desk"} <= set(out.alerts)
+    assert out.alerts == ["ai_check_unavailable:front_desk"]
+    assert "If this is an emergency" in kit.sent("chat")[-1]
 
 
 def test_process_turn_union_rules_act_first_and_classifier_never_lowers(kit) -> None:  # noqa: F811
@@ -224,7 +225,7 @@ def test_process_turn_union_classifier_that_raises_is_uncertainty(kit) -> None: 
             raise RuntimeError("bug")
 
     out = kit.escalation.process_turn_union(PatientText("hello"), kit.turn(), Broken())
-    assert out.route == Route.EMERGENCY and kit.store.rows[-1][1].source == "uncertainty"
+    assert out.route == Route.NURSE_REVIEW and kit.store.rows[-1][1].source == "uncertainty"
 
 
 # ------------------------------------------------------------------ inbound safety check (B)

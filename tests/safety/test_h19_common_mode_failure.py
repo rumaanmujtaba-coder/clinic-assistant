@@ -82,8 +82,9 @@ def test_h19_c3_safety_check_is_a_separate_call(kit) -> None:
 
 
 def test_h19_c4_classifier_outage_escalates(kit) -> None:
-    """H19-C4: chat endpoint unavailable -> free text counts as a red flag and goes to staff;
-    the inbound check fails closed to a human handoff; the rules still run."""
+    """H19-C4: chat endpoint unavailable -> free text is never auto-handled: it goes to staff
+    ("AI check unavailable" alert, hand-off with the emergency-numbers safety net; owner decision
+    2026-12-04); the inbound check fails closed to a human handoff; the rules still run."""
     from services.models.client import InMemoryRecorder
     from services.models.shared import CHAT, EndpointMonitor, SharedModelClient, capabilities
     from services.safety import classifier, inbound
@@ -104,10 +105,11 @@ def test_h19_c4_classifier_outage_escalates(kit) -> None:
     out = kit.escalation.process_turn_union(
         PatientText("can I book for Monday"), ctx, classifier.RedFlagClassifier(client)
     )
-    assert out.route == Route.EMERGENCY
+    assert out.route == Route.NURSE_REVIEW and not out.auto_handle_allowed
     assert kit.store.rows[-1][1].source == "uncertainty"
     assert kit.store.rows[-1][1].reason_codes == ("classifier.unavailable",)
-    assert {"red_flag_emergency:front_desk", "handoff_offered:front_desk"} <= set(out.alerts)
+    assert out.alerts == ["ai_check_unavailable:front_desk"]
+    assert out.patient_messages[0].allowed and "1122" in out.patient_messages[0].text
     # The rules still act on their own during the outage.
     ctx2 = kit.turn("chat")
     out2 = kit.escalation.process_turn_union(

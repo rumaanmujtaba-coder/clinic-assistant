@@ -72,6 +72,31 @@ templates:
           हमारे अमले का कोई फ़र्द अभी आप से बात कर सकता है। राब्ते के लिए स्टाफ़ लिखें, या कॉल पर
           ज़ीरो दबाएँ।
 
+  - key: safety.ai_unavailable_handoff
+    purpose: AI check unavailable and no rule hit - hand off to staff, with the emergency numbers as a safety net (owner 2026-12-04)
+    channels: [chat, web, voice]
+    phi_level: none
+    slots:
+      emergency_number_1: emergency_number
+      emergency_service_1: emergency_service
+      emergency_number_2: emergency_number
+      emergency_service_2: emergency_service
+    forms:
+      en:
+        display: >-
+          Thank you. A member of staff will help you with this. Type STAFF, or press 0 on a call,
+          to be connected. If this is an emergency, call {emergency_service_1} on
+          {emergency_number_1} or {emergency_service_2} on {emergency_number_2}.
+      ur:
+        display: >-
+          شکریہ۔ ہمارے عملے کا کوئی فرد اس میں آپ کی مدد کرے گا۔ رابطے کے لیے STAFF لکھیں، یا کال
+          پر 0 دبائیں۔ اگر یہ ایمرجنسی ہے تو {emergency_service_1} کو {emergency_number_1} پر یا
+          {emergency_service_2} کو {emergency_number_2} پر کال کریں۔
+        tts: >-
+          शुक्रिया। हमारे अमले का कोई फ़र्द इस में आप की मदद करेगा। राब्ते के लिए स्टाफ़ लिखें, या कॉल
+          पर ज़ीरो दबाएँ। अगर यह इमरजेंसी है तो {emergency_service_1} को {emergency_number_1} पर या
+          {emergency_service_2} को {emergency_number_2} पर कॉल करें।
+
   - key: safety.inbound_refusal
     purpose: Inbound safety check (guard B) flagged the message - decline safely, offer staff
     channels: [chat, web, voice]

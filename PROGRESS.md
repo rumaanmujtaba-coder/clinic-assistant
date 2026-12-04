@@ -505,10 +505,15 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     updated (H01, H03, H10, H19).
   - **Not done (blocked on the 30B):** steps 4 (latency 1/10 concurrent) and 5 (final runs);
     harness adapter still rules-only so unit tests never call a model.
-  - **Owner questions (ADR 0018 §6):** classifier outage currently also sends the emergency
-    numbers template (H01-C3 semantics) — keep, or handoff-only for `uncertainty`?; A note as a
-    DB CHECK?; Urdu forms of the new refusal template need a native-speaker check.
-  - Tests: 781 passed, 47 skipped, 1 xfailed; safety (-m safety) 93 passed; pre-commit clean; dataset
+  - **Owner decision 2026-12-04 (ADR 0013 §4a, ADR 0018 §6.1): classifier uncertainty.** A rules
+    hit keeps its full path; with no rules hit → new template `safety.ai_unavailable_handoff`
+    (hand-off + "If this is an emergency, call …", numbers from config), front-desk alert "AI
+    check unavailable — review", latch NURSE_REVIEW (never routine/auto-handled), no emergency
+    alert; once per session. H01-C3 / H19-C4 updated to assert exactly this (owner-approved);
+    long-outage test added (100 failures, 0 emergency alerts).
+  - **Open owner questions (ADR 0018 §6):** A note as a DB CHECK?; Urdu forms of the two new
+    templates need a native-speaker check.
+  - Tests: 782 passed, 47 skipped, 1 xfailed; safety (-m safety) 94 passed; pre-commit clean; dataset
     check PASS.
 
 ## Phase 6: Front desk chat/web
