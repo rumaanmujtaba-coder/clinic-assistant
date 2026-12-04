@@ -139,6 +139,7 @@ class ModelClient:
         max_tokens: int,
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
+        response_format: dict | None = None,
     ) -> ModelResult:
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
@@ -150,6 +151,8 @@ class ModelClient:
         }
         if stop:
             body["stop"] = list(stop)
+        if response_format is not None:
+            body["response_format"] = response_format  # structured output (vLLM guided decoding)
         input_hash = sha256(json.dumps(body["messages"], ensure_ascii=False, sort_keys=True))
         started = dt.datetime.now(dt.UTC)
         t0 = self._clock()

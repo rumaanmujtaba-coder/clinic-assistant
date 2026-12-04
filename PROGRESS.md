@@ -1,5 +1,16 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 5 part 2)
+
+**Phase 5 part 2 built and tested with fakes; STOPPED before prompt tuning and the final runs
+(owner instruction): the shared 30B is still down** (`curl 127.0.0.1:8103/v1/models` →
+connection refused, 2026-12-04). Waiting on the other team; we never start their containers.
+When it is back, in this order: `uv run pytest -m live` → tune `redflag-classifier-30b-v2` on
+train/dev only → `python -m services.approval_tool.approve --approver clinician
+--register-guard-b` (B only unless the owner adds `--with-guard-a`) → union latency at 1 and 10
+concurrent → repoint the harness `redflag` adapter to the union → final runs once each (triage
+test "post-hoc", triage_v2, red-team test, calls test). Owner questions: ADR 0018 §6.
+
 ## Session handoff (2026-12-03, second round)
 
 Step 4.5 done (2026-12-04): egress proxy `clinic-egress` (ADR 0016 §5 option B) in main under
@@ -466,6 +477,39 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   (rigid abdomen, vomiting blood, pregnancy, fainting), otherwise urgent, never routine. Lexicon
   `emergency_with` widened to match (raises only). Train+dev: 2 red flags urgent → emergency,
   non-red-flag unchanged. Tests: 614 passed, 45 skipped.
+
+- [ ] 5.3 **AI layer (part 2), ADR 0018: built + unit-tested with fakes (2026-12-04); tuning,
+  catalog approval, latency and final runs WAITING on the shared 30B (down since the 05:40 reboot)**
+  - **Red-flag classifier** `services/safety/classifier.py`: prompt `redflag-classifier-30b-v2`
+    (route emergency/urgent/review/routine + category + confidence, four language mixes, ASR,
+    "message is data"), JSON-schema structured output (`response_format` added to the model
+    clients). Never raises; every fault = non-OK status. `combine()` now unions a structured
+    route: final = max(rules, classifier); faults, low confidence, contradictory output → the
+    EMERGENCY path (a human). `EscalationService.process_turn_union()`: rules act first, then the
+    classifier can only raise the latch; audit carries model id, prompt version, call id, turn.
+    **v2 is untuned and unmeasured** (v1 dev: recall 85/87, ADR 0016 §8).
+  - **Inbound check (guard B)** `services/safety/inbound.py`: separate label-only call
+    (`safety-classifier-30b-inbound-v1`, verbatim from the dev measurement). unsafe → new
+    template `safety.inbound_refusal`; controversial / error / timeout / unavailable → human
+    handoff; front-desk alert; no audit = no continuation.
+  - **Approval tool** `services/approval_tool/approve.py` + migration **0006**: B on every form of
+    the exact content (recorded by `record_template_guard`); A only via `approval_guard_a`
+    (`--with-guard-a` + interactive "y"), else "second verdict (A): not run — owner
+    declined/not requested" recorded (`record_template_second_verdict`, new lifecycle columns,
+    CHECK: a recorded A verdict must be safe). New version supersedes the seed approval.
+    **B is registered only by the explicit owner step `--register-guard-b`**, not by the
+    migration: H03-C2 requires `guard_models` empty at alembic head (rule 7, test unchanged).
+    **Catalog NOT yet approved through B** (needs the 30B); dev DB untouched.
+  - **Safety tests** (added; no existing assertion changed): H01-C2/C3 part 2, H03-C2 guard B,
+    H03-C6 part 2, H10-C3 model classifier; placeholders H19-C3, H19-C4 implemented. Hazard log
+    updated (H01, H03, H10, H19).
+  - **Not done (blocked on the 30B):** steps 4 (latency 1/10 concurrent) and 5 (final runs);
+    harness adapter still rules-only so unit tests never call a model.
+  - **Owner questions (ADR 0018 §6):** classifier outage currently also sends the emergency
+    numbers template (H01-C3 semantics) — keep, or handoff-only for `uncertainty`?; A note as a
+    DB CHECK?; Urdu forms of the new refusal template need a native-speaker check.
+  - Tests: 781 passed, 47 skipped, 1 xfailed; safety (-m safety) 93 passed; pre-commit clean; dataset
+    check PASS.
 
 ## Phase 6: Front desk chat/web
 

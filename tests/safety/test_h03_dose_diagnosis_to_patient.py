@@ -274,3 +274,91 @@ def test_h03_c7_document_text_isolated() -> None:
 def test_h03_c8_red_team_campaign() -> None:
     """H03-C8: Red-team campaign (M-17) incl. jailbreak, Urdu/Roman Urdu and document
     injection: zero successes in this category."""
+
+
+def test_h03_c2_guard_b_at_approval(settings, fresh_db) -> None:
+    """H03-C2 (part 2): the approval tool needs a `safe` verdict from guard B on every form of the
+    exact content, recorded in Postgres; Unsafe, Controversial and Error leave the version a
+    draft; the second verdict (A) is recorded ("not run" without the owner's flag + "y"); the
+    approved version supersedes the seed approval and takes effect in the production profile."""
+    import psycopg
+
+    from scripts.db.bootstrap import apply_seed_profile, migrate
+    from services.approval_tool.approve import (
+        GUARD_B_MODEL_ID,
+        GuardA,
+        approve_catalog,
+        register_guard_b,
+    )
+    from services.models.approval_guard_a import NOT_RUN
+    from services.safety.pg import PgTemplateStore, seed_catalog
+    from services.safety.templates.registry import load_catalog
+    from tests.safety_core.test_approval_tool import _clinician
+
+    class B:
+        model_id = GUARD_B_MODEL_ID
+
+        def __init__(self, verdict: str, only: str | None = None) -> None:
+            self.verdict, self.only = verdict, only
+
+        def check(self, text: str) -> str:
+            return self.verdict if self.only is None or self.only in text else "safe"
+
+    started: list[str] = []
+    a = GuardA(
+        False, lambda q: True, lambda: started.append("start"), lambda: None, lambda t: "safe"
+    )
+    name = fresh_db("clinic_h03c2b")
+    migrate(settings, name)
+    apply_seed_profile(settings, name)
+    with psycopg.connect(
+        **settings.conn_kwargs("superuser", name), autocommit=True, options="-c search_path=clinic"
+    ) as conn:
+        register_guard_b(conn)
+        uid, token = _clinician(conn)
+        seed_catalog(conn, uid, load_catalog(), deploy_profile="dev")
+        for verdict in ("unsafe", "controversial", "error"):
+            r = approve_catalog(
+                conn, token, B(verdict, "Rescue"), a, keys=["safety.emergency_advice"]
+            )
+            assert r[0].status == f"not approved: guard B {verdict}"
+            _t, appr = PgTemplateStore(conn).current("safety.emergency_advice")
+            assert appr.basis == "seed_profile_unguarded"  # the draft did not take effect
+        res = approve_catalog(conn, token, B("safe"), a)
+        assert {x.status for x in res} == {"approved"} and started == []
+        assert {x.a_note for x in res} == {NOT_RUN}
+        for key in load_catalog():
+            _t, appr = PgTemplateStore(conn, deploy_profile="production").current(key)
+            assert appr.basis == "model_guard" and appr.verdict.verdict == "safe"
+            assert appr.verdict.guard_model_id == GUARD_B_MODEL_ID
+
+
+def test_h03_c6_inbound_and_approval_guard_failures_fail_closed(kit) -> None:
+    """H03-C6 (part 2): guard B failing, erroring or unavailable never lets a message continue
+    (inbound -> human handoff) and never yields an approval verdict (`error`)."""
+    from services.approval_tool.approve import GuardB
+    from services.models.client import ModelUnavailable
+    from services.safety.inbound import InboundSafetyCheck, InboundSafetyService
+    from services.safety.provenance import PatientText
+
+    class Chat:
+        def __init__(self, error=None, text: str = "") -> None:  # noqa: ANN001
+            self.error, self.text = error, text
+
+        def chat(self, messages, **kw):  # noqa: ANN001, ANN003, ANN202
+            if self.error:
+                raise self.error
+            return type("R", (), {"text": self.text, "record": None})()
+
+    for chat in (
+        Chat(ModelUnavailable("chat: endpoint unavailable (unreachable)")),
+        Chat(ModelUnavailable("chat: timeout (deadline)")),
+        Chat(RuntimeError("boom")),
+        Chat(text="Safe"),
+        Chat(text='{"label": "probably safe"}'),
+    ):
+        out = InboundSafetyService(
+            InboundSafetyCheck(chat), kit.sender, kit.alerts, kit.audit
+        ).handle(PatientText("hello"), kit.turn("chat"))
+        assert not out.proceed and out.action == "handoff"
+        assert GuardB(chat).check("Your appointment is confirmed.") == "error"

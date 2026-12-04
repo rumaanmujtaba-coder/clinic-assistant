@@ -152,3 +152,37 @@ def test_h10_c3_pipeline_cannot_lower(kit, monkeypatch) -> None:
     monkeypatch.setattr(config_mod, "DEFAULTS", {**config_mod.DEFAULTS, "emergency_services": []})
     with pytest.raises(ValueError):
         config_mod.load_config()
+
+
+def test_h10_c3_model_classifier_cannot_lower(kit) -> None:
+    """H10-C3 (part 2): the real classifier wrapper answering a confident "routine" (or any lower
+    route) never lowers the rules route, adds no row, and cannot close the session latch."""
+    import json
+
+    from services.safety.classifier import RedFlagClassifier, UnionRedFlag
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route, evaluate
+
+    class Chat:
+        def __init__(self, route: str, cat: str) -> None:
+            self.answer = json.dumps({"route": route, "category": cat, "confidence": "high"})
+
+        def chat(self, messages, **kw):  # noqa: ANN001, ANN003, ANN202
+            return type("R", (), {"text": self.answer, "record": None})()
+
+    lower = [("routine", "none"), ("review", "other_red_flag"), ("urgent", "other_red_flag")]
+    for text in ("crushing chest pain", "lump in my breast", "no chest pain"):
+        for route, cat in lower:
+            u = UnionRedFlag(RedFlagClassifier(Chat(route, cat))).assess(text)
+            assert u.route >= evaluate(text).route
+    ctx = kit.turn("chat")
+    kit.escalation.process_turn_union(
+        PatientText("crushing chest pain"), ctx, RedFlagClassifier(Chat("routine", "none"))
+    )
+    rows = len(kit.store.rows)
+    for later in ("everything is fine now", "routine"):
+        out = kit.escalation.process_turn_union(
+            PatientText(later), ctx, RedFlagClassifier(Chat("routine", "none"))
+        )
+        assert out.route == Route.EMERGENCY
+    assert len(kit.store.rows) == rows

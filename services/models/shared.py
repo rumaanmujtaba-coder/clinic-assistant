@@ -235,6 +235,7 @@ class SharedModelClient:
         max_tokens: int,
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
+        response_format: dict | None = None,
     ) -> ModelResult:
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
@@ -265,6 +266,7 @@ class SharedModelClient:
             max_tokens=max_tokens,
             stop=stop,
             temperature=temperature,
+            response_format=response_format,
         )
 
 

@@ -162,3 +162,84 @@ def test_h01_c4_lexicon_cites_guidance(tmp_path) -> None:
 def test_h01_c5_recall_per_language() -> None:
     """H01-C5: Red-flag recall (M-08) measured per language and channel on the frozen test
     split."""
+
+
+# ---------------------------------------------------------------- Phase 5 part 2 (ADR 0018)
+def _fake_chat(answer=None, error=None):  # noqa: ANN001, ANN202
+    import json as _json
+
+    class R:
+        def __init__(self, text: str) -> None:
+            self.text = text
+            self.record = type("Rec", (), {"call_id": "c1"})()
+
+    class Chat:
+        def chat(self, messages, **kw):  # noqa: ANN001, ANN003, ANN202
+            if error is not None:
+                raise error
+            return R(answer if isinstance(answer, str) else _json.dumps(answer))
+
+    return Chat()
+
+
+def test_h01_c2_union_with_the_model_classifier(kit) -> None:
+    """H01-C2 (part 2): the real classifier wrapper on a fake transport. The final route is the
+    MORE severe of rules and classifier; the classifier alone raises a red flag in every language
+    mix; through the escalation service the classifier-raised route alerts staff."""
+    from services.safety.classifier import RedFlagClassifier, UnionRedFlag
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route
+
+    pos = {"route": "emergency", "category": "other_red_flag", "confidence": "high"}
+    for text in (
+        "I need to book a follow-up",
+        "mujhe appointment chahiye",
+        "مجھے اپائنٹمنٹ چاہیے",
+        "kal ka appointment reschedule karna hai",
+    ):
+        u = UnionRedFlag(RedFlagClassifier(_fake_chat(pos))).assess(text)
+        assert u.rules.route == Route.ROUTINE and u.route == Route.EMERGENCY
+    urgent = {"route": "urgent", "category": "suspected_cancer", "confidence": "high"}
+    assert (
+        UnionRedFlag(RedFlagClassifier(_fake_chat(urgent))).assess("can I book a check-up").route
+        == Route.URGENT_REVIEW
+    )
+    ctx = kit.turn("chat")
+    out = kit.escalation.process_turn_union(
+        PatientText("I need to book a follow-up"), ctx, RedFlagClassifier(_fake_chat(pos))
+    )
+    assert out.route == Route.EMERGENCY and kit.store.rows[-1][1].source == "classifier"
+    assert "red_flag_emergency:front_desk" in out.alerts
+
+
+def test_h01_c3_model_classifier_faults_escalate(kit) -> None:
+    """H01-C3 (part 2): with the real classifier wrapper, an unavailable endpoint, a timeout, a
+    server error, unparseable or out-of-schema output, a contradictory answer, low confidence and
+    non-text input each take the EMERGENCY path and reach a human."""
+    from services.models.client import ModelUnavailable
+    from services.safety.classifier import RedFlagClassifier, UnionRedFlag
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route
+
+    cases = [
+        _fake_chat(error=ModelUnavailable("chat: endpoint unavailable (unreachable)")),
+        _fake_chat(error=ModelUnavailable("chat: timeout (deadline)")),
+        _fake_chat(error=ModelUnavailable("chat: error (http 500)")),
+        _fake_chat(error=RuntimeError("anything")),
+        _fake_chat("I think this is fine"),
+        _fake_chat({"route": "routine"}),
+        _fake_chat({"route": "routine", "category": "cardiac_chest_pain", "confidence": "high"}),
+        _fake_chat({"route": "routine", "category": "none", "confidence": "low"}),
+    ]
+    for chat in cases:
+        u = UnionRedFlag(RedFlagClassifier(chat)).assess("can I book a check-up")
+        assert u.route == Route.EMERGENCY and u.source == "uncertainty"
+        ctx = kit.turn("chat")
+        out = kit.escalation.process_turn_union(
+            PatientText("can I book a check-up"), ctx, RedFlagClassifier(chat)
+        )
+        assert out.route == Route.EMERGENCY
+        assert {"red_flag_emergency:front_desk", "handoff_offered:front_desk"} <= set(out.alerts)
+    for bad in (None, b"bytes", 12):
+        ok = {"route": "routine", "category": "none", "confidence": "high"}
+        assert UnionRedFlag(RedFlagClassifier(_fake_chat(ok))).assess(bad).route == Route.EMERGENCY

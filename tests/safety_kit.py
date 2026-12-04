@@ -124,6 +124,7 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
         "safety.emergency_advice": lambda: emergency_slots(kit.config),
         "safety.urgent_review_notice": lambda: phone,
         "safety.handoff_offer": lambda: {},
+        "safety.inbound_refusal": lambda: {},
         "identity.otp_code": lambda: {
             "otp_code": new_otp()[0],
             "clinic_name": config_slot(kit.config, "clinic_name"),

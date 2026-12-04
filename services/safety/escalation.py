@@ -110,10 +110,69 @@ class EscalationService:
             ctx.history.append(raw)
         return self.handle(result, ctx)
 
-    def handle(self, result: RedFlagResult, ctx: TurnContext) -> EscalationOutcome:
+    def process_turn_union(
+        self, text: PatientText, ctx: TurnContext, classifier: object, *, partial: bool = False
+    ) -> EscalationOutcome:
+        """Rules ∪ classifier (Phase 5 part 2, ADR 0018; H01-C2/C3, H19-C4).
+
+        1. The rules run and act FIRST (H01-C1: never wait for a model).
+        2. On final turns, the classifier (`RedFlagClassifier`) runs on the same text with the
+           earlier turns as context; `combine()` gives the MORE severe route, never lower than
+           the rules. A failed, timed-out, unparseable or low-confidence classifier result takes
+           the EMERGENCY path: staff are alerted and a human takes over (fail closed).
+        3. The latch only rises, so the classifier can add an escalation, never remove one."""
+        from services.safety.classifier import MIN_CONFIDENCE, UnionResult
+        from services.safety.redflag.engine import combine
+
+        first = self.process_turn(text, ctx, partial=partial)
+        if partial:
+            return first  # partial transcripts: rules only (latency); the final gets both
+        raw = text.raw if isinstance(text, PatientText) else text
+        rules = evaluate(raw, history=tuple(ctx.history[:-1]) if isinstance(raw, str) else ())
+        try:
+            outcome = classifier.classify(raw, tuple(ctx.history[:-1]))  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001 - a classifier must never raise; if it does: uncertainty
+            from services.safety.redflag.engine import ClassifierOutcome, ClassifierStatus
+
+            outcome = ClassifierOutcome(ClassifierStatus.ERROR)
+        union = UnionResult(rules, outcome, combine(rules, outcome, min_confidence=MIN_CONFIDENCE))
+        if union.route <= rules.route:
+            return first
+        raised = RedFlagResult(
+            route=union.route,
+            hits=(),
+            lexicon_version=rules.lexicon_version,
+            partial=False,
+        )
+        ai = {
+            "model_id": outcome.model_id,
+            "prompt_version": outcome.prompt_version,
+            "call_id": outcome.call_id,
+            "status": outcome.status.value,
+            "source_link": f"turn:{len(ctx.history) - 1}",  # the session turn it classified
+        }
+        second = self.handle(
+            raised, ctx, source=union.source, reason_codes=union.reason_codes, ai=ai
+        )
+        second.errors[:0] = first.errors
+        second.alerts[:0] = first.alerts
+        second.patient_messages[:0] = first.patient_messages
+        second.acted = second.acted or first.acted
+        return second
+
+    def handle(
+        self,
+        result: RedFlagResult,
+        ctx: TurnContext,
+        *,
+        source: str | None = None,
+        reason_codes: list[str] | None = None,
+        ai: dict | None = None,
+    ) -> EscalationOutcome:
         before = ctx.latch.route
         route = ctx.latch.update(result.route)
-        codes = set(result.reason_codes)
+        reasons = list(reason_codes) if reason_codes is not None else result.reason_codes
+        codes = set(reasons)
         new_codes = codes - ctx.seen_codes
         ctx.seen_codes |= codes
         out = EscalationOutcome(route=route, acted=False, result_route=result.route)
@@ -129,9 +188,9 @@ class EscalationService:
                     patient_id=ctx.patient_id,
                     conversation_ref=ctx.session.session_ref,
                     channel=ctx.channel,
-                    source="uncertainty" if result.error else "rules",
+                    source=source or ("uncertainty" if result.error else "rules"),
                     severity=SEVERITY[level],
-                    reason_codes=tuple(result.reason_codes),
+                    reason_codes=tuple(reasons),
                     lexicon_version=result.lexicon_version if result.lexicon_version >= 0 else None,
                 )
             )
@@ -140,7 +199,7 @@ class EscalationService:
             log_event("escalation.store_failed", reason_code="escalation.store_failed")
 
         for audience in AUDIENCES[level]:
-            self._alert(out, ALERT_KIND[level], audience, SEVERITY[level], ctx, result.reason_codes)
+            self._alert(out, ALERT_KIND[level], audience, SEVERITY[level], ctx, reasons)
 
         # Patient messages only when the session route rises (no repeats, never the emergency
         # message for an urgent-only route).
@@ -151,9 +210,7 @@ class EscalationService:
                 )
                 if ctx.channel != "sms":
                     out.patient_messages.append(self._send(ctx, "safety.handoff_offer", {}))
-                self._alert(
-                    out, "handoff_offered", "front_desk", "emergency", ctx, result.reason_codes
-                )
+                self._alert(out, "handoff_offered", "front_desk", "emergency", ctx, reasons)
             elif level == Route.URGENT_REVIEW:
                 out.patient_messages.append(
                     self._send(
@@ -162,7 +219,7 @@ class EscalationService:
                         {"clinic_phone": config_slot(self.config, "clinic_phone")},
                     )
                 )
-        self._audit(out, result, ctx)
+        self._audit(out, result, ctx, source=source, reasons=reasons, ai=ai)
         log_event(
             "escalation.raised",
             escalation_id=out.escalation_id,
@@ -171,7 +228,16 @@ class EscalationService:
         )
         return out
 
-    def _audit(self, out: EscalationOutcome, result: RedFlagResult, ctx: TurnContext) -> None:
+    def _audit(
+        self,
+        out: EscalationOutcome,
+        result: RedFlagResult,
+        ctx: TurnContext,
+        *,
+        source: str | None = None,
+        reasons: list[str] | None = None,
+        ai: dict | None = None,
+    ) -> None:
         if self.audit is None:
             return
         try:
@@ -186,11 +252,15 @@ class EscalationService:
                     details={
                         "route": result.route.name.lower(),
                         "session_route": out.route.name.lower(),
-                        "reason_codes": list(result.reason_codes),
+                        "reason_codes": list(
+                            reasons if reasons is not None else result.reason_codes
+                        ),
+                        "source": source or ("uncertainty" if result.error else "rules"),
                         "lexicon_version": result.lexicon_version,
                         "channel": ctx.channel,
                         "partial": result.partial,
                         "gate": [d.reason_code for d in out.patient_messages],
+                        **({"ai": ai} if ai else {}),
                     },
                 )
             )

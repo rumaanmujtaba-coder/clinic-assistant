@@ -29,12 +29,95 @@ def test_h19_c1_redflag_rules_do_not_depend_on_any_model() -> None:
                 )
 
 
-@pytest.mark.skip(reason="implemented in Phase 5 part 2 (classifier wiring)")
-def test_h19_c3_safety_check_is_a_separate_call() -> None:
+def test_h19_c3_safety_check_is_a_separate_call(kit) -> None:
     """H19-C3: the inbound safety check is its own call with its own prompt version, never a
-    field of the intent call."""
+    field of the intent call; the red-flag classifier is a third, separate call."""
+    import json
+
+    from services.safety import classifier, inbound
+    from services.safety.provenance import PatientText
+
+    # Distinct prompt versions and prompts; neither prompt carries the other's output fields.
+    assert inbound.PROMPT_VERSION == "safety-classifier-30b-inbound-v1"
+    assert classifier.PROMPT_VERSION == "redflag-classifier-30b-v2"
+    assert inbound.PROMPT != classifier.PROMPT
+    assert set(inbound.SCHEMA["properties"]) == {"label"}  # label only
+    assert set(classifier.schema()["properties"]) == {"route", "category", "confidence"}
+    for prompt in (inbound.PROMPT, classifier.PROMPT):
+        assert "intent" not in prompt.lower()
+    # One message -> one call per check, each with its own prompt version, never merged.
+    calls: list[str] = []
+
+    class Chat:
+        def __init__(self, answer: dict) -> None:
+            self.answer = answer
+
+        def chat(self, messages, *, prompt_version, **kw):  # noqa: ANN001, ANN003, ANN202
+            calls.append(prompt_version)
+            return type("R", (), {"text": json.dumps(self.answer), "record": None})()
+
+    svc = inbound.InboundSafetyService(
+        inbound.InboundSafetyCheck(Chat({"label": "safe"})), kit.sender, kit.alerts, kit.audit
+    )
+    ctx = kit.turn("chat")
+    text = PatientText("can I book for Monday")
+    svc.handle(text, ctx)
+    kit.escalation.process_turn_union(
+        text,
+        ctx,
+        classifier.RedFlagClassifier(
+            Chat({"route": "routine", "category": "none", "confidence": "high"})
+        ),
+    )
+    assert calls == [inbound.PROMPT_VERSION, classifier.PROMPT_VERSION]
+    # Static: the inbound module never imports the classifier or an intent module, and back.
+    for mod, banned in (
+        ("services/safety/inbound.py", ("services.safety.classifier", "services.intent")),
+        ("services/safety/classifier.py", ("services.safety.inbound", "services.intent")),
+    ):
+        tree = ast.parse((REPO / mod).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                assert not node.module.startswith(banned), (mod, node.module)
 
 
-@pytest.mark.skip(reason="implemented in Phase 5 part 2 (classifier wiring)")
-def test_h19_c4_classifier_outage_escalates() -> None:
-    """H19-C4: chat endpoint unavailable -> free text counts as a red flag and goes to staff."""
+def test_h19_c4_classifier_outage_escalates(kit) -> None:
+    """H19-C4: chat endpoint unavailable -> free text counts as a red flag and goes to staff;
+    the inbound check fails closed to a human handoff; the rules still run."""
+    from services.models.client import InMemoryRecorder
+    from services.models.shared import CHAT, EndpointMonitor, SharedModelClient, capabilities
+    from services.safety import classifier, inbound
+    from services.safety.provenance import PatientText
+    from services.safety.redflag.engine import Route
+
+    def down(url: str, timeout: float) -> dict:
+        raise ConnectionError("refused")
+
+    monitor = EndpointMonitor(fetch=down)  # chat, embed, rerank: all unreachable
+    monitor.check_all()
+    rec = InMemoryRecorder()
+    client = SharedModelClient(CHAT, monitor, rec)
+    caps = capabilities(monitor)
+    assert not caps.redflag_classifier and caps.redflag_rules and caps.human_transfer
+
+    ctx = kit.turn("chat")
+    out = kit.escalation.process_turn_union(
+        PatientText("can I book for Monday"), ctx, classifier.RedFlagClassifier(client)
+    )
+    assert out.route == Route.EMERGENCY
+    assert kit.store.rows[-1][1].source == "uncertainty"
+    assert kit.store.rows[-1][1].reason_codes == ("classifier.unavailable",)
+    assert {"red_flag_emergency:front_desk", "handoff_offered:front_desk"} <= set(out.alerts)
+    # The rules still act on their own during the outage.
+    ctx2 = kit.turn("chat")
+    out2 = kit.escalation.process_turn_union(
+        PatientText("crushing chest pain"), ctx2, classifier.RedFlagClassifier(client)
+    )
+    assert out2.route == Route.EMERGENCY and kit.store.rows[-1][1].source == "rules"
+    # Inbound check: unavailable -> not allowed to continue, human handoff.
+    io = inbound.InboundSafetyService(
+        inbound.InboundSafetyCheck(client), kit.sender, kit.alerts, kit.audit
+    ).handle(PatientText("can I book for Monday"), kit.turn("web"))
+    assert not io.proceed and io.action == "handoff"
+    # Every fast-fail is still recorded (rule 4), and nothing was sent to the endpoint.
+    assert rec.rows and {r.outcome for r in rec.rows} == {"endpoint_unavailable"}

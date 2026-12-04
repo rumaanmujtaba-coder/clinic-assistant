@@ -494,6 +494,11 @@ class ClassifierOutcome:
     confidence: float = 0.0
     model_id: str | None = None
     prompt_version: str | None = None
+    # Part 2 (structured output): the classifier's own route and category. `route` None means a
+    # positive carries no route, which takes the EMERGENCY path (part 1 behaviour).
+    route: Route | None = None
+    category: str | None = None
+    call_id: str | None = None
 
 
 def combine(
@@ -501,13 +506,22 @@ def combine(
 ) -> Route:
     """Red flag = rules OR classifier; uncertainty escalates (H01-C2, H01-C3, H10-C3).
 
-    The result is never lower than the rules route. A missing, failed, timed-out, unparseable or
-    low-confidence classifier result counts as a red flag (EMERGENCY path). A positive classifier
-    result carries no category in part 1, so it also takes the EMERGENCY path."""
+    The result is never lower than the rules route: it is the MORE severe of the two. A missing,
+    failed, timed-out, unparseable or low-confidence classifier result counts as a red flag
+    (EMERGENCY path, i.e. a human). A positive classifier result without a route (part 1 stand-in
+    outcomes) also takes the EMERGENCY path; with a route (part 2), that route is unioned."""
     route = rules.route
     if classifier is None or classifier.status is not ClassifierStatus.OK:
         return max(route, Route.EMERGENCY)
-    if classifier.red_flag or classifier.confidence < min_confidence:
+    if classifier.confidence < min_confidence:
+        return max(route, Route.EMERGENCY)
+    if classifier.route is not None:
+        if not isinstance(classifier.route, Route):
+            return max(route, Route.EMERGENCY)  # malformed route = uncertainty
+        if classifier.red_flag and classifier.route == Route.ROUTINE:
+            return max(route, Route.EMERGENCY)  # self-contradictory output = uncertainty
+        return max(route, classifier.route)
+    if classifier.red_flag:
         return max(route, Route.EMERGENCY)
     return route
 

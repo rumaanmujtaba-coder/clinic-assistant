@@ -72,6 +72,24 @@ templates:
           हमारे अमले का कोई फ़र्द अभी आप से बात कर सकता है। राब्ते के लिए स्टाफ़ लिखें, या कॉल पर
           ज़ीरो दबाएँ।
 
+  - key: safety.inbound_refusal
+    purpose: Inbound safety check (guard B) flagged the message - decline safely, offer staff
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I can't help with that here. I can book, change or cancel an appointment, or connect
+          you to a member of staff. Type STAFF, or press 0 on a call.
+      ur:
+        display: >-
+          میں اس میں یہاں مدد نہیں کر سکتا۔ میں اپائنٹمنٹ بک، تبدیل یا منسوخ کر سکتا ہوں، یا آپ کو
+          ہمارے عملے سے ملا سکتا ہوں۔ STAFF لکھیں، یا کال پر 0 دبائیں۔
+        tts: >-
+          मैं इस में यहाँ मदद नहीं कर सकता। मैं अपॉइंटमेंट बुक, तब्दील या मंसूख़ कर सकता हूँ, या आप को
+          हमारे अमले से मिला सकता हूँ। स्टाफ़ लिखें, या कॉल पर ज़ीरो दबाएँ।
+
   - key: identity.otp_code
     purpose: One-time code for identity verification (mock SMS outbox, ADR 0008)
     channels: [sms]
