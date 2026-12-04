@@ -8,7 +8,7 @@
 # Network isolation (ADR 0015, H11-C1/C7): every service sits ONLY on `clinic-internal`
 # (internal: true, no route off the host). `clinic-gateway` (nginx) is the only container that is
 # also on `clinic-edge`, and the only one publishing ports, all on 127.0.0.1:
-#   25432 postgres, 26379 valkey, 28080 backend, 28101 llm, 28102 guard.
+#   28000 web app (ADR 0019), 25432 postgres, 26379 valkey, 28080 backend, 28101 llm, 28102 guard.
 #
 # Shared machine rules (ADR 0002):
 # - every container has an explicit mem_limit; Postgres + Valkey + backend = 2.5 GiB of the
@@ -458,7 +458,10 @@ services:
     restart: unless-stopped
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      # Web app production build (ADR 0019). Build it first: `cd apps/web && npm ci && npm run build`.
+      - ../apps/web/dist:/usr/share/clinic-web:ro
     ports:
+      - "127.0.0.1:${CLINIC_WEB_PORT:-28000}:8000"
       - "127.0.0.1:${CLINIC_DB_PORT:-25432}:5432"
       - "127.0.0.1:${VALKEY_PORT:-26379}:6379"
       - "127.0.0.1:${CLINIC_API_PORT:-28080}:8080"

@@ -1,0 +1,46 @@
+import { useI18n } from "../../i18n/I18nProvider";
+import "./redflag.css";
+
+// Red-flag alert (H17-C1, H17-C2; ui-guidelines §3):
+// - full width, reserved colour, icon + plain-language text (what, which patient, when);
+// - role="alert"; identical structure in both modes; no animation;
+// - CANNOT be dismissed without an action: there is no close button, no auto-hide, no Escape
+//   handling. The only controls are the three actions. The banner stays mounted until its
+//   owner removes it after an action has been recorded (the action is audited by the backend
+//   endpoint that onAction calls; that endpoint arrives with the front-desk queue, Phase 6.2).
+export type RedFlagAction = "takeOver" | "assign" | "call";
+export const RED_FLAG_ACTIONS: readonly RedFlagAction[] = ["takeOver", "assign", "call"];
+
+export function RedFlagBanner({ title, patient, when, onAction, busy = false }: {
+  title: string;
+  patient: string;
+  when: string;
+  onAction: (action: RedFlagAction) => void;
+  busy?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="redflag-banner" role="alert" data-testid="redflag-banner">
+      <span className="redflag-banner__icon" aria-hidden="true">⚠</span>
+      <div className="redflag-banner__content">
+        <p className="redflag-banner__title">
+          <span>{t("redflag.label")}:</span> <span dir="auto">{title}</span>
+        </p>
+        <p className="redflag-banner__meta">
+          <bdi>{t("redflag.patient", { patient })}</bdi> · <bdi>{t("redflag.when", { when })}</bdi>
+        </p>
+      </div>
+      <div className="redflag-banner__actions" role="group" aria-label={t("redflag.actionsLabel")}>
+        <button type="button" className="btn btn--emergency" disabled={busy} onClick={() => onAction("takeOver")}>
+          {t("redflag.takeOver")}
+        </button>
+        <button type="button" className="btn btn--emergency-secondary" disabled={busy} onClick={() => onAction("assign")}>
+          {t("redflag.assign")}
+        </button>
+        <button type="button" className="btn btn--emergency-secondary" disabled={busy} onClick={() => onAction("call")}>
+          {t("redflag.call")}
+        </button>
+      </div>
+    </div>
+  );
+}

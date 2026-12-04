@@ -1,5 +1,11 @@
 # Progress
 
+## Session handoff (2026-12-04, Phase 6 part 1)
+
+Web app shell done (6.1, ADR 0019): open **http://127.0.0.1:28000/** (seed users; passwords in
+`deploy/.env`). Rebuild with `make web`, then the gateway serves the new `apps/web/dist`. Phase 5.3
+is still waiting on the shared 30B (below).
+
 ## Session handoff (2026-12-04, Phase 5 part 2)
 
 **Phase 5 part 2 built and tested with fakes; STOPPED before prompt tuning and the final runs
@@ -517,6 +523,39 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     check PASS.
 
 ## Phase 6: Front desk chat/web
+- [x] 6.1 **Web app shell (part 1), ADR 0019, 2026-12-04.** No AI model used (rule 15 not triggered).
+  - `apps/web`: React 19.3 + React Router 8.5 + Vite 8.4 + TypeScript 7.0, exact versions in
+    `package-lock.json`. `make web` = `npm ci` + build + static checks + unit + a11y suites.
+  - **Theme:** ui-guidelines §2 tokens as CSS variables, light + dark; follows the system, toggle
+    System/Light/Dark sets `data-theme`, remembered per user (`localStorage` key with the user id;
+    server-side staff preferences deferred, ADR 0019 §4). Reduced motion → all durations 0.
+  - **Fonts:** Inter 5.3.0 + Noto Nastaliq Urdu 5.3.0 from `@fontsource` (OFL-1.1 confirmed,
+    `docs/licences.md` updated), bundled as files at build time.
+  - **Bilingual:** `src/i18n/{en,ur}.json` (same keys; test fails on hard-coded JSX text); Urdu =
+    `lang=ur dir=rtl`, logical properties, Nastaliq. **Urdu strings need a native-speaker check.**
+  - **Login + role routing** against `/auth/login` + `/auth/me` through the gateway: patient →
+    chat/booking; front_desk, clinician (+ nurse), admin → own area only; `/staff/components`
+    gallery for staff. Patient pages always show the AI disclosure bar. Pages are empty shells.
+  - **Components:** buttons, inputs, cards, table, status badges (icon + text), alert banners,
+    chat bubbles, approval panel (confirm to approve, reason to reject), red-flag banner (no
+    dismiss without one of its three actions), disclosure bar, toggles; gallery in light/dark ×
+    EN/UR.
+  - **Gateway:** `clinic-gateway` serves `apps/web/dist` (read-only) at
+    **http://127.0.0.1:28000/**, `/api/` → backend, strict CSP `default-src 'self'` (no
+    unsafe-inline, no data:), nosniff, no-referrer, DENY framing. Gateway recreated (only it).
+  - **Tests:** Vitest 111 passed (route guards 5 roles × 5 areas, login, theme toggle, i18n,
+    red-flag banner, badges, approval panel, token contrast both modes). Playwright + axe 32
+    passed ×4 runs: 7 pages × light/dark × EN/UR, 0 WCAG 2.1 AA violations, 0 external requests,
+    0 CSP violations. pytest `tests/web` (CSP, gateway, bundle external-URL scan, live).
+  - **Safety:** H17-C1 implemented (red-flag colour only in the alert components, positive
+    controls). H17-C2 UI part built; audit of the action + H17-C2/C3 tests with the part 2 queue.
+  - `.secrets.baseline` refreshed with the CLAUDE.md command: one false positive (the "Password"
+    UI label in `en.json`); exclude list now matches the documented command.
+  - npm audit: Playwright < 1.55.1 advisory (browser download without TLS check), not reachable
+    (downloads skipped, cached Chromium); upgrade needs a browser download (owner OK).
+  - Tests: 792 passed, 46 skipped, 1 xfailed; pre-commit clean.
+  - **Next (part 2):** front-desk queue (urgency sort, escalations pinned, takeover), callback
+    queue, mock SMS outbox, identity verification, booking flows, audited red-flag actions.
 
 ## Phase 7: Voice
 

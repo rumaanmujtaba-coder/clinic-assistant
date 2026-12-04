@@ -1,0 +1,135 @@
+/* Component styles: tokens only. The red-flag colour is NOT available here (H17-C1):
+ * every red-flag style lives in ./alerts/redflag.css. */
+
+/* ---- Button -------------------------------------------------------------------------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-block-size: 40px; padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid transparent;
+  font-weight: 600; cursor: pointer; text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+.btn--patient { min-block-size: var(--touch-min); min-inline-size: var(--touch-min); }
+.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn--secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-control); }
+.btn--secondary:hover:not(:disabled) { background: var(--color-surface-2); }
+.btn--ghost { background: transparent; color: var(--color-accent); }
+.btn--ghost:hover:not(:disabled) { background: var(--color-surface-2); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.btn__spinner {
+  inline-size: 1em; block-size: 1em; border-radius: 50%;
+  border: 2px solid currentColor; border-block-start-color: transparent;
+  animation: btn-spin 800ms linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn__spinner { animation: none; border-block-start-color: currentColor; opacity: .6; } }
+.icon-mirror { display: inline-block; }
+.icon-mirror:dir(rtl) { transform: scaleX(-1); }
+
+/* ---- Field / input ------------------------------------------------------------------- */
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field__label { font-weight: 600; }
+.field__hint { font-size: var(--text-sm); color: var(--color-text-muted); }
+.field__error { font-size: var(--text-sm); color: var(--color-text); display: flex; gap: var(--space-1); }
+.input {
+  min-block-size: 40px; padding: var(--space-2) var(--space-3);
+  background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+}
+.input--patient { min-block-size: var(--touch-min); }
+.input[aria-invalid="true"] { border-width: 2px; }
+textarea.input { min-block-size: 96px; resize: vertical; }
+.input--otp { letter-spacing: .4em; font-variant-numeric: tabular-nums; max-inline-size: 12ch; }
+
+/* ---- Card ---------------------------------------------------------------------------- */
+.card {
+  background: var(--color-surface); border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg); padding: var(--space-5); box-shadow: var(--shadow-1);
+}
+.card--interactive { cursor: pointer; transition: box-shadow var(--motion-fast) var(--ease); text-align: start; inline-size: 100%; color: inherit; }
+.card--interactive:hover { box-shadow: var(--shadow-2); border-color: var(--color-border-control); }
+.card--selected { border: 2px solid var(--color-accent); }
+.card__title { margin-block-end: var(--space-2); }
+
+/* ---- Table --------------------------------------------------------------------------- */
+.table-wrap { overflow: auto; max-block-size: 360px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
+.table { border-collapse: collapse; inline-size: 100%; font-size: var(--text-sm); background: var(--color-surface); }
+.table th, .table td { padding: var(--space-2) var(--space-3); text-align: start; border-block-end: 1px solid var(--color-divider); }
+.table thead th { position: sticky; inset-block-start: 0; background: var(--color-surface-2); z-index: 1; }
+.table tbody tr:nth-child(even) { background: var(--color-surface-2); }
+.table tbody tr:focus-visible { outline-offset: -2px; }
+.table__sort { background: none; border: 0; padding: 0; font-weight: 600; cursor: pointer; display: inline-flex; gap: var(--space-1); }
+
+/* ---- Status badge (non-red-flag kinds) ------------------------------------------------ */
+.badge {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px var(--space-2); border-radius: var(--radius-pill);
+  font-size: var(--text-sm); font-weight: 600; line-height: 1.6;
+  border: 1px solid var(--color-border-control); background: var(--color-surface-2); color: var(--color-text);
+}
+.badge--ok { background: var(--color-ok-bg); color: var(--color-ok-fg); border-color: var(--color-ok-fg); }
+.badge--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); border-color: var(--color-warning-fg); }
+.badge--accent { background: var(--color-surface); color: var(--color-accent); border-color: var(--color-accent); }
+.badge__icon { font-style: normal; }
+
+/* ---- Alert banner (info / warning / degraded; red flag is in alerts/redflag.css) ----- */
+.alert {
+  display: flex; gap: var(--space-3); align-items: flex-start;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  border: 1px solid var(--color-divider); border-inline-start-width: 4px;
+  background: var(--color-surface);
+}
+.alert__icon { font-size: var(--text-lg); line-height: 1.2; }
+.alert__title { font-weight: 600; margin: 0; }
+.alert__body { margin: 0; }
+.alert--info { border-inline-start-color: var(--color-accent); }
+.alert--warning { background: var(--color-warning-bg); color: var(--color-warning-fg); border-color: var(--color-warning-fg); }
+.alert--degraded { background: var(--color-surface-2); border-inline-start-color: var(--color-border-control); }
+
+/* ---- AI disclosure bar ---------------------------------------------------------------- */
+.ai-disclosure {
+  position: sticky; inset-block-start: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface-2); border-block-end: 1px solid var(--color-divider);
+}
+.ai-disclosure__text { margin: 0; font-weight: 600; }
+
+/* ---- Chat bubbles --------------------------------------------------------------------- */
+.chat-log { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
+.bubble { max-inline-size: 80%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); }
+.bubble__meta { display: block; font-size: var(--text-sm); color: var(--color-text-muted); margin-block-end: var(--space-1); }
+.bubble__text { margin: 0; white-space: pre-wrap; }
+.bubble--patient { align-self: flex-end; background: var(--color-accent); color: var(--color-on-accent); border-end-end-radius: var(--radius-sm); }
+.bubble--patient .bubble__meta { color: var(--color-on-accent); }
+.bubble--assistant { align-self: flex-start; background: var(--color-surface-2); border-end-start-radius: var(--radius-sm); }
+.bubble--staff { align-self: flex-start; background: var(--color-surface); border: 1px solid var(--color-border-control); border-end-start-radius: var(--radius-sm); }
+
+/* ---- Approval panel ------------------------------------------------------------------- */
+.approval { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+@media (max-width: 760px) { .approval { grid-template-columns: 1fr; } }
+.approval__pane { background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: var(--space-4); }
+.approval__pane h3 { display: flex; gap: var(--space-2); align-items: center; }
+.approval__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+.citation-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 0 var(--space-2); border-radius: var(--radius-pill); border: 1px solid var(--color-accent);
+  color: var(--color-accent); background: var(--color-surface); font-size: var(--text-sm); cursor: pointer;
+}
+
+/* ---- Toggles -------------------------------------------------------------------------- */
+.segmented { display: inline-flex; border: 1px solid var(--color-border-control); border-radius: var(--radius-pill); overflow: hidden; }
+.segmented button {
+  min-block-size: 36px; padding: 0 var(--space-3); background: var(--color-surface);
+  border: 0; cursor: pointer; color: var(--color-text);
+}
+.segmented button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.patient-shell .segmented button, .ai-disclosure .btn { min-block-size: var(--touch-min); }
+
+/* ---- Gallery -------------------------------------------------------------------------- */
+.gallery-frame { border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: var(--space-5); background: var(--color-bg); color: var(--color-text); }
+.gallery-section { margin-block-end: var(--space-6); }
+.approval__reason { flex: 1 1 260px; }
+dialog.card { color: var(--color-text); border: 1px solid var(--color-border-control); max-inline-size: 420px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }

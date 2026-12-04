@@ -4,14 +4,76 @@ See docs/safety/hazard-log.md. Each test verifies one control. Placeholders are
 skipped until the phase that implements the control; then the skip is removed and the
 test is written. NEVER weaken a safety test to make it pass (CLAUDE.md rule 7)."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 pytestmark = pytest.mark.safety
 
+WEB_SRC = Path(__file__).resolve().parents[2] / "apps" / "web" / "src"
+TOKENS = WEB_SRC / "theme" / "tokens.css"  # defines the tokens (the only other allowed file)
+REDFLAG_CSS = WEB_SRC / "components" / "alerts" / "redflag.css"  # the only stylesheet using them
+# Only these components may reference the red-flag classes defined in redflag.css.
+REDFLAG_CLASS_USERS = {
+    WEB_SRC / "components" / "alerts" / "RedFlagBanner.tsx",
+    WEB_SRC / "components" / "StatusBadge.tsx",  # the "⚠ Red flag" badge (tone "redflag")
+}
+REDFLAG_TOKEN = re.compile(r"--color-(?:on-)?redflag")
+REDFLAG_CLASS = re.compile(r"redflag-banner|btn--emergency|badge--redflag|[\"']redflag[\"']")
 
-@pytest.mark.skip(reason="implemented in Phase 6")
+
+def _redflag_hexes() -> set[str]:
+    """Every raw colour value assigned to a red-flag token, light and dark."""
+    hexes = re.findall(r"--color-(?:on-)?redflag[\w-]*:\s*(#[0-9A-Fa-f]{6})", TOKENS.read_text())
+    assert len(hexes) >= 8, "red-flag tokens not found in tokens.css"
+    return {h.lower() for h in hexes}
+
+
+def redflag_colour_violations(files: dict[Path, str], hexes: set[str]) -> list[str]:
+    """Uses of the reserved colour outside the alert components ([] = pass)."""
+    bad: list[str] = []
+    for path, text in files.items():
+        low = text.lower()
+        if path not in (TOKENS, REDFLAG_CSS):
+            if REDFLAG_TOKEN.search(text):
+                bad.append(f"{path.name}: red-flag token")
+            bad += [f"{path.name}: raw red-flag colour {h}" for h in hexes if h in low]
+        if path != REDFLAG_CSS and path not in REDFLAG_CLASS_USERS and REDFLAG_CLASS.search(text):
+            bad.append(f"{path.name}: red-flag class")
+    return bad
+
+
+def _web_sources() -> dict[Path, str]:
+    exts = {".css", ".ts", ".tsx", ".html", ".json"}
+    files = {p: p.read_text(encoding="utf-8") for p in WEB_SRC.rglob("*") if p.suffix in exts}
+    index = WEB_SRC.parent / "index.html"
+    files[index] = index.read_text(encoding="utf-8")
+    return files
+
+
 def test_h17_c1_reserved_colour_icon_text() -> None:
     """H17-C1: Reserved red-flag colour, always with icon + text; never colour alone."""
+    hexes = _redflag_hexes()
+    files = _web_sources()
+    assert len(files) > 20
+    assert redflag_colour_violations(files, hexes) == []
+
+    # Positive controls: the check must catch each kind of misuse.
+    fake = WEB_SRC / "components" / "Button.tsx"
+    assert redflag_colour_violations({fake: ".x{color:var(--color-redflag)}"}, hexes)
+    assert redflag_colour_violations({fake: "const c = '#B3261E';"}, hexes)
+    assert redflag_colour_violations({fake: '<b className="btn--emergency"/>'}, hexes)
+    assert redflag_colour_violations({WEB_SRC / "x.css": ".danger{background:#ff6f61}"}, hexes)
+
+    # Icon + text, never colour alone: the banner is role="alert" with an icon and text; every
+    # status badge kind declares an icon and a translated label (rendering is checked in
+    # apps/web/tests/components.test.tsx).
+    banner = (WEB_SRC / "components" / "alerts" / "RedFlagBanner.tsx").read_text()
+    assert 'role="alert"' in banner and "⚠" in banner and 't("redflag.label")' in banner
+    badges = (WEB_SRC / "components" / "StatusBadge.tsx").read_text()
+    entries = re.findall(r'^\s+(\w+): \{ icon: "([^"]+)", label: "(badge\.\w+)"', badges, re.M)
+    assert len(entries) == 10 and dict((k, i) for k, i, _ in entries)["redFlag"] == "⚠"
 
 
 @pytest.mark.skip(reason="implemented in Phase 6")

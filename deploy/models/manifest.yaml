@@ -435,13 +435,27 @@ libraries:
   source: PyPI, pinned by uv.lock
   notes: Backend runtime (ADR 0006, ADR 0010). redis-py speaks the Valkey protocol. uvicorn is bsd-3-clause;
     httpx (tests only) is bsd-3-clause.
-- name: Noto Nastaliq Urdu (font)
+- name: Noto Nastaliq Urdu (font) 5.3.0
   licence: ofl-1.1
-  source: Google Noto fonts project (notofonts), vendored into the web app
-  notes: 'UI font for Urdu text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests.
-    Version pinned when vendored (Phase 6).'
-- name: Inter (font)
+  source: npm `@fontsource/noto-nastaliq-urdu@5.3.0` (Noto Project, notofonts/nastaliq), pinned by apps/web/package-lock.json
+  notes: 'UI font for Urdu text (docs/design/ui-guidelines.md). Bundled into the web build at build time
+    (Arabic-script subset, weights 400/700); served from the gateway only, no Google Fonts or CDN requests
+    (ADR 0019). OFL-1.1 confirmed from the package LICENSE file (2026-12-04).'
+- name: Inter (font) 5.3.0
   licence: ofl-1.1
-  source: rsms/inter release, vendored into the web app
-  notes: 'UI font for English text (docs/design/ui-guidelines.md). Self-hosted: no Google Fonts or CDN requests.
-    Version pinned when vendored (Phase 6).'
+  source: npm `@fontsource/inter@5.3.0` (The Inter Project Authors, rsms/inter), pinned by apps/web/package-lock.json
+  notes: 'UI font for English text (docs/design/ui-guidelines.md). Bundled into the web build at build time
+    (Latin subset, weights 400/600); served from the gateway only, no Google Fonts or CDN requests (ADR 0019).
+    OFL-1.1 confirmed from the package LICENSE file (2026-12-04).'
+- name: React 19.3 / React DOM / React Router 8.5 (web app runtime)
+  licence: mit
+  source: npm, pinned by apps/web/package-lock.json
+  notes: Bundled into the static web build (ADR 0006, ADR 0019). Vite 8, TypeScript 7, Vitest 5, jsdom,
+    Testing Library are build/test-only (MIT, TypeScript Apache-2.0); nothing from npm runs on the server.
+- name: axe-core 4.14 / @axe-core/playwright 4.14 / Playwright 1.49.1 (test only)
+  licence: 'mpl-2.0 (axe-core); apache-2.0 (Playwright)'
+  source: npm, pinned by apps/web/package-lock.json
+  notes: 'Accessibility checks in apps/web/e2e only; never bundled or deployed. MPL-2.0 used unmodified.
+    Playwright 1.49.1 is pinned to the locally cached Chromium (no browser download); npm audit flags
+    GHSA-7mvr-c777-76hp (browser download without TLS verification), not reachable because downloads
+    are skipped (ADR 0019 §8).'

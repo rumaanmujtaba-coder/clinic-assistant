@@ -125,6 +125,9 @@ uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed pat
 uv run python -m scripts.db.seed_templates             # dev/test only: catalog -> DB, unguarded seed approvals (ADR 0013 §5)
 uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
+make web                                  # web app (ADR 0019): npm ci + colour check + build + unit + a11y
+docker compose -f deploy/compose.yaml up -d --no-deps gateway   # serves apps/web/dist at http://127.0.0.1:28000
+
 # Own 4B serving (ADR 0015), OFF by default; the evaluated pipeline uses shared services (ADR 0016).
 docker compose -f deploy/compose.yaml --profile standalone-4b up -d
 uv run python -m scripts.serving.measure --label now      # footprint per clinic-* service

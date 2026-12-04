@@ -1,5 +1,5 @@
 # Developer shortcuts. Everything runs offline from the uv-locked environment.
-.PHONY: test safety lint eval eval-dev datasets-check
+.PHONY: test safety lint eval eval-dev datasets-check web
 
 test:
 	uv run pytest
@@ -20,3 +20,7 @@ eval:
 # Iteration run on dev splits (never tune on test: CLAUDE.md rule 8).
 eval-dev:
 	uv run python -m eval.run --split dev
+
+# Web app (ADR 0019): install (pinned), red-flag colour check, build, unit + a11y suites.
+web:
+	cd apps/web && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci && npm run verify

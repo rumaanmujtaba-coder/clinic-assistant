@@ -1,0 +1,73 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// WCAG 2.1 AA on the design tokens, both modes (ui-guidelines §2): text ≥ 4.5:1,
+// UI components and focus ≥ 3:1. axe re-checks rendered pages in e2e/a11y.spec.ts.
+const css = readFileSync(join(__dirname, "..", "src", "theme", "tokens.css"), "utf8");
+
+function block(selectorStart: string): Record<string, string> {
+  const i = css.indexOf(selectorStart);
+  if (i < 0) throw new Error(`missing ${selectorStart}`);
+  const body = css.slice(css.indexOf("{", i) + 1, css.indexOf("}", i));
+  return Object.fromEntries([...body.matchAll(/(--color-[\w-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
+}
+
+const MODES = {
+  light: block(':root,\n[data-theme="light"]'),
+  dark: block('\n[data-theme="dark"] {'),
+  darkSystem: block(':root:not([data-theme="light"])'),
+};
+
+function lum(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const TEXT: [string, string][] = [
+  ["--color-text", "--color-bg"],
+  ["--color-text", "--color-surface"],
+  ["--color-text", "--color-surface-2"],
+  ["--color-text-muted", "--color-bg"],
+  ["--color-text-muted", "--color-surface"],
+  ["--color-text-muted", "--color-surface-2"],
+  ["--color-accent", "--color-bg"],
+  ["--color-accent", "--color-surface"],
+  ["--color-accent", "--color-surface-2"],
+  ["--color-on-accent", "--color-accent"],
+  ["--color-warning-fg", "--color-warning-bg"],
+  ["--color-ok-fg", "--color-ok-bg"],
+  ["--color-on-redflag", "--color-redflag"],
+  ["--color-redflag-fg", "--color-redflag-bg"],
+];
+const UI: [string, string][] = [
+  ["--color-border-control", "--color-bg"],
+  ["--color-border-control", "--color-surface"],
+  ["--color-accent", "--color-surface"], // focus ring
+  ["--color-redflag", "--color-redflag-bg"], // banner start border
+];
+
+describe("token contrast (WCAG 2.1 AA)", () => {
+  it("the system-dark block equals the manual dark block", () => {
+    expect(MODES.darkSystem).toEqual(MODES.dark);
+  });
+  for (const [mode, t] of Object.entries(MODES)) {
+    for (const [fg, bg] of TEXT) {
+      it(`${mode}: ${fg} on ${bg} ≥ 4.5`, () => expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
+    }
+    for (const [fg, bg] of UI) {
+      it(`${mode}: ${fg} vs ${bg} ≥ 3`, () => expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(3));
+    }
+  }
+  it("matches the reference values in ui-guidelines §2", () => {
+    expect(contrast(MODES.light["--color-on-accent"], MODES.light["--color-accent"])).toBeCloseTo(5.9, 0);
+    expect(contrast(MODES.dark["--color-on-accent"], MODES.dark["--color-accent"])).toBeCloseTo(7.5, 0);
+  });
+});

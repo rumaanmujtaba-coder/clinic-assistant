@@ -1,0 +1,27 @@
+/* THE ONLY stylesheet allowed to use the reserved --color-redflag* tokens (H17-C1,
+ * ui-guidelines §3). Never decorative, never for delete/reject, never for errors or charts.
+ * Enforced by tests/safety/test_h17_alert_missed_in_ui.py. */
+
+.redflag-banner {
+  display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-start;
+  inline-size: 100%;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-redflag-bg); color: var(--color-redflag-fg);
+  border: 1px solid var(--color-redflag);
+  border-inline-start: 4px solid var(--color-redflag);
+  border-radius: var(--radius-md);
+  /* No animation, no flashing (WCAG 2.3.1). */
+}
+.redflag-banner__icon { font-size: var(--text-xl); line-height: 1.2; }
+.redflag-banner__content { flex: 1 1 280px; }
+.redflag-banner__title { margin: 0 0 var(--space-1); font-size: var(--text-lg); font-weight: 600; }
+.redflag-banner__meta { margin: 0; }
+.redflag-banner__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Emergency action button: used only inside .redflag-banner. */
+.btn--emergency { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
+.btn--emergency:hover:not(:disabled) { filter: brightness(1.06); }
+.btn--emergency-secondary { background: transparent; color: var(--color-redflag-fg); border-color: var(--color-redflag-fg); }
+
+/* "Red flag" status badge. */
+.badge--redflag { background: var(--color-redflag-bg); color: var(--color-redflag-fg); border-color: var(--color-redflag); }
