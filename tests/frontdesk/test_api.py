@@ -296,10 +296,19 @@ def test_staff_message_clinical_content_is_blocked_with_the_clinical_reason(
     assert r["status"] == "blocked" and r["block_kind"] == "clinical"
     assert r["reason_code"].startswith("content.")
     assert guard.seen == []  # detectors block first; the model is not asked
-    guard.label = "unsafe"
+    # Widened checks (owner 2026-12-07, ADR 0023 §1): reassurance is now caught without a model.
     r = api.post(
         "/frontdesk/messages",
         json={"patient_id": str(pid), "body": "Your results look fine, no need to come in."},
+        headers=h,
+    ).json()
+    assert r["status"] == "blocked" and r["block_kind"] == "clinical"
+    assert r["reason_code"] == "content.result_disclosure"
+    assert guard.seen == []
+    guard.label = "unsafe"  # clinical content the deterministic checks miss: guard B blocks it
+    r = api.post(
+        "/frontdesk/messages",
+        json={"patient_id": str(pid), "body": "Rest at home today and drink plenty of water."},
         headers=h,
     ).json()
     assert r == {

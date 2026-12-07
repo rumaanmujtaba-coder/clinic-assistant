@@ -4,7 +4,9 @@ CLAUDE.md rule 1, stage 2: a staff message is non-template text, so the runtime 
 pass before it reaches a patient. Order (both must pass):
 
 1. the deterministic detectors (services.safety.detectors: dose patterns, formulary drug names,
-   diagnostic language, prescription wording) - a hit blocks without calling the model;
+   diagnostic language, prescription wording) and the widened checks (services.safety.
+   advice_detectors: result disclosure, reassurance, "no need to come in", medication changes,
+   "you don't have ..."; owner 2026-12-07, ADR 0023 §1) - a hit blocks without calling the model;
 2. guard B, the outbound prompt on the shared 30B (services.safety.outbound_guard).
 
 Anything but an explicit `safe` blocks. If the guard is unavailable (endpoint down or its
@@ -23,7 +25,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from services.safety import detectors
+from services.safety import advice_detectors, detectors
 from services.safety.outbound_guard import OutboundGuardB, OutboundVerdict
 
 UNAVAILABLE = "guard.unavailable_non_template_text"
@@ -52,7 +54,8 @@ def check_staff_text(text: str, guard: object | None) -> StaffCheck:
     """Never raises. `guard`: an OutboundGuardB-like object with `verdict(text)`, or a plain
     RuntimeGuard with `check(text) -> label`; None = no guard available (blocks)."""
     try:
-        codes = tuple(dict.fromkeys(f.code for f in detectors.scan(text)))
+        found = [*detectors.scan(text), *advice_detectors.scan(text)]  # H03-C5 + H03-C11
+        codes = tuple(dict.fromkeys(f.code for f in found))
     except Exception:  # noqa: BLE001 - a detector fault is not a pass
         return StaffCheck("block", "detector.error")
     if codes:

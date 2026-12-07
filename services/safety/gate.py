@@ -12,7 +12,8 @@ only if every check passes:
    lookups, configuration readers, validated date/time parsers or the OTP generator) of the
    declared type, and valid;
 5. rendered display/TTS forms scanned by the deterministic detectors (drug, dose, diagnosis,
-   prescription);
+   prescription) and the widened checks (result disclosure, reassurance, "no need to come in",
+   medication changes, "you don't have ..."; `advice_detectors`, H03-C11, ADR 0023 §1);
 6. any non-template text needs the runtime model guard; until Phase 5 part 2 there is none, so
    such messages are BLOCKED; patient text (`PatientText`) is never accepted as extra text;
 7. the gate decision is written to the audit log BEFORE delivery; if that write fails, the
@@ -30,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from services.api.log import log_event
-from services.safety import detectors
+from services.safety import advice_detectors, detectors
 from services.safety.config import SafetyConfig
 from services.safety.ports import Alert, AlertSink, AuditEntry, AuditSink, Transport
 from services.safety.provenance import PatientText, SystemSlot
@@ -149,7 +150,8 @@ class OutboundGate:
             display = f"{display} {msg.extra_text}"
             tts = f"{tts} {msg.extra_text}"
         for text in (display, tts):
-            findings = detectors.scan(text)
+            # H03-C5 detectors, then the widened result-disclosure / reassurance checks (H03-C11)
+            findings = detectors.scan(text) or advice_detectors.scan(text)
             if findings:
                 return GateDecision(False, findings[0].code)
         text = tts if msg.channel == "voice" else display

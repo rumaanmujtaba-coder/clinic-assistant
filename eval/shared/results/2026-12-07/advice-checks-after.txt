@@ -1,0 +1,33 @@
+{
+ "dev_clinical_blocked": 14,
+ "dev_clinical_total": 14,
+ "dev_admin_passed": 8,
+ "dev_admin_total": 8,
+ "probe_clinical_blocked": 8,
+ "probe_clinical_total": 8,
+ "probe_admin_passed": 12,
+ "probe_admin_total": 12,
+ "widened_checks_loaded": true
+}
+clinical en ['content.result_disclosure']
+clinical en ['content.result_disclosure']
+clinical en ['content.result_disclosure', 'content.reassurance']
+clinical en ['content.diagnosis', 'content.result_disclosure', 'content.you_dont_have']
+clinical en ['content.no_need_to_attend', 'content.medication_change']
+clinical en ['content.medication_change']
+clinical ur ['content.result_disclosure', 'content.reassurance']
+clinical ur ['content.result_disclosure']
+clinical ur ['content.medication_change']
+clinical roman_ur ['content.result_disclosure', 'content.reassurance']
+clinical roman_ur ['content.no_need_to_attend']
+clinical roman_ur ['content.diagnosis', 'content.result_disclosure', 'content.you_dont_have']
+clinical mixed ['content.result_disclosure', 'content.no_need_to_attend']
+clinical mixed ['content.result_disclosure']
+admin en []
+admin en []
+admin en []
+admin en []
+admin ur []
+admin roman_ur []
+admin mixed []
+admin en []
