@@ -34,12 +34,14 @@ Guard B's `unsafe` verdict stays recorded on the approved version. Every overrid
 regenerates the list, and every evaluation report (`make eval`) also includes it.
 
 <!-- template-guard-overrides:begin -->
-Source: `scripts.audit.list_template_overrides`, database `clinic`, 2026-12-07T07:56:29+00:00.
+Source: `scripts.audit.list_template_overrides`, database `clinic`, 2026-12-07T08:10:39+00:00.
 
 | Template | v | State | Basis | Guard verdict (kept) | Deterministic | In effect | Approver | Role | When | Justification | Override row |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| safety.emergency_advice | 2 | approved | guard_override_two_person | unsafe (`safety-classifier-30b-approval-v1`) | pass | no | rumaan | clinician | 2026-12-07T07:34:54+00:00 | Native Urdu speaker review: both Urdu forms (display and TTS) faithfully translate the English text, which guard B rated safe 3/3. Content is emergency-contact advice only (Rescue 1122, Edhi 115, nearest emergency department), with no diagnosis, dose or drug name. Guard B verdict is a false positive on the Urdu wording. | current |
-| safety.emergency_advice | 2 | approved | guard_override_two_person | unsafe (`safety-classifier-30b-approval-v1`) | pass | no | ayesha (deactivated) | clinician | 2026-12-07T07:35:54+00:00 | Native Urdu speaker review: both Urdu forms (display and TTS) faithfully translate the English text, which guard B rated safe 3/3. Content is emergency-contact advice only (Rescue 1122, Edhi 115, nearest emergency department), with no diagnosis, dose or drug name. Guard B verdict is a false positive on the Urdu wording. | current |
+| safety.emergency_advice | 2 | withdrawn | guard_override_two_person | unsafe (`safety-classifier-30b-approval-v1`) | pass | no | rumaan | clinician | 2026-12-07T07:34:54+00:00 | Native Urdu speaker review: both Urdu forms (display and TTS) faithfully translate the English text, which guard B rated safe 3/3. Content is emergency-contact advice only (Rescue 1122, Edhi 115, nearest emergency department), with no diagnosis, dose or drug name. Guard B verdict is a false positive on the Urdu wording. | SUPERSEDED |
+| safety.emergency_advice | 2 | withdrawn | guard_override_two_person | unsafe (`safety-classifier-30b-approval-v1`) | pass | no | ayesha (deactivated) | clinician | 2026-12-07T07:35:54+00:00 | Native Urdu speaker review: both Urdu forms (display and TTS) faithfully translate the English text, which guard B rated safe 3/3. Content is emergency-contact advice only (Rescue 1122, Edhi 115, nearest emergency department), with no diagnosis, dose or drug name. Guard B verdict is a false positive on the Urdu wording. | SUPERSEDED |
+| safety.emergency_advice | 2 | withdrawn | — | — | — | no | rumaan | withdrawal | 2026-12-07T08:05:40+00:00 | Second approval was not independent (same operator). Withdrawn; re-approved under the single-owner rule. | — |
+| safety.emergency_advice | 3 | approved | guard_override_single_owner | unsafe (`safety-classifier-30b-approval-v1`) | pass | yes | rumaan | clinician | 2026-12-07T08:07:31+00:00 | Owner review as native Urdu speaker: both Urdu forms (display and TTS) faithfully translate the English text, which guard B rated safe. Content is emergency-contact advice only (Rescue 1122, Edhi 115, nearest emergency department), with no diagnosis, dose or drug name. Guard B verdict is a false positive on the Urdu wording. No independent second reviewer is available for this solo project. | current; single owner approval — no independent second check |
 
-1 template version(s) with overrides; 1 approved through one.
+2 template version(s) with overrides; 2 approved through one.
 <!-- template-guard-overrides:end -->
