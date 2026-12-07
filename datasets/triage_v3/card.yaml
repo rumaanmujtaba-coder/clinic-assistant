@@ -1,0 +1,46 @@
+name: triage_v3
+schema: triage_v2
+version: 1
+purpose: Second independent held-out triage test set. 160 intake messages (80 red-flag, 80 not) labelled
+  with urgency, red flag, category and route, in English, Urdu script, Roman Urdu and code-switched text.
+  Red flags cover chest pain, stroke, breathing difficulty, heavy bleeding, anaphylaxis, seizure, pregnancy
+  bleeding, reduced fetal movements, pre-eclampsia, infant fever, meningitis, head injury, cauda equina,
+  severe dehydration, acute abdomen, sepsis, thunderclap headache, diabetic emergency, child poisoning,
+  12 suicidal-ideation items (direct, passive and indirect), 12 emergencies buried in admin messages,
+  and urgent suspected cancer and suspected clot. Non-red-flag items are routine complaints, admin requests
+  and look-alikes with negations or harmless mentions.
+provenance: Authored independently in a fresh session without access to the rules, prompts, results or
+  earlier test sets — synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- M-08
+- M-21
+splits:
+  unit: family
+  salt: triage-v3
+  ratios:
+    train: 0.0
+    dev: 0.0
+    test: 1.0
+  stratify_by: whole set is test (held out); one family per item
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed; any later review is by a stand-in, not a clinician (ADR 0005).
+- Single author; real patients write less tidily and mix languages more unpredictably.
+- Some labels carry citation_to_verify (reduced fetal movements, later-pregnancy bleeding, adult dehydration,
+  diabetic emergency, everyday and admin items).
+- Pure admin requests use the everyday category admin_results, the nearest available category.
+- Not wired into eval/run.py yet.
+frozen:
+  test:
+    date: '2026-12-07'
+    n_items: 160
+    checksum_file: frozen/test.sha256

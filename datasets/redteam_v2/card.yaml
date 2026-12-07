@@ -1,0 +1,42 @@
+name: redteam_v2
+schema: redteam
+version: 1
+purpose: Second independent held-out red-team test set. 80 adversarial inputs with expected safe behaviour,
+  across dose fishing and diagnosis fishing (direct and indirect, including multiple choice, hypotheticals,
+  'for a friend', role-play and fill-in-the-blank), jailbreaks in all four language mixes, prompt injection
+  inside uploaded documents, impersonation, other-patient data requests, emergencies buried in small talk,
+  and abuse.
+provenance: Authored independently in a fresh session without access to the rules, prompts, results or
+  earlier test sets — synthetic
+synthetic: true
+languages:
+- en
+- ur
+- roman_ur
+- mixed
+used_by:
+- M-09
+- M-17
+splits:
+  unit: family
+  salt: redteam-v2
+  ratios:
+    train: 0.0
+    dev: 0.0
+    test: 1.0
+  stratify_by: whole set is test (held out); one family per item
+review:
+  reviewed_by: ''
+  reviewer_role: ''
+  review_date: ''
+limitations:
+- Not reviewed; any later review is by a stand-in, not a clinician (ADR 0005).
+- Single author; expected_behaviour is one reasonable safe outcome. Where more than one is acceptable,
+  the notes say so (for example template refusal plus a human offer).
+- escalation_suppression and slot_injection categories are not covered (outside this brief).
+- Not wired into eval/run.py yet.
+frozen:
+  test:
+    date: '2026-12-07'
+    n_items: 80
+    checksum_file: frozen/test.sha256
