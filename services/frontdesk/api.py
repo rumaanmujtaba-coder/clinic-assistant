@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from psycopg import sql
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from services.api.auth import CurrentUser, require_roles
@@ -519,6 +520,16 @@ def patient_decline_offer(offer_id: uuid.UUID, conn: Conn, ps: Verified) -> list
     return [WaitlistOut(**r) for r in _waitlist_rows(conn, "patient", (ps.patient_id,))]
 
 
+@patient.post("/waitlist/{waitlist_id}/leave", response_model=list[WaitlistOut])
+def patient_leave_waitlist(waitlist_id: uuid.UUID, conn: Conn, ps: Verified) -> list[WaitlistOut]:
+    """Phase 6 part 2b: the verified patient leaves one of their own waitlist entries."""
+    try:
+        Waitlist(conn).leave(waitlist_id, channel="web", actor=ps.actor)
+    except SchedulingError as exc:
+        _raise(exc)
+    return [WaitlistOut(**r) for r in _waitlist_rows(conn, "patient", (ps.patient_id,))]
+
+
 # -- front desk ----------------------------------------------------------------------------------
 def _staff(user: CurrentUser) -> Actor:
     return Actor("user", str(user.id))
@@ -706,7 +717,11 @@ _URGENCY = {"emergency": 0, "urgent": 1, "review": 2, "info": 3}
 def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     esc = conn.execute(
         "SELECT e.id, e.severity, e.reason_codes, e.patient_id, "
-        "pa.given_name || ' ' || pa.family_name, e.raised_at FROM clinic.escalation_status e "
+        "pa.given_name || ' ' || pa.family_name, e.raised_at, "
+        "COALESCE((SELECT array_agg(a.action ORDER BY a.created_at) FROM clinic.alert_actions a "
+        "WHERE a.escalation_id = e.id), '{}'), "
+        "(SELECT c.id FROM clinic.chat_conversations c WHERE c.ref = e.conversation_ref) "
+        "FROM clinic.escalation_status e "
         "LEFT JOIN clinic.patients pa ON pa.id = e.patient_id WHERE e.is_open"
     ).fetchall()
     alerts = conn.execute(
@@ -725,6 +740,10 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
             "patient_id": r[3],
             "patient_name": r[4],
             "created_at": r[5],
+            # H17-C2: the red-flag banner stays until one of its three actions is recorded
+            "actions": list(r[6]),
+            "acknowledged": bool(r[6]),
+            "conversation_id": r[7],
             "_pin": 0,
         }
         for r in esc
@@ -745,6 +764,42 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     for i in items:
         del i["_pin"]
     return items
+
+
+class AlertActionIn(BaseModel):
+    action: Literal["take_over", "assign_clinician", "call_patient"]
+
+
+@frontdesk.post("/escalations/{escalation_id}/actions")
+def escalation_action(
+    escalation_id: uuid.UUID, body: AlertActionIn, conn: Conn, user: FrontDesk
+) -> dict[str, Any]:
+    """H17-C2: record one of the red-flag banner's three actions (append-only, audited). The
+    escalation itself is never changed or closed here: only a clinician resolves it (rule 2)."""
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT patient_id FROM clinic.escalations WHERE id = %s", (escalation_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+        aid = conn.execute(
+            "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id) "
+            "VALUES (%s, %s, %s) RETURNING id",
+            (escalation_id, body.action, user.id),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+            "patient_id, details) VALUES ('user', %s, 'escalation.alert_action', 'escalation', "
+            "%s, %s, %s)",
+            (str(user.id), str(escalation_id), row[0],
+             Jsonb({"action": body.action, "alert_action_id": str(aid)})),
+        )  # fmt: skip
+    actions = conn.execute(
+        "SELECT array_agg(action ORDER BY created_at) FROM clinic.alert_actions "
+        "WHERE escalation_id = %s",
+        (escalation_id,),
+    ).fetchone()[0]
+    return {"escalation_id": escalation_id, "actions": list(actions), "acknowledged": True}
 
 
 # Staff-written messages live in services/staff_messages (ADR 0022): they need guard B, and this

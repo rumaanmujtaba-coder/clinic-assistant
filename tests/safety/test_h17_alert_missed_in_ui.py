@@ -76,10 +76,61 @@ def test_h17_c1_reserved_colour_icon_text() -> None:
     assert len(entries) == 10 and dict((k, i) for k, i, _ in entries)["redFlag"] == "⚠"
 
 
-@pytest.mark.skip(reason="implemented in Phase 6")
-def test_h17_c2_alert_needs_action() -> None:
+def test_h17_c2_alert_needs_action(api, su, factory) -> None:
     """H17-C2: Red-flag alerts cannot be dismissed without an action (take over, assign, call);
-    audited."""
+    audited.
+
+    Server side (ADR 0023 §4): an escalation in `GET /frontdesk/queue` stays unacknowledged
+    until one of the three actions is recorded; there is no other way to acknowledge it; any
+    other action is refused; each action is an append-only row plus an audit entry; and an
+    action never changes or closes the escalation (rule 2). Client side: the banner has no
+    dismiss/close control (checked in the web source)."""
+    import psycopg
+
+    pid = factory.patient()
+    esc = su.execute(
+        "INSERT INTO escalations (patient_id, channel, source, severity, reason_codes, "
+        "raised_by_service) VALUES (%s, 'chat', 'rules', 'emergency', '{t.h17c2}', 'tests') "
+        "RETURNING id",
+        (pid,),
+    ).fetchone()[0]
+    fd = factory.user("front_desk")
+    hs = {"Authorization": f"Bearer {fd.token}"}
+
+    def item() -> dict:
+        q = api.get("/frontdesk/queue", headers=hs).json()
+        return next(i for i in q if i.get("id") == str(esc))
+
+    def esc_row() -> tuple:
+        return su.execute("SELECT * FROM escalation_status WHERE id = %s", (esc,)).fetchone()
+
+    before = esc_row()
+    assert item()["acknowledged"] is False and item()["actions"] == []
+    for bad in ("dismiss", "close", "acknowledge", ""):
+        r = api.post(f"/frontdesk/escalations/{esc}/actions", json={"action": bad}, headers=hs)
+        assert r.status_code == 422, bad
+    assert item()["acknowledged"] is False
+    r = api.post(f"/frontdesk/escalations/{esc}/actions", json={"action": "call_patient"},
+                 headers=hs)  # fmt: skip
+    assert r.status_code == 200, r.text
+    assert item()["acknowledged"] is True and item()["actions"] == ["call_patient"]
+    # the escalation itself is unchanged (still open, same severity): only a clinician resolves
+    assert esc_row() == before
+    # audited, with the acting user
+    assert su.execute(
+        "SELECT count(*) FROM audit_log WHERE action = 'escalation.alert_action' "
+        "AND entity_id = %s AND actor_id = %s",
+        (str(esc), str(fd.id)),
+    ).fetchone() == (1,)
+    # append-only
+    for sql in ("UPDATE alert_actions SET action = 'take_over'", "DELETE FROM alert_actions"):
+        with pytest.raises(psycopg.Error), su.transaction():
+            su.execute(sql + " WHERE escalation_id = %s", (esc,))
+    # the banner offers no way to dismiss it without an action
+    banner = (WEB_SRC / "components" / "alerts" / "RedFlagBanner.tsx").read_text()
+    code = re.sub(r"//[^\n]*|/\*.*?\*/", "", banner, flags=re.S)
+    assert not re.search(r"dismiss|onClose|close|Escape|keydown|setTimeout", code, re.I)
+    assert len(re.findall(r"<button\b", code)) == 3  # exactly the three actions
 
 
 def test_h17_c3_escalations_pinned_top(api, su, factory) -> None:

@@ -22,6 +22,11 @@ class AuditEntry:
     entity_id: str | None = None
     patient_id: uuid.UUID | None = None
     details: dict[str, Any] = field(default_factory=dict, hash=False)
+    # Rule 4: an `ai` entry carries the model id, prompt version and source links (audit_log
+    # CHECK `audit_log_ai_traceable`); written to their own columns by the Postgres sink.
+    model_id: str | None = None
+    prompt_version: str | None = None
+    source_links: tuple[str, ...] | None = None
 
 
 class AuditSink(Protocol):

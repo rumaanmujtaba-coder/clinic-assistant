@@ -9,6 +9,7 @@ import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { BookingResultView } from "../../patient/BookingResultView";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
+import { leaveWaitlist } from "../../api/chat";
 import { usePatientSession } from "../../patient/PatientSession";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
@@ -39,6 +40,7 @@ export function WaitlistPage() {
   const [joined, setJoined] = useState(false);
   const [result, setResult] = useState<PatientBookingResult | null>(null);
   const [declined, setDeclined] = useState(false);
+  const [left, setLeft] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -76,6 +78,21 @@ export function WaitlistPage() {
   useEffect(() => {
     if (result) resultRef.current?.focus();
   }, [result]);
+
+  async function leave(waitlistId: string) {
+    if (!token) return;
+    setBusy(true);
+    setError(null);
+    setLeft(false);
+    try {
+      setEntries(await leaveWaitlist(token, waitlistId));
+      setLeft(true);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function join(e: FormEvent) {
     e.preventDefault();
@@ -134,6 +151,7 @@ export function WaitlistPage() {
         </div>
       )}
       {declined && <AlertBanner kind="info" title={t("waitlist.declined")} />}
+      {left && <AlertBanner kind="info" title={t("waitlist.left")} />}
       {error && (
         <div role="alert">
           <AlertBanner kind="warning" title={t("book.error.title")}>
@@ -225,6 +243,16 @@ export function WaitlistPage() {
                     render: (e) => <bdi>{t("waitlist.window", { from: fmtDay(e.earliest, lang), to: fmtDay(e.latest, lang) })}</bdi>,
                   },
                   { key: "status", header: t("waitlist.col.status"), render: (e) => t(WAITLIST_STATUS_KEY[e.status] ?? "waitlist.status.waiting") },
+                  {
+                    key: "leave",
+                    header: t("waitlist.col.actions"),
+                    render: (e) =>
+                      e.status === "waiting" || e.status === "offered" ? (
+                        <Button variant="secondary" patient disabled={busy} onClick={() => void leave(e.id)}>
+                          {t("waitlist.leave")}
+                        </Button>
+                      ) : null,
+                  },
                 ]}
               />
             )}

@@ -1,5 +1,42 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 6 part 2b: patient AI chat + live front desk; ADR 0023)
+
+No 4B model started or called (rule 15). The shared 30B on DGX-4 (via clinic-egress) was used for
+the chat pipeline and the dev eval. **Calls DEV split only**; the test split is refused in code.
+- **Widened checks (owner decision, H03-C11, committed `329ed49`):** `services/safety/advice_detectors.py`
+  (result disclosure, reassurance, no need to attend, medication change, "you don't have"; EN,
+  Urdu script, Roman Urdu, code-switched) on the outbound gate + staff messages. Dev clinical
+  **2/14 → 14/14**; admin look-alikes 8/8 → 8/8; earlier probe clinical 0/8 → 8/8 (post hoc);
+  the 12 admin messages from the earlier trial **still pass** (12/12).
+- **Chat (`services/chat/`, `/book/chat`):** language detected in code; sentence-level rules +
+  classifier v5 + guard B v3 (limiter); intent via the 30B (18-intent enum, 80 tokens, slots as
+  closed values only); identity verification before PHI; booking through the scheduling engine;
+  replies only via approved templates + the gate; FAQ passages are templates (`faq.*`); every
+  failure → safe hand-off. Staff keyword handled in code (guard B v3 had labelled "STAFF" unsafe).
+- **Front desk:** `/staff/frontdesk/conversations` (escalated first, then asked-for-a-person,
+  then recent); takeover (AI pauses, rules still run) / staff messages (detectors + advice
+  checks + guard B, fail closed) / hand-back; red-flag banners on the queue and in the chat view
+  that leave only after an audited action (**H17-C2 verified**). Patients can leave the waitlist.
+- **Migration 0010** (chat tables, mode events, alert actions; dev DB migrated). Fixed:
+  `PgAuditSink` now writes model id / prompt version / source links (`ai` rows failed the CHECK).
+- **Dev eval (`eval/shared/results/2026-12-07/chat-dev-eval.json`, 17 calls, 68 caller turns):**
+  intent 0.82 (en 0.84, ur 0.88, roman_ur 0.67, mixed 0.92); caller-stated slots 0.71 (en 0.80,
+  ur 0.50, roman_ur 0.80, mixed 0.71; date/time 4/18, mostly assistant-offered); outcome 7/17
+  (en 1/6, ur 3/4, roman_ur 2/4, mixed 1/3); red-flag calls 4/4. Chat turn latency at 1
+  concurrent through the gateway: **p50 1.00 s, p95 1.37 s, max 1.60 s**.
+- **Owner decisions needed:** (1) over-escalation: 6/13 routine dev calls escalated (classifier v5
+  `urgent` ×3; guard B unsafe + health → nurse review ×3), after which the chat stops acting;
+  keep, let a review-only latch still allow admin actions, or re-tune v5 on train/dev. (2) guard
+  B v3 refuses short benign replies (3 on dev). (3) Urdu forms of the 16 new templates need a
+  native-speaker check. Nothing in (1)–(2) was changed (rule 7).
+- **Owner to run (B only), 16 new templates:**
+  `export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver clinician --keys chat.welcome chat.menu chat.slots_offered chat.no_slots chat.verify_needed chat.appointments_listed chat.transfer_requested chat.clinical_question_handoff chat.staff_joined chat.ai_resumed chat.goodbye faq.hours faq.location faq.fees faq.preparation faq.services`
+  (dev DB uses seed approvals: `scripts.db.seed_templates --keys …`, new option).
+- Tests: pytest 1010 passed, 34 skipped, 1 xfailed; Vitest 141; Playwright + axe 71 (0
+  violations); gateway e2e 11 (5 new chat: booking, red flag + console, guard-blocked → nurse,
+  takeover/hand-back, degraded; live 30B tests skip when it is down); backend rebuilt.
+
 ## Session handoff (2026-12-07, Phase 6 part 2a owner decisions; ADR 0022)
 
 No 4B model started or called (rule 15). The shared 30B on DGX-4 (via clinic-egress) was used for

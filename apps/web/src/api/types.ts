@@ -137,6 +137,10 @@ export interface QueueItem {
   patient_id: string | null;
   patient_name: string | null;
   created_at: string;
+  /** Escalations only: banner actions recorded so far (H17-C2) and the chat they came from. */
+  actions?: string[];
+  acknowledged?: boolean;
+  conversation_id?: string | null;
 }
 
 // block_kind: "clinical" = clinical content found (detectors or guard B); "unavailable" = the
@@ -159,4 +163,75 @@ export interface StaffMessage {
   block_kind: StaffBlockKind;
   human_authored: true;
   created_at: string;
+}
+
+// Patient AI chat (ADR 0023). Every assistant message is an approved template rendered by the
+// server and sent through the outbound gate; the client only displays it.
+export type ChatRole = "patient" | "assistant" | "staff";
+export interface ChatMessage {
+  id: number;
+  role: ChatRole;
+  text: string;
+  template_key: string | null;
+  created_at: string;
+  author: string | null;
+}
+export interface ChatSlot {
+  slot_id: string;
+  provider_name: string;
+  starts_at: string;
+}
+export type ChatUi =
+  | { kind: "slots"; slots: ChatSlot[] }
+  | { kind: "verify" }
+  | { kind: "appointments" }
+  | { kind: "booking_link" }
+  | { kind: "menu" }
+  | null;
+export interface ChatView {
+  id: string;
+  mode: "ai" | "human";
+  verified: boolean;
+  language: string;
+  messages: ChatMessage[];
+}
+export interface ChatTurn extends ChatView {
+  new_messages: ChatMessage[];
+  ui: ChatUi;
+  action: string;
+}
+export interface ChatSummary {
+  id: string;
+  created_at: string;
+  mode: "ai" | "human";
+  patient_id: string | null;
+  patient_name: string | null;
+  mrn: string | null;
+  last_activity: string;
+  urgency: Urgency | "routine";
+  escalated: boolean;
+  needs_staff: boolean;
+}
+export interface ChatEscalation {
+  id: string;
+  severity: Urgency;
+  reason_codes: string[];
+  source: string;
+  raised_at: string;
+  open: boolean;
+  actions: string[];
+}
+export interface StaffChatView {
+  id: string;
+  mode: "ai" | "human";
+  language: string;
+  patient: { id: string; name: string; mrn: string } | null;
+  escalations: ChatEscalation[];
+  messages: ChatMessage[];
+}
+export interface StaffChatSend extends StaffChatView {
+  status: "sent" | "blocked";
+  reason_code: string | null;
+  block_kind: StaffBlockKind;
+  reason: string | null;
 }

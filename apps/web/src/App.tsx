@@ -15,6 +15,7 @@ import { FindSlotPage } from "./pages/book/FindSlotPage";
 import { AppointmentsPage } from "./pages/book/AppointmentsPage";
 import { WaitlistPage } from "./pages/book/WaitlistPage";
 import { QueuePage } from "./pages/frontdesk/QueuePage";
+import { ConversationsPage } from "./pages/frontdesk/ConversationsPage";
 import { SchedulePage } from "./pages/frontdesk/SchedulePage";
 import { FdWaitlistPage } from "./pages/frontdesk/FdWaitlistPage";
 import { OutboxPage } from "./pages/frontdesk/OutboxPage";
@@ -37,13 +38,14 @@ export function AppRoutes() {
         <Route index element={<FindSlotPage />} />
         <Route path="appointments" element={<AppointmentsPage />} />
         <Route path="waitlist" element={<WaitlistPage />} />
+        <Route path="chat" element={<ChatPage />} />
       </Route>
       <Route path="/patient/booking" element={<Navigate to="/book" replace />} />
 
       <Route element={<RequireArea area="patient" />}>
         <Route path="/patient" element={<PatientLayout />}>
           <Route index element={<Navigate to="chat" replace />} />
-          <Route path="chat" element={<ChatPage />} />
+          <Route path="chat" element={<ChatPage withSession />} />
         </Route>
       </Route>
 
@@ -51,6 +53,7 @@ export function AppRoutes() {
         <Route path="/staff/frontdesk" element={<StaffLayout area="frontdesk" />}>
           <Route index element={<Navigate to="queue" replace />} />
           <Route path="queue" element={<QueuePage />} />
+          <Route path="conversations" element={<ConversationsPage />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="waitlist" element={<FdWaitlistPage />} />
           <Route path="outbox" element={<OutboxPage />} />

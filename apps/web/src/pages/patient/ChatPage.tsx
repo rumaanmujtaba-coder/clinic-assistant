@@ -1,15 +1,17 @@
 import { useI18n } from "../../i18n/I18nProvider";
-import { ChatLog } from "../../components/ChatBubble";
-import { Placeholder } from "../Placeholder";
+import { ChatPanel } from "../../patient/ChatPanel";
+import { PatientSessionProvider } from "../../patient/PatientSession";
 
-// Phase 6 part 2 wires this to the turn engine. Replies will be approved templates only.
-export function ChatPage() {
+// Patient AI chat (Phase 6 part 2b, ADR 0023). Replies are approved templates only, sent through
+// the outbound gate; anything the assistant cannot do safely goes to a person.
+export function ChatPage({ withSession = false }: { withSession?: boolean }) {
   const { t } = useI18n();
-  return (
-    <Placeholder title="page.patient.chat.title" body="page.patient.chat.body">
-      <section className="card" aria-label={t("page.patient.chat.history")}>
-        <ChatLog label={t("page.patient.chat.history")}>{null}</ChatLog>
-      </section>
-    </Placeholder>
+  const body = (
+    <div className="stack">
+      <h1>{t("page.patient.chat.title")}</h1>
+      <p className="muted">{t("page.patient.chat.body")}</p>
+      <ChatPanel />
+    </div>
   );
+  return withSession ? <PatientSessionProvider>{body}</PatientSessionProvider> : body;
 }

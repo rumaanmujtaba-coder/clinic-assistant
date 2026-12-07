@@ -335,3 +335,38 @@ def test_dtmf_one_accepts_and_a_red_flag_reply_escalates(app_conn, su, world) ->
     assert wl.structured_reply(channel="voice", from_ref=phone, key="1") == "accepted"
     # no live offer: nothing is booked, the front desk sees it
     assert wl.structured_reply(channel="sms", from_ref=phone, key="1") == "no_live_offer"
+
+
+def test_patient_leaves_the_waitlist_and_a_live_offer_moves_on(app_conn, su, world) -> None:
+    """Phase 6 part 2b: leaving withdraws the patient's live offer, frees the slot for the next
+    patient, ends the entry as cancelled, refuses another patient's entry, and is audited."""
+    s = Scheduler(app_conn)
+    appt, _ = s.book(world.patients[0][0], world.slots[0], via="web", actor=STAFF)
+    _join(app_conn, world, 1)
+    _join(app_conn, world, 2)
+    s.cancel(appt, actor=STAFF)
+    first = su.execute(
+        "SELECT waitlist_id, patient_id FROM waitlist_offers WHERE slot_id = %s "
+        "AND status = 'offered'",
+        (world.slots[0],),
+    ).fetchone()
+    wl = Waitlist(app_conn)
+    other = Actor("patient_session", "x", world.patients[3][0])
+    with pytest.raises(SchedulingError):
+        wl.leave(first[0], channel="web", actor=other)
+    wl.leave(first[0], channel="web", actor=Actor("patient_session", "y", first[1]))
+    assert su.execute("SELECT status FROM waitlist WHERE id = %s", (first[0],)).fetchone() == (
+        "cancelled",
+    )
+    offers = su.execute(
+        "SELECT patient_id, status FROM waitlist_offers WHERE slot_id = %s ORDER BY offered_at",
+        (world.slots[0],),
+    ).fetchall()
+    assert offers[0] == (first[1], "withdrawn") and offers[1][1] == "offered"
+    assert offers[1][0] != first[1]
+    with pytest.raises(SchedulingError):  # already left
+        wl.leave(first[0], channel="web", actor=Actor("patient_session", "y", first[1]))
+    assert su.execute(
+        "SELECT count(*) FROM audit_log WHERE action = 'waitlist.left' AND entity_id = %s",
+        (str(first[0]),),
+    ).fetchone() == (1,)

@@ -245,6 +245,11 @@ class InboundSafetyService:
                     action="inbound.checked",
                     entity_type="message",
                     patient_id=ctx.patient_id,
+                    model_id=out.verdict.model_id or "unknown",
+                    prompt_version=out.verdict.prompt_version,
+                    source_links=(
+                        f"{ctx.session.session_ref}:turn:{max(len(ctx.history) - 1, 0)}",
+                    ),
                     details={
                         "label": out.verdict.label,
                         "reason": out.verdict.reason,

@@ -1,0 +1,42 @@
+import { apiJson } from "./http";
+import type { ChatTurn, ChatView, ChatSummary, StaffChatSend, StaffChatView, WaitlistEntry } from "./types";
+
+// Patient AI chat (ADR 0023). The conversation token travels only in X-Chat-Token; the verified
+// patient session (if any) in X-Patient-Session. Neither ever goes into a URL.
+type Tok = string | null;
+const id = encodeURIComponent;
+
+export const getChatStatus = () => apiJson<{ assistant: "available" | "limited" }>("/chat/status");
+export const startChat = (language: "en" | "ur") =>
+  apiJson<ChatView & { token: string }>("/chat/conversations", { method: "POST", body: { language } });
+export const getChat = (chatToken: string) => apiJson<ChatView>("/chat/conversations/current", { chatToken });
+export const sayChat = (chatToken: string, text: string, patientToken: Tok) =>
+  apiJson<ChatTurn>("/chat/conversations/current/messages", { method: "POST", body: { text }, chatToken, patientToken });
+export const chatVerified = (chatToken: string, patientToken: string) =>
+  apiJson<ChatView>("/chat/conversations/current/verified", { method: "POST", chatToken, patientToken });
+export const chatBook = (chatToken: string, patientToken: string, slot_id: string) =>
+  apiJson<ChatView & { appointment_id: string }>("/chat/conversations/current/book", { method: "POST", body: { slot_id }, chatToken, patientToken });
+
+// Patient: leave the waitlist (verified session).
+export const leaveWaitlist = (patientToken: string, waitlistId: string) =>
+  apiJson<WaitlistEntry[]>(`/patient/waitlist/${id(waitlistId)}/leave`, { method: "POST", patientToken });
+
+// Front desk (staff bearer token).
+export const listChats = (tok: Tok) => apiJson<ChatSummary[]>("/frontdesk/conversations", { staffToken: tok });
+export const getStaffChat = (tok: Tok, cid: string) => apiJson<StaffChatView>(`/frontdesk/conversations/${id(cid)}`, { staffToken: tok });
+export const takeOver = (tok: Tok, cid: string) =>
+  apiJson<StaffChatView>(`/frontdesk/conversations/${id(cid)}/takeover`, { method: "POST", staffToken: tok });
+export const handBack = (tok: Tok, cid: string) =>
+  apiJson<StaffChatView>(`/frontdesk/conversations/${id(cid)}/handback`, { method: "POST", staffToken: tok });
+export const staffSay = (tok: Tok, cid: string, body: string) =>
+  apiJson<StaffChatSend>(`/frontdesk/conversations/${id(cid)}/messages`, { method: "POST", staffToken: tok, body: { body } });
+
+// Red-flag banner actions (H17-C2): recorded and audited server-side; the escalation itself
+// is never changed by them (only a clinician resolves it).
+export type AlertAction = "take_over" | "assign_clinician" | "call_patient";
+export const alertAction = (tok: Tok, escalationId: string, action: AlertAction) =>
+  apiJson<{ actions: string[]; acknowledged: boolean }>(`/frontdesk/escalations/${id(escalationId)}/actions`, {
+    method: "POST",
+    staffToken: tok,
+    body: { action },
+  });

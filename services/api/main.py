@@ -21,6 +21,8 @@ from services.api import auth, escalations
 from services.api.db import make_engine
 from services.api.log import configure_logging, log_event
 from services.api.settings import Settings, get_settings
+from services.chat import api as chat_api
+from services.chat.models import ChatModelProvider
 from services.frontdesk import api as frontdesk_api
 from services.staff_messages import api as staff_messages_api
 from services.staff_messages.guard import StaffGuardProvider
@@ -38,6 +40,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
         # Guard B for staff-written messages (ADR 0022): built lazily on the first message, so
         # startup makes no model call; unavailable = blocked (fail closed).
         app.state.staff_guard_provider = StaffGuardProvider()
+        # Patient chat models (ADR 0023): built lazily on the first turn; unavailable = fail safe.
+        app.state.chat_model_provider = ChatModelProvider()
         app.state.engine = engine
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         app.state.valkey = redis_async.Redis(
@@ -61,6 +65,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(frontdesk_api.frontdesk)
     app.include_router(staff_messages_api.staff)
     app.include_router(staff_messages_api.patient)
+    app.include_router(chat_api.patient)
+    app.include_router(chat_api.staff)
 
     @app.middleware("http")
     async def access_log(

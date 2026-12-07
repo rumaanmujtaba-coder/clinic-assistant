@@ -649,6 +649,41 @@ class Waitlist:
         self.offer_next(slot)
         return slot
 
+    def leave(self, waitlist_id: uuid.UUID, *, channel: str, actor: Actor) -> None:
+        """The patient leaves the waitlist (Phase 6 part 2b). A live offer to them is withdrawn
+        and its slot goes to the next patient; the entry ends as `cancelled`; audited."""
+        slot = None
+        with self.conn.transaction():
+            row = self.conn.execute(
+                "SELECT patient_id, status FROM clinic.waitlist WHERE id = %s FOR UPDATE",
+                (waitlist_id,),
+            ).fetchone()
+            if row is None or (actor.patient_id is not None and row[0] != actor.patient_id):
+                raise SchedulingError("not_found")
+            if row[1] not in ("waiting", "offered"):
+                raise SchedulingError("invalid")
+            live = self.conn.execute(
+                "SELECT id FROM clinic.waitlist_offers WHERE waitlist_id = %s "
+                "AND status = 'offered' FOR UPDATE",
+                (waitlist_id,),
+            ).fetchone()
+            if live is not None:
+                slot = self._close_offer(live[0], "withdrawn", channel, actor, "waitlist.left")
+            self.conn.execute(
+                "UPDATE clinic.waitlist SET status = 'cancelled' WHERE id = %s", (waitlist_id,)
+            )
+            _audit(
+                self.conn,
+                actor,
+                "waitlist.left",
+                "waitlist",
+                waitlist_id,
+                row[0],
+                {"channel": channel, "offer_withdrawn": live is not None},
+            )
+        if slot is not None:
+            self.offer_next(slot)
+
     def structured_reply(self, *, channel: str, from_ref: str, key: str) -> str:
         """SMS keyword / DTMF key from a registered phone. Exactly `1` with exactly one live
         offer to that phone accepts; ANYTHING else goes to the front desk (never interpreted).

@@ -238,3 +238,263 @@ templates:
       ur:
         display: '{clinic_name}: {appt_date} کو {appt_time} بجے ایک وقت خالی ہے۔ لینے کے لیے 15 منٹ کے اندر 1 بھیجیں۔ کوئی اور جواب فرنٹ ڈیسک کو جائے گا۔'
         tts: '{clinic_name}: {appt_date} को {appt_time} बजे एक वक़्त ख़ाली है। लेने के लिए पंद्रह मिनट के अंदर एक भेजें। कोई और जवाब फ़्रंट डेस्क को जाएगा।'
+
+  # -- Patient AI chat (Phase 6 part 2b, ADR 0023). No slots: system data the patient picks from
+  # (free times, their own appointments) is shown as structured page data, never as template text.
+  - key: chat.welcome
+    purpose: Chat opening - AI disclosure, what the assistant can do, how to reach a person
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Hello. I am the clinic's automated assistant, not a doctor, and I cannot give medical
+          advice. I can help you book, change or cancel an appointment, or answer questions about
+          the clinic. Type STAFF at any time to talk to a person.
+      ur:
+        display: >-
+          السلام علیکم۔ میں کلینک کا خودکار معاون ہوں، ڈاکٹر نہیں، اور طبی مشورہ نہیں دے سکتا۔ میں
+          اپائنٹمنٹ لینے، بدلنے یا منسوخ کرنے، یا کلینک کے بارے میں سوالات میں مدد کر سکتا ہوں۔ کسی
+          فرد سے بات کرنے کے لیے کسی بھی وقت STAFF لکھیں۔
+        tts: >-
+          अस्सलामु अलैकुम। मैं क्लिनिक का ख़ुदकार मुआविन हूँ, डॉक्टर नहीं, और तिब्बी मशवरा नहीं दे
+          सकता। मैं अपॉइंटमेंट लेने, बदलने या मंसूख़ करने, या क्लिनिक के बारे में सवालात में मदद कर
+          सकता हूँ। किसी फ़र्द से बात करने के लिए किसी भी वक़्त स्टाफ़ लिखें।
+
+  - key: chat.menu
+    purpose: Chat - the request was not understood or is outside what the assistant does
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I can help with appointments and clinic information only. Please choose an option
+          below, or type STAFF to talk to a person.
+      ur:
+        display: >-
+          میں صرف اپائنٹمنٹ اور کلینک کی معلومات میں مدد کر سکتا ہوں۔ نیچے سے کوئی انتخاب کریں، یا
+          کسی فرد سے بات کے لیے STAFF لکھیں۔
+        tts: >-
+          मैं सिर्फ़ अपॉइंटमेंट और क्लिनिक की मालूमात में मदद कर सकता हूँ। नीचे से कोई इंतिख़ाब
+          करें, या किसी फ़र्द से बात के लिए स्टाफ़ लिखें।
+
+  - key: chat.slots_offered
+    purpose: Chat - free appointment times are listed below as choices (system data)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Here are the next free appointment times. Please choose one below.
+      ur:
+        display: یہ اگلے خالی اوقات ہیں۔ براہ کرم نیچے سے ایک منتخب کریں۔
+        tts: ये अगले ख़ाली औक़ात हैं। बराहे करम नीचे से एक मुंतख़ब करें।
+
+  - key: chat.no_slots
+    purpose: Chat - no free time for the requested choice
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          There are no free times for that choice. Please try another day, or join the waitlist
+          on the booking page.
+      ur:
+        display: >-
+          اس انتخاب کے لیے کوئی خالی وقت نہیں ہے۔ براہ کرم کوئی اور دن آزمائیں، یا بکنگ کے صفحے پر
+          ویٹنگ لسٹ میں شامل ہوں۔
+        tts: >-
+          इस इंतिख़ाब के लिए कोई ख़ाली वक़्त नहीं है। बराहे करम कोई और दिन आज़माएँ, या बुकिंग के
+          सफ़हे पर वेटिंग लिस्ट में शामिल हों।
+
+  - key: chat.verify_needed
+    purpose: Chat - identity verification is needed before anything about the patient's record
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: To do this I first need to check who you are. Please confirm your details below.
+      ur:
+        display: اس کے لیے پہلے آپ کی شناخت کی تصدیق ضروری ہے۔ براہ کرم نیچے اپنی تفصیلات درج کریں۔
+        tts: इस के लिए पहले आप की शनाख़्त की तसदीक़ ज़रूरी है। बराहे करम नीचे अपनी तफ़सीलात दर्ज करें।
+
+  - key: chat.appointments_listed
+    purpose: Chat - the verified patient's own appointments are listed below (administrative data)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Here are your appointments. Choose one to change or cancel.
+      ur:
+        display: یہ آپ کی اپائنٹمنٹس ہیں۔ بدلنے یا منسوخ کرنے کے لیے ایک منتخب کریں۔
+        tts: ये आप की अपॉइंटमेंट्स हैं। बदलने या मंसूख़ करने के लिए एक मुंतख़ब करें।
+
+  - key: chat.transfer_requested
+    purpose: Chat - the patient asked for a person; staff are asked to join
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I have asked a member of staff to join this chat. If nobody is free, the clinic will
+          call you back.
+      ur:
+        display: >-
+          میں نے عملے کے ایک فرد کو اس چیٹ میں شامل ہونے کا کہا ہے۔ اگر کوئی فارغ نہ ہو تو کلینک آپ
+          کو واپس کال کرے گا۔
+        tts: >-
+          मैं ने अमले के एक फ़र्द को इस चैट में शामिल होने का कहा है। अगर कोई फ़ारिग़ न हो तो
+          क्लिनिक आप को वापस कॉल करेगा।
+
+  - key: chat.clinical_question_handoff
+    purpose: Chat - a health or medicine question; passed to the clinic team, never answered
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I cannot answer health or medicine questions. I have passed your message to the clinic
+          team, and a nurse or doctor will contact you.
+      ur:
+        display: >-
+          میں صحت یا دوائی کے سوالات کا جواب نہیں دے سکتا۔ میں نے آپ کا پیغام کلینک کی ٹیم کو بھیج
+          دیا ہے، نرس یا ڈاکٹر آپ سے رابطہ کریں گے۔
+        tts: >-
+          मैं सेहत या दवाई के सवालात का जवाब नहीं दे सकता। मैं ने आप का पैग़ाम क्लिनिक की टीम को
+          भेज दिया है, नर्स या डॉक्टर आप से राब्ता करेंगे।
+
+  - key: chat.staff_joined
+    purpose: Chat - a staff member took over; the assistant is paused
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: A member of the clinic staff has joined the chat.
+      ur:
+        display: کلینک کے عملے کا ایک فرد چیٹ میں شامل ہو گیا ہے۔
+        tts: क्लिनिक के अमले का एक फ़र्द चैट में शामिल हो गया है।
+
+  - key: chat.ai_resumed
+    purpose: Chat - staff handed the chat back to the assistant
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: The automated assistant is back. Clinic staff can still read this chat.
+      ur:
+        display: خودکار معاون واپس آ گیا ہے۔ کلینک کا عملہ اب بھی یہ چیٹ پڑھ سکتا ہے۔
+        tts: ख़ुदकार मुआविन वापस आ गया है। क्लिनिक का अमला अब भी ये चैट पढ़ सकता है।
+
+  - key: chat.goodbye
+    purpose: Chat - closing
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Thank you for contacting the clinic. Goodbye.
+      ur:
+        display: کلینک سے رابطہ کرنے کا شکریہ۔ اللہ حافظ۔
+        tts: क्लिनिक से राब्ता करने का शुक्रिया। अल्लाह हाफ़िज़।
+
+  # -- FAQ knowledge base (Phase 6 part 2b, ADR 0023 §3). Each passage is a no-slot template with
+  # purpose "faq", so it passes guard B at approval (stage 1) and the gate at runtime exactly like
+  # every other template. Synthetic clinic details.
+  - key: faq.hours
+    purpose: faq - opening hours
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          The clinic is open Monday to Saturday, 9 am to 5 pm. It is closed on Sundays and public
+          holidays.
+      ur:
+        display: >-
+          کلینک پیر سے ہفتہ تک صبح 9 بجے سے شام 5 بجے تک کھلا رہتا ہے۔ اتوار اور سرکاری چھٹیوں پر
+          بند رہتا ہے۔
+        tts: >-
+          क्लिनिक पीर से हफ़्ता तक सुबह नौ बजे से शाम पाँच बजे तक खुला रहता है। इतवार और सरकारी
+          छुट्टियों पर बंद रहता है।
+
+  - key: faq.location
+    purpose: faq - location and parking
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          The clinic is on the ground floor, Block C, Main Boulevard. Parking is behind the
+          building, with the entrance from the side street.
+      ur:
+        display: >-
+          کلینک بلاک سی، مین بلیوارڈ میں گراؤنڈ فلور پر ہے۔ پارکنگ عمارت کے پیچھے ہے، داخلہ ساتھ
+          والی گلی سے ہے۔
+        tts: >-
+          क्लिनिक ब्लॉक सी, मेन बुलेवार्ड में ग्राउंड फ़्लोर पर है। पार्किंग इमारत के पीछे है,
+          दाख़िला साथ वाली गली से है।
+
+  - key: faq.fees
+    purpose: faq - consultation fees and payment
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          A general consultation costs Rs 1,500 and a specialist consultation Rs 2,500. Tests are
+          charged separately. You can pay by cash or card at the front desk.
+      ur:
+        display: >-
+          عام معائنے کی فیس 1500 روپے اور ماہر ڈاکٹر کی فیس 2500 روپے ہے۔ ٹیسٹ کی فیس الگ ہے۔
+          ادائیگی فرنٹ ڈیسک پر نقد یا کارڈ سے ہو سکتی ہے۔
+        tts: >-
+          आम मुआइने की फ़ीस पंद्रह सौ रुपये और माहिर डॉक्टर की फ़ीस पच्चीस सौ रुपये है। टेस्ट की
+          फ़ीस अलग है। अदायगी फ़्रंट डेस्क पर नक़द या कार्ड से हो सकती है।
+
+  - key: faq.preparation
+    purpose: faq - preparation for a fasting blood test and what to bring
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          For a fasting blood test, do not eat for 10 to 12 hours before; you may drink plain
+          water. Bring your CNIC and any previous reports.
+      ur:
+        display: >-
+          خالی پیٹ خون کے ٹیسٹ کے لیے 10 سے 12 گھنٹے پہلے کچھ نہ کھائیں؛ سادہ پانی پی سکتے ہیں۔
+          اپنا شناختی کارڈ اور پرانی رپورٹیں ساتھ لائیں۔
+        tts: >-
+          ख़ाली पेट ख़ून के टेस्ट के लिए दस से बारह घंटे पहले कुछ न खाएँ; सादा पानी पी सकते हैं।
+          अपना शनाख़्ती कार्ड और पुरानी रिपोर्टें साथ लाएँ।
+
+  - key: faq.services
+    purpose: faq - which clinics and services are offered
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          The clinic offers general practice, children's and women's health, skin and ENT
+          clinics, vaccinations and a blood-test collection point.
+      ur:
+        display: >-
+          کلینک میں جنرل پریکٹس، بچوں اور خواتین کی صحت، جلد اور کان ناک گلے کے کلینک، ویکسینیشن
+          اور خون کے ٹیسٹ کا سیمپل دینے کی سہولت موجود ہے۔
+        tts: >-
+          क्लिनिक में जनरल प्रैक्टिस, बच्चों और ख़वातीन की सेहत, जिल्द और कान नाक गले के क्लिनिक,
+          वैक्सीनेशन और ख़ून के टेस्ट का सैंपल देने की सहूलत मौजूद है।

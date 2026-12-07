@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../api/http";
+import { chatBook, chatVerified, getChat, getChatStatus, sayChat, startChat } from "../api/chat";
+import type { ChatMessage, ChatSlot, ChatUi } from "../api/types";
+import { fmtDateTime } from "../format";
+import { useI18n, type MessageKey } from "../i18n/I18nProvider";
+import { AlertBanner } from "../components/AlertBanner";
+import { Button } from "../components/Button";
+import { ChatBubble, ChatLog } from "../components/ChatBubble";
+import { TextInput } from "../components/Field";
+import { ClinicPhone } from "./ClinicPhone";
+import { isSessionEnded, patientErrorKey } from "./errors";
+import { PATIENT_TOKEN_KEY, usePatientSession } from "./PatientSession";
+import { VerifyIdentity } from "./VerifyIdentity";
+
+// Patient AI chat (ADR 0023). The client shows what the server sent: every assistant message is
+// an approved template that passed the outbound gate. Choices (slots, verify, links) come from
+// the turn's `ui` field and act through the same non-AI scheduling engine as web booking.
+export const CHAT_TOKEN_KEY = "clinic.chat.token.v1";
+export const STAFF_WORD = "staff"; // handled in code by the turn engine (no model call)
+
+function readChatToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(CHAT_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+function writeChatToken(t: string | null): void {
+  try {
+    if (t) window.sessionStorage.setItem(CHAT_TOKEN_KEY, t);
+    else window.sessionStorage.removeItem(CHAT_TOKEN_KEY);
+  } catch {
+    /* the chat lasts for this page only */
+  }
+}
+
+export function ChatPanel() {
+  const { t, lang } = useI18n();
+  const session = usePatientSession();
+  const [chatToken, setChatToken] = useState<string | null>(() => readChatToken());
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [mode, setMode] = useState<"ai" | "human">("ai");
+  const [ui, setUi] = useState<ChatUi>(null);
+  const [pendingSlot, setPendingSlot] = useState<ChatSlot | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [limited, setLimited] = useState(false);
+  const inputRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    getChatStatus().then(
+      (s) => setLimited(s.assistant !== "available"),
+      () => setLimited(true),
+    );
+  }, []);
+
+  const open = useCallback(async () => {
+    setError(null);
+    try {
+      const stored = readChatToken();
+      if (stored) {
+        try {
+          const v = await getChat(stored);
+          setMessages(v.messages);
+          setMode(v.mode);
+          return;
+        } catch {
+          writeChatToken(null);
+        }
+      }
+      const v = await startChat(lang);
+      writeChatToken(v.token);
+      setChatToken(v.token);
+      setMessages(v.messages);
+      setMode(v.mode);
+    } catch (err) {
+      setError(patientErrorKey(err));
+    }
+    // the language only matters when a conversation starts
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    void open();
+  }, [open]);
+
+  // Staff can join, write and hand back without a patient turn: poll gently (faster while staff
+  // hold the chat).
+  useEffect(() => {
+    if (!chatToken) return;
+    const h = window.setInterval(() => {
+      getChat(chatToken).then((v) => {
+        setMessages(v.messages);
+        setMode(v.mode);
+      }, () => undefined);
+    }, mode === "human" ? 3000 : 6000);
+    return () => window.clearInterval(h);
+  }, [chatToken, mode]);
+
+  async function say(body: string) {
+    if (!chatToken || !body.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await sayChat(chatToken, body.trim(), session.token);
+      setMessages(r.messages);
+      setMode(r.mode);
+      setUi(r.ui);
+      setText("");
+    } catch (err) {
+      setError(patientErrorKey(err));
+    } finally {
+      setBusy(false);
+      inputRef.current?.querySelector("input")?.focus();
+    }
+  }
+
+  async function bookSlot(slot: ChatSlot, freshToken?: string) {
+    const ptok = freshToken ?? session.token;
+    if (!chatToken) return;
+    if (!ptok) {
+      setPendingSlot(slot);
+      setUi({ kind: "verify" });
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await chatBook(chatToken, ptok, slot.slot_id);
+      setMessages(r.messages);
+      setUi(null);
+      setPendingSlot(null);
+    } catch (err) {
+      if (isSessionEnded(err)) {
+        session.clear();
+        setPendingSlot(slot);
+        setUi({ kind: "verify" });
+      } else setError(patientErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onVerified() {
+    if (!chatToken) return;
+    const tok = readPatientToken();
+    if (!tok) return;
+    try {
+      const v = await chatVerified(chatToken, tok);
+      setMessages(v.messages);
+      if (pendingSlot) await bookSlot(pendingSlot, tok);
+      else setUi(null);
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 403 ? "chat.error.otherPatient" : patientErrorKey(err));
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void say(text);
+  }
+
+  return (
+    <div className="stack chat-page">
+      {limited && (
+        <div data-testid="chat-degraded">
+          <AlertBanner kind="degraded" title={t("chat.degraded.title")}>
+            {t("chat.degraded.body")} <ClinicPhone />
+          </AlertBanner>
+        </div>
+      )}
+      {mode === "human" && (
+        <p className="note" role="status" data-testid="chat-human">
+          {t("chat.humanMode")}
+        </p>
+      )}
+      <section className="card" aria-label={t("page.patient.chat.history")}>
+        <ChatLog label={t("page.patient.chat.history")}>
+          {messages.map((m) => (
+            <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+          ))}
+        </ChatLog>
+      </section>
+
+      {ui?.kind === "slots" && (
+        <section className="card stack" aria-labelledby="chat-slots-h" data-testid="chat-slots">
+          <h2 id="chat-slots-h">{t("chat.slots.title")}</h2>
+          <ul className="slot-list">
+            {ui.slots.map((s) => (
+              <li key={s.slot_id}>
+                <Button variant="secondary" patient disabled={busy} onClick={() => void bookSlot(s)}>
+                  <bdi>{fmtDateTime(s.starts_at, lang)}</bdi> · <span dir="auto">{s.provider_name}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ui?.kind === "verify" && !session.token && (
+        <section className="card stack" aria-labelledby="chat-verify-h" data-testid="chat-verify">
+          <h2 id="chat-verify-h">{t("chat.verify.title")}</h2>
+          <VerifyIdentity onVerified={() => void onVerified()} />
+        </section>
+      )}
+      {(ui?.kind === "appointments" || (ui?.kind === "verify" && session.token)) && (
+        <p>
+          <Link to="/book/appointments">{t("chat.link.appointments")}</Link>
+        </p>
+      )}
+      {ui?.kind === "booking_link" && (
+        <p>
+          <Link to="/book">{t("chat.link.book")}</Link> · <Link to="/book/waitlist">{t("chat.link.waitlist")}</Link>
+        </p>
+      )}
+
+      {error && (
+        <p className="field__error" role="alert">
+          <span aria-hidden="true">⚠</span> {t(error)}
+        </p>
+      )}
+      <form className="row chat-form" onSubmit={submit} noValidate>
+        <div ref={inputRef} className="chat-form__input">
+          <TextInput label={t("page.patient.chat.input")} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} patient autoComplete="off" />
+        </div>
+        <Button type="submit" patient loading={busy} disabled={!chatToken}>
+          {t("page.patient.chat.send")}
+        </Button>
+        <Button variant="secondary" patient disabled={busy || !chatToken} onClick={() => void say(STAFF_WORD)}>
+          {t("chat.person")}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function readPatientToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(PATIENT_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}

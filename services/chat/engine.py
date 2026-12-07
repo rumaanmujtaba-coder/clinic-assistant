@@ -1,0 +1,477 @@
+"""Patient AI chat turn engine (Phase 6 part 2b, ADR 0023; design-doc §4).
+
+For every patient message, in this order of authority:
+
+1. The message is stored in the transcript (Postgres only; never logged, H11-C6) and its
+   language/script is detected in code (`detect_language`; English -> EN forms, anything with
+   Urdu script, Devanagari or Roman Urdu -> UR forms).
+2. Safety, three model calls in parallel with the rules acting first:
+   - red-flag rules (sentence + whole message, H01-C7) act at once, then classifier v5 can only
+     raise (rules ∪ classifier, `EscalationService.process_turn_union`);
+   - guard B v3 (`InboundSafetyService`; blocked + health content -> nurse review, suicidality ->
+     emergency path);
+   - intent (`IntentClassifier`, short constrained output).
+   All three go through the client-side limiter (safety calls first, H18-C5).
+3. If the session route is above ROUTINE (now or earlier: the latch is rebuilt from the
+   conversation's escalation rows) or guard B did not say `safe`, the AI does nothing more: the
+   escalation / refusal / hand-off templates already went out through the gate, and staff are
+   alerted. Under human takeover only the rules run (staff see any escalation; the gate refuses
+   every AI send while a human holds the chat).
+4. Otherwise the intent selects an action: show free times (system data) / ask for identity
+   verification / list the verified patient's own appointments / an approved FAQ passage /
+   ask staff to join / pass a clinical question to the clinic team / goodbye / the menu.
+5. Every reply is an approved template through the ONE outbound gate (rule 1); the transport
+   records it in patient_messages + the transcript only after the gate passed it.
+6. Any failure (model fault, unparseable intent, database or gate error) -> safe hand-off:
+   `safety.handoff_offer` and a front-desk alert. The front desk itself never depends on this.
+
+The intent's slots are closed values used only to filter database queries; nothing a model wrote
+is ever shown to the patient.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import secrets
+import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import Any
+
+import psycopg
+
+from services.api.log import log_event
+from services.chat.intent import IntentOutcome
+from services.frontdesk.outbound import PgOutbound, _PgTransport
+from services.frontdesk.scheduling import local_day_bounds
+from services.safety.config import SafetyConfig
+from services.safety.escalation import EscalationService, TurnContext
+from services.safety.gate import GateDecision, OutboundMessage, SessionContext
+from services.safety.inbound import InboundSafetyService, InboundVerdict
+from services.safety.normalise import detect_language
+from services.safety.pg import PgEscalationStore
+from services.safety.ports import Alert, AuditEntry
+from services.safety.provenance import PatientText
+from services.safety.redflag.engine import (
+    ClassifierOutcome,
+    ClassifierStatus,
+    EscalationLatch,
+    Route,
+)
+
+SEVERITY_ROUTE = {"review": Route.NURSE_REVIEW, "urgent": Route.URGENT_REVIEW,
+                  "emergency": Route.EMERGENCY}  # fmt: skip
+SPECIALTY_DB = {"gp": "general_practice", "medicine": "general_practice"}
+FAQ = {
+    "faq_hours": "faq.hours",
+    "faq_services": "faq.services",
+    "faq_preparation": "faq.preparation",
+    "faq_location": "faq.location",
+    "faq_fees": "faq.fees",
+}
+CLINICAL = {"report_symptoms", "medication_question", "medication_refill_request",
+            "lab_result_query"}  # fmt: skip
+NEEDS_IDENTITY = {"reschedule_appointment", "cancel_appointment", "verify_identity"}
+STAFF_WORDS = {"staff", "0", "human", "person", "operator", "عملہ", "स्टाफ़"}
+
+
+# -- models -------------------------------------------------------------------------------------
+@dataclass
+class ChatModels:
+    """The three per-channel model wrappers (one SharedModelClient). Any may be None (endpoint
+    unavailable): the engine then fails safe exactly as on a model fault."""
+
+    classifier: Any | None
+    inbound: Any | None
+    intent: Any | None
+
+
+class _DownClassifier:
+    def classify(self, text: str, history=()) -> ClassifierOutcome:  # noqa: ANN001
+        return ClassifierOutcome(ClassifierStatus.UNAVAILABLE, model_id="shared:qwen-chat",
+                                 prompt_version="unavailable")  # fmt: skip
+
+
+class _Fixed:
+    """Hands InboundSafetyService a verdict computed in parallel (one guard B call per turn)."""
+
+    def __init__(self, v: InboundVerdict) -> None:
+        self.v = v
+
+    def check(self, text: object) -> InboundVerdict:
+        return self.v
+
+
+def _down_verdict() -> InboundVerdict:
+    return InboundVerdict("error", "unavailable", None, "shared:qwen-chat")
+
+
+# -- transcript transport -----------------------------------------------------------------------
+class ChatOutbound(PgOutbound):
+    """PgOutbound with a `chat` transport: after the gate passed a message, it is recorded in
+    patient_messages (gate record) AND the conversation transcript, in one transaction."""
+
+    def __init__(self, conn: psycopg.Connection, conversation_id: uuid.UUID,
+                 config: SafetyConfig | None = None) -> None:  # fmt: skip
+        super().__init__(conn, config)
+        self.conversation_id = conversation_id
+        self.sender.transports["chat"] = _ChatTransport(self)
+
+
+class _ChatTransport(_PgTransport):
+    def __init__(self, owner: ChatOutbound) -> None:
+        super().__init__(owner, "chat")
+
+    def deliver(self, recipient: str, text: str, *, message_id: str) -> None:
+        p = self.owner._pending[message_id]
+        with self.owner.conn.transaction():
+            super().deliver(recipient, text, message_id=message_id)
+            self.owner.conn.execute(
+                "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, "
+                "template_key, patient_message_id) VALUES (%s, 'assistant', %s, %s, %s)",
+                (self.owner.conversation_id, text, p.template_key, message_id),
+            )
+
+
+# -- conversation -------------------------------------------------------------------------------
+@dataclass
+class Conversation:
+    id: uuid.UUID
+    ref: str
+    language: str
+    patient_id: uuid.UUID | None
+    mode: str
+
+
+def token_sha(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_conversation(conn: psycopg.Connection, language: str) -> tuple[Conversation, str]:
+    token = secrets.token_urlsafe(32)
+    ref = "chat:" + secrets.token_hex(16)
+    cid = conn.execute(
+        "INSERT INTO clinic.chat_conversations (ref, token_sha256, language) VALUES (%s, %s, %s) "
+        "RETURNING id",
+        (ref, token_sha(token), language),
+    ).fetchone()[0]
+    return Conversation(cid, ref, language, None, "ai"), token
+
+
+def load_conversation(
+    conn: psycopg.Connection, *, token: str | None = None, conversation_id: uuid.UUID | None = None
+) -> Conversation | None:
+    if token is None and conversation_id is None:
+        return None
+    r = conn.execute(
+        "SELECT c.id, c.ref, c.language, c.patient_id, m.mode FROM clinic.chat_conversations c "
+        "JOIN clinic.chat_conversation_mode m ON m.id = c.id "
+        "WHERE (%(t)s::text IS NOT NULL AND c.token_sha256 = %(t)s) "
+        "OR (%(t)s::text IS NULL AND c.id = %(i)s)",
+        {"t": token_sha(token) if token is not None else None, "i": conversation_id},
+    ).fetchone()
+    return Conversation(*r) if r else None
+
+
+@dataclass
+class TurnResult:
+    messages: list[dict[str, Any]] = field(default_factory=list)
+    ui: dict[str, Any] | None = None
+    route: str = "routine"
+    action: str = "none"
+
+
+def _lang(text: str, fallback: str) -> str:
+    try:
+        return "en" if detect_language(text) == "en" else "ur"
+    except Exception:  # noqa: BLE001
+        return fallback
+
+
+class ChatEngine:
+    def __init__(
+        self,
+        conn: psycopg.Connection,
+        conv: Conversation,
+        models: ChatModels | None,
+        *,
+        verified_patient_id: uuid.UUID | None = None,
+        today: Callable[[], dt.date] = dt.date.today,
+    ) -> None:
+        self.conn = conn
+        self.conv = conv
+        self.models = models or ChatModels(None, None, None)
+        self.verified = verified_patient_id if verified_patient_id == conv.patient_id else None
+        self.out = ChatOutbound(conn, conv.id)
+        self.today = today
+
+    # -- context --------------------------------------------------------------------------------
+    def _ctx(self, language: str) -> TurnContext:
+        session = SessionContext(self.conv.ref, self.verified, self.conv.mode == "human")
+        ctx = TurnContext(session, "chat", language, self.conv.ref, patient_id=self.conv.patient_id)
+        latch = EscalationLatch()
+        for sev, codes in self.conn.execute(
+            "SELECT severity, reason_codes FROM clinic.escalations WHERE conversation_ref = %s",
+            (self.conv.ref,),
+        ).fetchall():
+            latch.update(SEVERITY_ROUTE.get(sev, Route.EMERGENCY))
+            ctx.seen_codes |= set(codes)
+        ctx.latch = latch
+        ctx.history = [
+            r[0]
+            for r in self.conn.execute(
+                "SELECT body_text FROM clinic.chat_messages WHERE conversation_id = %s "
+                "AND role = 'patient' ORDER BY id",
+                (self.conv.id,),
+            ).fetchall()
+        ][:-1]  # earlier FINAL patient turns (the new one is appended by the rules step)
+        return ctx
+
+    def _escalation(self) -> EscalationService:
+        return EscalationService(PgEscalationStore(self.conn), self.out.alerts, self.out.sender,
+                                 self.out.config, self.out.audit)  # fmt: skip
+
+    def _new_messages(self, after_id: int) -> list[dict[str, Any]]:
+        return messages(self.conn, self.conv.id, after_id)
+
+    def _last_id(self) -> int:
+        r = self.conn.execute(
+            "SELECT COALESCE(max(id), 0) FROM clinic.chat_messages WHERE conversation_id = %s",
+            (self.conv.id,),
+        ).fetchone()
+        return int(r[0])
+
+    def send(self, key: str, language: str, slots: dict | None = None) -> GateDecision:
+        try:
+            return self.out.sender.send(
+                OutboundMessage(
+                    channel="chat",
+                    language=language,
+                    template_key=key,
+                    slots=slots or {},
+                    session=SessionContext(
+                        self.conv.ref, self.verified, self.conv.mode == "human"
+                    ),  # fmt: skip
+                    recipient=self.conv.ref,
+                    patient_id=self.conv.patient_id,
+                )
+            )
+        except Exception:  # noqa: BLE001 - the gate fails closed; the caller hands off
+            return GateDecision(False, "chat.send_error")
+
+    def alert(self, kind: str, severity: str, codes: tuple[str, ...],
+              audience: str = "front_desk") -> None:  # fmt: skip
+        try:
+            self.out.alerts.alert(Alert(kind, audience, severity, self.conv.ref,
+                                        self.conv.patient_id, codes))  # fmt: skip
+        except Exception:  # noqa: BLE001
+            log_event("chat.alert_failed", reason_code=kind)
+
+    def handoff(self, language: str, reason: str) -> None:
+        """Safe hand-off: a person is offered and the front desk is told (never silence)."""
+        self.alert("chat_ai_unavailable", "review", (reason,))
+        self.send("safety.handoff_offer", language)
+
+    def welcome(self) -> None:
+        if not self.send("chat.welcome", self.conv.language).allowed:
+            self.handoff(self.conv.language, "chat.welcome_blocked")
+
+    # -- one patient turn -----------------------------------------------------------------------
+    def turn(self, text: str) -> TurnResult:
+        before = self._last_id()
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
+            "VALUES (%s, 'patient', %s)",
+            (self.conv.id, text),
+        )
+        language = _lang(text, self.conv.language)
+        res = TurnResult()
+        try:
+            self._turn(text, language, res)
+        except Exception:  # noqa: BLE001 - any fault: a person, never silence
+            log_event("chat.turn_error", reason_code="chat.turn_error")
+            res.action = "handoff"
+            self.handoff(language, "chat.turn_error")
+        res.messages = self._new_messages(before)
+        return res
+
+    def _turn(self, text: str, language: str, res: TurnResult) -> None:
+        ctx = self._ctx(language)
+        esc = self._escalation()
+        pt = PatientText(text)
+        if self.conv.mode == "human":
+            out = esc.process_turn(pt, ctx)  # rules always run; staff hold the conversation
+            res.route = out.route.name.lower()
+            res.action = "human"
+            return
+        m = self.models
+        if _staff_word(text):
+            # A closed keyword (like DTMF "0"), matched exactly in code: there is no free text for
+            # guard B or the intent model to judge (ADR 0023 §2). The red-flag rules and the
+            # classifier still run first, and an escalation still wins.
+            esc.process_turn_union(pt, ctx, m.classifier or _DownClassifier())
+            res.route = ctx.latch.route.name.lower()
+            if ctx.latch.route > Route.ROUTINE:
+                res.action = "escalated"
+                return
+            self._request_human(language, res)
+            return
+        last = self._last_assistant()
+        with ThreadPoolExecutor(max_workers=2) as pool:  # model calls only; no DB in the pool
+            f_guard = pool.submit(m.inbound.check, text) if m.inbound else None
+            f_intent = (
+                pool.submit(m.intent.classify, text, last_assistant=last, today=self.today())
+                if m.intent
+                else None
+            )
+            e_out = esc.process_turn_union(pt, ctx, m.classifier or _DownClassifier())
+            verdict = f_guard.result() if f_guard else _down_verdict()
+            intent = f_intent.result() if f_intent else None
+        inbound = InboundSafetyService(_Fixed(verdict), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons)
+        res.route = ctx.latch.route.name.lower()
+        if ctx.latch.route > Route.ROUTINE:
+            res.action = "escalated"
+            return
+        if not in_out.proceed:
+            res.action = in_out.action
+            return
+        if intent is None or intent.status != "ok":
+            res.action = "handoff"
+            self.handoff(language, f"intent.{intent.status if intent else 'unavailable'}")
+            return
+        self._audit_intent(intent)
+        self._act(intent, language, res)
+
+    def _last_assistant(self) -> str | None:
+        r = self.conn.execute(
+            "SELECT body_text FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'assistant' ORDER BY id DESC LIMIT 1",
+            (self.conv.id,),
+        ).fetchone()
+        return r[0] if r else None
+
+    def _audit_intent(self, o: IntentOutcome) -> None:
+        self.out.audit.write(
+            AuditEntry(
+                actor_type="ai",
+                actor_id="chat.intent",
+                action="chat.intent",
+                entity_type="chat_conversation",
+                entity_id=str(self.conv.id),
+                patient_id=self.conv.patient_id,
+                details={"intent": o.intent, "slot_keys": sorted(o.slots), "call_id": o.call_id},
+                model_id=o.model_id,
+                prompt_version=o.prompt_version,
+                source_links=(f"{self.conv.ref}:msg:{self._last_patient_id()}",),
+            )
+        )
+
+    def _last_patient_id(self) -> int:
+        r = self.conn.execute(
+            "SELECT max(id) FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'patient'",
+            (self.conv.id,),
+        ).fetchone()
+        return int(r[0] or 0)
+
+    # -- actions --------------------------------------------------------------------------------
+    def _act(self, o: IntentOutcome, language: str, res: TurnResult) -> None:
+        i = o.intent or "other"
+        res.action = i
+        if i == "book_appointment":
+            slots = free_slots(self.conn, o.slots, self.today())
+            if slots:
+                self._reply("chat.slots_offered", language, res)
+                res.ui = {"kind": "slots", "slots": slots}
+            else:
+                self._reply("chat.no_slots", language, res)
+                res.ui = {"kind": "booking_link"}
+        elif i in NEEDS_IDENTITY:
+            if self.verified is None:
+                self._reply("chat.verify_needed", language, res)
+                res.ui = {"kind": "verify"}
+            else:
+                self._reply("chat.appointments_listed", language, res)
+                res.ui = {"kind": "appointments"}
+        elif i in FAQ:
+            self._reply(FAQ[i], language, res)
+        elif i == "request_human":
+            self._request_human(language, res)
+        elif i in CLINICAL:
+            self.alert("chat_clinical_question", "review", (f"intent.{i}",))
+            self.alert("chat_clinical_question", "review", (f"intent.{i}",), audience="nurse")
+            self._reply("chat.clinical_question_handoff", language, res)
+        elif i == "goodbye":
+            self._reply("chat.goodbye", language, res)
+        else:
+            self._reply("chat.menu", language, res)
+            res.ui = {"kind": "menu"}
+
+    def _reply(self, key: str, language: str, res: TurnResult) -> None:
+        if not self.send(key, language).allowed:
+            res.action = "handoff"
+            res.ui = None
+            self.handoff(language, f"chat.blocked.{key}")
+
+    def _request_human(self, language: str, res: TurnResult) -> None:
+        res.action = "request_human"
+        self.alert("chat_human_requested", "review", ("chat.human_requested",))
+        self._reply("chat.transfer_requested", language, res)
+
+
+def _staff_word(text: str) -> bool:
+    return text.strip().lower().strip(".!") in STAFF_WORDS
+
+
+def free_slots(
+    conn: psycopg.Connection, slots: dict[str, str], today: dt.date, limit: int = 6
+) -> list[dict[str, Any]]:
+    """Open future slots (system data) filtered by the intent's closed values."""
+    spec = slots.get("specialty")
+    spec = SPECIALTY_DB.get(spec, spec) if spec else None
+    if slots.get("date"):
+        day = dt.date.fromisoformat(slots["date"])
+        start, end = local_day_bounds(day)
+    else:
+        start, _ = local_day_bounds(today)
+        _, end = local_day_bounds(today + dt.timedelta(days=14))
+    rows = conn.execute(
+        "SELECT s.id, p.display_name, s.starts_at, s.ends_at FROM clinic.slots s "
+        "JOIN clinic.providers p ON p.id = s.provider_id WHERE s.status = 'open' AND p.active "
+        "AND s.starts_at > now() AND s.starts_at >= %(a)s AND s.starts_at < %(b)s "
+        "AND (%(sp)s::text IS NULL OR p.specialty = %(sp)s) ORDER BY s.starts_at LIMIT %(n)s",
+        {"a": start, "b": end, "sp": spec, "n": limit},
+    ).fetchall()
+    return [
+        {
+            "slot_id": str(r[0]),
+            "provider_name": r[1],
+            "starts_at": r[2].isoformat(),
+            "ends_at": r[3].isoformat(),
+        }  # fmt: skip
+        for r in rows
+    ]
+
+
+def messages(conn: psycopg.Connection, conversation_id: uuid.UUID, after_id: int = 0) -> list:
+    rows = conn.execute(
+        "SELECT m.id, m.role, m.body_text, m.template_key, m.created_at, u.display_name "
+        "FROM clinic.chat_messages m LEFT JOIN clinic.users u ON u.id = m.author_id "
+        "WHERE m.conversation_id = %s AND m.id > %s ORDER BY m.id",
+        (conversation_id, after_id),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "role": r[1],
+            "text": r[2],
+            "template_key": r[3],
+            "created_at": r[4].isoformat(),
+            "author": r[5],
+        }  # fmt: skip
+        for r in rows
+    ]

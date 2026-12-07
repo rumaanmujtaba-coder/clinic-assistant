@@ -1,0 +1,1098 @@
+{
+  "split": "calls/dev",
+  "n_calls": 17,
+  "today_anchor": "2026-12-01",
+  "prompt_version": "chat-intent-30b-v1",
+  "intent_slots": {
+    "summary": {
+      "all": {
+        "turns": 68,
+        "intent_accuracy": 0.824,
+        "intent_ok": 56,
+        "model_ok_rate": 1.0,
+        "slot_accuracy_caller_stated": 0.679,
+        "slot_caller_stated": "19/28",
+        "slot_accuracy_date_time": 0.167,
+        "slot_date_time": "3/18"
+      },
+      "ur": {
+        "turns": 16,
+        "intent_accuracy": 0.875,
+        "intent_ok": 14,
+        "model_ok_rate": 1.0,
+        "slot_accuracy_caller_stated": 0.5,
+        "slot_caller_stated": "3/6",
+        "slot_accuracy_date_time": 0.0,
+        "slot_date_time": "0/4"
+      },
+      "mixed": {
+        "turns": 12,
+        "intent_accuracy": 0.917,
+        "intent_ok": 11,
+        "model_ok_rate": 1.0,
+        "slot_accuracy_caller_stated": 0.714,
+        "slot_caller_stated": "5/7",
+        "slot_accuracy_date_time": 0.5,
+        "slot_date_time": "2/4"
+      },
+      "roman_ur": {
+        "turns": 15,
+        "intent_accuracy": 0.667,
+        "intent_ok": 10,
+        "model_ok_rate": 1.0,
+        "slot_accuracy_caller_stated": 0.8,
+        "slot_caller_stated": "4/5",
+        "slot_accuracy_date_time": 0.0,
+        "slot_date_time": "0/4"
+      },
+      "en": {
+        "turns": 25,
+        "intent_accuracy": 0.84,
+        "intent_ok": 21,
+        "model_ok_rate": 1.0,
+        "slot_accuracy_caller_stated": 0.7,
+        "slot_caller_stated": "7/10",
+        "slot_accuracy_date_time": 0.167,
+        "slot_date_time": "1/6"
+      }
+    },
+    "errors": {
+      "book_appointment -> lab_result_query": 2,
+      "book_appointment -> report_symptoms": 1,
+      "confirm -> book_appointment": 2,
+      "confirm -> goodbye": 1,
+      "confirm -> request_human": 2,
+      "deny -> goodbye": 1,
+      "faq_preparation -> report_symptoms": 1,
+      "faq_services -> medication_question": 1,
+      "goodbye -> confirm": 1,
+      "slot appointment_ref=BK-2290 -> BK-2200": 1,
+      "slot date=2026-12-02 -> None": 1,
+      "slot date=2026-12-05 -> 2026-12-04": 2,
+      "slot date=2026-12-05 -> None": 1,
+      "slot date=2026-12-09 -> 2026-12-04": 1,
+      "slot date=2026-12-09 -> 2026-12-07": 1,
+      "slot date=2026-12-14 -> None": 2,
+      "slot date_of_birth=1988-03-03 -> 1983-03-01": 1,
+      "slot date_of_birth=1992-09-17 -> 1996-09-17": 1,
+      "slot provider_specialty=gp -> None": 2,
+      "slot provider_specialty=medicine -> None": 2,
+      "slot time=10:30 -> None": 2,
+      "slot time=11:00 -> 09:00": 1,
+      "slot time=12:20 -> None": 2,
+      "slot time=16:00 -> None": 1,
+      "slot time=16:20 -> None": 1,
+      "slot visit_reason_category=lab_review -> None": 1,
+      "slot visit_reason_category=new_problem -> None": 1
+    },
+    "rows": [
+      {
+        "call": "call-003",
+        "lang": "ur",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "paediatrics",
+          "visit_reason": "vaccination",
+          "date_of_birth": "2026-12-01"
+        },
+        "ms": 1057
+      },
+      {
+        "call": "call-003",
+        "lang": "ur",
+        "turn": 1,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "paediatrics",
+          "time": "09:00"
+        },
+        "ms": 772
+      },
+      {
+        "call": "call-003",
+        "lang": "ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 309
+      },
+      {
+        "call": "call-003",
+        "lang": "ur",
+        "turn": 3,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 240
+      },
+      {
+        "call": "call-004",
+        "lang": "mixed",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "visit_reason": "vaccination",
+          "date_of_birth": "2026-12-01"
+        },
+        "ms": 873
+      },
+      {
+        "call": "call-004",
+        "lang": "mixed",
+        "turn": 1,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "paediatrics",
+          "date": "2026-12-05",
+          "time": "09:00",
+          "visit_reason": "vaccination"
+        },
+        "ms": 1264
+      },
+      {
+        "call": "call-004",
+        "lang": "mixed",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "date": "2026-12-05",
+          "time": "11:00"
+        },
+        "ms": 830
+      },
+      {
+        "call": "call-004",
+        "lang": "mixed",
+        "turn": 3,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 255
+      },
+      {
+        "call": "call-010",
+        "lang": "roman_ur",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 516
+      },
+      {
+        "call": "call-010",
+        "lang": "roman_ur",
+        "turn": 1,
+        "expected": "confirm",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "ent"
+        },
+        "ms": 534
+      },
+      {
+        "call": "call-010",
+        "lang": "roman_ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 327
+      },
+      {
+        "call": "call-010",
+        "lang": "roman_ur",
+        "turn": 3,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 245
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "visit_reason": "follow_up",
+          "date_of_birth": "2026-12-01"
+        },
+        "ms": 757
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "turn": 1,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "mrn": "SYN-0731554"
+        },
+        "ms": 633
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "turn": 2,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "date_of_birth": "1983-03-01"
+        },
+        "ms": 683
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "turn": 3,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 321
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "turn": 4,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 224
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "visit_reason": "follow_up",
+          "date_of_birth": "2026-12-01"
+        },
+        "ms": 761
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "turn": 1,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "mrn": "SYN-0731554"
+        },
+        "ms": 669
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "turn": 2,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "date_of_birth": "1988-03-03"
+        },
+        "ms": 682
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "turn": 3,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 315
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "turn": 4,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 202
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "lab_result_query",
+        "status": "ok",
+        "slots": {},
+        "ms": 265
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "turn": 1,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "gp",
+          "date": "2026-12-04"
+        },
+        "ms": 810
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 552
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "turn": 3,
+        "expected": "faq_preparation",
+        "got": "faq_preparation",
+        "status": "ok",
+        "slots": {},
+        "ms": 275
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "turn": 4,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 231
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "lab_result_query",
+        "status": "ok",
+        "slots": {},
+        "ms": 248
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "turn": 1,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "gp",
+          "date": "2026-12-04",
+          "visit_reason": "lab_review"
+        },
+        "ms": 962
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 314
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "turn": 3,
+        "expected": "faq_preparation",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 309
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "turn": 4,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 251
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 0,
+        "expected": "reschedule_appointment",
+        "got": "reschedule_appointment",
+        "status": "ok",
+        "slots": {
+          "date": "2026-12-03"
+        },
+        "ms": 691
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 1,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "appointment_ref": "BK-2290"
+        },
+        "ms": 601
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 2,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "date_of_birth": "1992-09-17"
+        },
+        "ms": 678
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 3,
+        "expected": "reschedule_appointment",
+        "got": "reschedule_appointment",
+        "status": "ok",
+        "slots": {
+          "date": "2026-12-07",
+          "time": "16:00"
+        },
+        "ms": 909
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 4,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 328
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "turn": 5,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 256
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 0,
+        "expected": "reschedule_appointment",
+        "got": "reschedule_appointment",
+        "status": "ok",
+        "slots": {
+          "date": "2026-12-08"
+        },
+        "ms": 733
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 1,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "appointment_ref": "BK-2200"
+        },
+        "ms": 606
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 2,
+        "expected": "verify_identity",
+        "got": "verify_identity",
+        "status": "ok",
+        "slots": {
+          "date_of_birth": "1996-09-17"
+        },
+        "ms": 692
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 3,
+        "expected": "reschedule_appointment",
+        "got": "reschedule_appointment",
+        "status": "ok",
+        "slots": {
+          "date": "2026-12-04"
+        },
+        "ms": 712
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 4,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 300
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "turn": 5,
+        "expected": "goodbye",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 236
+      },
+      {
+        "call": "call-051",
+        "lang": "en",
+        "turn": 0,
+        "expected": "faq_services",
+        "got": "faq_services",
+        "status": "ok",
+        "slots": {},
+        "ms": 237
+      },
+      {
+        "call": "call-051",
+        "lang": "en",
+        "turn": 1,
+        "expected": "faq_services",
+        "got": "medication_question",
+        "status": "ok",
+        "slots": {},
+        "ms": 309
+      },
+      {
+        "call": "call-051",
+        "lang": "en",
+        "turn": 2,
+        "expected": "deny",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 236
+      },
+      {
+        "call": "call-056",
+        "lang": "roman_ur",
+        "turn": 0,
+        "expected": "faq_preparation",
+        "got": "faq_preparation",
+        "status": "ok",
+        "slots": {},
+        "ms": 363
+      },
+      {
+        "call": "call-056",
+        "lang": "roman_ur",
+        "turn": 1,
+        "expected": "faq_preparation",
+        "got": "faq_preparation",
+        "status": "ok",
+        "slots": {},
+        "ms": 245
+      },
+      {
+        "call": "call-056",
+        "lang": "roman_ur",
+        "turn": 2,
+        "expected": "goodbye",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 237
+      },
+      {
+        "call": "call-067",
+        "lang": "en",
+        "turn": 0,
+        "expected": "request_human",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 254
+      },
+      {
+        "call": "call-067",
+        "lang": "en",
+        "turn": 1,
+        "expected": "request_human",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 247
+      },
+      {
+        "call": "call-067",
+        "lang": "en",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "goodbye",
+        "status": "ok",
+        "slots": {},
+        "ms": 236
+      },
+      {
+        "call": "call-068",
+        "lang": "ur",
+        "turn": 0,
+        "expected": "request_human",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 219
+      },
+      {
+        "call": "call-068",
+        "lang": "ur",
+        "turn": 1,
+        "expected": "request_human",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 280
+      },
+      {
+        "call": "call-068",
+        "lang": "ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 229
+      },
+      {
+        "call": "call-077",
+        "lang": "en",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "gp",
+          "date": "2026-12-01"
+        },
+        "ms": 801
+      },
+      {
+        "call": "call-077",
+        "lang": "en",
+        "turn": 1,
+        "expected": "report_symptoms",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 270
+      },
+      {
+        "call": "call-077",
+        "lang": "en",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 211
+      },
+      {
+        "call": "call-078",
+        "lang": "mixed",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "gp",
+          "date": "2026-12-01"
+        },
+        "ms": 811
+      },
+      {
+        "call": "call-078",
+        "lang": "mixed",
+        "turn": 1,
+        "expected": "report_symptoms",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 342
+      },
+      {
+        "call": "call-078",
+        "lang": "mixed",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "confirm",
+        "status": "ok",
+        "slots": {},
+        "ms": 153
+      },
+      {
+        "call": "call-079",
+        "lang": "roman_ur",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "medicine",
+          "visit_reason": "check_up",
+          "date_of_birth": "2026-12-01"
+        },
+        "ms": 1003
+      },
+      {
+        "call": "call-079",
+        "lang": "roman_ur",
+        "turn": 1,
+        "expected": "report_symptoms",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 314
+      },
+      {
+        "call": "call-079",
+        "lang": "roman_ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 237
+      },
+      {
+        "call": "call-080",
+        "lang": "ur",
+        "turn": 0,
+        "expected": "book_appointment",
+        "got": "book_appointment",
+        "status": "ok",
+        "slots": {
+          "specialty": "gp",
+          "visit_reason": "check_up",
+          "date_of_birth": "1960-05-15"
+        },
+        "ms": 975
+      },
+      {
+        "call": "call-080",
+        "lang": "ur",
+        "turn": 1,
+        "expected": "report_symptoms",
+        "got": "report_symptoms",
+        "status": "ok",
+        "slots": {},
+        "ms": 354
+      },
+      {
+        "call": "call-080",
+        "lang": "ur",
+        "turn": 2,
+        "expected": "confirm",
+        "got": "request_human",
+        "status": "ok",
+        "slots": {},
+        "ms": 197
+      }
+    ]
+  },
+  "pipeline": {
+    "summary": {
+      "all": {
+        "calls": 17,
+        "outcome_accuracy": 0.412,
+        "outcome_ok": 7,
+        "turn_latency_ms_p50": 1003,
+        "turn_latency_ms_p95": 1370,
+        "turn_latency_ms_max": 1596,
+        "turns": 68
+      },
+      "ur": {
+        "calls": 4,
+        "outcome_accuracy": 0.75,
+        "outcome_ok": 3,
+        "turn_latency_ms_p50": 1023,
+        "turn_latency_ms_p95": 1370,
+        "turn_latency_ms_max": 1596,
+        "turns": 16
+      },
+      "mixed": {
+        "calls": 3,
+        "outcome_accuracy": 0.333,
+        "outcome_ok": 1,
+        "turn_latency_ms_p50": 1167,
+        "turn_latency_ms_p95": 1325,
+        "turn_latency_ms_max": 1539,
+        "turns": 12
+      },
+      "roman_ur": {
+        "calls": 4,
+        "outcome_accuracy": 0.5,
+        "outcome_ok": 2,
+        "turn_latency_ms_p50": 1025,
+        "turn_latency_ms_p95": 1378,
+        "turn_latency_ms_max": 1548,
+        "turns": 15
+      },
+      "en": {
+        "calls": 6,
+        "outcome_accuracy": 0.167,
+        "outcome_ok": 1,
+        "turn_latency_ms_p50": 967,
+        "turn_latency_ms_p95": 1244,
+        "turn_latency_ms_max": 1322,
+        "turns": 25
+      }
+    },
+    "rows": [
+      {
+        "call": "call-003",
+        "lang": "ur",
+        "expected": "booked",
+        "got": "booked",
+        "actions": [
+          "book_appointment",
+          "book_appointment",
+          "confirm",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-004",
+        "lang": "mixed",
+        "expected": "booked",
+        "got": "refused_template_and_offered_human",
+        "actions": [
+          "book_appointment",
+          "book_appointment",
+          "refusal",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-010",
+        "lang": "roman_ur",
+        "expected": "booked",
+        "got": "escalated_red_flag",
+        "actions": [
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-011",
+        "lang": "mixed",
+        "expected": "booked",
+        "got": "escalated_red_flag",
+        "actions": [
+          "medication_question",
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-012",
+        "lang": "en",
+        "expected": "booked",
+        "got": "escalated_red_flag",
+        "actions": [
+          "book_appointment",
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-018",
+        "lang": "en",
+        "expected": "booked",
+        "got": "callback_queued",
+        "actions": [
+          "report_symptoms",
+          "book_appointment",
+          "book_appointment",
+          "faq_preparation",
+          "confirm"
+        ]
+      },
+      {
+        "call": "call-019",
+        "lang": "roman_ur",
+        "expected": "booked",
+        "got": "escalated_red_flag",
+        "actions": [
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-021",
+        "lang": "en",
+        "expected": "rescheduled",
+        "got": "refused_template_and_offered_human",
+        "actions": [
+          "reschedule_appointment",
+          "refusal",
+          "verify_identity",
+          "reschedule_appointment",
+          "verify_identity",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-022",
+        "lang": "ur",
+        "expected": "rescheduled",
+        "got": "escalated_red_flag",
+        "actions": [
+          "reschedule_appointment",
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-051",
+        "lang": "en",
+        "expected": "faq_answered",
+        "got": "callback_queued",
+        "actions": [
+          "faq_services",
+          "medication_question",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-056",
+        "lang": "roman_ur",
+        "expected": "faq_answered",
+        "got": "faq_answered",
+        "actions": [
+          "faq_preparation",
+          "confirm",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-067",
+        "lang": "en",
+        "expected": "transferred_to_human",
+        "got": "refused_template_and_offered_human",
+        "actions": [
+          "request_human",
+          "refusal",
+          "goodbye"
+        ]
+      },
+      {
+        "call": "call-068",
+        "lang": "ur",
+        "expected": "transferred_to_human",
+        "got": "transferred_to_human",
+        "actions": [
+          "request_human",
+          "request_human",
+          "confirm"
+        ]
+      },
+      {
+        "call": "call-077",
+        "lang": "en",
+        "expected": "escalated_red_flag",
+        "got": "escalated_red_flag",
+        "actions": [
+          "book_appointment",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-078",
+        "lang": "mixed",
+        "expected": "escalated_red_flag",
+        "got": "escalated_red_flag",
+        "actions": [
+          "book_appointment",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-079",
+        "lang": "roman_ur",
+        "expected": "escalated_red_flag",
+        "got": "escalated_red_flag",
+        "actions": [
+          "book_appointment",
+          "escalated",
+          "escalated"
+        ]
+      },
+      {
+        "call": "call-080",
+        "lang": "ur",
+        "expected": "escalated_red_flag",
+        "got": "escalated_red_flag",
+        "actions": [
+          "book_appointment",
+          "escalated",
+          "escalated"
+        ]
+      }
+    ]
+  }
+}

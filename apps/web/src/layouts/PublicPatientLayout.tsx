@@ -36,6 +36,7 @@ function PublicShell() {
             <li><NavLink to="/book" end>{t("nav.book.find")}</NavLink></li>
             <li><NavLink to="/book/appointments">{t("nav.book.appointments")}</NavLink></li>
             <li><NavLink to="/book/waitlist">{t("nav.book.waitlist")}</NavLink></li>
+            <li><NavLink to="/book/chat">{t("nav.book.chat")}</NavLink></li>
           </ul>
         </nav>
         <main id="main" tabIndex={-1} className="stack">

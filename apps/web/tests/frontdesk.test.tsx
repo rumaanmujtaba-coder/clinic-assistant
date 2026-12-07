@@ -33,7 +33,7 @@ describe("front-desk queue", () => {
     expect(table.innerHTML).not.toMatch(/redflag/i);
     // Not re-sortable: the pinned order cannot be lost by a header click.
     expect(within(table).queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByText(/Chat conversations will also appear here/)).toBeTruthy();
+    expect(screen.getByText(/Live chats are on the Live chats page/)).toBeTruthy();
   });
 
   it("shows an empty state", async () => {

@@ -54,7 +54,8 @@ class PgAuditSink:
     def write(self, entry: AuditEntry) -> None:  # raises on failure (callers fail closed)
         self.conn.execute(
             "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
-            "patient_id, details) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            "patient_id, details, model_id, prompt_version, source_links) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 entry.actor_type,
                 entry.actor_id,
@@ -63,6 +64,9 @@ class PgAuditSink:
                 entry.entity_id,
                 entry.patient_id,
                 Jsonb(entry.details),
+                entry.model_id,
+                entry.prompt_version,
+                Jsonb(list(entry.source_links)) if entry.source_links is not None else None,
             ),
         )
 

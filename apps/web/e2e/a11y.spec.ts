@@ -19,6 +19,8 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "book: verify identity", path: "/book/appointments", role: null, heading: /My appointments|میری اپائنٹمنٹس/ },
   { name: "book: my appointments", path: "/book/appointments", role: null, heading: /My appointments|میری اپائنٹمنٹس/, patientSession: true },
   { name: "book: waitlist + offer", path: "/book/waitlist", role: null, heading: /Waitlist|انتظار کی فہرست/, patientSession: true },
+  { name: "book: assistant chat", path: "/book/chat", role: null, heading: /Chat with the clinic|کلینک سے چیٹ/ },
+  { name: "front desk live chats", path: "/staff/frontdesk/conversations", role: "front_desk", heading: /Live chats|جاری چیٹس/ },
   { name: "front desk queue", path: "/staff/frontdesk/queue", role: "front_desk", heading: /Live queue|لائیو قطار/ },
   { name: "front desk schedule", path: "/staff/frontdesk/schedule", role: "front_desk", heading: /Schedule|شیڈول/ },
   { name: "front desk waitlist", path: "/staff/frontdesk/waitlist", role: "front_desk", heading: /Waitlist|انتظار کی فہرست/ },
@@ -40,7 +42,26 @@ const WL = {
   id: "w1", specialty: "general_practice", provider_id: null, provider_name: null, earliest: DAY, latest: DAY, status: "offered", created_at: AT("01:00"),
   offer: { id: "o1", slot_id: "s2", starts_at: AT("06:00"), provider_name: SLOT.provider_name, expires_at: AT("04:00") },
 };
+const CHAT_MSGS = [
+  { id: 1, role: "assistant", text: "Hello. I am the clinic's automated assistant.", template_key: "chat.welcome", created_at: AT("01:00"), author: null },
+  { id: 2, role: "patient", text: "I want to book an appointment", template_key: null, created_at: AT("01:01"), author: null },
+  { id: 3, role: "assistant", text: "Here are some times.", template_key: "chat.slots_offered", created_at: AT("01:01"), author: null },
+  { id: 4, role: "staff", text: "Synthetic staff reply.", template_key: null, created_at: AT("01:02"), author: "Front Desk" },
+];
+const CHAT_VIEW = { id: "c1", mode: "ai", verified: false, language: "en", messages: CHAT_MSGS };
 const API: Record<string, unknown> = {
+  "GET /api/chat/status": { assistant: "limited" },
+  "POST /api/chat/conversations": { token: "chat-synthetic", ...CHAT_VIEW },
+  "GET /api/chat/conversations/current": CHAT_VIEW,
+  "GET /api/frontdesk/conversations": [
+    { id: "c1", created_at: AT("01:00"), mode: "human", patient_id: "x1", patient_name: "Synthetic Patient A", mrn: "SYN-000001", last_activity: AT("01:02"), urgency: "emergency", escalated: true, needs_staff: true },
+    { id: "c2", created_at: AT("01:00"), mode: "ai", patient_id: null, patient_name: null, mrn: null, last_activity: AT("01:01"), urgency: "routine", escalated: false, needs_staff: false },
+  ],
+  "GET /api/frontdesk/conversations/c1": {
+    id: "c1", mode: "human", language: "en", patient: { id: "x1", name: "Synthetic Patient A", mrn: "SYN-000001" },
+    escalations: [{ id: "q1", severity: "emergency", reason_codes: ["rf.synthetic"], source: "rules", raised_at: AT("01:00"), open: true, actions: [] }],
+    messages: CHAT_MSGS,
+  },
   "GET /api/public/status": { assistant: "limited", clinic_phone: "+92 51 0000000" },
   "GET /api/public/specialties": ["dermatology", "endocrinology", "ent", "general_practice", "orthopaedics", "psychiatry"],
   "GET /api/public/providers": [{ id: "p1", display_name: SLOT.provider_name, specialty: "general_practice" }],
@@ -49,7 +70,7 @@ const API: Record<string, unknown> = {
   "GET /api/patient/messages": [{ id: "sm1", body: "Synthetic staff note: please bring your old reports.", created_at: AT("02:00") }],
   "GET /api/patient/waitlist": [WL, { ...WL, id: "w2", status: "waiting", offer: null }],
   "GET /api/frontdesk/queue": [
-    { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00") },
+    { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00"), actions: [], acknowledged: false, conversation_id: "c1" },
     { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: AT("01:05") },
     { id: "q3", kind: "staff_message_blocked", urgency: "review", reason_codes: ["guard.unavailable_non_template_text"], patient_id: "x2", patient_name: "Synthetic Patient B", created_at: AT("01:10") },
     { id: "q4", kind: "waitlist_reply", urgency: "info", reason_codes: [], patient_id: null, patient_name: null, created_at: AT("01:15") },
@@ -213,6 +234,23 @@ test("web booking: degraded banner, verification form, and booking flow under th
   expect(results.violations.map((v) => v.id)).toEqual([]);
   expect(seen.external).toEqual([]);
   expect(seen.csp).toEqual([]);
+});
+
+test("live chats: selected conversation with red-flag banner, transcript and staff box pass axe", async ({ page }) => {
+  for (const lang of ["en", "ur"] as const) {
+    const seen = await guard(page);
+    await prepare(page, "front_desk", lang);
+    await page.goto("/staff/frontdesk/conversations");
+    await page.getByTestId("conv-list").getByRole("button").first().click();
+    await expect(page.getByTestId("redflag-banner")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("redflag-banner")).toBeVisible();
+    await expect(page.getByRole("log")).toContainText("Synthetic staff reply.");
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+    expect(seen.external).toEqual([]);
+    expect(seen.csp).toEqual([]);
+  }
 });
 
 test("patient booking touch targets are at least 44 px", async ({ page }) => {

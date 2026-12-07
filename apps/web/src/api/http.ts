@@ -16,6 +16,8 @@ export interface ApiOptions {
   body?: unknown;
   staffToken?: string | null;
   patientToken?: string | null;
+  /** Patient AI chat conversation token (X-Chat-Token); never in a URL. */
+  chatToken?: string | null;
   query?: Record<string, string | undefined | null>;
 }
 
@@ -25,6 +27,7 @@ export async function apiRequest(path: string, opts: ApiOptions = {}): Promise<R
   if (opts.staffToken) headers.set("Authorization", `Bearer ${opts.staffToken}`);
   // The patient session token travels only in this header: never in a URL (ADR 0019 §4).
   if (opts.patientToken) headers.set("X-Patient-Session", opts.patientToken);
+  if (opts.chatToken) headers.set("X-Chat-Token", opts.chatToken);
   let url = `${API_BASE}${path}`;
   if (opts.query) {
     const q = new URLSearchParams();

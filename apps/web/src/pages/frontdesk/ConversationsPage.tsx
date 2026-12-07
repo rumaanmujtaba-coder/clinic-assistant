@@ -1,0 +1,188 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { getStaffChat, handBack, listChats, staffSay, takeOver } from "../../api/chat";
+import type { ChatSummary, StaffChatView } from "../../api/types";
+import { fmtDateTime } from "../../format";
+import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { AlertBanner } from "../../components/AlertBanner";
+import { Button } from "../../components/Button";
+import { ChatBubble, ChatLog } from "../../components/ChatBubble";
+import { TextArea } from "../../components/Field";
+import { EscalationBanner } from "./EscalationBanner";
+import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+
+// Live patient chats (ADR 0023 §4). The list is shown in the server's order: escalated chats
+// first by severity, then chats that asked for a person, then the most recent. Staff can take a
+// chat over (the AI pauses), write messages (staff-message checks: deterministic detectors, then
+// guard B; fail closed) and hand it back to the assistant.
+export function ConversationsPage() {
+  const { t, lang } = useI18n();
+  const token = useStaffToken();
+  const [list, setList] = useState<ChatSummary[] | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [view, setView] = useState<StaffChatView | null>(null);
+  const [body, setBody] = useState("");
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setList(await listChats(token));
+      if (sel) setView(await getStaffChat(token, sel));
+      setError(null);
+    } catch (err) {
+      setError(staffErrorKey(err));
+    }
+  }, [token, sel]);
+
+  useEffect(() => {
+    void load();
+    const h = window.setInterval(() => void load(), 5000);
+    return () => window.clearInterval(h);
+  }, [load]);
+
+  async function run(fn: () => Promise<StaffChatView>) {
+    setBusy(true);
+    setError(null);
+    try {
+      setView(await fn());
+      void load();
+    } catch (err) {
+      setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!sel || !body.trim()) return;
+    setBusy(true);
+    setBlocked(null);
+    setSent(false);
+    try {
+      const r = await staffSay(token, sel, body.trim());
+      setView(r);
+      if (r.status === "sent") {
+        setBody("");
+        setSent(true);
+      } else setBlocked(r.reason ?? t("fd.chat.blockedGeneric"));
+    } catch (err) {
+      setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const who = (c: { patient_name: string | null; mrn?: string | null }) => (c.patient_name ? `${c.patient_name}${c.mrn ? ` (${c.mrn})` : ""}` : t("fd.redflag.unverified"));
+  const pending = view?.escalations.filter((e) => e.open && e.actions.length === 0) ?? [];
+
+  return (
+    <div className="stack fd-page">
+      <div className="row page-head">
+        <h1>{t("page.frontdesk.conversations.title")}</h1>
+        <Button variant="secondary" onClick={() => void load()}>
+          {t("fd.refresh")}
+        </Button>
+      </div>
+      <p className="muted">{t("page.frontdesk.conversations.body")}</p>
+      <ErrorText k={error} />
+      <div className="fd-split">
+        <section aria-labelledby="conv-list-h" className="stack">
+          <h2 id="conv-list-h">{t("fd.chat.list")}</h2>
+          {list === null ? (
+            <p className="muted" role="status">{t("common.loading")}</p>
+          ) : list.length === 0 ? (
+            <p className="empty-state">{t("fd.chat.none")}</p>
+          ) : (
+            <ul className="conv-list" data-testid="conv-list">
+              {list.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className={`conv-item${sel === c.id ? " conv-item--active" : ""}`}
+                    aria-current={sel === c.id || undefined}
+                    data-escalated={c.escalated || undefined}
+                    onClick={() => {
+                      setSel(c.id);
+                      setBlocked(null);
+                      setSent(false);
+                      void getStaffChat(token, c.id).then(setView, (err) => setError(staffErrorKey(err)));
+                    }}
+                  >
+                    <UrgencyBadge level={c.urgency === "routine" ? "info" : c.urgency} />{" "}
+                    <span dir="auto">{who(c)}</span>
+                    <span className="muted">
+                      {" · "}
+                      {t(c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}
+                      {c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
+                      {" · "}
+                      <bdi>{fmtDateTime(c.last_activity, lang)}</bdi>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="conv-view-h" className="stack" data-testid="conv-view">
+          <h2 id="conv-view-h">{t("fd.chat.view")}</h2>
+          {!view ? (
+            <p className="muted">{t("fd.chat.pick")}</p>
+          ) : (
+            <>
+              {pending.map((e) => (
+                <EscalationBanner
+                  key={e.id}
+                  escalationId={e.id}
+                  reasons={e.reason_codes}
+                  patient={view.patient ? `${view.patient.name} (${view.patient.mrn})` : null}
+                  raisedAt={e.raised_at}
+                  conversationId={view.id}
+                  onDone={() => void getStaffChat(token, view.id).then(setView)}
+                />
+              ))}
+              <p>
+                <strong>{t("fd.chat.mode")}:</strong> <span data-testid="conv-mode">{t(view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
+              </p>
+              <div className="row">
+                {view.mode === "ai" ? (
+                  <Button loading={busy} onClick={() => void run(() => takeOver(token, view.id))}>
+                    {t("fd.chat.takeOver")}
+                  </Button>
+                ) : (
+                  <Button variant="secondary" loading={busy} onClick={() => void run(() => handBack(token, view.id))}>
+                    {t("fd.chat.handBack")}
+                  </Button>
+                )}
+              </div>
+              <ChatLog label={t("fd.chat.transcript")}>
+                {view.messages.map((m) => (
+                  <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                ))}
+              </ChatLog>
+              {view.mode === "human" && (
+                <form className="stack" onSubmit={send} noValidate>
+                  <TextArea label={t("fd.chat.message")} hint={t("fd.chat.messageHint")} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} rows={3} />
+                  {blocked && (
+                    <div data-testid="staff-blocked">
+                      <AlertBanner kind="warning" title={t("fd.chat.blocked")}>
+                        <span dir="auto">{blocked}</span>
+                      </AlertBanner>
+                    </div>
+                  )}
+                  {sent && <p role="status">{t("fd.chat.sent")}</p>}
+                  <Button type="submit" loading={busy}>
+                    {t("fd.chat.send")}
+                  </Button>
+                </form>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

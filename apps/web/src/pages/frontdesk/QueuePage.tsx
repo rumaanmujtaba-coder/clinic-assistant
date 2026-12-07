@@ -5,6 +5,7 @@ import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Table } from "../../components/Table";
+import { EscalationBanner } from "./EscalationBanner";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Live queue (GET /frontdesk/queue). Shown EXACTLY in the server's order: escalations first by
@@ -46,6 +47,20 @@ export function QueuePage() {
       <p className="muted">{t("page.frontdesk.queue.body")}</p>
       <p className="note">{t("fd.queue.chatNote")}</p>
       <ErrorText k={error} />
+      {/* H17-C2: every open escalation without a recorded action keeps a red-flag banner here */}
+      {items
+        ?.filter((i) => i.kind === "escalation" && i.acknowledged === false)
+        .map((i) => (
+          <EscalationBanner
+            key={i.id}
+            escalationId={i.id}
+            reasons={i.reason_codes}
+            patient={i.patient_name}
+            raisedAt={i.created_at}
+            conversationId={i.conversation_id}
+            onDone={() => void load()}
+          />
+        ))}
       {items === null ? (
         <p className="muted" role="status">
           {t("common.loading")}
