@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from services.models.client import SAFETY_SEED
 from services.safety.redflag.engine import (
     ClassifierOutcome,
     ClassifierStatus,
@@ -254,6 +255,8 @@ class RedFlagClassifier:
                     "type": "json_schema",
                     "json_schema": {"name": "redflag", "schema": schema()},
                 },
+                temperature=0.0,  # greedy decoding, explicit (ADR 0018 §12)
+                seed=SAFETY_SEED,  # fixed per-request seed (vLLM)
                 priority="safety",  # ahead of all other LLM work in the client queue (H18-C5)
                 channel=self.channel,  # queue-wait limit: voice shorter than chat
             )

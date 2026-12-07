@@ -28,6 +28,7 @@ EXPECTED_TABLES = {
     "alert_actions",
     "intake_answers",
     "chat_offers",
+    "chat_guard_flags",
     "encounters",
     "artifact_types",
     "artifact_transitions",
@@ -88,7 +89,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0011"
+    assert _version(settings, db) == "0012"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
     assert _tables(settings, db) == EXPECTED_TABLES - {
@@ -108,6 +109,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
         "alert_actions",
         "intake_answers",
         "chat_offers",
+        "chat_guard_flags",
     }
     command.upgrade(cfg, "head")
 

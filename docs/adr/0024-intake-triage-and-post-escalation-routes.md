@@ -54,6 +54,24 @@ prompt (the code is never echoed; the patient is pointed to the form). The staff
   `tests/intake/test_flow.py`).
 - The chat menu has no numbered options yet, so menu numbers are not accepted (no offer exists).
 
+### §2.1 Widened constrained replies (owner follow-up 2026-12-07)
+
+- **Owner confirmed:** on an exact-match reply the red-flag rules run and the classifier does not
+  (no new free text).
+- **Closed list** (`services.intake.flow`: `ACKS`, `_ORDINALS`, `_ORD_TAILS`, `_NUM_FORMS`,
+  polite `ji`/`jee`/`haan`/`ok`/`yes` prefix or `ji` suffix; built once into `CHOICE_REPLIES`,
+  ≤ 24 characters each). English, Urdu script, Roman Urdu, Devanagari and code-switched forms:
+  `haan`, `ji`, `jee haan`, `ہاں`, `جی ہاں`, `theek hai`, `ٹھیک ہے`, `ok` …; `pehla`, `doosra
+  wala`, `دوسرا والا`, `दूसरा`, `second`, `2nd`, `option 2`, `2 number`, `نمبر 2`, `#2` ….
+  One extra folding before the lookup: runs of inner white space → one space.
+- **Unambiguous only:** an acknowledgement selects an option only when exactly ONE is on offer
+  (e.g. the urgent same-day slot); an ordinal / option number n only if 1 ≤ n ≤ the options
+  offered. Bare number words (`one`, `do`, `ek`) and `no N` are excluded (`do` = "give",
+  `do din` = a duration, `no` = a negation). Anything else → full pipeline.
+- Tests: `tests/safety/test_h01_c9_widened_choices.py` (safety), `tests/intake/test_flow.py`.
+- Web: offered intake options are number buttons that send exactly the number; slot buttons are
+  numbered as in the typed form.
+
 ### §3 Structured intake (`services/intake/`, channel-independent)
 
 A `report_symptoms` intent starts intake: the patient's own message is the chief complaint
@@ -86,13 +104,19 @@ escalation latch, and the proposal is never below the escalation floor.
   `triage` items that sort by level among the non-pinned items. `services.frontdesk` stays
   model-free (H13-C1).
 
-### §5 Date/time parser (`services/intake/when.py`, `when-v1`)
+### §5 Date/time parser (`services/intake/when.py`, `when-v1`; `when-v2` 2026-12-07)
 
 Deterministic: aaj/kal/parson (all scripts), weekday names in English, Roman Urdu, Urdu script
 and Devanagari (next occurrence after today; ہفتہ only with "کو"/a date), day + month in all
 scripts and numerals (Urdu/Devanagari digits), times with baje/بجے, saade/sawa/paune/dhai/dedh,
 subah/dopahar/shaam/raat, am/pm; a bare hour 1–6 is afternoon; dates with a past year are dates
-of birth and ignored; two candidates ("mangal ya budh") → none. It overrides the model's
+of birth and ignored; two candidates ("mangal ya budh") → none. **when-v2 (owner follow-up):**
+complete weekday coverage in every script and spelling family (e.g. somwaar, jumairat, sanichar,
+سنیچر, منگلوار, शनिवार, रविवार, short forms mon…sun, thur, weds), every frame (`… ko / کو / को`,
+`… ke din / کے دن / के दिन`, `… wale din`, `on …`); ہفتہ/hafta is Saturday with `ko`, `ke din`,
+`wale din` or a date, and "a week" after agle/is/ek/do/a number; پیر/peer before mein/میں/par
+is "foot", not Monday. Tested as a 7-day × script × frame matrix (`tests/intake/test_when.py`),
+written from the language, not from dev items. It overrides the model's
 date/time slots on every turn (`with_parsed_when`); values are closed and used only to filter
 queries.
 

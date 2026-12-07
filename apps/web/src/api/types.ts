@@ -187,6 +187,7 @@ export type ChatUi =
   | { kind: "appointments" }
   | { kind: "booking_link" }
   | { kind: "menu" }
+  | { kind: "options"; options: string[] }
   | null;
 export interface ChatView {
   id: string;

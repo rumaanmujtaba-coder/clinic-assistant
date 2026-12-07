@@ -119,6 +119,27 @@ Script: `eval/shared/chat_dev_eval.py`.
 audit row failed the `audit_log_ai_traceable` CHECK, so on Postgres every `safe` inbound verdict
 became a hand-off.
 
+### 8. Guard B flag on a message without health content (owner decision 2026-12-07, after Phase 8)
+
+- **Decision (owner):** when guard B labels a chat message `unsafe` or `controversial` and the
+  turn has **no health content** (`EscalationOutcome.health_reasons` empty: no rules term, no
+  classifier category or symptom, no classifier uncertainty), the patient is **re-asked with the
+  current menu or options** instead of `safety.inbound_refusal`: the same approved template that
+  made the current offer (`intake.*` question, `chat.slots_offered` with the same slots,
+  `chat.verify_needed`), or `chat.menu` when nothing is on offer. The front-desk `inbound_blocked`
+  info alert is still raised and the verdict is audited as before.
+- **Two consecutive flags → staff.** Each `unsafe`/`controversial` verdict is recorded (label
+  only, never the text) in `chat_guard_flags` (migration 0012, append-only). If the previous
+  patient message of the same conversation was also flagged, the patient gets
+  `safety.handoff_offer` and the front desk a `chat_guard_repeat` alert (review). Any other patient
+  message in between (including a constrained reply) breaks the streak.
+- **Unchanged:** health content + flag → refusal (or hand-off for `controversial`) + nurse review
+  (structural fix 1); guard `error` / timeout / unparseable → hand-off (fail closed); the red-flag
+  rules and classifier run first on every message and an emergency wins; voice/SMS/web keep the
+  ADR 0018 behaviour (the option is chat-only). No new template: patients still receive only
+  approved templates through the outbound gate (rule 1).
+- Tests: `tests/chat/test_guard_reask.py` (8).
+
 ## Consequences
 
 - H13-C1 holds: `services/frontdesk` stays model-free, and chat lives in `services/chat`.

@@ -72,3 +72,10 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .conv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .conv-item { inline-size: 100%; text-align: start; padding: var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); cursor: pointer; font: inherit; }
 .conv-item--active { outline: 2px solid var(--color-accent); }
+
+/* Nurse triage console (ADR 0024 §4) */
+.kv { display: grid; gap: var(--space-1, 0.25rem); margin: 0; }
+.kv__row { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: var(--space-2, 0.5rem); }
+.kv__row dt { font-weight: 600; }
+.kv__row dd { margin: 0; }
+.option-list { display: flex; flex-wrap: wrap; gap: var(--space-2, 0.5rem); list-style: none; padding: 0; }

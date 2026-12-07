@@ -634,6 +634,22 @@ shared server (requested); (b) our own 30B on DGX-3 via the standalone profile (
   on any other train/dev triage, red-team or call item; union false alarms 22 → 20/62 (v5 run
   with the lexicon; see the §11 table).
 
+## §12 Determinism of the safety calls (owner follow-up 2026-12-07; dev only)
+
+- **Decision:** classifier v5 and guard B v3 pass `temperature=0.0` explicitly and a fixed
+  per-request `seed` (`services.models.client.SAFETY_SEED`; vLLM's `seed`); the client sends
+  `seed` only when given. Prompts, schemas, thresholds and `max_tokens` are unchanged (rule 7).
+  Before this, temperature was already 0 by the client default and no seed was sent.
+- **Measurement** (`eval/shared/determinism.py`, triage DEV, 161 items, same input 3 runs, shared
+  30B on DGX-4, 4 concurrent): items whose parsed output differed between runs —
+  **before 13/161** (classifier 10: route 8, category 7; guard B 3), **after 11/161**
+  (classifier 7: route 5, category 4; guard B 4). Confidence and status never varied.
+- **Reading:** the seed changes little; at temperature 0 the remaining variation comes from the
+  server (batching / prefix-cache numerics on the shared vLLM, which we cannot pin; ADR 0020).
+  Every varying classifier item still fails safe through the union (a rules hit's path is kept;
+  uncertainty escalates). Residual recorded in H19: about 7% of dev items can change
+  route/label between identical runs. Files: `eval/shared/results/2026-12-07/determinism-{before,after}.json`.
+
 ## Consequences
 
 - When the 30B is back (`curl 127.0.0.1:8103/v1/models`): `uv run pytest -m live`; tune v2 on

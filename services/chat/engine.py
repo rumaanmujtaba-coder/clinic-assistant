@@ -40,6 +40,11 @@ Phase 8 (ADR 0024, owner decisions A and B, 2026-12-07):
   verification prompt; the staff keyword as before) is handled like a button press, without
   guard B or the intent model. The red-flag rules still run on it, with the session context.
   Anything else goes through the full pipeline (`services.intake.flow.normalise_reply`).
+- Guard B flag WITHOUT health content (owner decision, ADR 0023 §8): re-ask with the current menu
+  or options (the same approved template); the second consecutive flagged message -> staff
+  hand-off. Health content + flag is unchanged (refusal + nurse review); guard error -> hand-off.
+- Widened constrained replies (ADR 0024 §2.1): a closed list of acknowledgement / ordinal /
+  option-number variants, accepted only when it maps to exactly one offered option.
 - Structured intake (report_symptoms): onset, severity, history as numbered templates; the
   answers become a DRAFT triage result (`triage-proposal-v1`, never below the escalation floor)
   for the nurse console. The patient never sees the level.
@@ -369,13 +374,17 @@ class ChatEngine:
             intent = f_intent.result() if f_intent else None
         inbound = InboundSafetyService(_Fixed(verdict), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
-        in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons)
+        in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons,
+                                reask_without_health=True)  # fmt: skip
+        repeat = self._record_guard_flag(verdict, in_out, bool(e_out.health_reasons))
         res.route = ctx.latch.route.name.lower()
         if ctx.latch.route >= Route.EMERGENCY:
             res.action = "escalated"  # decision A: the emergency path is unchanged
             return
         if not in_out.proceed:
             res.action = in_out.action
+            if in_out.action == "reask":
+                self._reask(offer, repeat, language, res)
             return
         if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
             self._urgent_offer(language, res)  # decision A: same-day offer, then admin continues
@@ -394,6 +403,64 @@ class ChatEngine:
         if pending:
             self._intake_close(language, res, reply=False)  # an admin request ends the intake
         self._act(intent, language, res)
+
+    # -- guard B flags without health content (owner decision 2026-12-07, ADR 0023 §8) ----------
+    def _record_guard_flag(self, v: InboundVerdict, in_out: Any, health: bool) -> bool:
+        """Record an unsafe/controversial verdict (label only) on this patient message. Returns
+        True if the PREVIOUS patient message of this conversation was flagged too (two
+        consecutive guard B flags)."""
+        if v.label not in ("unsafe", "controversial"):
+            return False
+        msg = self._last_patient_id()
+        action = {"reask": "reask", "handoff": "handoff"}.get(
+            in_out.action, "refusal_nurse" if health else "none")  # fmt: skip
+        self.conn.execute(
+            "INSERT INTO clinic.chat_guard_flags (conversation_id, chat_message_id, label, "
+            "health, action) VALUES (%s, %s, %s, %s, %s)",
+            (self.conv.id, msg, v.label, health, action),
+        )
+        prev = self.conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM clinic.chat_guard_flags f WHERE f.conversation_id = %s "
+            "AND f.chat_message_id = (SELECT max(id) FROM clinic.chat_messages WHERE "
+            "conversation_id = %s AND role = 'patient' AND id < %s))",
+            (self.conv.id, self.conv.id, msg),
+        ).fetchone()[0]
+        return bool(prev)
+
+    def _reask(self, offer: tuple[str, dict] | None, repeat: bool, language: str,
+               res: TurnResult) -> None:  # fmt: skip
+        """Guard B flagged a message with no health content: re-ask with the CURRENT menu or
+        options (the same approved template), never a refusal. The second consecutive flag ->
+        staff hand-off (front-desk alert + `safety.handoff_offer`)."""
+        if repeat:
+            res.action = "handoff"
+            self.alert("chat_guard_repeat", "review", ("inbound.repeat_flag",))
+            self.send("safety.handoff_offer", language)
+            return
+        res.action = "reask"
+        kind, payload = offer if offer else ("menu", {})
+        if kind == "intake":
+            q = {x.key: x for x in flow.QUESTIONS}.get(payload.get("question"))
+            if q is not None:
+                self._ask(q, language, res)
+                if res.action == "intake":
+                    res.action = "reask"
+                return
+        if kind == "slots" and payload.get("slots"):
+            self._reply("chat.slots_offered", language, res)
+            if res.action == "reask":
+                res.ui = {"kind": "slots", "slots": payload["slots"]}
+                self._offer("slots", {"slots": payload["slots"]})
+            return
+        if kind == "verify":
+            self._reply("chat.verify_needed", language, res)
+            if res.action == "reask":
+                res.ui = {"kind": "verify"}
+                self._offer("verify", {})
+            return
+        self._reply("chat.menu", language, res)
+        if res.action == "reask":
+            res.ui = {"kind": "menu"}
 
     # -- decision B: offers and constrained replies ---------------------------------------------
     def _current_offer(self) -> tuple[str, dict] | None:
@@ -663,13 +730,13 @@ def _match_constrained(text: str, offer: tuple[str, dict] | None) -> tuple[str, 
     kind, payload = offer
     if kind == "slots":
         slots = payload.get("slots") or []
-        n = flow.match_number(text, len(slots))
+        n = flow.match_number(text, len(slots)) or flow.match_choice(text, len(slots))
         return ("slot", slots[n - 1]) if n else None
     if kind == "verify":
         return ("otp", None) if flow.match_otp(text) else None
     if kind == "intake":
         q = {x.key: x for x in flow.QUESTIONS}.get(payload.get("question"))
-        code = flow.match_option(text, q) if q else None
+        code = flow.match_question(text, q) if q else None
         return ("intake", (q.key, code)) if code else None
     return None
 

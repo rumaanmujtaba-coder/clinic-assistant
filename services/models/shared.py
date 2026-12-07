@@ -262,6 +262,7 @@ class SharedModelClient:
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
         response_format: dict | None = None,
+        seed: int | None = None,
         priority: str = OTHER,
         channel: str = "chat",
     ) -> ModelResult:
@@ -298,6 +299,7 @@ class SharedModelClient:
                 stop=stop,
                 temperature=temperature,
                 response_format=response_format,
+                seed=seed,
                 budget_s=budget,
                 timeout_s=self.limiter.config.attempt_timeout(priority, channel),
             )

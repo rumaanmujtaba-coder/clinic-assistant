@@ -109,6 +109,104 @@ def match_otp(text: str) -> bool:
     return t is not None and OTP_RE.fullmatch(t) is not None
 
 
+# -- widened constrained replies (owner follow-up 2026-12-07, ADR 0024 §2.1) --------------------
+# A FIXED, documented list. Nothing here is a pattern over free text: every accepted reply is one
+# member of CHOICE_REPLIES (built once below from these closed lists), compared after
+# `normalise_reply` plus one more folding (runs of inner white space -> one space). A reply maps
+# to an offered option only when it is UNAMBIGUOUS:
+#   - an acknowledgement ("haan", "ji", "jee haan", "ہاں", "theek hai", "ok" ...) selects an
+#     option only when exactly ONE option is on offer (e.g. the urgent same-day slot);
+#   - an ordinal or option number ("pehla", "doosra wala", "option 2", "2 number", "#2" ...)
+#     selects option n only if 1 <= n <= the number of options offered.
+# Bare number words ("one", "two", "ek", "do") are NOT accepted: in Roman Urdu "do" also means
+# "give", and "2 din" / "do din" are durations. "no N" is not accepted ("no" is a negation).
+# Anything else goes through the full pipeline.
+ACKS: tuple[str, ...] = (
+    # English
+    "yes", "yeah", "yep", "ok", "okay", "sure", "fine", "yes please", "ok please",
+    # Roman Urdu / code-switched
+    "haan", "han", "haa", "haan ji", "han ji", "haanji", "hanji", "ji", "jee", "g", "ji haan",
+    "jee haan", "ji han", "jee han", "theek hai", "thik hai", "theek he", "thik he", "ok ji",
+    "ji theek hai", "jee theek hai", "haan theek hai", "bilkul", "zaroor", "ok theek hai",
+    # Urdu script
+    "ہاں", "ہاں جی", "جی", "جی ہاں", "جی ہا", "ٹھیک ہے", "جی ٹھیک ہے", "ہاں ٹھیک ہے", "بالکل",
+    "ضرور", "اوکے",
+    # Devanagari (Urdu written in Devanagari, as in the TTS forms)
+    "हाँ", "हां", "हाँ जी", "जी", "जी हाँ", "जी हां", "ठीक है", "जी ठीक है", "बिलकुल", "ज़रूर",
+)  # fmt: skip
+_ORDINALS: dict[int, tuple[str, ...]] = {
+    1: ("first", "1st", "pehla", "pehli", "pehle", "pehlay", "pahla", "pahli", "پہلا", "پہلی",
+        "پہلے", "पहला", "पहली", "पहले"),
+    2: ("second", "2nd", "doosra", "doosri", "doosre", "dusra", "dusri", "dusre", "doosray",
+        "دوسرا", "دوسری", "دوسرے", "दूसरा", "दूसरी", "दूसरे"),
+    3: ("third", "3rd", "teesra", "teesri", "teesre", "tisra", "tisri", "تیسرا", "تیسری",
+        "تیسرے", "तीसरा", "तीसरी", "तीसरे"),
+    4: ("fourth", "4th", "chautha", "chauthi", "chotha", "chothi", "چوتھا", "چوتھی", "चौथा",
+        "चौथी"),
+    5: ("fifth", "5th", "panchwan", "paanchwan", "panchvan", "پانچواں", "پانچویں", "पाँचवाँ",
+        "पांचवां"),
+    6: ("sixth", "6th", "chhata", "chhatta", "chata", "چھٹا", "چھٹی", "छठा", "छठी"),
+}  # fmt: skip
+_ORD_TAILS = ("", " one", " wala", " wali", " wale", " waala", " waali", " option", " والا",
+              " والی", " والے", " वाला", " वाली", " वाले")  # fmt: skip
+_NUM_FORMS = ("{n}", "option {n}", "option number {n}", "option no. {n}", "number {n}",
+              "{n} number", "{n} wala", "{n} wali", "{n} option", "#{n}", "nambar {n}",
+              "{n} nambar", "نمبر {n}", "{n} نمبر", "{n} والا", "{n} والی", "آپشن {n}",
+              "{n} آپشن", "नंबर {n}", "{n} नंबर", "{n} वाला", "ऑप्शन {n}")  # fmt: skip
+_POLITE_PREFIX = ("", "haan ", "han ", "ji ", "jee ", "ok ", "yes ", "ہاں ", "جی ", "हाँ ",
+                  "जी ")  # fmt: skip
+_POLITE_SUFFIX = ("", " ji", " jee", " جی", " जी")
+MAX_CHOICE = 6  # no offer lists more than 6 options (free_slots limit=6, intake <= 4)
+
+
+def _build_choice_replies() -> dict[str, int]:
+    """reply -> option number (0 = acknowledgement). Built once; a closed set."""
+    cores: dict[str, int] = {}
+    for n in range(1, MAX_CHOICE + 1):
+        for w in _ORDINALS[n]:
+            for tail in _ORD_TAILS:
+                cores[w + tail] = n
+        for form in _NUM_FORMS:
+            cores[form.format(n=n)] = n
+    out: dict[str, int] = {a: 0 for a in ACKS}
+    for core, n in cores.items():
+        for pre in _POLITE_PREFIX:
+            for suf in _POLITE_SUFFIX:
+                if core == str(n) and not (pre or suf):
+                    continue  # the bare number stays with match_number / match_option
+                reply = pre + core + suf
+                if len(reply) <= MAX_CONSTRAINED_LEN:  # longer is never compared (free text)
+                    out[reply] = n
+    return out
+
+
+CHOICE_REPLIES: dict[str, int] = _build_choice_replies()
+
+
+def match_choice(text: str, n_options: int) -> int | None:
+    """Option number 1..n_options if the WHOLE reply is a listed acknowledgement / selection
+    variant that maps unambiguously to one offered option; else None (full pipeline)."""
+    t = normalise_reply(text)
+    if t is None or n_options < 1:
+        return None
+    t = re.sub(r"\s+", " ", t)
+    v = CHOICE_REPLIES.get(t)
+    if v is None:
+        return None
+    if v == 0:
+        return 1 if n_options == 1 else None  # an acknowledgement: only with ONE option
+    return v if v <= n_options else None
+
+
+def match_question(text: str, question: Question) -> str | None:
+    """An intake answer: a listed option (number or keyword) or a widened choice variant."""
+    code = match_option(text, question)
+    if code is not None:
+        return code
+    n = match_choice(text, len(question.options))
+    return list(question.options)[n - 1] if n else None
+
+
 def next_question(answers: dict[str, str]) -> Question | None:
     for q in QUESTIONS:
         if q.key not in answers:

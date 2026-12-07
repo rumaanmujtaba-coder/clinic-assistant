@@ -24,7 +24,7 @@ from typing import Protocol
 PROMPT_VERSION = "chat-intent-30b-v1"
 # Phase 8 (ADR 0024 §5): date and time come from the deterministic parser when it finds exactly
 # one of each in the caller's message; the model's date/time is used only when it finds none.
-WHEN_PARSER_VERSION = "when-v1"
+WHEN_PARSER_VERSION = "when-v2"
 MAX_TOKENS = 80
 
 # The calls dataset's intent labels (datasets/calls card), plus two FAQ topics it does not use.

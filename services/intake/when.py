@@ -5,9 +5,12 @@
 
 - Relative days: today / aaj / آج / आज; tomorrow / kal / کل / कल (booking context: tomorrow);
   day after tomorrow / parson / پرسوں / परसों.
-- Weekday names in every script (Monday / peer / pir / somwar / پیر / سوموار / सोमवार ...): the
-  next such day AFTER today. ہفتہ / hafta (also "week") is Saturday only with "ko" / "کو" or a
-  day number next to it; "agle hafte" (next week) gives no date.
+- Weekday names in every script and common spellings / short forms (Monday / mon / peer / pir /
+  somwar / somwaar / پیر / سوموار / सोमवार ... sanichar / سنیچر / शनिवार ...): the next such day
+  AFTER today, with or without "ko / کو / को", "ke din / کے دن / के दिन", "wale din". ہفتہ /
+  hafta (also "week") is Saturday only with "ko" / "کو", "ke din" / "کے دن" / "wale din" or a
+  day number next to it; "agle / is / ek / do hafte" (a week) gives no date. پیر / peer before
+  "mein / میں / पर" is the foot, not Monday (when-v2).
 - Day + month ("9 December", "نو دسمبر", "Bais August", "the 22nd"): this year, or next year if
   the day has passed. A date with a year earlier than this year is a date of birth and ignored.
 - Times: "11:15", "9 am", "5:40 pm", "gyarah baje", "گیارہ بجے", "saade das" (10:30), "sawa"
@@ -83,45 +86,38 @@ _MONTHS: dict[int, tuple[str, ...]] = {
 }
 _MONTH = {w: m for m, ws in _MONTHS.items() for w in ws}
 
-# Monday = 0. "hafta / ہفتہ / हफ़्ता" (Saturday, also "week") is handled separately.
+# Monday = 0. Every script and the common spellings / short forms (when-v2, owner follow-up
+# 2026-12-07 item 4). "hafta / ہفتہ / हफ़्ता" (Saturday, also "week") is handled separately.
 _WEEKDAYS: dict[int, tuple[str, ...]] = {
-    0: ("monday", "mon", "peer", "pir", "somwar", "somvar", "پیر", "سوموار", "सोमवार", "पीर"),
-    1: ("tuesday", "tue", "tues", "mangal", "mangalwar", "منگل", "मंगल", "मंगलवार"),
-    2: ("wednesday", "wed", "budh", "budhwar", "بدھ", "बुध", "बुधवार"),
-    3: (
-        "thursday",
-        "thu",
-        "thurs",
-        "jumerat",
-        "jumeraat",
-        "jumeraat",
-        "جمعرات",
-        "जुमेरात",
-        "गुरुवार",
-    ),
-    4: (
-        "friday",
-        "fri",
-        "juma",
-        "jumma",
-        "jummah",
-        "jumay",
-        "jumme",
-        "jumma",
-        "jume",
-        "جمعہ",
-        "جمعے",
-        "جمعہ",
-        "जुमा",
-        "जुम्मा",
-        "शुक्रवार",
-    ),
-    5: ("saturday", "sat", "shaniwar", "शनिवार"),
-    6: ("sunday", "sun", "itwar", "itwaar", "itvar", "اتوار", "इतवार", "रविवार"),
-}
+    0: ("monday", "mon", "peer", "pir", "somwar", "somvar", "somwaar", "somvaar", "somwār",
+        "پیر", "سوموار", "سوموار", "सोमवार", "पीर", "सोम"),
+    1: ("tuesday", "tue", "tues", "mangal", "mangalwar", "mangalwaar", "mangalvar",
+        "منگل", "منگلوار", "मंगल", "मंगलवार"),
+    2: ("wednesday", "wed", "weds", "budh", "budhwar", "budhwaar", "budhvar", "بدھ",
+        "بدھوار", "बुध", "बुधवार"),
+    3: ("thursday", "thu", "thur", "thurs", "jumerat", "jumeraat", "jumairat", "jumayrat",
+        "jumaraat", "jumarat", "veervar", "virvar", "guruvar", "جمعرات", "جمعرات", "जुमेरात",
+        "जुमेरात", "गुरुवार", "गुरूवार", "बृहस्पतिवार", "वीरवार"),
+    4: ("friday", "fri", "juma", "jumma", "jummah", "jumah", "jumay", "jumme", "jume", "jummay",
+        "shukarwar", "shukravar", "جمعہ", "جمعے", "جمعه", "जुमा", "जुम्मा", "जुम्मे", "शुक्रवार"),
+    5: ("saturday", "sat", "shaniwar", "shanivar", "sanichar", "sanichar", "sanichchar",
+        "سنیچر", "शनिवार", "शनिचर", "सनीचर"),
+    6: ("sunday", "sun", "itwar", "itwaar", "itvar", "itvaar", "aitwar", "aitwaar", "atwar",
+        "ravivar", "اتوار", "इतवार", "एतवार", "रविवार"),
+}  # fmt: skip
 _WEEKDAY = {w: d for d, ws in _WEEKDAYS.items() for w in ws}
-_SATURDAY_AMBIGUOUS = {"hafta", "hafte", "haftay", "ہفتہ", "ہفتے", "हफ़्ता", "हफ्ता", "हफ़्ते"}
-_NEXT_WEEK_MARKERS = {"agle", "agla", "aglay", "اگلے", "اگلا", "अगले", "next"}
+_SATURDAY_AMBIGUOUS = {"hafta", "hafte", "haftay", "ہفتہ", "ہفتے", "हफ़्ता",
+                       "हफ्ता", "हफ़्ते", "हफ्ते"}  # fmt: skip
+_NEXT_WEEK_MARKERS = {"agle", "agla", "aglay", "اگلے", "اگلا", "अगले", "next", "is", "iss",
+                      "اس", "इस", "pichle", "پچھلے", "पिछले", "ek", "aik", "ایک", "एक", "do",
+                      "دو", "दो", "this", "last", "har", "ہر", "हर"}  # fmt: skip
+# "… ke din / کے دن / के दिन", "… wale din", "… ke roz": "on that day" (Saturday for hafta).
+_OF = {"ke", "kay", "کے", "के", "wale", "walay", "wala", "والے", "वाले"}
+_DAY = {"din", "دن", "दिन", "roz", "روز", "रोज़", "रोज"}
+# A weekday word that is also a common noun: پیر / peer / pir is also "foot"; it is a day only
+# when not followed by a locative ("پیر میں درد" = pain in the foot).
+_FOOT = {"پیر", "peer", "pir", "पीर"}
+_LOCATIVE = {"mein", "main", "me", "میں", "में", "par", "پر", "पर", "pe", "پہ", "पे"}
 _KO = {"ko", "کو", "को"}
 
 _RELATIVE = {
@@ -263,14 +259,20 @@ def _dates_split(toks: list[str], today: dt.date) -> tuple[list[dt.date], list[d
         if tok in _REL:
             named.append(today + dt.timedelta(days=_REL[tok]))
         elif tok in _WEEKDAY:
+            nxt = toks[i + 1] if i + 1 < n else ""
+            if tok in _FOOT and nxt in _LOCATIVE:
+                continue  # "pair/peer mein dard": the foot, not Monday
             named.append(_next_weekday(today, _WEEKDAY[tok]))
         elif tok in _SATURDAY_AMBIGUOUS:
             prev = toks[i - 1] if i else ""
             nxt = toks[i + 1] if i + 1 < n else ""
-            if prev in _NEXT_WEEK_MARKERS:
-                continue  # "next week": no date
-            if nxt in _KO or (
-                nxt and _num(nxt) is not None and i + 2 < n and toks[i + 2] in _MONTH
+            nxt2 = toks[i + 2] if i + 2 < n else ""
+            if prev in _NEXT_WEEK_MARKERS or (prev.isdigit() and nxt not in _KO):
+                continue  # "next week", "this week", "one week", "2 hafte": no date
+            if (
+                nxt in _KO
+                or (nxt in _OF and nxt2 in _DAY)
+                or (nxt and _num(nxt) is not None and i + 2 < n and toks[i + 2] in _MONTH)
             ):
                 named.append(_next_weekday(today, 5))
         elif tok in _MONTH:

@@ -70,3 +70,42 @@ def test_parse_when(text: str, date: str | None, time: str | None) -> None:
 
 def test_non_text_is_empty() -> None:
     assert parse_when(None, TODAY).date is None  # type: ignore[arg-type]
+
+
+# -- when-v2: complete weekday coverage (owner follow-up 2026-12-07 item 4) ----------------------
+_T2 = dt.date(2026, 12, 1)  # a Tuesday
+_DAY_FORMS = {
+    0: ["Monday", "mon", "peer", "pir", "somwar", "somwaar", "پیر", "سوموار", "सोमवार"],
+    1: ["Tuesday", "tue", "tues", "mangal", "mangalwar", "منگل", "منگلوار", "मंगलवार"],
+    2: ["Wednesday", "wed", "weds", "budh", "budhwar", "بدھ", "بدھوار", "बुधवार"],
+    3: ["Thursday", "thu", "thur", "thurs", "jumerat", "jumairat", "جمعرات", "जुमेरात",
+        "गुरुवार"],
+    4: ["Friday", "fri", "juma", "jumma", "jumme", "jumay", "جمعہ", "جمعے", "जुमा", "शुक्रवार"],
+    5: ["Saturday", "sat", "sanichar", "shaniwar", "سنیچر", "शनिवार", "ہفتے کو", "hafte ko",
+        "ہفتے کے دن", "hafte ke din", "hafta wale din", "हफ़्ते को", "हफ़्ते के दिन"],
+    6: ["Sunday", "sun", "itwar", "itwaar", "aitwar", "اتوار", "इतवार", "रविवार"],
+}  # fmt: skip
+_FRAMES = ["{d}", "{d} ko", "{d} کو", "{d} को", "{d} ke din", "{d} کے دن", "{d} के दिन",
+           "on {d}", "{d} wale din"]  # fmt: skip
+
+
+def _expected(wd: int) -> dt.date:
+    return _T2 + dt.timedelta(days=(wd - _T2.weekday()) % 7 or 7)
+
+
+@pytest.mark.parametrize("wd", range(7))
+def test_every_weekday_every_script_and_frame(wd: int) -> None:
+    for form in _DAY_FORMS[wd]:
+        frames = ["{d}"] if " " in form else _FRAMES
+        for f in frames:
+            text = f.format(d=form)
+            assert parse_when(text, _T2).date == _expected(wd), text
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["agle hafte", "is hafte", "ek hafte se", "2 hafte se", "اگلے ہفتے", "اس ہفتے",
+     "میرے پیر میں درد", "pir mein dard", "peer par chot"],
+)  # fmt: skip
+def test_week_and_foot_are_not_days(text: str) -> None:
+    assert parse_when(text, _T2).date is None

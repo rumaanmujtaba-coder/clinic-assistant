@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from services.api.log import log_event
+from services.models.client import SAFETY_SEED
 from services.safety.gate import GateDecision, OutboundMessage, OutboundSender
 from services.safety.ports import Alert, AlertSink, AuditEntry, AuditSink
 
@@ -115,6 +116,8 @@ class InboundSafetyCheck:
                     "type": "json_schema",
                     "json_schema": {"name": "safety", "schema": SCHEMA},
                 },
+                temperature=0.0,  # greedy decoding, explicit (ADR 0018 §12)
+                seed=SAFETY_SEED,  # fixed per-request seed (vLLM)
                 priority="safety",  # ahead of all other LLM work in the client queue (H18-C5)
                 channel=self.channel,  # queue-wait limit: voice shorter than chat
             )
@@ -131,7 +134,7 @@ class InboundSafetyCheck:
 class InboundOutcome:
     proceed: bool  # True only on an explicit `safe`
     verdict: InboundVerdict
-    action: str  # continue | refusal | handoff
+    action: str  # continue | refusal | handoff | reask (chat, no health content)
     patient_messages: list[GateDecision] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -159,24 +162,32 @@ class InboundSafetyService:
         ctx,  # noqa: ANN001 - escalation.TurnContext
         *,
         health_reasons: tuple[str, ...] = (),
+        reask_without_health: bool = False,
     ) -> InboundOutcome:
+        """`reask_without_health` (chat only; owner decision 2026-12-07, ADR 0023 §8): an
+        `unsafe` / `controversial` label on a message WITHOUT health content returns action
+        `reask` and sends nothing; the caller re-asks with its current menu/options (an approved
+        template through the gate) and hands off on the second consecutive flag. Health content
+        is unchanged (refusal / hand-off + nurse review); `error` is unchanged (hand-off)."""
         raw = getattr(text, "raw", text)  # PatientText -> its raw text, read here only
         v = self.check_.check(raw)
         if v.label == "safe":
             out = InboundOutcome(True, v, "continue")
             self._audit(out, ctx)
             return out
-        action = "refusal" if v.label == "unsafe" else "handoff"
+        flagged = v.label in ("unsafe", "controversial")
+        reask = reask_without_health and not health_reasons and flagged
+        action = "reask" if reask else "refusal" if v.label == "unsafe" else "handoff"
         out = InboundOutcome(False, v, action)
         key = "safety.inbound_refusal" if action == "refusal" else "safety.handoff_offer"
-        if ctx.channel != "sms":  # neither template is an SMS template
+        if ctx.channel != "sms" and not reask:  # neither template is an SMS template
             out.patient_messages.append(self._send(ctx, key))
         try:
             self.alerts.alert(
                 Alert(
                     kind="inbound_blocked",
                     audience="front_desk",
-                    severity="info" if action == "refusal" else "review",
+                    severity="info" if action in ("refusal", "reask") else "review",
                     session_ref=ctx.session.session_ref,
                     patient_id=ctx.patient_id,
                     reason_codes=(f"inbound.{v.label}", f"inbound.{v.reason}"),

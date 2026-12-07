@@ -1,5 +1,34 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 8 follow-up: owner decisions, widened replies, re-ask; ADR 0023 §8, 0024 §2.1/§5, 0018 §12)
+
+No 4B model started or called (rule 15). Shared 30B (DGX-4 via clinic-egress) used only for the
+determinism runs and the calls DEV eval. **Train/dev only; no frozen split opened.**
+- **Owner decisions recorded:** nurse confirm/change via `clinic.confirm_triage` (approved);
+  constrained replies run the rules, not the classifier (confirmed, ADR 0024 §2.1).
+- **Widened constrained replies** (`services.intake.flow.CHOICE_REPLIES`, closed list: acks,
+  ordinals, option numbers in EN / Urdu / Roman Urdu / Devanagari / code-switched): an ack only
+  with ONE option offered; an ordinal/number only within the offered range; "nahi" only where
+  the history question offered it. Safety tests `tests/safety/test_h01_c9_widened_choices.py`.
+- **Guard B flag without health content → re-ask** with the current menu/options (same approved
+  template); 2 consecutive flags → staff hand-off + `chat_guard_repeat` alert. Health + flag
+  unchanged (refusal + nurse). **Migration 0012** `chat_guard_flags` (append-only; dev DB
+  migrated). No new template.
+- **Determinism:** temperature 0 explicit + fixed seed on classifier and guard B. Triage dev, 3
+  runs: varying items **13/161 → 11/161** (classifier 10 → 7, guard B 3 → 4): mostly server-side.
+- **Date parser when-v2:** every weekday in every script/frame (ke din, ko, wale din, short
+  forms); hafta = week after agle/is/ek/number; peer/پیر + mein = foot.
+- **Web:** nurse triage page `/staff/clinician/triage` (levels below the open escalation not
+  offered; change needs a reason; server stays the authority); number buttons for intake
+  options; numbered slot buttons. Unit + a11y (both themes, both languages) pass.
+- **Calls DEV before → after** (`chat-dev-eval-after.json` = HEAD 7f9b56a → `chat-dev-eval-after-followup.json`):
+  outcome **6/17 → 10/17**; over-escalation **6/13 → 5/13** (classifier variance; nothing
+  tuned); guard B refusals 6 → 3 (3 re-asks); red-flag calls 4/4 → 4/4; Urdu caller-stated
+  slots **3/6 → 3/6**, Urdu date/time **0/4 → 1/4** (all 5/18 → 6/18); p50/p95 1.09/1.48 →
+  1.00/1.35 s.
+- **Still open for the owner:** the 6 Phase 8 templates (guard B approval command below,
+  unchanged); Urdu native-speaker check; classifier false alarms (Phase 8 item below).
+
 ## Session handoff (2026-12-07, Phase 8: intake & triage; owner decisions A and B; ADR 0024)
 
 No 4B model started or called (rule 15). Shared 30B (DGX-4 via clinic-egress) used for the two
@@ -907,8 +936,10 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 
 ## Phase 8: Intake & triage
 - [x] 8.1 **Intake, triage drafts, nurse confirm, queue by urgency, date/time parser, baseline
-  (dev), owner decisions A/B (ADR 0024), 2026-12-07.** See the handoff at the top. Open: web
-  nurse page, chat option buttons, Urdu "ہفتے کے دن", owner guard B run for 6 templates.
+  (dev), owner decisions A/B (ADR 0024), 2026-12-07.** Open: owner guard B run for 6 templates.
+- [x] 8.2 **Follow-up (2026-12-07):** widened constrained replies, guard B re-ask (migration
+  0012), determinism (temp 0 + seed), when-v2 weekdays, web nurse triage page + option buttons,
+  calls DEV re-run. See the handoff at the top.
 - [ ] **Reduce red-flag false alarms with clarifying intake questions (owner, 2026-12-07).**
   Union false alarms are 37–42 % of non-red-flag messages (triage_v2, clean and post-hoc;
   mostly classifier urgent/emergency). Before routing a borderline or vague symptom to staff,

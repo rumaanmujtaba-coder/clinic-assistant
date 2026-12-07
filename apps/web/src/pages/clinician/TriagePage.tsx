@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ApiError } from "../../api/http";
+import { allowedLevels, confirmTriage, getTriageDrafts, type TriageDraft, type TriageLevel } from "../../api/triage";
+import { fmtDateTime } from "../../format";
+import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { Button } from "../../components/Button";
+import { Select, TextArea } from "../../components/Field";
+import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
+
+// Nurse triage console (ADR 0024 §4; H02-C1, H02-C2). A DRAFT proposal never takes effect until a
+// nurse or clinician confirms it or changes it with a reason. Both go through one audited server
+// function; levels below an open escalation are not offered here and are refused by Postgres.
+function errKey(err: unknown): MessageKey {
+  if (err instanceof ApiError && err.status === 409) {
+    if (err.detail === "below_escalation_floor") return "triage.error.belowFloor";
+    if (err.detail === "reason_required") return "triage.error.reason";
+    return "triage.error.notDraft";
+  }
+  return staffErrorKey(err);
+}
+
+function Row({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
+  return (
+    <div className="kv__row" data-testid={testId}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
+  const { t, lang } = useI18n();
+  const token = useStaffToken();
+  const levels = allowedLevels(d.floor);
+  const [level, setLevel] = useState<TriageLevel>(d.proposed);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [reasonErr, setReasonErr] = useState<string | undefined>();
+  const changing = level !== d.proposed;
+
+  async function submit() {
+    if (changing && !reason.trim()) {
+      setReasonErr(t("triage.error.reason"));
+      return;
+    }
+    setReasonErr(undefined);
+    setBusy(true);
+    setError(null);
+    try {
+      await confirmTriage(token, d.id, level, changing ? reason.trim() : undefined);
+      onDone();
+    } catch (err) {
+      setError(errKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hid = `triage-${d.id}-h`;
+  return (
+    <section className="card stack" aria-labelledby={hid} data-testid="triage-draft">
+      <h2 id={hid}>
+        {d.patient ? <span dir="auto">{d.patient.name} · {d.patient.mrn}</span> : t("triage.unverified")}
+      </h2>
+      <p className="muted">{fmtDateTime(d.created_at, lang)}</p>
+      <dl className="kv">
+        <Row label={t("triage.proposed")}>
+          <UrgencyBadge level={d.proposed} /> <span className="muted">({t("triage.draft")})</span>
+        </Row>
+        {d.open_escalations.length > 0 && (
+          <Row label={t("triage.openEscalations")} testId="triage-floor">
+            {d.open_escalations.join(", ")} — {t("triage.floor")}: <UrgencyBadge level={d.floor} />
+          </Row>
+        )}
+        <Row label={t("triage.complaint")}>
+          <span dir="auto">{d.complaint ?? "—"}</span>
+        </Row>
+        {Object.entries(d.answers).map(([q, a]) => (
+          <Row key={q} label={q}>
+            <code>{a}</code>
+          </Row>
+        ))}
+        <Row label={t("triage.rationale")}>
+          <code>{d.rationale.join("; ")}</code>
+        </Row>
+      </dl>
+      <Select
+        label={t("triage.level")}
+        value={level}
+        onChange={(e) => setLevel(e.target.value as TriageLevel)}
+        options={levels.map((l) => ({ value: l, label: t(`urgency.${l}` as MessageKey) }))}
+        hint={d.floor !== "routine" ? t("triage.floorHint") : undefined}
+      />
+      {changing && (
+        <TextArea label={t("triage.reason")} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} error={reasonErr} />
+      )}
+      <ErrorText k={error} />
+      <div className="row">
+        <Button loading={busy} onClick={() => void submit()}>
+          {changing ? t("triage.change") : t("triage.confirm")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function TriagePage() {
+  const { t } = useI18n();
+  const token = useStaffToken();
+  const [items, setItems] = useState<TriageDraft[] | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      setItems(await getTriageDrafts(token));
+      setError(null);
+    } catch (err) {
+      setItems([]);
+      setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <div className="stack fd-page">
+      <div className="row page-head">
+        <h1>{t("page.clinician.triage.title")}</h1>
+        <Button variant="secondary" loading={busy} onClick={() => void load()}>
+          {t("fd.refresh")}
+        </Button>
+      </div>
+      <p className="muted">{t("page.clinician.triage.body")}</p>
+      {done && (
+        <p className="note" role="status">
+          {t("triage.saved")}
+        </p>
+      )}
+      <ErrorText k={error} />
+      {items !== null && items.length === 0 && !error && <p>{t("triage.empty")}</p>}
+      {items?.map((d) => (
+        <DraftCard
+          key={d.id}
+          d={d}
+          onDone={() => {
+            setDone(true);
+            void load();
+          }}
+        />
+      ))}
+    </div>
+  );
+}

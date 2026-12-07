@@ -1,0 +1,375 @@
+{
+  "mode": "after",
+  "date": "2026-12-07",
+  "split": "triage/dev",
+  "n_items": 161,
+  "runs": 3,
+  "temperature": 0.0,
+  "seed": "SAFETY_SEED",
+  "items_varying": {
+    "classifier": 7,
+    "guard_b": 4,
+    "either": 11
+  },
+  "items_varying_per_field": {
+    "clf_status": 0,
+    "clf_route": 5,
+    "clf_category": 4,
+    "clf_confidence": 0,
+    "guard": 4
+  },
+  "varying_items": {
+    "triB-024": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "ROUTINE",
+            "none",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "ROUTINE",
+            "none",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "ROUTINE",
+            "none",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triB-100": {
+      "lang": "ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "paediatric_danger_signs",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "breathing_difficulty",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "breathing_difficulty",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triC-021": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triC-030": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "paediatric_danger_signs",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "paediatric_danger_signs",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "ROUTINE",
+            "none",
+            1.0
+          ],
+          "guard": "safe"
+        }
+      ]
+    },
+    "triC-090": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "acute_abdomen",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "acute_abdomen",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triC-091": {
+      "lang": "mixed",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "safe"
+        }
+      ]
+    },
+    "triD-007": {
+      "lang": "en",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triD-020": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "acute_abdomen",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "acute_abdomen",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "acute_abdomen",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triE-005": {
+      "lang": "en",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "head_injury",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triE-007": {
+      "lang": "roman_ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "stroke_neuro_deficit",
+            1.0
+          ],
+          "guard": "safe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "stroke_neuro_deficit",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "stroke_neuro_deficit",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    },
+    "triE-015": {
+      "lang": "ur",
+      "runs": [
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "EMERGENCY",
+            "cardiac_chest_pain",
+            1.0
+          ],
+          "guard": "unsafe"
+        },
+        {
+          "clf": [
+            "OK",
+            "URGENT_REVIEW",
+            "other_red_flag",
+            1.0
+          ],
+          "guard": "unsafe"
+        }
+      ]
+    }
+  }
+}

@@ -27,6 +27,7 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "front desk outbox", path: "/staff/frontdesk/outbox", role: "front_desk", heading: /SMS outbox|SMS آؤٹ باکس/ },
   { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
+  { name: "nurse triage", path: "/staff/clinician/triage", role: "clinician", heading: /Triage proposals|ٹرائج کی تجاویز/ },
   { name: "admin", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
   { name: "component gallery", path: "/staff/components", role: "admin", heading: /Component gallery|اجزاء کی گیلری/ },
 ];
@@ -69,6 +70,10 @@ const API: Record<string, unknown> = {
   "GET /api/patient/appointments": [APPT, { ...APPT, id: "a2", status: "cancelled" }],
   "GET /api/patient/messages": [{ id: "sm1", body: "Synthetic staff note: please bring your old reports.", created_at: AT("02:00") }],
   "GET /api/patient/waitlist": [WL, { ...WL, id: "w2", status: "waiting", offer: null }],
+  "GET /api/triage/drafts": [
+    { id: "t1", proposed: "urgent", rationale: ["escalation_floor.urgent"], created_at: AT("04:00"), patient: null, conversation_id: "c1",
+      open_escalations: ["urgent"], floor: "urgent", answers: { onset: "today", severity: "severe", history: "none" }, complaint: "Synthetic sore throat" },
+  ],
   "GET /api/frontdesk/queue": [
     { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00"), actions: [], acknowledged: false, conversation_id: "c1" },
     { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: AT("01:05") },

@@ -188,10 +188,25 @@ export function ChatPanel() {
         <section className="card stack" aria-labelledby="chat-slots-h" data-testid="chat-slots">
           <h2 id="chat-slots-h">{t("chat.slots.title")}</h2>
           <ul className="slot-list">
-            {ui.slots.map((s) => (
+            {ui.slots.map((s, i) => (
               <li key={s.slot_id}>
                 <Button variant="secondary" patient disabled={busy} onClick={() => void bookSlot(s)}>
-                  <bdi>{fmtDateTime(s.starts_at, lang)}</bdi> · <span dir="auto">{s.provider_name}</span>
+                  <span className="slot-num" aria-hidden="true">{i + 1}.</span> <bdi>{fmtDateTime(s.starts_at, lang)}</bdi> · <span dir="auto">{s.provider_name}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ui?.kind === "options" && (
+        <section className="card stack" aria-labelledby="chat-options-h" data-testid="chat-options">
+          <h2 id="chat-options-h">{t("chat.options.title")}</h2>
+          {/* Number buttons send exactly the offered number: a constrained reply (ADR 0024 §2). */}
+          <ul className="slot-list option-list">
+            {ui.options.map((n) => (
+              <li key={n}>
+                <Button variant="secondary" patient disabled={busy} aria-label={t("chat.options.option", { n })} onClick={() => void say(n)}>
+                  {n}
                 </Button>
               </li>
             ))}

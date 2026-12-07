@@ -27,6 +27,10 @@ from typing import Protocol
 from services.models.breaker import CircuitBreaker
 from services.models.registry import ServedModel
 
+# Fixed sampling seed for the safety calls (red-flag classifier, guard B); with temperature 0
+# (greedy) the seed only matters if the server samples; recorded for determinism (ADR 0018 §12).
+SAFETY_SEED = 20261207
+
 
 class ModelUnavailable(RuntimeError):
     """The model could not produce a usable answer (timeout, breaker open, error, bad reply)."""
@@ -141,6 +145,7 @@ class ModelClient:
         stop: Sequence[str] | None = None,
         temperature: float = 0.0,
         response_format: dict | None = None,
+        seed: int | None = None,
         budget_s: float | None = None,
         timeout_s: float | None = None,
         priority: str | None = None,  # used by SharedModelClient's limiter; ignored here
@@ -163,6 +168,8 @@ class ModelClient:
         }
         if stop:
             body["stop"] = list(stop)
+        if seed is not None:
+            body["seed"] = seed  # vLLM per-request sampling seed (determinism, ADR 0018 §12)
         if response_format is not None:
             body["response_format"] = response_format  # structured output (vLLM guided decoding)
         input_hash = sha256(json.dumps(body["messages"], ensure_ascii=False, sort_keys=True))

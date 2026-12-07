@@ -16,7 +16,6 @@ def test_exact_number_matches(text: str) -> None:
     "text",
     [
         "1 but my chest hurts",
-        "option 1",
         "1, 2",
         "11",
         "one",  # not a listed reply for onset
@@ -69,3 +68,43 @@ def test_answers_only_raise_never_below_floor() -> None:
             ans = {k: v for k, v in (("onset", o), ("severity", s), ("history", h)) if v}
             lvl, _ = flow.propose(ans, esc)
             assert flow.LEVELS.index(lvl) >= flow.LEVELS.index(floor)
+
+
+# -- widened constrained replies (owner follow-up 2026-12-07, ADR 0024 §2.1) -------------------
+@pytest.mark.parametrize(
+    ("text", "n"),
+    [
+        ("option 2", 2), ("Option 2", 2), ("option  2", 2), ("number 3", 3), ("2 number", 2),
+        ("#1", 1), ("doosra", 2), ("doosra wala", 2), ("Doosra wala ji", 2), ("pehla", 1),
+        ("pehli wali", 1), ("teesra", 3), ("دوسرا", 2), ("دوسرا والا", 2), ("پہلا", 1),
+        ("2 نمبر", 2), ("نمبر ۲", 2), ("दूसरा", 2), ("दूसरा वाला", 2), ("second", 2),
+        ("the second", None), ("2nd", 2), ("first one", 1), ("haan 2", 2), ("ji doosra", 2),
+        ("ہاں دوسرا", 2), ("option 4", None), ("chautha", None),
+    ],
+)  # fmt: skip
+def test_choice_variants_map_to_offered_options(text: str, n: int | None) -> None:
+    assert flow.match_choice(text, 3) == n
+
+
+@pytest.mark.parametrize(
+    "text", ["haan", "Haan ji", "ji", "jee haan", "ہاں", "جی ہاں", "theek hai", "ٹھیک ہے",
+             "ok", "Yes.", "जी हाँ", "ठीक है"],
+)  # fmt: skip
+def test_acknowledgement_only_with_exactly_one_option(text: str) -> None:
+    assert flow.match_choice(text, 1) == 1
+    assert flow.match_choice(text, 2) is None  # which one? ambiguous -> full pipeline
+    assert flow.match_question(text, flow.SEVERITY) is None
+
+
+def test_intake_question_accepts_ordinals() -> None:
+    assert flow.match_question("doosra wala", flow.SEVERITY) == "moderate"
+    assert flow.match_question("option 3", flow.HISTORY) == "pregnant"
+    assert flow.match_question("chautha", flow.ONSET) == "over_week"
+    assert flow.match_question("chautha", flow.SEVERITY) is None  # not offered
+
+
+def test_choice_set_is_closed_and_short() -> None:
+    assert all(len(k) <= flow.MAX_CONSTRAINED_LEN for k in flow.CHOICE_REPLIES)
+    assert all(v <= flow.MAX_CHOICE for v in flow.CHOICE_REPLIES.values())
+    for bare in ("one", "two", "ek", "do", "teen", "no 2", "2 din", "do din", "nahi"):
+        assert bare not in flow.CHOICE_REPLIES
