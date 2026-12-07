@@ -2,7 +2,7 @@
 "patterns": {
 "detectors_without_devanagari": "8c98af477d9f8118cf24010dfd6e6884dff067f4755ceafef89ccd2219a0562d",
 "formulary": "6909be85a6cb53c033aab9b97e36fb70e16932cd6ad6b6d7f994452398f1d967",
-"lexicon": "742460a2db4973f112a20e08d2059e2460761d5312542dba9994a5470dff1182",
+"lexicon": "49c00f62ed7907cf7c21add754527e7389cafbf1756d2a33becee377dbbe6bf9",
 "lexicon_has_devanagari": false
 },
 "sessions": {

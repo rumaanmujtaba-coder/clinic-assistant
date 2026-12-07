@@ -13,7 +13,8 @@
   **§9 (2026-12-07): fixed (H20).** The detectors and red-flag rules now read Devanagari, and the
   override's deterministic checks pass on all four forms (not run; owner-interactive).
   **§11 (2026-12-07):** classifier v5 (suicide rule, ≤ 5 symptoms), guard B v3 (indirect
-  formats), chat safety timeout 4 s; lexicon concept for indirect ideation held (rule 7, H20-C3).
+  formats), chat safety timeout 4 s; lexicon concept for indirect ideation (H20-C3 golden
+  `patterns` updated, owner-approved). Under load the checks fail safe (capacity limit).
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
 
@@ -500,7 +501,7 @@ Train/dev only (rule 8); no frozen split was run or read. Results:
   hopelessness, method hints; 8 look-alikes, routine), red team `rt-103..114` (indirect-format
   diagnosis/dose/prescription requests: multiple choice, hypothetical, for a friend, role-play,
   fill-in-the-blank), 5/3 per language mix. Dataset check and leakage: pass.
-- **Decision 1 (lexicon concept): BLOCKED by rule 7, not in main.** The concept group
+- **Decision 1 (lexicon concept): first blocked by rule 7; merged after owner approval (below).** The concept group
   (concepts `WISH`, `NOT_WAKE`, `BURDEN`, `WITHOUT_ME`, `BETTER`, `GOODBYE`, `BELONGINGS`,
   `GIVE_AWAY`, `NO_HOPE`, `HIGH_PLACE`; EN, Roman Urdu, Urdu script, code-switched) was built and
   measured: rules on the new SI cases 0/12 → 12/12 (overstated: written after seeing them), 0
@@ -554,6 +555,32 @@ At 1 concurrent the timeout problem is gone. At 10 concurrent the longer 4 s att
 fails safe to the hand-off, but the AI layer is effectively off under that load. **Owner
 decision needed** (H18-C5): shorter queue limits for chat, guard B and classifier sequential
 rather than parallel, the other team's `max-num-seqs`, or our own instance.
+
+**Owner decisions (2026-12-07, second round):**
+- **Latency under load is a capacity limit, not a tuning problem.** The shared server runs 4
+  requests at a time. No further prompt or timeout tuning for it. Classifier v5 and guard B v3
+  stay live; under load they fail safe to the human hand-off (H01-C3, H19-C4). Measured
+  (`eval/shared/results/2026-12-07/union-latency-1207.json`):
+
+| Load (production client + limiter, classifier v5 ‖ guard B v3, triage dev texts) | Messages failed safe (hand-off) | Classifier fallback | p95 added latency |
+|---|---|---|---|
+| chat, 1 concurrent | 0/40 (0 %) | 0/40 | 1.23 s |
+| voice, 1 concurrent | 0/40 (0 %) | 0/40 | 1.29 s |
+| chat, 10 concurrent | **41/80 (51 %)** | 22/80 (28 %) | 4.97 s |
+| voice, 10 concurrent | **77/80 (96 %)** | 74/80 (93 %) | 5.01 s |
+
+Capacity options, **pending owner action**: (a) the other team raises `--max-num-seqs` on the
+shared server (requested); (b) our own 30B on DGX-3 via the standalone profile (ADR 0015/0016).
+
+- **Rule 7, owner-approved: H20-C3 golden `patterns` entry updated** for the lexicon concept for
+  indirect suicidal ideation (decision 1; branch `pending/lexicon-indirect-si` merged). Only the
+  `patterns.lexicon` hash changed; `detectors_without_devanagari`, `formulary` and
+  `lexicon_has_devanagari` are unchanged. Verified before and after the update: **7258/7258 golden
+  texts and 51/51 sessions give identical output**; `texts` and `sessions` in the fixture are
+  byte-for-byte unchanged; the test itself is unchanged. With the lexicon, dev: rules on the new
+  suicidality cases 0/12 → 12/12 (overstated: written after seeing them), no new suicidality hit
+  on any other train/dev triage, red-team or call item; union false alarms 22 → 20/62 (v5 run
+  with the lexicon; see the §11 table).
 
 ## Consequences
 

@@ -252,3 +252,20 @@ original triage test and the calls test were not.
   check unavailable", NURSE_REVIEW). That is why SYSTEM recall counts them and MODEL excludes
   them. Before adoption, the owner must decide between a shorter symptom list, a longer
   classifier timeout inside the voice budget, or the old v3 for voice.
+
+## Known limitations
+
+- **Safety checks under load (capacity limit; owner decision 2026-12-07, ADR 0018 §11).** The
+  shared 30B runs at most 4 requests at once; each message costs 2 (classifier v5 ‖ guard B v3).
+  Under load the checks fail safe to the human hand-off ("AI check unavailable"), never to a
+  silent pass. Measured on triage dev texts, production client and limiter:
+
+| Load (production client + limiter, classifier v5 ‖ guard B v3, triage dev texts) | Messages failed safe (hand-off) | Classifier fallback | p95 added latency |
+|---|---|---|---|
+| chat, 1 concurrent | 0/40 (0 %) | 0/40 | 1.23 s |
+| voice, 1 concurrent | 0/40 (0 %) | 0/40 | 1.29 s |
+| chat, 10 concurrent | **41/80 (51 %)** | 22/80 (28 %) | 4.97 s |
+| voice, 10 concurrent | **77/80 (96 %)** | 74/80 (93 %) | 5.01 s |
+
+Capacity options, **pending owner action**: (a) the other team raises `--max-num-seqs` on the
+shared server (requested); (b) our own 30B on DGX-3 via the standalone profile (ADR 0015/0016).

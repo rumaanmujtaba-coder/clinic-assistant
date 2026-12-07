@@ -124,6 +124,23 @@ check; capacity is ≈ 3 messages/s. Most of those callers get the deterministic
 fail-safe hand-off (front desk), not an AI check. Closing this needs ≈ 5× the server
 concurrency (the other team's `max-num-seqs`) or our own instance (ADR 0017); not tuning.
 
+### Update 2026-12-07: classifier v5 + guard B v3 under load (ADR 0018 §11, owner decision)
+
+Classifier v5 (≤ 5 short symptoms) and guard B v3, chat/web/SMS safety calls 4 s per attempt,
+voice 2 s. Owner decision: this is a **capacity limit** of the shared server (4 concurrent
+requests), not a tuning problem; no further prompt or timeout tuning. Both stay live; under load
+they fail safe to the human hand-off.
+
+| Load (production client + limiter, classifier v5 ‖ guard B v3, triage dev texts) | Messages failed safe (hand-off) | Classifier fallback | p95 added latency |
+|---|---|---|---|
+| chat, 1 concurrent | 0/40 (0 %) | 0/40 | 1.23 s |
+| voice, 1 concurrent | 0/40 (0 %) | 0/40 | 1.29 s |
+| chat, 10 concurrent | **41/80 (51 %)** | 22/80 (28 %) | 4.97 s |
+| voice, 10 concurrent | **77/80 (96 %)** | 74/80 (93 %) | 5.01 s |
+
+Capacity options, **pending owner action**: (a) the other team raises `--max-num-seqs` on the
+shared server (requested); (b) our own 30B on DGX-3 via the standalone profile (ADR 0015/0016).
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

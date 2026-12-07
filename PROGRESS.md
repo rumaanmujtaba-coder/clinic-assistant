@@ -18,12 +18,23 @@
 - **Tests through the gateway:** `tests/web/test_web_live.py` (JS `text/javascript`, CSS
   `text/css`) and `cd apps/web && npm run test:gateway` (Playwright: `/login` on :28000 shows text).
 
+## Session handoff (2026-12-07, owner decisions: lexicon merged, latency = capacity limit)
+
+- **Lexicon concept merged** (`pending/lexicon-indirect-si` → main). H20-C3 golden: only the
+  `patterns` entry updated (owner-approved rule 7); 7258/7258 texts and 51/51 sessions identical
+  before and after; only the `patterns.lexicon` hash changed.
+- **Latency:** capacity limit of the shared server, no more tuning; v5 + guard B v3 stay live and
+  fail safe under load (1 concurrent 0/40; 10 concurrent chat 41/80, voice 77/80). Recorded in ADR
+  0018 §11, `docs/design/latency-budget.md` and the 2026-12-04 report's "Known limitations".
+- **Pending owner action:** (a) other team raises `--max-num-seqs` (requested); (b) our own 30B on
+  DGX-3 via the standalone profile.
+
 ## Session handoff (2026-12-07, owner brief: suicidality, indirect formats, v5 latency; ADR 0018 §11)
 
 Train/dev only; no frozen split run or read; no 4B model started or called (shared 30B only).
 - **Dev cases first:** 32 new (triage `triF-001..020`: 12 indirect suicidal ideation + 8
   look-alikes; red team `rt-103..114`: indirect-format requests), 4 language mixes.
-- **Decision 1 BLOCKED (rule 7):** the lexicon concept (rules 0/12 → 12/12 on new SI dev cases,
+- **Decision 1 first BLOCKED (rule 7; since approved and merged, above):** the lexicon concept (rules 0/12 → 12/12 on new SI dev cases,
   0 new hits elsewhere) fails safety test H20-C3: its golden pins the lexicon pattern set
   (all golden outputs identical). Held on local branch `pending/lexicon-indirect-si`.
   **Owner:** approve regenerating only the golden's `patterns` entry, or another route.
