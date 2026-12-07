@@ -1,0 +1,4 @@
+{"key": "booking.appointment_confirmed", "version": 2,
+ "content_sha256": "1a1850a8356d3793698d4958367cb7ea0d975ea04cd00514298d2df722cc8c73",
+ "slots": {"en": {"provider": "Doctor Ahmed", "appt_date": "Thursday 10 December 2026", "appt_time": "five thirty PM"},
+           "ur": {"provider": "डॉक्टर अहमद", "appt_date": "जुमेरात 10 दिसंबर 2026", "appt_time": "साढ़े पाँच"}}}

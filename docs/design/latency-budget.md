@@ -141,6 +141,28 @@ they fail safe to the human hand-off.
 Capacity options, **pending owner action**: (a) the other team raises `--max-num-seqs` on the
 shared server (requested); (b) our own 30B on DGX-3 via the standalone profile (ADR 0015/0016).
 
+### Update 2026-12-07: own speech services measured (Phase 7 part 1, ADR 0025)
+
+clinic-asr and clinic-tts running as services (caps, offline, clinic-internal), measured from a
+client on clinic-internal (`eval/speech/`). **DEV-ONLY: 12 spike clips, one speaker; calls and
+consultation DEV sets are text-only, so no other audio exists yet.** Streaming at real-time pace,
+400 ms silence.
+
+| # | Stage | Measured p50 | p95 (max) | Budget | |
+|---|---|---|---|---|---|
+| 1 | End-of-turn (Silero, 400 ms): EOT event after the last voiced frame | 0.384 s | 0.384 s | 0.40 s | within |
+| 2 | ASR final after end-of-turn (streaming, speculative final used 12/12) | **0.038 s** | **0.54 s** (0.55) | 0.20 s | p50 within; **p95 misses** (2 clips: the GPU was busy with a partial/spec decode, or speech resumed) |
+| 1+2 | Last voiced frame → final transcript | 0.39 s | 0.89 s | 0.60 s | p95 misses |
+| 2 | ASR whole utterance (non-streaming, 36 runs) | 0.26 s (RTF 0.042) | 0.30 s (RTF 0.056) | (n/a) | Phase 0: 0.35 s |
+| 7 | TTS first audio, **cached template** (`/v1/template`, EN and UR) | **0.0017 s** | 0.0023 s | 0.08 s | within |
+| 7 | TTS first audio, **dynamic slot** (`/v1/speak`: date, time, name; EN/UR) | 0.034–0.052 s | 0.035–0.054 s | 0.08 s | within |
+| 7 | TTS first audio, whole sentence at runtime (EN) | 0.056 s | 0.059 s | 0.08 s | within |
+
+First partial transcript ≈0.61 s after speech start, then every ≈0.6 s (≈7 per clip): the
+red-flag rules can run on partial speech once the orchestrator exists (Phase 7 part 2).
+Stages 4/5 (two safety calls on the shared 30B, 1.23–1.29 s p95 at 1 concurrent, v5) still
+dominate the turn; with stages 1+2 at 0.89 s p95 the 1.2 s p95 target is **missed** today.
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

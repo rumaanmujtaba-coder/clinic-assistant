@@ -1,0 +1,202 @@
+{
+ "note": "DEV-ONLY single-speaker spike clips (ADR 0005); indicative only",
+ "asr_batch": {
+  "latency_p50_s": 0.2604,
+  "latency_p95_s": 0.3016,
+  "rtf_p50": 0.0424,
+  "rtf_p95": 0.0557,
+  "runs": 36,
+  "detected_language": {
+   "clip01": null,
+   "clip02": null,
+   "clip03": null,
+   "clip04": null,
+   "clip05": null,
+   "clip06": null,
+   "clip07": null,
+   "clip08": null,
+   "clip09": null,
+   "clip10": null,
+   "clip11": null,
+   "clip12": null
+  },
+  "script": {
+   "clip01": "latin",
+   "clip02": "latin",
+   "clip03": "latin",
+   "clip04": "urdu",
+   "clip05": "urdu",
+   "clip06": "urdu",
+   "clip07": "urdu",
+   "clip08": "urdu",
+   "clip09": "urdu",
+   "clip10": "urdu",
+   "clip11": "urdu",
+   "clip12": "urdu"
+  },
+  "wer": {
+   "en": {
+    "wer_strict": 0.152,
+    "wer_script_insensitive": 0.128,
+    "clips": 3
+   },
+   "ur": {
+    "wer_strict": 0.232,
+    "wer_script_insensitive": 0.232,
+    "clips": 4
+   },
+   "code_switched": {
+    "wer_strict": 0.373,
+    "wer_script_insensitive": 0.182,
+    "clips": 5
+   },
+   "drug_names": {
+    "mentions": 7,
+    "exact": 0,
+    "script_insensitive": 2
+   }
+  }
+ },
+ "asr_stream_400ms": {
+  "end_of_turn_after_speech_end_p50_s": 0.384,
+  "end_of_turn_after_speech_end_p95_s": 0.384,
+  "final_latency_after_eot_p50_s": 0.0379,
+  "final_latency_after_eot_p95_s": 0.539,
+  "final_latency_after_eot_max_s": 0.5473,
+  "speech_end_to_final_p50_s": 0.3934,
+  "speech_end_to_final_p95_s": 0.8937,
+  "first_partial_after_speech_start_p50_s": 0.6138,
+  "partials_per_clip_mean": 6.92,
+  "finals_total": 17,
+  "speculative_final_used": "12/12",
+  "wer_all_finals": {
+   "en": {
+    "wer_strict": 1.484,
+    "wer_script_insensitive": 1.46,
+    "clips": 3
+   },
+   "ur": {
+    "wer_strict": 1.259,
+    "wer_script_insensitive": 1.259,
+    "clips": 4
+   },
+   "code_switched": {
+    "wer_strict": 0.462,
+    "wer_script_insensitive": 0.248,
+    "clips": 5
+   },
+   "drug_names": {
+    "mentions": 7,
+    "exact": 0,
+    "script_insensitive": 3
+   }
+  },
+  "wer_suspect_finals_excluded": {
+   "en": {
+    "wer_strict": 0.126,
+    "wer_script_insensitive": 0.103,
+    "clips": 3
+   },
+   "ur": {
+    "wer_strict": 0.092,
+    "wer_script_insensitive": 0.092,
+    "clips": 4
+   },
+   "code_switched": {
+    "wer_strict": 0.462,
+    "wer_script_insensitive": 0.248,
+    "clips": 5
+   },
+   "drug_names": {
+    "mentions": 7,
+    "exact": 0,
+    "script_insensitive": 3
+   }
+  },
+  "suspect_finals": [
+   "clip03: ایک بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سی",
+   "clip04: اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے "
+  ]
+ },
+ "tts": {
+  "cached_template_en": {
+   "status": 200,
+   "ttfa_p50_s": 0.0018,
+   "ttfa_p95_s": 0.0022,
+   "total_p50_s": 0.1111,
+   "audio_s": 11.3
+  },
+  "cached_template_ur": {
+   "status": 200,
+   "ttfa_p50_s": 0.0017,
+   "ttfa_p95_s": 0.0022,
+   "total_p50_s": 0.119,
+   "audio_s": 14.72
+  },
+  "dynamic_slot_en_date": {
+   "status": 200,
+   "ttfa_p50_s": 0.0457,
+   "ttfa_p95_s": 0.0471,
+   "total_p50_s": 0.0462,
+   "audio_s": 3.08
+  },
+  "dynamic_slot_en_time": {
+   "status": 200,
+   "ttfa_p50_s": 0.0333,
+   "ttfa_p95_s": 0.0353,
+   "total_p50_s": 0.0338,
+   "audio_s": 1.85
+  },
+  "dynamic_slot_ur_date": {
+   "status": 200,
+   "ttfa_p50_s": 0.0506,
+   "ttfa_p95_s": 0.0533,
+   "total_p50_s": 0.0511,
+   "audio_s": 4.03
+  },
+  "dynamic_slot_ur_name": {
+   "status": 200,
+   "ttfa_p50_s": 0.0353,
+   "ttfa_p95_s": 0.0363,
+   "total_p50_s": 0.0357,
+   "audio_s": 2.17
+  },
+  "full_sentence_en_runtime": {
+   "status": 200,
+   "ttfa_p50_s": 0.0559,
+   "ttfa_p95_s": 0.0582,
+   "total_p50_s": 0.0564,
+   "audio_s": 4.2
+  }
+ },
+ "texts": {
+  "batch": {
+   "clip01": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+   "clip02": "Like if my prescription for glucose is ready for backup today?",
+   "clip03": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+   "clip04": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+   "clip05": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+   "clip06": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+   "clip07": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+   "clip08": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+   "clip09": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+   "clip10": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+   "clip11": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+   "clip12": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟"
+  },
+  "stream": {
+   "clip01": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+   "clip02": "Like if my prescription for glucose is ready for pickup today?",
+   "clip03": "I need to reschedule my evening slot to Thursday. and also ask about cyproxin. ایک بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سید",
+   "clip04": "سامرکا، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔ اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے",
+   "clip05": "کیا کل صبح دس بجے کلرک کھلا ہوگا؟",
+   "clip06": "کیلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+   "clip07": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔",
+   "clip08": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹمنٹ کل ہوسکتی ہے؟",
+   "clip09": "ساپٹر نے مجھے پانڈ اور گروپن لکھ بھی پین لیکن ابھی بھی پین ہو رہا ہے",
+   "clip10": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟ Thank you.",
+   "clip11": "میرا نام بلال ہے فرائیڈی کو فائلی پی ایم کی بوکنگ کنفرم کرنی تھی",
+   "clip12": "کیا آپ کی پاس سپراکسین 500 ایم جی اویلیبل ہے یا مجھے پاہر سے لینی پڑے گی؟"
+  }
+ }
+}

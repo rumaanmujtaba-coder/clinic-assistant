@@ -23,8 +23,17 @@ def test_served_models_are_the_manifest_pins_and_match_compose() -> None:
         assert svc["container_name"] == f"clinic-{name}"
 
 
+def vllm_services() -> dict[str, dict]:
+    """GPU services served by vLLM (the speech services: tests/serving/test_speech_config.py)."""
+    return {n: s for n, s in gpu_services(compose()).items() if s["image"] == "clinic-vllm:0.27.1"}
+
+
+def test_gpu_services_are_vllm_or_the_speech_services() -> None:
+    assert set(gpu_services(compose())) - set(vllm_services()) == {"asr", "tts"}
+
+
 def test_gpu_services_use_the_pinned_image_and_the_models_profile() -> None:
-    for name, svc in gpu_services(compose()).items():
+    for name, svc in vllm_services().items():
         assert svc["image"] == "clinic-vllm:0.27.1", name
         # never by a plain `up` (ADR 0016): own 4B models, or the standalone cold-deploy profile
         assert svc["profiles"] == (
@@ -38,7 +47,7 @@ def test_gpu_services_use_the_pinned_image_and_the_models_profile() -> None:
 
 def test_gpu_util_matches_the_documented_gpu_cap() -> None:
     utils = {n: float(arg(s["command"], "--gpu-memory-utilization")) for n, s in
-             gpu_services(compose()).items()}  # fmt: skip
+             vllm_services().items()}  # fmt: skip
     # ADR 0015: LLM 7.0 GiB, guard 8.76 GiB of vLLM-accounted GPU memory.
     # ADR 0016 §6 / ADR 0017 (standalone profile, dedicated host, own budget): chat 36.5 GiB,
     # embed and rerank 3.65 GiB each.
@@ -70,6 +79,8 @@ def test_entrypoint_and_warmup_are_mounted_read_only_and_exist() -> None:
         assert svc["entrypoint"] == ["/bin/bash", "/opt/clinic/entrypoint.sh"]
         assert "./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro" in svc["volumes"]
         assert "test -f /tmp/clinic-ready" in " ".join(svc["healthcheck"]["test"])
+    for svc in vllm_services().values():
+        assert "./vllm/warmup.py:/opt/clinic/warmup.py:ro" in svc["volumes"]
     assert (REPO / "deploy/vllm/entrypoint.sh").exists()
     assert (REPO / "deploy/vllm/warmup.py").exists()
 

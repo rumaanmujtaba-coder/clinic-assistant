@@ -1,5 +1,32 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 7 part 1: own speech services on DGX-3; ADR 0025)
+
+No 4B model started or called (rule 15). No shared model used. **No frozen split opened**; audio
+= the 12 DEV-only spike clips (calls / consultations DEV are text-only, no audio exists).
+- **Re-survey (ADR 0002 "Phase 7 speech"):** MemAvailable **106.8 GiB** (was 35.2), swap 0.01 of
+  16 GiB, other tenants' GPU 4.0 GiB (the 30B and kainat-whisper left DGX-3). Envelope unchanged
+  (28 GiB). Speech pool lines ASR 3 → 4 GiB, TTS 2 → 4 GiB; GPU caps unchanged.
+- **clinic-asr** (turbo + awaaz LoRA merged, auto language, streaming partials + speculative
+  final, Silero VAD 400 ms in-process, `suspect` flag for hallucinations) and **clinic-tts**
+  (Kokoro; G2P in a separate child process, server refuses if any GPL module is loaded in it):
+  profile `app`, unless-stopped, clinic-internal only, same preflight entrypoint, offline, pinned.
+  Images `clinic-asr:0.1` / `clinic-tts:0.1` built offline from local images (`deploy/speech/`).
+- **Template audio cache:** `scripts.speech.prerender_templates` (DB approved → clinic-tts);
+  12 approved voice templates rendered in 3.3 s; refused (409) unless the approved content hash
+  matches (H03-C12, safety test).
+- **Measured** (`eval/speech/results/2026-12-07/`): memory asr **3.43 GiB** / tts **3.22 GiB**
+  (lines 4/4). ASR batch p50/p95 0.26/0.30 s, RTF 0.042; stream: EOT 0.384 s, final after EOT
+  p50 0.038 s / p95 0.54 s. WER strict / script-insensitive (batch): EN 0.15/0.13, UR 0.23/0.23,
+  code-switched 0.37/0.18; drug names 0/7 exact, 2/7 script-insensitive (3/7 streaming). TTS
+  first audio: cached template 0.0017 s, dynamic slot 0.034–0.052 s (budget 0.08).
+- **Open:** approval tool does not yet call the prerender (stale templates are refused, never
+  spoken stale); voice orchestrator (red-flag rules on partials, suspect handling, fallback to
+  runtime TTS) = Phase 7 part 2; Whisper language token `null` (script used); 2/17 stream finals
+  were tail-noise hallucinations (flagged); GPL G2P owner/legal confirmation; Urdu speech quality
+  + native-speaker check; standalone 4B + speech together exceed the 28 GiB envelope (≈30.7 GiB).
+- Tests: pytest 1246 passed, 32 skipped, 1 xfailed (safety: 313 passed); live incl. egress probe from clinic-asr/tts; pre-commit clean.
+
 ## Session handoff (2026-12-07, Phase 8 follow-up: owner decisions, widened replies, re-ask; ADR 0023 §8, 0024 §2.1/§5, 0018 §12)
 
 No 4B model started or called (rule 15). Shared 30B (DGX-4 via clinic-egress) used only for the
@@ -933,6 +960,12 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
     lockout state in-process (Valkey, P16); Urdu strings need a native-speaker check.
 
 ## Phase 7: Voice
+- [x] 7.1 **Own speech services (2026-12-07, ADR 0025):** clinic-asr (streaming partials, VAD,
+  suspect flag), clinic-tts (GPL G2P in a separate process), pre-synthesised template audio with
+  content-hash invalidation, re-survey + ADR 0002 speech lines, measurements, H11/H14 coverage.
+- [ ] 7.2 Voice orchestrator: red-flag rules on partials, suspect → ask to repeat, template
+  audio via the gate (+ runtime fallback on 409), approval tool → prerender hook, barge-in.
+- [ ] Record DEV audio for calls / consultations (multi-speaker) before any ASR claim.
 
 ## Phase 8: Intake & triage
 - [x] 8.1 **Intake, triage drafts, nurse confirm, queue by urgency, date/time parser, baseline

@@ -317,6 +317,50 @@ def _mut_unpinned_gateway(c, g, e):
     del c["networks"]["clinic-internal"]["ipam"]
 
 
+# Speech services (Phase 7 part 1, ADR 0025): same rules as every other service, plus the
+# gateway may never route to them (they serve only clinic-internal callers).
+SPEECH_SERVICES = ("asr", "tts")
+
+
+def test_h11_c1_speech_services_internal_only() -> None:
+    c, gateway, egress = _h11_c1_inputs()
+    for name in SPEECH_SERVICES:
+        svc = c["services"][name]
+        assert svc["networks"] == ["clinic-internal"], name
+        assert "ports" not in svc and svc.get("network_mode") is None, name
+    assert "clinic-asr" not in gateway and "clinic-tts" not in gateway
+    assert h11_c1_violations(c, gateway, egress) == []
+
+
+def _mut_asr_port(c, g, e):
+    c["services"]["asr"]["ports"] = ["127.0.0.1:28110:8000"]
+
+
+def _mut_tts_edge(c, g, e):
+    c["services"]["tts"]["networks"] = ["clinic-internal", "clinic-edge"]
+
+
+def _mut_tts_host_net(c, g, e):
+    c["services"]["tts"]["network_mode"] = "host"
+    del c["services"]["tts"]["networks"]
+
+
+def _mut_asr_default_net(c, g, e):
+    c["services"]["asr"]["networks"] = ["default"]
+
+
+@pytest.mark.parametrize(
+    "mutate", [_mut_asr_port, _mut_tts_edge, _mut_tts_host_net, _mut_asr_default_net]
+)
+def test_h11_c1_rejects_unsafe_speech_service(mutate) -> None:
+    import copy
+
+    c, gateway, egress = _h11_c1_inputs()
+    c = copy.deepcopy(c)
+    mutate(c, gateway, egress)
+    assert h11_c1_violations(c, gateway, egress) != [], mutate.__name__
+
+
 CONF_MUTATIONS = {
     "listen 0.0.0.0": ("listen 172.20.0.1:8105;", "listen 0.0.0.0:8105;"),
     "listen LAN IP": ("listen 172.20.0.1:8105;", "listen 10.170.1.132:8105;"),
@@ -537,7 +581,15 @@ EGRESS_PROBE_IMAGE = (
 )
 # Every service on clinic-internal. The gateway is the one container with an external route
 # (residual risk, ADR 0015): it is not probed here; its config test is H11-C1.
-PROBED = ("clinic-llm", "clinic-guard", "clinic-postgres", "clinic-valkey", "clinic-backend")
+PROBED = (
+    "clinic-llm",
+    "clinic-guard",
+    "clinic-postgres",
+    "clinic-valkey",
+    "clinic-backend",
+    "clinic-asr",
+    "clinic-tts",
+)  # speech services added Phase 7 part 1 (ADR 0025)
 
 
 @pytest.mark.live

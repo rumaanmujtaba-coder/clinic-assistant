@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (TTS: GPL G2P licence confirmation pending)
 - **Amended by ADR 0016 (2026-12-03):** LLM = the shared Qwen3-30B-A3B-Instruct-2507-FP8 (12/12 intent, 12/12 red flag on the same 12 messages). Qwen3Guard-Gen-4B is not in the evaluated pipeline (reference only; guard choice in ADR 0016 §9). ASR, TTS and VAD selections unchanged.
+- **Served since 2026-12-07 (ADR 0025):** ASR, TTS and VAD selections running as clinic-asr / clinic-tts; measurements in latency-budget.md "Phase 7 part 1".
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 

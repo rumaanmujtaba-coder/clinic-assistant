@@ -34,6 +34,11 @@ POOL_CAP_GIB: dict[str, float] = {
     "clinic-rerank": 7.5,
     # Standalone profile on a dedicated Spark (ADR 0017): config line, NOT measured.
     "clinic-chat": 40.0,
+    # Speech (Phase 7 part 1, ADR 0025; ADR 0002 amended 2026-12-07). Measured 2026-12-07:
+    # clinic-asr 3.43 GiB (GPU 2.05 + host 1.38), clinic-tts 3.22 GiB (GPU 1.00 + host 2.22,
+    # incl. the G2P worker process).
+    "clinic-asr": 4.0,
+    "clinic-tts": 4.0,
 }
 HEADROOM_GIB = 6.0
 

@@ -8,6 +8,9 @@
 # 4. Start a background warm-up (warmup.py): it waits for /health, sends one request, and only
 #    then writes the ready marker that the compose healthcheck requires.
 # 5. exec vllm serve "$@" (PID 1 is vLLM, so docker stop reaches it directly).
+#    Speech services (ADR 0025) set CLINIC_SERVER_MODULE instead: after the SAME checks, exec
+#    `python3 -m $CLINIC_SERVER_MODULE "$@"`; the server applies the cap itself and writes the
+#    ready marker after its own warm-up (no warmup.py).
 set -euo pipefail
 
 cap=${CLINIC_POOL_CAP_GIB:?CLINIC_POOL_CAP_GIB must be set (ADR 0002)}
@@ -38,5 +41,10 @@ if [ "$avail_kib" -lt "$need_kib" ]; then
 fi
 echo "clinic-preflight: ok: MemAvailable ${avail_gib} GiB >= cap ${cap} + headroom ${headroom} GiB"
 
+case "${CLINIC_SERVER_MODULE:-}" in
+  "") ;;
+  services.speech.asr_server|services.speech.tts_server) exec python3 -m "$CLINIC_SERVER_MODULE" "$@" ;;
+  *) echo "clinic-preflight: REFUSED: unknown CLINIC_SERVER_MODULE ${CLINIC_SERVER_MODULE}" >&2; exit 78 ;;
+esac
 python3 /opt/clinic/warmup.py &
 exec vllm serve "$@"

@@ -279,6 +279,117 @@ services:
       start_period: 600s
     networks: [clinic-internal]
 
+  # -- Own speech services (Phase 7 part 1, ADR 0025). Profile `app` (with their consumer, the
+  # backend/voice path); resident, restart unless-stopped; clinic-internal ONLY, no published port
+  # (H11-C1), no route to the gateway. Same preflight entrypoint as the vLLM services (H14-C2):
+  # CLINIC_SERVER_MODULE makes it exec our server after the checks. Caps (ADR 0002 as amended
+  # 2026-12-07): --gpu-memory-utilization -> torch per-process memory fraction (of 121.7 GiB);
+  # --max-num-seqs = concurrent streams/requests; --max-model-len = ASR decoder tokens / TTS chars.
+  # Model revisions are the manifest pins (tests/serving/test_speech_config.py).
+  asr:
+    profiles: ["app"]
+    image: clinic-asr:0.1
+    container_name: clinic-asr
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - --model
+      - openai/whisper-large-v3-turbo
+      - --revision
+      - 41f01f3fe87f28c78e2fbf8b568835947dd65ed9
+      - --adapter
+      - awaaz-se-alfaaz/whisper-turbo-v3-urdu
+      - --adapter-revision
+      - cecf53b6a99bb96230e9afaa17c99f802c735a88
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_ASR_GPU_UTIL:-0.0247}
+      - --max-model-len
+      - "224"
+      - --max-num-seqs
+      - ${CLINIC_ASR_MAX_SEQS:-4}
+      - --silence-ms
+      - "400"
+    environment: &speech_env
+      CLINIC_SERVER_MODULE: services.speech.asr_server
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      DO_NOT_TRACK: "1"
+      VLLM_NO_USAGE_STATS: "1"  # vLLM is installed in both images (base), never imported
+      CLINIC_POOL_CAP_GIB: ${CLINIC_ASR_POOL_CAP_GIB:-4}
+      CLINIC_HEADROOM_GIB: "6"
+    volumes:
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ../services/__init__.py:/opt/clinic/app/services/__init__.py:ro
+      - ../services/speech:/opt/clinic/app/services/speech:ro
+      - ../services/voice:/opt/clinic/app/services/voice:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_ASR_MEM_LIMIT:-3g}
+    memswap_limit: ${CLINIC_ASR_MEM_LIMIT:-3g}
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    networks: [clinic-internal]
+
+  tts:
+    profiles: ["app"]
+    image: clinic-tts:0.1
+    container_name: clinic-tts
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/clinic/entrypoint.sh"]
+    command:
+      - --model
+      - hexgrad/Kokoro-82M
+      - --revision
+      - f3ff3571791e39611d31c381e3a41a3af07b4987
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${CLINIC_TTS_GPU_UTIL:-0.0165}
+      - --max-model-len
+      - "1000"
+      - --max-num-seqs
+      - ${CLINIC_TTS_MAX_SEQS:-4}
+    environment:
+      <<: *speech_env
+      CLINIC_SERVER_MODULE: services.speech.tts_server
+      CLINIC_POOL_CAP_GIB: ${CLINIC_TTS_POOL_CAP_GIB:-4}
+    volumes:
+      - ${HF_HUB_CACHE_HOST:-~/.cache/huggingface/hub}:/root/.cache/huggingface/hub:ro
+      - ./vllm/entrypoint.sh:/opt/clinic/entrypoint.sh:ro
+      - ../services/__init__.py:/opt/clinic/app/services/__init__.py:ro
+      - ../services/speech:/opt/clinic/app/services/speech:ro
+      - clinic-tts-cache:/var/cache/clinic-tts
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+    mem_limit: ${CLINIC_TTS_MEM_LIMIT:-3g}
+    memswap_limit: ${CLINIC_TTS_MEM_LIMIT:-3g}
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/clinic-ready && python3 -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    networks: [clinic-internal]
+
   # -- Standalone profile (ADR 0016 §6): our OWN instances of the three shared models, for a cold
   # deploy on a fresh machine. OFF by default, never started on spark-214e (the evaluated pipeline
   # uses the shared services there). Same image (clinic-vllm:0.27.1 = vLLM 0.27.1, the version the
@@ -485,6 +596,8 @@ volumes:
     name: clinic-pgdata
   clinic-valkey:
     name: clinic-valkey
+  clinic-tts-cache:  # pre-synthesised template audio (ADR 0025 §4); content-addressed
+    name: clinic-tts-cache
 
 networks:
   # No external route: containers here cannot reach the internet or the LAN (H11-C1).

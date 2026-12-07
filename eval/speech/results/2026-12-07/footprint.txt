@@ -1,0 +1,2 @@
+clinic-asr {'gpu_mib': 2102, 'anon_shmem_mib': 1413, 'file_mib': 49, 'current_mib': 1441, 'peak_mib': 2118, 'footprint_gib': 3.43}
+clinic-tts {'gpu_mib': 1024, 'anon_shmem_mib': 2269, 'file_mib': 53, 'current_mib': 2409, 'peak_mib': 2420, 'footprint_gib': 3.22}

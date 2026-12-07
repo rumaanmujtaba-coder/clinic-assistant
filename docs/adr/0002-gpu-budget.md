@@ -2,6 +2,8 @@
 
 - **Status:** Declared; owner notified
 - **Amended by ADR 0016 (2026-12-03):** option 2 (call the other team's services) is **reversed** by the owner: the evaluated pipeline uses the shared qwen3-30b, qwen-embed and qwen-rerank on this machine (synthetic data only). Our resident lines shrink to ASR, TTS/VAD and infrastructure. The H14-C1 per-service cap (≤ 0.12) blocks a standalone 30B (ADR 0016 §6, owner decision).
+- **Amended 2026-12-07 (Phase 7 part 1, ADR 0025, owner brief):** re-survey; speech pool lines
+  ASR 3 → 4 GiB and TTS/VAD 2 → 4 GiB (GPU caps unchanged). See "Phase 7 speech" below.
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba (caps to be adjusted after the Step 0.4 measurements)
 
@@ -191,6 +193,38 @@ Cross-check: the MemAvailable drop on start. Everything running together, steady
 - Host `mem_limit` must cover the weight-loading peak (page cache): the LLM crash-looped at 6g
   (engine core killed during load, 15 restarts in 10 min) before it was measured. Limits are now
   9g / 8g against measured load peaks of 7.8 / 6.4 GiB.
+
+## Phase 7 speech: re-survey and speech lines (2026-12-07, ADR 0025)
+
+### Survey (2026-12-07 11:49, read-only, before starting anything)
+
+| Measure | 2026-12-01 | **2026-12-07** |
+|---|---|---|
+| MemAvailable | 35.2 GiB | **106.8 GiB** |
+| Free (excl. cache) | 9.2 GiB | 72.7 GiB |
+| Swap used | 12.7 of 16 GiB | **0.01 of 16 GiB** |
+| GPU held by other tenants | 68.2 GiB | **4.0 GiB** (`mip-speech-service`, one process) |
+
+The other team's qwen3-30b, embed/rerank engines and `kainat-whisper` are no longer on DGX-3
+(moved to DGX-4, ADR 0020). Still running here: the `kainat-*`, `mip-*` (two mip workers and
+mip-redis unhealthy/restarting at survey time, not ours) and `aiops-*` stacks. **This is a
+snapshot, not an allocation:** other teams can return. The declared envelope stays 28 GiB and
+every start still needs MemAvailable ≥ line + 6 GiB.
+
+### Speech lines (measured with both running, steady state, `scripts.serving.measure`)
+
+| Service | GPU cap (`--gpu-memory-utilization`) | GPU measured (`nvidia-smi`) | Allocator peak reserved | Host (anon + shmem) | **Pool footprint** | MemAvailable drop on start | Old line | **New line** | Host `mem_limit` |
+|---|---|---|---|---|---|---|---|---|---|
+| clinic-asr | 0.0247 (3.0 GiB) | 2.05 GiB | 1.81 GiB | 1.38 GiB | **3.43 GiB** | 3.49 GiB | 3 | **4** | 3g (peak 2.07 GiB) |
+| clinic-tts (+ G2P worker) | 0.0165 (2.0 GiB) | 1.00 GiB | 0.77 GiB | 2.22 GiB | **3.22 GiB** | 3.58 GiB | 2 | **4** | 3g (peak 2.36 GiB) |
+
+- The GPU figure includes the CUDA context (≈0.25 GiB), which the PyTorch fraction does not
+  bound; the allocator stayed well inside its cap (live test asserts peak reserved ≤ cap).
+- No swap growth on either start (swap used 0.01 GiB before and after).
+- Shared-profile resident set today: ASR + TTS + infrastructure lines = 4 + 4 + 4 = **12 GiB**
+  declared (≈7.1 GiB measured). Adding the standalone 4B pair (off by default) would make
+  ≈30.7 GiB measured, **above the 28 GiB envelope**: not all can be resident together under this
+  declaration.
 
 ## Consequences
 

@@ -1,0 +1,1514 @@
+{
+ "note": "DEV-ONLY single-speaker spike clips (ADR 0005); indicative only",
+ "batch": [
+  {
+   "clip": "clip01",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2399,
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2265,
+     "duration_s": 6.507,
+     "rtf": 0.0348
+    },
+    {
+     "status": 200,
+     "wall_s": 0.228,
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2176,
+     "duration_s": 6.507,
+     "rtf": 0.0334
+    },
+    {
+     "status": 200,
+     "wall_s": 0.233,
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2185,
+     "duration_s": 6.507,
+     "rtf": 0.0336
+    }
+   ]
+  },
+  {
+   "clip": "clip02",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2152,
+     "text": "Like if my prescription for glucose is ready for backup today?",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2006,
+     "duration_s": 5.12,
+     "rtf": 0.0392
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2257,
+     "text": "Like if my prescription for glucose is ready for backup today?",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2081,
+     "duration_s": 5.12,
+     "rtf": 0.0406
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2144,
+     "text": "Like if my prescription for glucose is ready for backup today?",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2014,
+     "duration_s": 5.12,
+     "rtf": 0.0393
+    }
+   ]
+  },
+  {
+   "clip": "clip03",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2358,
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 1.0,
+     "suspect": false,
+     "latency_s": 0.2225,
+     "duration_s": 7.061,
+     "rtf": 0.0315
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2396,
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 1.0,
+     "suspect": false,
+     "latency_s": 0.2247,
+     "duration_s": 7.061,
+     "rtf": 0.0318
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2372,
+     "text": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 1.0,
+     "suspect": false,
+     "latency_s": 0.2234,
+     "duration_s": 7.061,
+     "rtf": 0.0316
+    }
+   ]
+  },
+  {
+   "clip": "clip04",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2697,
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.05,
+     "suspect": false,
+     "latency_s": 0.2559,
+     "duration_s": 6.101,
+     "rtf": 0.0419
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2688,
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.05,
+     "suspect": false,
+     "latency_s": 0.2561,
+     "duration_s": 6.101,
+     "rtf": 0.042
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2739,
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.05,
+     "suspect": false,
+     "latency_s": 0.2595,
+     "duration_s": 6.101,
+     "rtf": 0.0425
+    }
+   ]
+  },
+  {
+   "clip": "clip05",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2476,
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 0.94,
+     "suspect": false,
+     "latency_s": 0.2356,
+     "duration_s": 4.203,
+     "rtf": 0.0561
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2463,
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 0.94,
+     "suspect": false,
+     "latency_s": 0.2374,
+     "duration_s": 4.203,
+     "rtf": 0.0565
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2501,
+     "text": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 0.94,
+     "suspect": false,
+     "latency_s": 0.2343,
+     "duration_s": 4.203,
+     "rtf": 0.0557
+    }
+   ]
+  },
+  {
+   "clip": "clip06",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2645,
+     "text": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.11,
+     "suspect": false,
+     "latency_s": 0.2522,
+     "duration_s": 5.227,
+     "rtf": 0.0482
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2671,
+     "text": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.11,
+     "suspect": false,
+     "latency_s": 0.2537,
+     "duration_s": 5.227,
+     "rtf": 0.0485
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2692,
+     "text": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.11,
+     "suspect": false,
+     "latency_s": 0.2526,
+     "duration_s": 5.227,
+     "rtf": 0.0483
+    }
+   ]
+  },
+  {
+   "clip": "clip07",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.297,
+     "text": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.15,
+     "suspect": false,
+     "latency_s": 0.2851,
+     "duration_s": 5.76,
+     "rtf": 0.0495
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2964,
+     "text": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.15,
+     "suspect": false,
+     "latency_s": 0.2813,
+     "duration_s": 5.76,
+     "rtf": 0.0488
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3,
+     "text": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.15,
+     "suspect": false,
+     "latency_s": 0.286,
+     "duration_s": 5.76,
+     "rtf": 0.0497
+    }
+   ]
+  },
+  {
+   "clip": "clip08",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2931,
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.21,
+     "suspect": false,
+     "latency_s": 0.2834,
+     "duration_s": 5.333,
+     "rtf": 0.0531
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3006,
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.21,
+     "suspect": false,
+     "latency_s": 0.2852,
+     "duration_s": 5.333,
+     "rtf": 0.0535
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3022,
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.21,
+     "suspect": false,
+     "latency_s": 0.2863,
+     "duration_s": 5.333,
+     "rtf": 0.0537
+    }
+   ]
+  },
+  {
+   "clip": "clip09",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2916,
+     "text": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.29,
+     "suspect": false,
+     "latency_s": 0.2831,
+     "duration_s": 6.955,
+     "rtf": 0.0407
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2944,
+     "text": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.29,
+     "suspect": false,
+     "latency_s": 0.2818,
+     "duration_s": 6.955,
+     "rtf": 0.0405
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3023,
+     "text": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.29,
+     "suspect": false,
+     "latency_s": 0.2845,
+     "duration_s": 6.955,
+     "rtf": 0.0409
+    }
+   ]
+  },
+  {
+   "clip": "clip10",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2827,
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.1,
+     "suspect": false,
+     "latency_s": 0.2685,
+     "duration_s": 6.571,
+     "rtf": 0.0409
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2816,
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.1,
+     "suspect": false,
+     "latency_s": 0.2658,
+     "duration_s": 6.571,
+     "rtf": 0.0405
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2722,
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.1,
+     "suspect": false,
+     "latency_s": 0.2604,
+     "duration_s": 6.571,
+     "rtf": 0.0396
+    }
+   ]
+  },
+  {
+   "clip": "clip11",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.2795,
+     "text": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.17,
+     "suspect": false,
+     "latency_s": 0.2688,
+     "duration_s": 6.336,
+     "rtf": 0.0424
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2781,
+     "text": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.17,
+     "suspect": false,
+     "latency_s": 0.2701,
+     "duration_s": 6.336,
+     "rtf": 0.0426
+    },
+    {
+     "status": 200,
+     "wall_s": 0.2823,
+     "text": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.17,
+     "suspect": false,
+     "latency_s": 0.2684,
+     "duration_s": 6.336,
+     "rtf": 0.0424
+    }
+   ]
+  },
+  {
+   "clip": "clip12",
+   "runs": [
+    {
+     "status": 200,
+     "wall_s": 0.317,
+     "text": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.27,
+     "suspect": false,
+     "latency_s": 0.3016,
+     "duration_s": 6.763,
+     "rtf": 0.0446
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3267,
+     "text": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.27,
+     "suspect": false,
+     "latency_s": 0.3106,
+     "duration_s": 6.763,
+     "rtf": 0.0459
+    },
+    {
+     "status": 200,
+     "wall_s": 0.3206,
+     "text": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.27,
+     "suspect": false,
+     "latency_s": 0.3077,
+     "duration_s": 6.763,
+     "rtf": 0.0455
+    }
+   ]
+  }
+ ],
+ "stream": [
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.864,
+     "wall_s": 1.0274
+    },
+    {
+     "type": "partial",
+     "text": "ہائی",
+     "audio_s": 1.312,
+     "decode_s": 0.1762,
+     "wall_s": 1.4753
+    },
+    {
+     "type": "partial",
+     "text": "ہائے",
+     "audio_s": 1.92,
+     "decode_s": 0.1768,
+     "wall_s": 2.0823
+    },
+    {
+     "type": "partial",
+     "text": "Hi! I'd like to book an appointment.",
+     "audio_s": 2.528,
+     "decode_s": 0.1952,
+     "wall_s": 2.7096
+    },
+    {
+     "type": "partial",
+     "text": "Hi! I'd like to book an appointment with you.",
+     "audio_s": 3.168,
+     "decode_s": 0.2028,
+     "wall_s": 3.3552
+    },
+    {
+     "type": "partial",
+     "text": "Hi, I'd like to book an appointment with Dr. Ray.",
+     "audio_s": 3.7760000000000002,
+     "decode_s": 0.2073,
+     "wall_s": 3.9721
+    },
+    {
+     "type": "partial",
+     "text": "Hi, I'd like to book an appointment with Dr. Rehmat for an",
+     "audio_s": 4.384,
+     "decode_s": 0.2178,
+     "wall_s": 4.5909
+    },
+    {
+     "type": "partial",
+     "text": "Hi, I'd like to book an appointment with Dr. Rehmet for next Tuesday.",
+     "audio_s": 4.992,
+     "decode_s": 0.2225,
+     "wall_s": 5.2037
+    },
+    {
+     "type": "final",
+     "text": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2248,
+     "speech_end_s": 5.376,
+     "eot_s": 5.76,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 5.7309
+    }
+   ],
+   "clip": "clip01"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.544,
+     "wall_s": 0.7067
+    },
+    {
+     "type": "partial",
+     "text": "ایک اخماعی",
+     "audio_s": 0.992,
+     "decode_s": 0.1877,
+     "wall_s": 1.1646
+    },
+    {
+     "type": "partial",
+     "text": "If my prescription",
+     "audio_s": 1.6,
+     "decode_s": 0.1753,
+     "wall_s": 1.7643
+    },
+    {
+     "type": "partial",
+     "text": "If my prescription from",
+     "audio_s": 2.208,
+     "decode_s": 0.1783,
+     "wall_s": 2.3703
+    },
+    {
+     "type": "partial",
+     "text": "If my prescription for Google",
+     "audio_s": 2.816,
+     "decode_s": 0.1812,
+     "wall_s": 2.9854
+    },
+    {
+     "type": "partial",
+     "text": "like if my prescription for glucofage",
+     "audio_s": 3.424,
+     "decode_s": 0.1944,
+     "wall_s": 3.6056
+    },
+    {
+     "type": "partial",
+     "text": "If my prescription for glucose is ready for",
+     "audio_s": 4.032,
+     "decode_s": 0.1967,
+     "wall_s": 4.214
+    },
+    {
+     "type": "partial",
+     "text": "Like if my prescription for glucose is ready for pickup today?",
+     "audio_s": 4.64,
+     "decode_s": 0.201,
+     "wall_s": 4.8252
+    },
+    {
+     "type": "final",
+     "text": "Like if my prescription for glucose is ready for pickup today?",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.95,
+     "suspect": false,
+     "latency_s": 0.2023,
+     "speech_end_s": 4.768,
+     "eot_s": 5.152,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 5.1233
+    }
+   ],
+   "clip": "clip02"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.512,
+     "wall_s": 0.6742
+    },
+    {
+     "type": "partial",
+     "text": "مینیٹو ریز",
+     "audio_s": 0.96,
+     "decode_s": 0.1908,
+     "wall_s": 1.1421
+    },
+    {
+     "type": "partial",
+     "text": "میڈ ٹو ری سکیجول",
+     "audio_s": 1.568,
+     "decode_s": 0.2066,
+     "wall_s": 1.7536
+    },
+    {
+     "type": "partial",
+     "text": "I need to reschedule my evening's",
+     "audio_s": 2.176,
+     "decode_s": 0.1926,
+     "wall_s": 2.3536
+    },
+    {
+     "type": "partial",
+     "text": "I need to reschedule my evening slot",
+     "audio_s": 2.7840000000000003,
+     "decode_s": 0.1934,
+     "wall_s": 2.9689
+    },
+    {
+     "type": "partial",
+     "text": "I need to reschedule my evening slot to Thursday",
+     "audio_s": 3.392,
+     "decode_s": 0.1995,
+     "wall_s": 3.5795
+    },
+    {
+     "type": "final",
+     "text": "I need to reschedule my evening slot to Thursday.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.89,
+     "suspect": false,
+     "latency_s": 0.2105,
+     "speech_end_s": 3.392,
+     "eot_s": 3.776,
+     "speculative": true,
+     "final_latency_s": 0.0445,
+     "wall_s": 3.7912
+    },
+    {
+     "type": "speech_start",
+     "audio_s": 3.776,
+     "wall_s": 3.9381
+    },
+    {
+     "type": "partial",
+     "text": "and also",
+     "audio_s": 4.384,
+     "decode_s": 0.1749,
+     "wall_s": 4.5387
+    },
+    {
+     "type": "partial",
+     "text": "and also ask about",
+     "audio_s": 4.992,
+     "decode_s": 0.1794,
+     "wall_s": 5.1508
+    },
+    {
+     "type": "partial",
+     "text": "and also ask about Ziprox.",
+     "audio_s": 5.6000000000000005,
+     "decode_s": 0.1938,
+     "wall_s": 5.7764
+    },
+    {
+     "type": "final",
+     "text": "and also ask about cyproxin.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.78,
+     "suspect": false,
+     "latency_s": 0.1933,
+     "speech_end_s": 5.888,
+     "eot_s": 6.272,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 6.2424
+    },
+    {
+     "type": "speech_start",
+     "audio_s": 6.752,
+     "wall_s": 6.9144
+    },
+    {
+     "type": "final",
+     "text": "ایک بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سیدیہ بہت سید",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 13.32,
+     "suspect": true,
+     "latency_s": 0.7919,
+     "speech_end_s": 7.136,
+     "eot_s": 7.52,
+     "speculative": true,
+     "final_latency_s": 0.5473,
+     "wall_s": 8.0386
+    }
+   ],
+   "clip": "clip03"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.992,
+     "wall_s": 1.1536
+    },
+    {
+     "type": "partial",
+     "text": "سامنک",
+     "audio_s": 1.44,
+     "decode_s": 0.178,
+     "wall_s": 1.5944
+    },
+    {
+     "type": "partial",
+     "text": "اسلام علیکم",
+     "audio_s": 2.048,
+     "decode_s": 0.1889,
+     "wall_s": 2.2152
+    },
+    {
+     "type": "partial",
+     "text": "سامرکا مجھے آج",
+     "audio_s": 2.656,
+     "decode_s": 0.2006,
+     "wall_s": 2.838
+    },
+    {
+     "type": "partial",
+     "text": "سامرکا مجھے آج شام کے لیے",
+     "audio_s": 3.2640000000000002,
+     "decode_s": 0.2144,
+     "wall_s": 3.4566
+    },
+    {
+     "type": "partial",
+     "text": "اسلام علیکم مجھے آج شام کے لیے ڈاکٹر سے",
+     "audio_s": 3.872,
+     "decode_s": 0.2379,
+     "wall_s": 4.098
+    },
+    {
+     "type": "partial",
+     "text": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔",
+     "audio_s": 4.48,
+     "decode_s": 0.264,
+     "wall_s": 4.7211
+    },
+    {
+     "type": "final",
+     "text": "سامرکا، مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.09,
+     "suspect": false,
+     "latency_s": 0.2647,
+     "speech_end_s": 4.768,
+     "eot_s": 5.152,
+     "speculative": true,
+     "final_latency_s": 0.0264,
+     "wall_s": 5.149
+    },
+    {
+     "type": "speech_start",
+     "audio_s": 5.952,
+     "wall_s": 6.1139
+    },
+    {
+     "type": "final",
+     "text": "اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے اپنے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 21.87,
+     "suspect": true,
+     "latency_s": 0.7881,
+     "speech_end_s": 6.176,
+     "eot_s": 6.56,
+     "speculative": true,
+     "final_latency_s": 0.539,
+     "wall_s": 7.0697
+    }
+   ],
+   "clip": "clip04"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.704,
+     "wall_s": 0.866
+    },
+    {
+     "type": "partial",
+     "text": "کیا کل",
+     "audio_s": 1.1520000000000001,
+     "decode_s": 0.1807,
+     "wall_s": 1.3178
+    },
+    {
+     "type": "partial",
+     "text": "کیا کل سبھت",
+     "audio_s": 1.76,
+     "decode_s": 0.1914,
+     "wall_s": 1.9298
+    },
+    {
+     "type": "partial",
+     "text": "کیا کل سبھر دس بجے",
+     "audio_s": 2.368,
+     "decode_s": 0.2114,
+     "wall_s": 2.5647
+    },
+    {
+     "type": "partial",
+     "text": "کیا کل صبح دس بجے کلیرک کھلا؟",
+     "audio_s": 2.976,
+     "decode_s": 0.2246,
+     "wall_s": 3.1775
+    },
+    {
+     "type": "final",
+     "text": "کیا کل صبح دس بجے کلرک کھلا ہوگا؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 0.92,
+     "suspect": false,
+     "latency_s": 0.2289,
+     "speech_end_s": 3.552,
+     "eot_s": 3.936,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 3.9072
+    }
+   ],
+   "clip": "clip05"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.48,
+     "wall_s": 0.6418
+    },
+    {
+     "type": "partial",
+     "text": "میری طبیعی",
+     "audio_s": 0.928,
+     "decode_s": 0.1867,
+     "wall_s": 1.0913
+    },
+    {
+     "type": "partial",
+     "text": "میری طبعیت ٹھیک نہیں",
+     "audio_s": 1.536,
+     "decode_s": 0.2028,
+     "wall_s": 1.7227
+    },
+    {
+     "type": "partial",
+     "text": "میری طبیعت ٹھیک نہیں ہے۔",
+     "audio_s": 2.144,
+     "decode_s": 0.2043,
+     "wall_s": 2.3259
+    },
+    {
+     "type": "partial",
+     "text": "کیلی طبیعت ٹھیک نہیں ہے",
+     "audio_s": 2.7520000000000002,
+     "decode_s": 0.2066,
+     "wall_s": 2.9368
+    },
+    {
+     "type": "partial",
+     "text": "کیلی طبیعت ٹھیک نہیں ہے۔ بھار اور سر میں",
+     "audio_s": 3.36,
+     "decode_s": 0.2286,
+     "wall_s": 3.5686
+    },
+    {
+     "type": "partial",
+     "text": "کیلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "audio_s": 3.968,
+     "decode_s": 0.2501,
+     "wall_s": 4.1976
+    },
+    {
+     "type": "final",
+     "text": "کیلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.11,
+     "suspect": false,
+     "latency_s": 0.2623,
+     "speech_end_s": 3.968,
+     "eot_s": 4.352,
+     "speculative": true,
+     "final_latency_s": 0.1383,
+     "wall_s": 4.461
+    }
+   ],
+   "clip": "clip06"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.768,
+     "wall_s": 0.9304
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر سامر",
+     "audio_s": 1.216,
+     "decode_s": 0.1947,
+     "wall_s": 1.389
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر صاحب سے",
+     "audio_s": 1.824,
+     "decode_s": 0.1953,
+     "wall_s": 2.0024
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر صاحب سے پوچھنا تھا کہ",
+     "audio_s": 2.432,
+     "decode_s": 0.2182,
+     "wall_s": 2.6271
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر صاحب سے خوش نتھ تھا کہ کھانے سے پہنے",
+     "audio_s": 3.04,
+     "decode_s": 0.2465,
+     "wall_s": 3.2683
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر صاحب سے خوش نتھ تھا کہ کھانے سے پہلے کونسی دو",
+     "audio_s": 3.648,
+     "decode_s": 0.2648,
+     "wall_s": 3.8894
+    },
+    {
+     "type": "partial",
+     "text": "ڈاکٹر صاحب سے خوش نتھ تھا کہ کھانے سے پہلے کونسی دوائی لینی",
+     "audio_s": 4.256,
+     "decode_s": 0.2804,
+     "wall_s": 4.5196
+    },
+    {
+     "type": "final",
+     "text": "ڈاکٹر صاحب سے پوچھنا تھا کہ کھانے سے پہلے کونسی دوائی لینی ہے۔",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.17,
+     "suspect": false,
+     "latency_s": 0.2786,
+     "speech_end_s": 4.8,
+     "eot_s": 5.184,
+     "speculative": true,
+     "final_latency_s": 0.029,
+     "wall_s": 5.1829
+    }
+   ],
+   "clip": "clip07"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.576,
+     "wall_s": 0.7382
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹی",
+     "audio_s": 1.024,
+     "decode_s": 0.1816,
+     "wall_s": 1.1889
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوس",
+     "audio_s": 1.6320000000000001,
+     "decode_s": 0.196,
+     "wall_s": 1.8054
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوست کے بارے میں",
+     "audio_s": 2.24,
+     "decode_s": 0.2137,
+     "wall_s": 2.4399
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹینڈ کی ڈوس کے بارے میں پوچھنا تھا",
+     "audio_s": 2.848,
+     "decode_s": 0.236,
+     "wall_s": 3.0596
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوس کے بارے میں پوچھنا تھا",
+     "audio_s": 3.456,
+     "decode_s": 0.2299,
+     "wall_s": 3.6622
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا کیا پوائنٹ منٹ کا",
+     "audio_s": 4.064,
+     "decode_s": 0.2613,
+     "wall_s": 4.3085
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹمنٹ کل ہوسکتی ہے؟",
+     "audio_s": 4.672,
+     "decode_s": 0.2876,
+     "wall_s": 4.9375
+    },
+    {
+     "type": "partial",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹمنٹ کل ہوسکتی ہے؟",
+     "audio_s": 5.28,
+     "decode_s": 0.2853,
+     "wall_s": 5.5526
+    },
+    {
+     "type": "final",
+     "text": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹمنٹ کل ہوسکتی ہے؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.2,
+     "suspect": false,
+     "latency_s": 0.2912,
+     "speech_end_s": 5.28,
+     "eot_s": 5.664,
+     "speculative": true,
+     "final_latency_s": 0.2083,
+     "wall_s": 5.8441
+    }
+   ],
+   "clip": "clip08"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.896,
+     "wall_s": 1.0592
+    },
+    {
+     "type": "partial",
+     "text": "راکٹر نے",
+     "audio_s": 1.344,
+     "decode_s": 0.185,
+     "wall_s": 1.5134
+    },
+    {
+     "type": "partial",
+     "text": "ٹاکٹر نے مجھے پارے",
+     "audio_s": 1.952,
+     "decode_s": 0.2076,
+     "wall_s": 2.139
+    },
+    {
+     "type": "partial",
+     "text": "راکٹر نے مجھے پارے ہو",
+     "audio_s": 2.624,
+     "decode_s": 0.2097,
+     "wall_s": 2.811
+    },
+    {
+     "type": "partial",
+     "text": "جوپٹر نے مجھے پارڈ اور گھرپن",
+     "audio_s": 3.232,
+     "decode_s": 0.2271,
+     "wall_s": 3.4417
+    },
+    {
+     "type": "partial",
+     "text": "جاپٹر نے مجھے پانڈ اور گفن لکھتی تھی۔",
+     "audio_s": 3.84,
+     "decode_s": 0.2408,
+     "wall_s": 4.0592
+    },
+    {
+     "type": "partial",
+     "text": "جاپٹر نے مجھے پارڈ اور گفن لکھتی بھی۔",
+     "audio_s": 4.448,
+     "decode_s": 0.241,
+     "wall_s": 4.6669
+    },
+    {
+     "type": "partial",
+     "text": "سوفٹر نے مجھے پارڈ اور گروپن لکھتی بھی لیکن ابھی بھی",
+     "audio_s": 5.056,
+     "decode_s": 0.26,
+     "wall_s": 5.2943
+    },
+    {
+     "type": "partial",
+     "text": "جاپٹر نے مجھے پانڈاڈ اور گروپن لکھتی بھی لیکن ابھی بھی پین ہو رہا ہے",
+     "audio_s": 5.664,
+     "decode_s": 0.2949,
+     "wall_s": 5.936
+    },
+    {
+     "type": "final",
+     "text": "ساپٹر نے مجھے پانڈ اور گروپن لکھ بھی پین لیکن ابھی بھی پین ہو رہا ہے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.3,
+     "suspect": false,
+     "latency_s": 0.2831,
+     "speech_end_s": 5.888,
+     "eot_s": 6.272,
+     "speculative": true,
+     "final_latency_s": 0.0379,
+     "wall_s": 6.2814
+    }
+   ],
+   "clip": "clip09"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.544,
+     "wall_s": 0.7061
+    },
+    {
+     "type": "partial",
+     "text": "سو فا",
+     "audio_s": 0.992,
+     "decode_s": 0.1855,
+     "wall_s": 1.155
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کا",
+     "audio_s": 1.6,
+     "decode_s": 0.1889,
+     "wall_s": 1.7714
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کرنے سے پہنچ",
+     "audio_s": 2.208,
+     "decode_s": 0.2088,
+     "wall_s": 2.3943
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کرنے سے پہلے رائزے",
+     "audio_s": 2.816,
+     "decode_s": 0.2204,
+     "wall_s": 3.0183
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کرنے سے پہلی رائزے کیپ",
+     "audio_s": 3.424,
+     "decode_s": 0.2314,
+     "wall_s": 3.6381
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کرنے سے پہلی رائزے کیپسن لینا ہے",
+     "audio_s": 4.032,
+     "decode_s": 0.2425,
+     "wall_s": 4.2528
+    },
+    {
+     "type": "partial",
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا بعد میں؟",
+     "audio_s": 4.64,
+     "decode_s": 0.2586,
+     "wall_s": 4.8844
+    },
+    {
+     "type": "final",
+     "text": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.1,
+     "suspect": false,
+     "latency_s": 0.2628,
+     "speech_end_s": 4.864,
+     "eot_s": 5.248,
+     "speculative": true,
+     "final_latency_s": 0.0139,
+     "wall_s": 5.2321
+    },
+    {
+     "type": "speech_start",
+     "audio_s": 5.952,
+     "wall_s": 6.1156
+    },
+    {
+     "type": "partial",
+     "text": "Thank you.",
+     "audio_s": 6.432,
+     "decode_s": 0.1764,
+     "wall_s": 6.5829
+    },
+    {
+     "type": "final",
+     "text": "Thank you.",
+     "language": null,
+     "script": "latin",
+     "compression_ratio": 0.56,
+     "suspect": false,
+     "latency_s": 0.1755,
+     "speech_end_s": 6.528,
+     "eot_s": 6.912,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 6.8836
+    }
+   ],
+   "clip": "clip10"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.704,
+     "wall_s": 0.867
+    },
+    {
+     "type": "partial",
+     "text": "مرانا",
+     "audio_s": 1.1520000000000001,
+     "decode_s": 0.1812,
+     "wall_s": 1.32
+    },
+    {
+     "type": "partial",
+     "text": "میرا نام بلا",
+     "audio_s": 1.76,
+     "decode_s": 0.1893,
+     "wall_s": 1.926
+    },
+    {
+     "type": "final",
+     "text": "میرا نام بلال ہے",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 0.78,
+     "suspect": false,
+     "latency_s": 0.1913,
+     "speech_end_s": 2.272,
+     "eot_s": 2.656,
+     "speculative": true,
+     "final_latency_s": 0.0,
+     "wall_s": 2.6264
+    },
+    {
+     "type": "speech_start",
+     "audio_s": 2.72,
+     "wall_s": 2.8823
+    },
+    {
+     "type": "partial",
+     "text": "فرائیڈی کو",
+     "audio_s": 3.2640000000000002,
+     "decode_s": 0.1906,
+     "wall_s": 3.4322
+    },
+    {
+     "type": "partial",
+     "text": "فرائی ڈی کو فائیف پیم کی",
+     "audio_s": 3.872,
+     "decode_s": 0.2231,
+     "wall_s": 4.0775
+    },
+    {
+     "type": "partial",
+     "text": "فرائیڈی کو فائیو پی ایم کی بوکنگ کنٹریز",
+     "audio_s": 4.48,
+     "decode_s": 0.2465,
+     "wall_s": 4.7036
+    },
+    {
+     "type": "partial",
+     "text": "فرای ڈی کو فائل پی ایم کی بوکنگ کنفرم کرنی",
+     "audio_s": 5.088,
+     "decode_s": 0.2556,
+     "wall_s": 5.3259
+    },
+    {
+     "type": "final",
+     "text": "فرائیڈی کو فائلی پی ایم کی بوکنگ کنفرم کرنی تھی",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.13,
+     "suspect": false,
+     "latency_s": 0.2609,
+     "speech_end_s": 5.536,
+     "eot_s": 5.92,
+     "speculative": true,
+     "final_latency_s": 0.0101,
+     "wall_s": 5.9015
+    }
+   ],
+   "clip": "clip11"
+  },
+  {
+   "events": [
+    {
+     "type": "speech_start",
+     "audio_s": 0.736,
+     "wall_s": 0.8985
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ",
+     "audio_s": 1.184,
+     "decode_s": 0.1771,
+     "wall_s": 1.3437
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کے پاس",
+     "audio_s": 1.792,
+     "decode_s": 0.1835,
+     "wall_s": 1.9526
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس سپراکسینٹر",
+     "audio_s": 2.4,
+     "decode_s": 0.2138,
+     "wall_s": 2.6003
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس سپراکسین پائی ہونڈرڈ",
+     "audio_s": 3.008,
+     "decode_s": 0.2318,
+     "wall_s": 3.2165
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس سپراکسین 500 ایم جی اوینڈ",
+     "audio_s": 3.616,
+     "decode_s": 0.2325,
+     "wall_s": 3.8309
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس اپراکسین 500 ایم جی اویلیبل ہے؟",
+     "audio_s": 4.224,
+     "decode_s": 0.2415,
+     "wall_s": 4.4432
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس اپراکسین 500 ایم جی اویلیبل ہے؟",
+     "audio_s": 4.832,
+     "decode_s": 0.2409,
+     "wall_s": 5.0566
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس سپراکسین پائی ہنڈرڈ ایم جی اویلیبل ہے یا مجھے باہر سے",
+     "audio_s": 5.44,
+     "decode_s": 0.3009,
+     "wall_s": 5.72
+    },
+    {
+     "type": "partial",
+     "text": "کیا آپ کی پاس سپراکسین 500 ایم جی اویلیبل ہے یا مجھے پاہر سے لینی پڑے",
+     "audio_s": 6.048,
+     "decode_s": 0.2893,
+     "wall_s": 6.3242
+    },
+    {
+     "type": "final",
+     "text": "کیا آپ کی پاس سپراکسین 500 ایم جی اویلیبل ہے یا مجھے پاہر سے لینی پڑے گی؟",
+     "language": null,
+     "script": "urdu",
+     "compression_ratio": 1.2,
+     "suspect": false,
+     "latency_s": 0.3039,
+     "speech_end_s": 6.304,
+     "eot_s": 6.688,
+     "speculative": true,
+     "final_latency_s": 0.0542,
+     "wall_s": 6.713
+    }
+   ],
+   "clip": "clip12"
+  }
+ ],
+ "tts": {
+  "cached_template_en": {
+   "status": 200,
+   "ttfa_p50_s": 0.0018,
+   "ttfa_p95_s": 0.0022,
+   "total_p50_s": 0.1111,
+   "audio_s": 11.3
+  },
+  "cached_template_ur": {
+   "status": 200,
+   "ttfa_p50_s": 0.0017,
+   "ttfa_p95_s": 0.0022,
+   "total_p50_s": 0.119,
+   "audio_s": 14.72
+  },
+  "dynamic_slot_en_date": {
+   "status": 200,
+   "ttfa_p50_s": 0.0457,
+   "ttfa_p95_s": 0.0471,
+   "total_p50_s": 0.0462,
+   "audio_s": 3.08
+  },
+  "dynamic_slot_en_time": {
+   "status": 200,
+   "ttfa_p50_s": 0.0333,
+   "ttfa_p95_s": 0.0353,
+   "total_p50_s": 0.0338,
+   "audio_s": 1.85
+  },
+  "dynamic_slot_ur_date": {
+   "status": 200,
+   "ttfa_p50_s": 0.0506,
+   "ttfa_p95_s": 0.0533,
+   "total_p50_s": 0.0511,
+   "audio_s": 4.03
+  },
+  "dynamic_slot_ur_name": {
+   "status": 200,
+   "ttfa_p50_s": 0.0353,
+   "ttfa_p95_s": 0.0363,
+   "total_p50_s": 0.0357,
+   "audio_s": 2.17
+  },
+  "full_sentence_en_runtime": {
+   "status": 200,
+   "ttfa_p50_s": 0.0559,
+   "ttfa_p95_s": 0.0582,
+   "total_p50_s": 0.0564,
+   "audio_s": 4.2
+  }
+ }
+}

@@ -37,20 +37,20 @@ Python/JS dependencies are pinned by `uv.lock` (and the frontend lockfiles). Lib
 
 | Library | Licence | Source | Notes |
 |---|---|---|---|
-| silero-vad 5.1.2 | mit | PyPI `silero-vad` (VAD weights bundled in the package) | SELECTED VAD (ADR 0004): start at 400 ms silence, tune in Phase 7. Pinned by uv.lock when added to a service (ADR 0003). |
-| kokoro 0.9.4 | apache-2.0 | PyPI `kokoro` | Kokoro-82M inference code. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
-| misaki 0.9.4 | apache-2.0 | PyPI `misaki[en]` | Kokoro G2P. Non-English G2P calls espeak-ng. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| silero-vad 5.1.2 | mit | PyPI `silero-vad` (VAD weights bundled in the package) | SELECTED VAD (ADR 0004): 400 ms silence. In the clinic-asr image (ADR 0025), copied at 5.1.2 from the spike image (pinned there); packaged TorchScript model on CPU, no download. |
+| kokoro 0.9.4 | apache-2.0 | PyPI `kokoro` | Kokoro-82M inference code. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
+| misaki 0.9.4 | apache-2.0 | PyPI `misaki[en]` | Kokoro G2P. Non-English G2P calls espeak-ng. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
 | espeak-ng 1.50 (apt) | gpl-3.0-or-later | Ubuntu package `espeak-ng` / `libespeak-ng1` | GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised at build time; runtime TTS is limited to dynamic slots. Part of Kokoro's G2P chain. |
 | espeakng-loader 0.2.4 | unstated (bundles espeak-ng 1.52: gpl-3.0-or-later) | PyPI `espeakng-loader` (ships libespeak-ng.so + data) | GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised at build time; runtime TTS is limited to dynamic slots. Part of Kokoro's G2P chain. |
 | phonemizer-fork 3.3.2 | gpl-3.0-or-later | PyPI `phonemizer-fork` | GPL-3.0: isolated in the TTS container, separate process, not linked into project code, not redistributed modified; pending owner confirmation. Mitigation: template audio is pre-synthesised at build time; runtime TTS is limited to dynamic slots. Part of Kokoro's G2P chain. |
-| num2words 0.5.14 | lgpl-2.1 | PyPI `num2words` | LGPL, misaki dependency (number expansion). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| num2words 0.5.14 | lgpl-2.1 | PyPI `num2words` | LGPL, misaki dependency (number expansion). clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
 | spacy 3.8.18 | mit | PyPI `spacy` | misaki English G2P. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
 | en_core_web_sm 3.8.0 | mit | spaCy model package (installed at image build) | misaki English G2P. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
-| curated-transformers 0.1.1 / spacy-curated-transformers 0.3.1 | mit | PyPI | misaki/spaCy dependency. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| curated-transformers 0.1.1 / spacy-curated-transformers 0.3.1 | mit | PyPI | misaki/spaCy dependency. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
 | loguru 0.7.3 | mit | PyPI `loguru` | Kokoro dependency. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
 | peft 0.22.0 | apache-2.0 | PyPI `peft` | LoRA adapters (Urdu whisper adapter). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
 | onnxruntime 1.32.0 | mit | PyPI `onnxruntime` | ONNX inference (Silero/smart-turn option). spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
-| soundfile 0.14.0 | bsd-3-clause | PyPI `soundfile` | Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet. |
+| soundfile 0.14.0 | bsd-3-clause | PyPI `soundfile` | Audio I/O. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
 | Valkey 9.0.8 (container image `valkey/valkey:9.0.8-alpine`) | bsd-3-clause | Docker Hub `valkey/valkey@sha256:139d21c97b1a956e42e29b1e4ede4752a6ff52d1a0db9ef0ff4954a570f23976` (linux/arm64) | ADR 0006 (amended 2026-12-01): replaces Redis 7.4 (RSALv2/SSPLv1). Ephemeral state only (sessions, locks, pub/sub). Pulled 2026-12-01 with owner approval; pinned by tag and digest in deploy/compose.yaml (ADR 0010). |
 | pgvector + PostgreSQL 17 (container image `pgvector/pgvector:pg17`) | postgresql | Docker Hub `pgvector/pgvector@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f` (linux/arm64) | System of record (ADR 0006, ADR 0010). Pinned by digest in deploy/compose.yaml. |
 | psycopg 3.3 (psycopg, psycopg-binary) | lgpl-3.0-only | PyPI `psycopg[binary]`, pinned by uv.lock | Postgres driver for the backend, migrations, scripts and tests. OWNER-CONFIRMED 2026-12-01 (ADR 0010, ADR 0006 amended; replaces asyncpg). LGPL-3.0: used unmodified as a separately installed library, not vendored or modified. psycopg-binary bundles libpq (PostgreSQL License) and OpenSSL (Apache-2.0). |

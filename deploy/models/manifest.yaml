@@ -343,18 +343,16 @@ libraries:
 - name: silero-vad 5.1.2
   licence: mit
   source: PyPI `silero-vad` (VAD weights bundled in the package)
-  notes: 'SELECTED VAD (ADR 0004): start at 400 ms silence, tune in Phase 7. Pinned by uv.lock when added
-    to a service (ADR 0003).'
+  notes: 'SELECTED VAD (ADR 0004): 400 ms silence. In the clinic-asr image (ADR 0025), copied at 5.1.2
+    from the spike image (pinned there); packaged TorchScript model on CPU, no download.'
 - name: kokoro 0.9.4
   licence: apache-2.0
   source: PyPI `kokoro`
-  notes: Kokoro-82M inference code. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service
-    dependency yet.
+  notes: Kokoro-82M inference code. clinic-tts image only (ADR 0025, built from clinic-spike:0.1).
 - name: misaki 0.9.4
   licence: apache-2.0
   source: PyPI `misaki[en]`
-  notes: Kokoro G2P. Non-English G2P calls espeak-ng. spike image clinic-spike:0.1 only (eval/spikes/docker);
-    not a service dependency yet.
+  notes: Kokoro G2P. Non-English G2P calls espeak-ng. clinic-tts image only (ADR 0025, built from clinic-spike:0.1).
 - name: espeak-ng 1.50 (apt)
   licence: gpl-3.0-or-later
   source: Ubuntu package `espeak-ng` / `libespeak-ng1`
@@ -376,8 +374,7 @@ libraries:
 - name: num2words 0.5.14
   licence: lgpl-2.1
   source: PyPI `num2words`
-  notes: LGPL, misaki dependency (number expansion). spike image clinic-spike:0.1 only (eval/spikes/docker);
-    not a service dependency yet.
+  notes: LGPL, misaki dependency (number expansion). clinic-tts image only (ADR 0025, built from clinic-spike:0.1).
 - name: spacy 3.8.18
   licence: mit
   source: PyPI `spacy`
@@ -391,8 +388,7 @@ libraries:
 - name: curated-transformers 0.1.1 / spacy-curated-transformers 0.3.1
   licence: mit
   source: PyPI
-  notes: misaki/spaCy dependency. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service
-    dependency yet.
+  notes: misaki/spaCy dependency. clinic-tts image only (ADR 0025, built from clinic-spike:0.1).
 - name: loguru 0.7.3
   licence: mit
   source: PyPI `loguru`
@@ -411,7 +407,7 @@ libraries:
 - name: soundfile 0.14.0
   licence: bsd-3-clause
   source: PyPI `soundfile`
-  notes: Audio I/O. spike image clinic-spike:0.1 only (eval/spikes/docker); not a service dependency yet.
+  notes: Audio I/O. clinic-tts image only (ADR 0025, built from clinic-spike:0.1).
 - name: Valkey 9.0.8 (container image `valkey/valkey:9.0.8-alpine`)
   licence: bsd-3-clause
   source: Docker Hub `valkey/valkey@sha256:139d21c97b1a956e42e29b1e4ede4752a6ff52d1a0db9ef0ff4954a570f23976`

@@ -126,8 +126,8 @@ def wait_healthy(names: list[str], timeout_s: float = 900) -> float:
     raise TimeoutError(f"not healthy after {timeout_s} s")
 
 
-ALL = ["clinic-llm", "clinic-guard", "clinic-postgres", "clinic-valkey", "clinic-backend",
-       "clinic-gateway"]  # fmt: skip
+ALL = ["clinic-llm", "clinic-guard", "clinic-asr", "clinic-tts", "clinic-postgres", "clinic-valkey",
+       "clinic-backend", "clinic-gateway"]  # fmt: skip
 
 
 def main() -> None:

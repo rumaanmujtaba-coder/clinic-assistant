@@ -89,3 +89,17 @@ def test_standalone_refused_without_dedicated_host(tmp_path: Path) -> None:
     assert refused.returncode == 78 and "VLLM-STARTED" not in refused.stdout
     ok = run(tmp_path, {**base, "CLINIC_DEDICATED_HOST": "1"})
     assert ok.returncode == 0 and "VLLM-STARTED" in ok.stdout
+
+
+def test_speech_server_module_runs_after_the_same_checks(tmp_path) -> None:
+    """ADR 0025: CLINIC_SERVER_MODULE execs our server, only after the preflight passed."""
+    env = {**OFFLINE, "CLINIC_SERVER_MODULE": "services.speech.asr_server"}
+    refused = run(tmp_path, {**env, "CLINIC_POOL_CAP_GIB": "100000"})
+    assert refused.returncode == 75
+    ok = run(tmp_path, {**env, "CLINIC_POOL_CAP_GIB": "0.01", "CLINIC_HEADROOM_GIB": "0"})
+    assert ok.returncode == 0 and "VLLM-STARTED" not in ok.stdout
+    bad = run(tmp_path, {**OFFLINE, "CLINIC_SERVER_MODULE": "os", "CLINIC_POOL_CAP_GIB": "0.01",
+                         "CLINIC_HEADROOM_GIB": "0"})  # fmt: skip
+    assert bad.returncode == 78 and "unknown CLINIC_SERVER_MODULE" in bad.stderr
+    no_cap = run(tmp_path, {**env, "CLINIC_POOL_CAP_GIB": "0.01"}, ["--model", "x"])
+    assert no_cap.returncode == 78
