@@ -84,6 +84,18 @@ def test_gateway_web_headers_and_routes() -> None:
     assert len(re.findall(r"^\s*add_header ", block, re.M)) == 6
 
 
+def test_gateway_sets_mime_types() -> None:
+    """Without mime.types every asset is text/plain and, with nosniff, the browser refuses the
+    JS/CSS (blank page). JS is served as text/javascript (RFC 9239)."""
+    conf = GATEWAY_CONF.read_text()
+    http = conf[conf.index("\nhttp {") : conf.index("listen 8000;")]
+    assert "include /etc/nginx/mime.types;" in http
+    assert "default_type application/octet-stream;" in http
+    assets = _web_server_block(conf)
+    assets = assets[assets.index("location /assets/") :]
+    assert re.search(r"location ~ \\\.m\?js\$ \{ types \{ text/javascript js mjs; \}", assets)
+
+
 def test_compose_serves_web_build_read_only_on_loopback() -> None:
     gw = yaml.safe_load((ROOT / "deploy" / "compose.yaml").read_text())["services"]["gateway"]
     assert "../apps/web/dist:/usr/share/clinic-web:ro" in gw["volumes"]

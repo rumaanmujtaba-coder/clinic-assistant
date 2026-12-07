@@ -11,7 +11,9 @@ Parts (each writes eval/shared/results/<date>/<part>.json):
   guard-b    B: the 30B with a safety-classifier prompt as a separate call (inbound + approval)
   guard-c    C: safety + red-flag fields folded into the 30B intent call (inbound only)
   guard-a    A: Qwen3Guard-Gen-4B label-only via clinic-gateway :28102 (reference; started and
-             stopped around this run by the operator)
+             stopped around this run by the operator, owner go-ahead first: rule 15). :28102
+             exists ONLY with the gateway override: docker compose -f deploy/compose.yaml
+             -f deploy/compose.standalone-4b.yaml --profile standalone-4b up -d guard
 
 Data is synthetic (ADR 0005): sending it to the other team's service is acceptable only because
 of that (ADR 0016). Results store model labels and short raw outputs, never more patient text
@@ -577,6 +579,7 @@ def part_guard_c() -> dict:
 
 
 def part_guard_a() -> dict:
+    # :28102 is published only by deploy/compose.standalone-4b.yaml (not the default gateway).
     os.environ.setdefault("CLINIC_GUARD_URL", "http://127.0.0.1:28102")
     from services.models.client import InMemoryRecorder
     from services.models.guard import GuardClient

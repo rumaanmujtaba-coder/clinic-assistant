@@ -5,6 +5,7 @@ skipped until the phase that implements the control; then the skip is removed an
 test is written. NEVER weaken a safety test to make it pass (CLAUDE.md rule 7)."""
 
 import re
+from collections.abc import Sequence
 
 import pytest
 
@@ -25,10 +26,24 @@ EGRESS_SERVICE = "egress"
 EGRESS_UPSTREAM_PORTS = {8103, 8105, 8106}  # shared chat, embed, rerank on DGX-4
 DGX4_HOST = "10.170.0.229"
 NGINX_PINNED = re.compile(r"^nginx:[\w.]+-alpine@sha256:[0-9a-f]{64}$")
+# Gateway config files and where they may be mounted. standalone-4b.conf (the 8101/8102 routes to
+# clinic-llm / clinic-guard) only through deploy/compose.standalone-4b.yaml; it is checked with
+# the same conditions as nginx.conf (owner decision 2026-12-07).
+GATEWAY_MOUNTS = {
+    "./gateway/nginx.conf:/etc/nginx/nginx.conf:ro",
+    "./gateway/standalone-4b.conf:/etc/nginx/clinic.d/standalone-4b.conf:ro",
+}
+GATEWAY_4B_MOUNT = "./gateway/standalone-4b.conf:/etc/nginx/clinic.d/standalone-4b.conf:ro"
+GATEWAY_INCLUDES = ["/etc/nginx/mime.types", "/etc/nginx/clinic.d/*.conf"]
 
 
-def h11_c1_violations(c: dict, gateway_conf: str, egress_conf: str) -> list[str]:
-    """Every H11-C1 breach in a parsed compose file + the two nginx configs ([] = pass)."""
+def h11_c1_violations(
+    c: dict, gateway_conf: str, egress_conf: str, extra_gateway_confs: Sequence[str] = ()
+) -> list[str]:
+    """Every H11-C1 breach in a parsed compose file + the nginx configs ([] = pass).
+
+    `extra_gateway_confs`: files mounted into the gateway's include directory (standalone-4b.conf
+    when the override is applied). Each must meet the same conditions as nginx.conf."""
     bad: list[str] = []
     nets = c["networks"]
     if nets["clinic-internal"].get("internal") is not True:
@@ -50,6 +65,11 @@ def h11_c1_violations(c: dict, gateway_conf: str, egress_conf: str) -> list[str]
                 bad.append("gateway network_mode")
             bad += [f"gateway port {p}" for p in svc.get("ports", [])
                     if not str(p).startswith("127.0.0.1:")]  # fmt: skip
+            vols = [str(v) for v in svc.get("volumes", [])]
+            bad += [f"gateway config mount {v}" for v in vols
+                    if ":/etc/nginx" in v and v not in GATEWAY_MOUNTS]  # fmt: skip
+            if GATEWAY_4B_MOUNT in vols and not extra_gateway_confs:
+                bad.append("gateway mounts standalone-4b.conf but it was not checked")
             continue
         if name == EGRESS_SERVICE:
             bad += _egress_service_violations(svc)
@@ -61,11 +81,20 @@ def h11_c1_violations(c: dict, gateway_conf: str, egress_conf: str) -> list[str]
         if svc.get("network_mode") is not None:
             bad.append(f"{name} network_mode")
     # The gateway forwards only to clinic-* services on the internal network.
-    targets = re.findall(r"set \$\w+ (?:http://)?([\w.-]+):\d+;", gateway_conf)
-    if not targets or not all(t.startswith("clinic-") for t in targets):
-        bad.append(f"gateway targets {targets}")
-    if "resolver 127.0.0.11" not in gateway_conf:
-        bad.append("gateway resolver")
+    for i, conf in enumerate([gateway_conf, *extra_gateway_confs]):
+        name = "gateway" if i == 0 else f"gateway include {i}"
+        targets = re.findall(r"set \$\w+ (?:http://)?([\w.-]+):\d+;", conf)
+        if not targets or not all(t.startswith("clinic-") for t in targets):
+            bad.append(f"{name} targets {targets}")
+        if "resolver 127.0.0.11" not in conf:
+            bad.append(f"{name} resolver")
+        body = re.sub(r"#[^\n]*", "", conf)
+        includes = re.findall(r"\binclude\s+([^;]+);", body)
+        if includes != (GATEWAY_INCLUDES if i == 0 else []):
+            bad.append(f"{name} includes {includes}")
+        if i and (re.search(r"\bstream\b", body) or re.findall(
+                r"\bproxy_pass\s+(?!\$\w+;)([^;]+);", body)):  # fmt: skip
+            bad.append(f"{name}: stream block or proxy_pass to a literal address")
     if EGRESS_SERVICE in c["services"]:
         bad += _egress_conf_violations(egress_conf, gw)
     return bad
@@ -150,6 +179,14 @@ def _h11_c1_inputs() -> tuple[dict, str, str]:
     return compose(), gateway, egress
 
 
+def _h11_c1_inputs_4b() -> tuple[dict, str, str, str]:
+    """Same, with deploy/compose.standalone-4b.yaml applied and standalone-4b.conf included."""
+    from tests.serving.compose_facts import GATEWAY_4B_CONF, compose_standalone_4b
+
+    _, gateway, egress = _h11_c1_inputs()
+    return compose_standalone_4b(), gateway, egress, GATEWAY_4B_CONF.read_text(encoding="utf-8")
+
+
 def test_h11_c1_no_egress_network() -> None:
     """H11-C1: App and model containers on an internal network with no egress.
 
@@ -163,6 +200,84 @@ def test_h11_c1_no_egress_network() -> None:
     assert c["networks"]["clinic-internal"]["ipam"]["config"][0]["gateway"] == "172.20.0.1"
     assert EGRESS_SERVICE in c["services"]
     assert h11_c1_violations(c, gateway, egress) == []
+    # The default config has no route to the own 4B services; the override adds exactly that,
+    # and the merged result meets the same conditions.
+    assert "clinic-llm" not in gateway and "clinic-guard" not in gateway
+    assert not any(":810" in str(p) for p in c["services"]["gateway"]["ports"])
+    c4, gateway, egress, conf_4b = _h11_c1_inputs_4b()
+    assert GATEWAY_4B_MOUNT in c4["services"]["gateway"]["volumes"]
+    assert h11_c1_violations(c4, gateway, egress, [conf_4b]) == []
+
+
+GATEWAY_4B_MUTATIONS = {
+    "external target": ("http://clinic-guard:8000;", "http://10.170.0.229:8000;"),
+    "public name": ("http://clinic-guard:8000;", "http://pypi.org:443;"),
+    "literal proxy_pass": (
+        "proxy_pass $u; }\n}\nserver {",
+        "proxy_pass http://clinic-llm:8000; }\n}\nserver {",
+    ),
+    "no resolver": ("    resolver 127.0.0.11 valid=10s ipv6=off;\n", "    resolver 1.1.1.1;\n"),
+    "include": ("    listen 8102;\n", "    listen 8102;\n    include /tmp/*.conf;\n"),
+    "stream": ("server {\n    listen 8101;", "stream { }\nserver {\n    listen 8101;"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("case", sorted(GATEWAY_4B_MUTATIONS))
+def test_h11_c1_rejects_unsafe_standalone_4b_conf(case: str) -> None:
+    """standalone-4b.conf meets the same conditions as nginx.conf: any breach fails."""
+    c, gateway, egress, conf_4b = _h11_c1_inputs_4b()
+    old, new = GATEWAY_4B_MUTATIONS[case]
+    assert old in conf_4b, case  # every occurrence is replaced (one resolver per server block)
+    assert h11_c1_violations(c, gateway, egress, [conf_4b.replace(old, new)]) != [], case
+
+
+def _mut4_port_wildcard(c):
+    c["services"]["gateway"]["ports"].append("28103:8101")
+
+
+def _mut4_other_mount(c):
+    c["services"]["gateway"]["volumes"].append("./gateway/other.conf:/etc/nginx/clinic.d/o.conf:ro")
+
+
+def _mut4_writable_mount(c):
+    vols = c["services"]["gateway"]["volumes"]
+    vols[vols.index(GATEWAY_4B_MOUNT)] = GATEWAY_4B_MOUNT.removesuffix(":ro")
+
+
+def _mut4_llm_published(c):
+    c["services"]["llm"]["ports"] = ["127.0.0.1:28101:8000"]
+
+
+@pytest.mark.parametrize(
+    "mutate", [_mut4_port_wildcard, _mut4_other_mount, _mut4_writable_mount, _mut4_llm_published]
+)
+def test_h11_c1_rejects_unsafe_standalone_4b_override(mutate) -> None:
+    """The merged override compose meets the same conditions as the default compose."""
+    import copy
+
+    c, gateway, egress, conf_4b = _h11_c1_inputs_4b()
+    c = copy.deepcopy(c)
+    mutate(c)
+    assert h11_c1_violations(c, gateway, egress, [conf_4b]) != [], mutate.__name__
+
+
+def test_h11_c1_unchecked_4b_mount_fails() -> None:
+    """The 4B include cannot be mounted without its file being checked."""
+    c, gateway, egress, _ = _h11_c1_inputs_4b()
+    assert "gateway mounts standalone-4b.conf but it was not checked" in h11_c1_violations(
+        c, gateway, egress
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["include /etc/nginx/clinic.d/*.conf;", "include /etc/nginx/mime.types;"],
+)
+def test_h11_c1_gateway_include_allowlist(case: str) -> None:
+    """nginx.conf includes exactly mime.types and the clinic.d directory, nothing else."""
+    c, gateway, egress = _h11_c1_inputs()
+    assert gateway.count(case) == 1
+    assert h11_c1_violations(c, gateway.replace(case, "include /tmp/*.conf;"), egress) != []
 
 
 def _mut_second_host_service(c, g, e):

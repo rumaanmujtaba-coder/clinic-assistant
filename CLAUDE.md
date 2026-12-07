@@ -127,9 +127,12 @@ uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy
 
 make web                                  # web app (ADR 0019): npm ci + colour check + build + unit + a11y
 docker compose -f deploy/compose.yaml up -d --no-deps gateway   # serves apps/web/dist at http://127.0.0.1:28000
+(cd apps/web && npm run test:gateway)     # Playwright through the gateway on :28000 (skips if down)
 
 # Own 4B serving (ADR 0015), OFF by default; the evaluated pipeline uses shared services (ADR 0016).
-docker compose -f deploy/compose.yaml --profile standalone-4b up -d
+# Rule 15 first. The override is REQUIRED for host access: it adds the gateway routes and publishes
+# 28101/28102 (bench.py, eval guard-A, live 4B tests). Without it they don't exist; guard-A fails closed.
+docker compose -f deploy/compose.yaml -f deploy/compose.standalone-4b.yaml --profile standalone-4b up -d
 uv run python -m scripts.serving.measure --label now      # footprint per clinic-* service
 uv run pytest -m live                                    # live smoke + egress probe (skips if down)
 

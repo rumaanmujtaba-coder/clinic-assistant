@@ -4,6 +4,12 @@
   clinic-guard are NOT the evaluated pipeline; they moved to the non-default compose profile
   `standalone-4b` with `restart: "no"`. Weights kept. Measurements below stay valid for that
   profile.
+- **Amended 2026-12-07 (owner decision):** the gateway's 8101/8102 servers and the host ports
+  28101/28102 left the default config, as foreseen under "Network isolation" below. They live in
+  `deploy/gateway/standalone-4b.conf`, mounted (and the ports published, 127.0.0.1 only) only by
+  the `deploy/compose.standalone-4b.yaml` override. H11-C1 also checks that file and the merged
+  compose with the same conditions. The default gateway now also loads `mime.types`
+  (`default_type application/octet-stream`; JS as `text/javascript`).
 - **Date:** 2026-12-02
 - **Deciders:** Rumaan Mujtaba (Phase 4 brief, 2026-12-02)
 

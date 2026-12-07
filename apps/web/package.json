@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "test": "vitest run",
     "test:a11y": "playwright test",
+    "test:gateway": "playwright test -c playwright.gateway.config.ts",
     "lint:static": "cd ../.. && uv run pytest -q tests/safety/test_h17_alert_missed_in_ui.py tests/web/test_gateway_web.py",
     "verify": "npm run build && npm run lint:static && npm test && npm run test:a11y"
   },

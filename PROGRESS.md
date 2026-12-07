@@ -1,5 +1,23 @@
 # Progress
 
+## Gateway
+
+- **2026-12-07, web app blank page fixed.** The gateway `http` block had no `mime.types`, so
+  `/assets/*.js|css` went out as `text/plain` and, under `nosniff`, the browser refused them. Now:
+  `include /etc/nginx/mime.types;` + `default_type application/octet-stream;`, JS as
+  `text/javascript` (RFC 9239; scoped to `/assets/` because the image maps it to
+  `application/javascript`). CSP unchanged. Gateway recreated; verified live.
+- **4B routes out of the default config (owner decision).** 8101/8102 → clinic-llm/clinic-guard
+  and host ports 28101/28102 now exist only with `deploy/compose.standalone-4b.yaml` (mounts
+  `deploy/gateway/standalone-4b.conf`). `approve.py` unchanged: without the override, guard-A fails
+  closed. bench.py, eval guard-A, CLAUDE.md, deploy/README.md and ADR 0015 (amendment) say so; the
+  live 4B tests skip when the ports are missing.
+- **H11-C1 strengthened (owner-approved):** also checks `standalone-4b.conf` and the merged override
+  compose with the same conditions, plus an include allowlist and a gateway mount allowlist (new
+  mutation tests). Nothing loosened.
+- **Tests through the gateway:** `tests/web/test_web_live.py` (JS `text/javascript`, CSS
+  `text/css`) and `cd apps/web && npm run test:gateway` (Playwright: `/login` on :28000 shows text).
+
 ## Session handoff (2026-12-04, Phase 5 follow-up: Devanagari blind spot + misses; INTERRUPTED)
 
 Owner disconnected mid-session. **No post-hoc rerun was started or done** (neither triage_v2

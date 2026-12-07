@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import socket
 
 import httpx
@@ -39,3 +40,17 @@ def test_api_goes_through_the_gateway(client: httpx.Client) -> None:
     r = client.post("/api/auth/login", json={"username": "no.such.user", "password": "x"})
     assert r.status_code == 401
     assert "content-security-policy" in r.headers  # API responses carry the headers too
+
+
+def test_assets_served_with_their_mime_types(client: httpx.Client) -> None:
+    """Through the gateway (not vite): the built JS and CSS carry real types, never text/plain
+    (with nosniff the browser would refuse them and the page stays blank)."""
+    html = client.get("/login").text
+    js = re.findall(r'src="(/assets/[^"]+\.js)"', html)
+    css = re.findall(r'href="(/assets/[^"]+\.css)"', html)
+    assert js and css, html
+    for path, want in [*((p, "text/javascript") for p in js), *((p, "text/css") for p in css)]:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers["content-type"].split(";")[0].strip() == want, (path, r.headers)
+        assert r.headers["x-content-type-options"] == "nosniff"
