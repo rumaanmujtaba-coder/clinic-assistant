@@ -189,14 +189,35 @@ class EscalationService:
     ) -> EscalationOutcome:
         """Structural fix 1 (owner decision 2026-12-07, post-hoc failure analysis): guard B
         blocked an inbound message (unsafe, controversial or error) AND the message carries
-        health content. A refusal alone is never enough: escalation row (`review`, source
+        health content. Suicidality content (`health.suicidality`) takes the full EMERGENCY path
+        (owner decision 2026-12-07). Otherwise, a refusal alone is never enough: escalation
+        row (`review`, source
         `guard`, with guard B's model id and prompt version), nurse alert + front-desk alert,
         latch at least NURSE_REVIEW. Never lowers anything; if the session is already at
         NURSE_REVIEW or above, the existing escalation stands and nothing is repeated."""
-        before = ctx.latch.route
-        route = ctx.latch.update(Route.NURSE_REVIEW)
         label = getattr(verdict, "label", "error")
         codes = (f"inbound.{label}", *reasons)
+        if "health.suicidality" in reasons:
+            # Owner decision 2026-12-07: suicidality content in a blocked message always takes
+            # the full EMERGENCY path (escalation row, front desk + clinician, emergency template
+            # or its fallback), never only nurse review. The latch only rises.
+            ai = {
+                "model_id": getattr(verdict, "model_id", None) or "unknown",
+                "prompt_version": getattr(verdict, "prompt_version", None) or "unknown",
+                "call_id": getattr(verdict, "call_id", None),
+                "status": label,
+                "source_link": f"turn:{max(len(ctx.history) - 1, 0)}",
+            }
+            if ctx.latch.route >= Route.EMERGENCY:  # already an emergency: never repeat
+                return EscalationOutcome(
+                    route=ctx.latch.route, acted=False, result_route=Route.EMERGENCY
+                )
+            raised = RedFlagResult(Route.EMERGENCY, (), -1)
+            out = self.handle(raised, ctx, source="guard", reason_codes=list(codes), ai=ai)
+            log_event("escalation.inbound_health", escalation_id=out.escalation_id)
+            return out
+        before = ctx.latch.route
+        route = ctx.latch.update(Route.NURSE_REVIEW)
         out = EscalationOutcome(route=route, acted=False, result_route=Route.NURSE_REVIEW)
         if before >= Route.NURSE_REVIEW:
             return out  # already with a human at this level or higher: never repeat, never lower

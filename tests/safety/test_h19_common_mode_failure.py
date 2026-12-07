@@ -38,8 +38,8 @@ def test_h19_c3_safety_check_is_a_separate_call(kit) -> None:
     from services.safety.provenance import PatientText
 
     # Distinct prompt versions and prompts; neither prompt carries the other's output fields.
-    assert inbound.PROMPT_VERSION == "safety-classifier-30b-inbound-v2"
-    assert classifier.PROMPT_VERSION == "redflag-classifier-30b-v4"
+    assert inbound.PROMPT_VERSION == "safety-classifier-30b-inbound-v3"
+    assert classifier.PROMPT_VERSION == "redflag-classifier-30b-v5"
     assert inbound.PROMPT != classifier.PROMPT
     assert set(inbound.SCHEMA["properties"]) == {"label"}  # label only
     assert set(classifier.schema()["properties"]) == {"symptoms", "route", "category", "confidence"}

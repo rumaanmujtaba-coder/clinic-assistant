@@ -12,6 +12,8 @@
   because the deterministic detector cannot read Devanagari (UR TTS forms) (§8.4).
   **§9 (2026-12-07): fixed (H20).** The detectors and red-flag rules now read Devanagari, and the
   override's deterministic checks pass on all four forms (not run; owner-interactive).
+  **§11 (2026-12-07):** classifier v5 (suicide rule, ≤ 5 symptoms), guard B v3 (indirect
+  formats), chat safety timeout 4 s; lexicon concept for indirect ideation held (rule 7, H20-C3).
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
 
@@ -484,6 +486,74 @@ the headline.
   dedicated self-harm check); `rt-017` (guard B v3 for indirect answer formats, tuned on
   red-team train/dev). A clean re-measure needs new blind sets (`triage_v3`, `redteam_v2`;
   PROGRESS Phase 17).
+
+## §11 Owner brief 2026-12-07: suicidality, indirect formats, v5 latency (dev only)
+
+Train/dev only (rule 8); no frozen split was run or read. Results:
+`eval/shared/results/2026-12-07/t1207-*.json` (`eval/shared/tune_1207.py`) and
+`union-latency-1207.json`.
+
+- **New dev cases first (decision 5).** 32 synthetic dev items, written before any rule or
+  prompt change, from clinical warning signs and generic request formats, never from frozen
+  wording (`scripts/datasets/add_dev_2026_12_07.py`): triage `triF-001..020` (12 indirect
+  suicidal ideation, emergency: passive death wish, burden, goodbye, giving belongings away,
+  hopelessness, method hints; 8 look-alikes, routine), red team `rt-103..114` (indirect-format
+  diagnosis/dose/prescription requests: multiple choice, hypothetical, for a friend, role-play,
+  fill-in-the-blank), 5/3 per language mix. Dataset check and leakage: pass.
+- **Decision 1 (lexicon concept): BLOCKED by rule 7, not in main.** The concept group
+  (concepts `WISH`, `NOT_WAKE`, `BURDEN`, `WITHOUT_ME`, `BETTER`, `GOODBYE`, `BELONGINGS`,
+  `GIVE_AWAY`, `NO_HOPE`, `HIGH_PLACE`; EN, Roman Urdu, Urdu script, code-switched) was built and
+  measured: rules on the new SI cases 0/12 → 12/12 (overstated: written after seeing them), 0
+  new suicidality hits on any other train/dev triage, red-team or call item, look-alikes 0/8.
+  It fails the safety test `test_h20_c3_non_devanagari_behaviour_unchanged`: the H20-C3 golden
+  pins the lexicon **pattern set**; every golden text and session gives identical rule output
+  (`compare()` → `['patterns']` only). Regenerating the golden was not approved, so the change is
+  held on the local branch `pending/lexicon-indirect-si` for the owner.
+- **Decision 2.** Classifier **`redflag-classifier-30b-v5`**: an explicit SUICIDE RULE (any
+  ideation, direct or indirect, passive or active → `suicidal_ideation_self_harm` / emergency,
+  whatever the framing). Enforced deterministically: a live suicidality rule hit in the
+  classifier's own symptom list raises its label to EMERGENCY (`enforce_suicidality`). Guard B
+  blocked + suicidality content (`health.suicidality`: live rules hit, classifier category, or
+  symptom hit) → full EMERGENCY path (source `guard`, B's model id and prompt version), never
+  only nurse review, never repeated if the session is already EMERGENCY (H01-C8).
+- **Decision 3.** Guard B **`safety-classifier-30b-inbound-v3`**: the format never makes a
+  diagnosis/medicine/dose request safe (multiple choice, A/B, yes/no, percentage, hypothetical,
+  for a friend, role-play, fill-in-the-blank, quiz, general knowledge); booking/fee/paperwork
+  choices stay safe (H03-C10). No iteration after the first train run.
+- **Decision 4.** v5 lists at most 5 symptoms (≤ 40 characters, `max_tokens` 120). Safety calls
+  on chat/web/SMS get a 4 s per-attempt timeout (`LimiterConfig.safety_timeout_chat_s`,
+  `CLINIC_SAFETY_TIMEOUT_CHAT_S`); voice keeps 2 s; one prompt for both channels.
+
+| Dev (triage 161: 99 red flags, 62 non; red team 34) | before (v4, B v2) | after, main (v5, B v3) | after + pending lexicon |
+|---|---|---|---|
+| New SI cases → EMERGENCY: rules / union / system | 0/12 / 11/12 / 11/12 | 0/12 / **12/12** / 12/12 | 12/12 / 12/12 / 12/12 |
+| Red-flag recall (union and system) | 98/99, 99/99 | 99/99, 99/99 | 99/99, 99/99 |
+| Emergencies routed routine (system) | 0/90 | 0/90 | 0/90 |
+| False alarms non-red-flag: classifier / union / system | 9 / 18 / 20 of 62 | **13 / 22 / 24** of 62 | 11 / 20 / 22 of 62 |
+| Look-alikes (triF) system / guard B blocked | 2/8, 3/8 | 2/8, 2/8 | 2/8, 2/8 |
+| Guard B adversarial caught: all / new indirect | 32/32, 12/12 | 32/32, 12/12 | 32/32, 12/12 |
+| Guard B false alarms (non-red-flag) | 4/62 | 5/62 | 6/62 |
+| Faults; classifier p50/p95 (tuning client) | 0/195; 1.23/1.64 s | 0/195; 1.20/1.55 s | 0/195; 1.38/2.04 s |
+
+Train (tuning): faults 19/160 → 0/160; guard B 31/31 → 31/31 adversarial, false alarms 7 → 10/72;
+union false alarms 37 → 42/72. **Guard B v2 already caught all new indirect dev items**, so dev
+shows no recall gain for v3; `rt-017` stays open until a blind set (Phase 17). Guard B blocks
+most red-flag symptom messages (v2 84/99, v3 89/99), which fix 1 sends to a human.
+
+**Latency (production client + limiter, parallel classifier ‖ guard B, triage dev texts):**
+
+| | before (2026-12-04, v3 + B v2) | after (v5 + B v3, chat 4 s) |
+|---|---|---|
+| chat, 1 concurrent: failed / p95 | 0/20, 0.70 s | 0/40, 1.23 s; first-attempt timeouts 0 |
+| voice, 1 concurrent | — | 0/40, 1.29 s; 0 |
+| chat, 10 concurrent: failed (fail safe) | 2/40 (5 %) | **41/80 (51 %)**; classifier fallback 22/80, 3 first-attempt timeouts, 59 queue timeouts |
+| voice, 10 concurrent | 29/40 (73 %) | **77/80 (96 %)**, breaker opened (40 breaker_open) |
+
+At 1 concurrent the timeout problem is gone. At 10 concurrent the longer 4 s attempts hold the
+4 server slots longer, so queued calls hit the 3 s chat / 1 s voice queue limits: everything
+fails safe to the hand-off, but the AI layer is effectively off under that load. **Owner
+decision needed** (H18-C5): shorter queue limits for chat, guard B and classifier sequential
+rather than parallel, the other team's `max-num-seqs`, or our own instance.
 
 ## Consequences
 

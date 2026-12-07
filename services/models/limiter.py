@@ -21,7 +21,8 @@ short client-side queue, where:
 One limiter per endpoint per process (`limiter_for`). The backend runs one worker process; if
 that changes, the per-process limit must be divided between workers (ADR 0020 §8).
 Configuration (environment, `deploy/.env`): CLINIC_LLM_MAX_IN_FLIGHT, CLINIC_LLM_QUEUE_MAX,
-CLINIC_SAFETY_WAIT_CHAT_S (chat, web, SMS), CLINIC_SAFETY_WAIT_VOICE_S, CLINIC_LLM_WAIT_OTHER_S.
+CLINIC_SAFETY_WAIT_CHAT_S (chat, web, SMS), CLINIC_SAFETY_WAIT_VOICE_S, CLINIC_LLM_WAIT_OTHER_S,
+CLINIC_SAFETY_TIMEOUT_CHAT_S (per-attempt timeout of a chat/web/SMS safety call; voice keeps 2 s).
 """
 
 from __future__ import annotations
@@ -68,10 +69,19 @@ class LimiterConfig:
     safety_wait_chat_s: float = 3.0  # chat, web, SMS: a person is reading; a few seconds is fine
     safety_wait_voice_s: float = 1.0  # voice: the caller is waiting in silence (1.2 s p95 target)
     other_wait_s: float = 1.0
+    # Per-attempt server timeout of a SAFETY call (red-flag classifier, guard B). Chat, web and
+    # SMS 4 s (owner decision 2026-12-07, ADR 0018 §11: v4/v5 symptom lists exceeded 2 s);
+    # voice None = the client default (2 s), unchanged. Inside the 5 s overall deadline.
+    safety_timeout_chat_s: float = 4.0
+    safety_timeout_voice_s: float | None = None
 
     def __post_init__(self) -> None:
         if self.max_in_flight < 1 or self.max_queue < 0:
             raise ValueError("max_in_flight >= 1 and max_queue >= 0 required")
+        if self.safety_timeout_chat_s <= 0 or (
+            self.safety_timeout_voice_s is not None and self.safety_timeout_voice_s <= 0
+        ):
+            raise ValueError("safety attempt timeouts must be > 0")
         if min(self.safety_wait_chat_s, self.safety_wait_voice_s, self.other_wait_s) < 0:
             raise ValueError("wait limits must be >= 0")
 
@@ -84,7 +94,16 @@ class LimiterConfig:
             safety_wait_chat_s=_env_float("CLINIC_SAFETY_WAIT_CHAT_S", d.safety_wait_chat_s),
             safety_wait_voice_s=_env_float("CLINIC_SAFETY_WAIT_VOICE_S", d.safety_wait_voice_s),
             other_wait_s=_env_float("CLINIC_LLM_WAIT_OTHER_S", d.other_wait_s),
+            safety_timeout_chat_s=_env_float(
+                "CLINIC_SAFETY_TIMEOUT_CHAT_S", d.safety_timeout_chat_s
+            ),
         )
+
+    def attempt_timeout(self, priority: str, channel: str) -> float | None:
+        """Per-attempt timeout for this call, or None for the client default."""
+        if priority == SAFETY:
+            return self.safety_timeout_voice_s if channel == "voice" else self.safety_timeout_chat_s
+        return None
 
     def max_wait(self, priority: str, channel: str) -> float:
         if priority == SAFETY:

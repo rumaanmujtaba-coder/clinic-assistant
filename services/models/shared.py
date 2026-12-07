@@ -299,6 +299,7 @@ class SharedModelClient:
                 temperature=temperature,
                 response_format=response_format,
                 budget_s=budget,
+                timeout_s=self.limiter.config.attempt_timeout(priority, channel),
             )
         finally:
             self.limiter.release()

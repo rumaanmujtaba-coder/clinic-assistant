@@ -18,6 +18,26 @@
 - **Tests through the gateway:** `tests/web/test_web_live.py` (JS `text/javascript`, CSS
   `text/css`) and `cd apps/web && npm run test:gateway` (Playwright: `/login` on :28000 shows text).
 
+## Session handoff (2026-12-07, owner brief: suicidality, indirect formats, v5 latency; ADR 0018 §11)
+
+Train/dev only; no frozen split run or read; no 4B model started or called (shared 30B only).
+- **Dev cases first:** 32 new (triage `triF-001..020`: 12 indirect suicidal ideation + 8
+  look-alikes; red team `rt-103..114`: indirect-format requests), 4 language mixes.
+- **Decision 1 BLOCKED (rule 7):** the lexicon concept (rules 0/12 → 12/12 on new SI dev cases,
+  0 new hits elsewhere) fails safety test H20-C3: its golden pins the lexicon pattern set
+  (all golden outputs identical). Held on local branch `pending/lexicon-indirect-si`.
+  **Owner:** approve regenerating only the golden's `patterns` entry, or another route.
+- **Decisions 2–4 in main:** classifier `redflag-classifier-30b-v5` (suicide rule; symptom-list
+  enforcement; ≤ 5 symptoms), guard B blocked + suicidality → EMERGENCY path (H01-C8), guard B
+  `safety-classifier-30b-inbound-v3` (H03-C10), chat/web/SMS safety timeout 4 s, voice 2 s.
+- **Dev before → after:** new SI union 11/12 → 12/12; recall 99/99; false alarms classifier
+  9 → 13/62, union 18 → 22/62; guard B adversarial 32/32 → 32/32 (new indirect 12/12 both:
+  no headroom), guard B false alarms 4 → 5/62; faults 0.
+- **Latency:** 1 concurrent 0/40 failed (chat p95 1.23 s, voice 1.29 s). **10 concurrent: chat
+  41/80, voice 77/80 fail safe (was 2/40, 29/40)**; the 4 s attempts hold the 4 server slots
+  longer. **Owner decision needed** before live use (ADR 0018 §11 options).
+- Rule 7: only the pinned `-v4`→`-v5` and `-v2`→`-v3` literals changed in H19-C3 / test_part2.
+
 ## Session handoff (2026-12-07, Phase 5 follow-up: Devanagari (H20) + post-hoc failure analysis)
 
 **Part A: done (commit be31725).** The detectors and red-flag rules read Devanagari (script-aware

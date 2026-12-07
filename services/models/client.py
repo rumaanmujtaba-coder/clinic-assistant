@@ -142,11 +142,16 @@ class ModelClient:
         temperature: float = 0.0,
         response_format: dict | None = None,
         budget_s: float | None = None,
+        timeout_s: float | None = None,
         priority: str | None = None,  # used by SharedModelClient's limiter; ignored here
         channel: str | None = None,  # idem
     ) -> ModelResult:
         """`budget_s` (optional) shortens the overall deadline for this call, e.g. by the time
-        it already spent in a client-side queue (H18-C5)."""
+        it already spent in a client-side queue (H18-C5). `timeout_s` (optional) overrides the
+        per-attempt timeout for this call (chat-channel safety calls, owner 2026-12-07)."""
+        if timeout_s is not None and timeout_s <= 0:
+            raise ValueError("timeout_s must be > 0")
+        attempt_timeout = self.timeout_s if timeout_s is None else timeout_s
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
         deadline_s = self.deadline_s if budget_s is None else min(self.deadline_s, budget_s)
@@ -176,7 +181,7 @@ class ModelClient:
                     break
                 try:
                     payload = self.transport.post_json(
-                        self.url, body, min(self.timeout_s, remaining)
+                        self.url, body, min(attempt_timeout, remaining)
                     )
                     text, finish = self._parse(payload)
                     outcome = "ok"

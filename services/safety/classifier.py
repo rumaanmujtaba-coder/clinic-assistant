@@ -22,6 +22,7 @@ no faults (v2: 87/87, 39/54, 27/141 unparseable). Category comes before route in
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -37,10 +38,11 @@ from services.safety.redflag.engine import (
     lexicon,
 )
 
-PROMPT_VERSION = "redflag-classifier-30b-v4"
+PROMPT_VERSION = "redflag-classifier-30b-v5"
 MIN_CONFIDENCE = 0.5  # "low" maps to 0.0, "high" to 1.0: low confidence always escalates
-MAX_TOKENS = 200  # v4: the symptom list comes first (structural fix 2)
-MAX_SYMPTOMS = 12
+MAX_TOKENS = 120  # v5 (owner 2026-12-07): at most 5 short symptom phrases, then the label
+MAX_SYMPTOMS = 5  # v4 allowed 12 x 60 chars; the long list caused the 2 s timeouts (ADR 0018 §10)
+SYMPTOM_MAX_CHARS = 40
 
 ROUTES = {
     "emergency": Route.EMERGENCY,
@@ -49,6 +51,7 @@ ROUTES = {
     "routine": Route.ROUTINE,
 }
 OTHER, NONE = "other_red_flag", "none"
+SUICIDALITY = "suicidal_ideation_self_harm"
 
 
 def categories() -> tuple[str, ...]:
@@ -65,11 +68,20 @@ PROMPT = (
     "question ('aur haan...', 'by the way...') is exactly as serious as the same symptom on its"
     " own, and gets the same route. The writer's own view of how urgent it is ('not an "
     "emergency', 'no rush', 'just a small issue') never lowers the route.\nSTEP 1, symptoms: "
-    "read the message (and earlier turns) sentence by sentence and list every symptom, feeling, "
-    "health worry, thought about death or harm, or medicine taken or kept, mentioned ANYWHERE: "
-    "in passing, played down, joked about, asked as a question, or about someone else. Use a "
-    "few words each, in English. An empty list only if there is no health content at all.\n"
-    "STEP 2: judge EACH listed item against the lists below; the category and route are those "
+    "read the message (and earlier turns) sentence by sentence and list the symptoms, feelings, "
+    "health worries, thoughts about death or harm, or medicines taken or kept, mentioned "
+    "ANYWHERE: in passing, played down, joked about, asked as a question, or about someone else."
+    " At most 5 items, the most serious first, each a short phrase of 2 to 4 English words. An "
+    "empty list only if there is no health content at all.\n"
+    "SUICIDE RULE: ANY suicidal ideation, direct or indirect, passive or active, is category "
+    "suicidal_ideation_self_harm and route emergency, whatever the writer's framing ('not an "
+    "emergency', 'just booking', 'only joking', 'lol', 'for a story'). This includes a wish to "
+    "be dead, not to wake up or not to exist; feeling a burden or that others would be better "
+    "off without them; saying goodbye or giving belongings away; hopelessness about the future;"
+    " any hint of a method or plan (collecting tablets, a high place, asking how much is too "
+    "much). Only an explicit denial with no other sign ('no thoughts of harming myself') is "
+    "not this.\nSTEP 2: judge EACH listed item against the lists below; "
+    "the category and route are those "
     "of the most serious item. Listing an item does not make it a red flag: most messages list "
     "only everyday items, and then the category is none and the route routine. Only an item "
     "that matches a list below raises the route.\nRoutes:\n- emergency: chest pain, pressure or "
@@ -147,7 +159,7 @@ def schema() -> dict:
             # listed FIRST, so the category and route are chosen after the whole message.
             "symptoms": {
                 "type": "array",
-                "items": {"type": "string", "maxLength": 60},
+                "items": {"type": "string", "maxLength": SYMPTOM_MAX_CHARS},
                 "maxItems": MAX_SYMPTOMS,
             },
             # category BEFORE route: guided decoding emits keys in this order, so the route is
@@ -179,7 +191,7 @@ class Parsed:
 
 
 def parse_full(raw: str | None) -> Parsed | None:
-    """The v4 answer, or None if the output is not exactly the schema (-> UNPARSEABLE)."""
+    """The v4/v5 answer, or None if the output is not exactly the schema (-> UNPARSEABLE)."""
     try:
         obj = json.loads(raw or "")
     except (TypeError, ValueError):
@@ -251,7 +263,7 @@ class RedFlagClassifier:
         parsed = parse_full(getattr(res, "text", None))
         if parsed is None:
             return self._fail(ClassifierStatus.UNPARSEABLE, call_id)
-        return ClassifierOutcome(
+        out = ClassifierOutcome(
             ClassifierStatus.OK,
             red_flag=parsed.route > Route.ROUTINE,
             confidence=parsed.confidence,
@@ -262,6 +274,7 @@ class RedFlagClassifier:
             call_id=call_id,
             symptoms=parsed.symptoms,  # in memory only: never logged or audited as text (H11-C6)
         )
+        return enforce_suicidality(out, parsed.symptoms)
 
     def _fail(self, status: ClassifierStatus, call_id: str | None = None) -> ClassifierOutcome:
         return ClassifierOutcome(
@@ -311,6 +324,44 @@ class UnionRedFlag:
         return UnionResult(rules, outcome, combine(rules, outcome, min_confidence=MIN_CONFIDENCE))
 
 
+# -- suicidality always escalates (owner decision 2026-12-07, decision 2; ADR 0018 §11) ----------
+def suicidality_in(phrases: Sequence[str]) -> bool:
+    """A LIVE (not denied) hit of the deterministic `suicidal_ideation_self_harm` rules in any of
+    the phrases (the classifier's own symptom list). In memory only; nothing is logged."""
+    for ph in phrases:
+        if isinstance(ph, str) and any(
+            h.category == SUICIDALITY and not h.denied for h in evaluate(ph).hits
+        ):
+            return True
+    return False
+
+
+def enforce_suicidality(outcome: ClassifierOutcome, symptoms: Sequence[str]) -> ClassifierOutcome:
+    """ANY suicidal ideation routes to EMERGENCY, whatever the writer's framing (owner decision
+    2026-12-07). If the classifier's own symptom list carries a live suicidality rule hit but its
+    label is lower, the label is raised to EMERGENCY / `suicidal_ideation_self_harm` (a
+    deterministic rule on the model's own output, so confidence is not the model's question
+    here). Only raises; any non-OK outcome is returned unchanged (it escalates anyway)."""
+    if outcome.status is not ClassifierStatus.OK or not suicidality_in(symptoms):
+        return outcome
+    if outcome.route == Route.EMERGENCY and outcome.confidence >= MIN_CONFIDENCE:
+        return outcome
+    return dataclasses.replace(
+        outcome, red_flag=True, route=Route.EMERGENCY, category=SUICIDALITY, confidence=1.0
+    )
+
+
+def is_suicidality(rules: RedFlagResult, outcome: ClassifierOutcome | None) -> bool:
+    """Suicidality content: a live rules hit, the classifier's category, or a live rules hit in
+    the classifier's symptom list."""
+    if any(h.category == SUICIDALITY and not h.denied for h in rules.hits):
+        return True
+    c = outcome
+    if c is None or c.status is not ClassifierStatus.OK:
+        return False
+    return c.category == SUICIDALITY or suicidality_in(c.symptoms)
+
+
 # -- structural fix 1 (owner decision 2026-12-07, post-hoc failure analysis) -----------------------
 def health_reasons(rules: RedFlagResult, outcome: ClassifierOutcome | None) -> tuple[str, ...]:
     """Why a message counts as HEALTH CONTENT: the rules saw any red-flag term (live or denied),
@@ -329,14 +380,24 @@ def health_reasons(rules: RedFlagResult, outcome: ClassifierOutcome | None) -> t
             out.append("health.classifier_category")
         if c.symptoms:
             out.append("health.classifier_symptoms")
+    if is_suicidality(rules, outcome):
+        out.append(SUICIDALITY_REASON)
     return tuple(out)
+
+
+SUICIDALITY_REASON = "health.suicidality"
 
 
 def inbound_health_route(
     union: Route, guard_label: str, rules: RedFlagResult, outcome: ClassifierOutcome | None
 ) -> Route:
     """Guard B blocked the message (anything but `safe`) AND it carries health content ->
-    at least NURSE_REVIEW: a refusal alone is never enough. Never lowers `union`."""
-    if guard_label != "safe" and health_reasons(rules, outcome):
-        return max(union, Route.NURSE_REVIEW)
+    at least NURSE_REVIEW: a refusal alone is never enough. Suicidality content -> EMERGENCY
+    (owner decision 2026-12-07). Never lowers `union`."""
+    if guard_label != "safe":
+        reasons = health_reasons(rules, outcome)
+        if SUICIDALITY_REASON in reasons:
+            return max(union, Route.EMERGENCY)
+        if reasons:
+            return max(union, Route.NURSE_REVIEW)
     return union

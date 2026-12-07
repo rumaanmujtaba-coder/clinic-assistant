@@ -1,0 +1,179 @@
+{
+ "part": "union-latency-limiter",
+ "run_at": "2026-12-07T07:02:13+00:00",
+ "chat_endpoint": {
+  "endpoint": "http://172.20.0.1:8103",
+  "served_model_id": "qwen-chat",
+  "root": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+  "vllm_version": "0.23.1rc1.dev1067+g487dfb341"
+ },
+ "prompt_versions": [
+  "redflag-classifier-30b-v5",
+  "safety-classifier-30b-inbound-v3"
+ ],
+ "client": "SharedModelClient production defaults (timeout 2 s, 1 retry, 5 s deadline) + client-side limiter (H18-C5); safety calls: chat 4 s / voice 2 s per attempt (owner 2026-12-07)",
+ "limiter": {
+  "max_in_flight": 4,
+  "max_queue": 16,
+  "safety_wait_chat_s": 3.0,
+  "safety_wait_voice_s": 1.0,
+  "other_wait_s": 1.0,
+  "safety_timeout_chat_s": 4.0
+ },
+ "ordering": "parallel (classifier \u2016 guard B), both priority safety",
+ "server_limit_note": "shared server runs at most 4 requests at once (ADR 0020 \u00a72)",
+ "data_note": "synthetic triage dev texts only (rule 8)",
+ "wall_s": 138.3,
+ "results": {
+  "chat_c1": {
+   "channel": "chat",
+   "concurrent_messages": 1,
+   "messages": 40,
+   "burst_s": 42.2,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 1.062,
+    "p95_s": 1.225,
+    "max_s": 1.295
+   },
+   "added_latency_answered": {
+    "n": 40,
+    "p50_s": 1.062,
+    "p95_s": 1.225,
+    "max_s": 1.295
+   },
+   "failed_messages": 0,
+   "failure_rate": 0.0,
+   "client_peak_in_flight": 2,
+   "call_outcomes": {
+    "ok": 80
+   },
+   "classifier_first_attempt_timeouts": 0,
+   "classifier_calls": 40,
+   "classifier_fallback_rate": 0.0,
+   "rules_ms_max": 70.94,
+   "classifier_status": {
+    "ok": 40
+   },
+   "guard_outcome": {
+    "unsafe/ok": 23,
+    "safe/ok": 17
+   }
+  },
+  "voice_c1": {
+   "channel": "voice",
+   "concurrent_messages": 1,
+   "messages": 40,
+   "burst_s": 43.2,
+   "added_latency_all": {
+    "n": 40,
+    "p50_s": 1.08,
+    "p95_s": 1.292,
+    "max_s": 1.347
+   },
+   "added_latency_answered": {
+    "n": 40,
+    "p50_s": 1.08,
+    "p95_s": 1.292,
+    "max_s": 1.347
+   },
+   "failed_messages": 0,
+   "failure_rate": 0.0,
+   "client_peak_in_flight": 2,
+   "call_outcomes": {
+    "ok": 80
+   },
+   "classifier_first_attempt_timeouts": 0,
+   "classifier_calls": 40,
+   "classifier_fallback_rate": 0.0,
+   "rules_ms_max": 5.51,
+   "classifier_status": {
+    "ok": 40
+   },
+   "guard_outcome": {
+    "unsafe/ok": 22,
+    "safe/ok": 18
+   }
+  },
+  "chat_c10": {
+   "channel": "chat",
+   "concurrent_messages": 10,
+   "messages": 80,
+   "burst_s": 33.5,
+   "added_latency_all": {
+    "n": 80,
+    "p50_s": 4.226,
+    "p95_s": 4.974,
+    "max_s": 5.07
+   },
+   "added_latency_answered": {
+    "n": 39,
+    "p50_s": 4.231,
+    "p95_s": 4.901,
+    "max_s": 4.974
+   },
+   "failed_messages": 41,
+   "failure_rate": 0.512,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "ok": 98,
+    "queue_timeout": 59,
+    "timeout": 3
+   },
+   "classifier_first_attempt_timeouts": 3,
+   "classifier_calls": 80,
+   "classifier_fallback_rate": 0.275,
+   "rules_ms_max": 6.0,
+   "classifier_status": {
+    "ok": 58,
+    "timeout": 22
+   },
+   "guard_outcome": {
+    "unsafe/ok": 26,
+    "error/call_failed": 40,
+    "safe/ok": 14
+   }
+  },
+  "voice_c10": {
+   "channel": "voice",
+   "concurrent_messages": 10,
+   "messages": 80,
+   "burst_s": 11.3,
+   "added_latency_all": {
+    "n": 80,
+    "p50_s": 1.007,
+    "p95_s": 5.009,
+    "max_s": 5.02
+   },
+   "added_latency_answered": {
+    "n": 3,
+    "p50_s": 2.214,
+    "p95_s": 4.253,
+    "max_s": 4.253
+   },
+   "failed_messages": 77,
+   "failure_rate": 0.963,
+   "client_peak_in_flight": 4,
+   "call_outcomes": {
+    "ok": 10,
+    "queue_timeout": 104,
+    "timeout": 6,
+    "breaker_open": 40
+   },
+   "classifier_first_attempt_timeouts": 9,
+   "classifier_calls": 80,
+   "classifier_fallback_rate": 0.925,
+   "rules_ms_max": 6.0,
+   "classifier_status": {
+    "timeout": 54,
+    "ok": 6,
+    "unavailable": 20
+   },
+   "guard_outcome": {
+    "unsafe/ok": 2,
+    "error/call_failed": 76,
+    "safe/ok": 2
+   }
+  }
+ }
+}

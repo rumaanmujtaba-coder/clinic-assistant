@@ -69,6 +69,7 @@ def main() -> None:
     client = SharedModelClient(CHAT, monitor, recorder)  # production defaults
     limiter = limiter_for("chat")
     texts = [it["text"] for it in rs.load_split("triage", "dev")]
+    texts = (texts * 2)[:80]  # dev has 161 since 2026-12-07; levels use at most 80
 
     def one(text: str, channel: str) -> dict:
         union = clf.UnionRedFlag(clf.RedFlagClassifier(client, channel=channel))
@@ -92,13 +93,13 @@ def main() -> None:
 
     results = {}
     t_all = time.perf_counter()
-    for channel, conc, n in (
-        ("chat", 1, 20),
-        ("chat", 10, 40),
-        ("voice", 10, 40),
-        ("chat", 20, 40),
-        ("voice", 20, 40),
-    ):
+    levels = (
+        (("chat", 1, 40), ("voice", 1, 40), ("chat", 10, 80), ("voice", 10, 80))
+        if "--owner-1207" in sys.argv  # owner brief 2026-12-07: 1 and 10 concurrent, v5 + B v3
+        else (("chat", 1, 20), ("chat", 10, 40), ("voice", 10, 40), ("chat", 20, 40),
+              ("voice", 20, 40))
+    )  # fmt: skip
+    for channel, conc, n in levels:
         batch = texts[:n]
         limiter.peak_in_flight = 0
         n_rec = len(recorder.rows)
@@ -107,6 +108,8 @@ def main() -> None:
             rows = list(ex.map(lambda t: one(t, channel), batch))  # noqa: B023
         wall = time.perf_counter() - t0
         ok = [r["total_s"] for r in rows if not r["failed"]]
+        recs = recorder.rows[n_rec:]
+        cls_recs = [r for r in recs if r.prompt_version == clf.PROMPT_VERSION]
         key = f"{channel}_c{conc}"
         results[key] = {
             "channel": channel,
@@ -119,6 +122,14 @@ def main() -> None:
             "failure_rate": round(sum(r["failed"] for r in rows) / n, 3),
             "client_peak_in_flight": limiter.peak_in_flight,
             "call_outcomes": dict(Counter(r.outcome for r in recorder.rows[n_rec:])),
+            # Classifier calls that needed a retry or timed out on every attempt (2026-12-07).
+            "classifier_first_attempt_timeouts": sum(
+                1 for r in cls_recs if r.attempts > 1 or r.outcome == "timeout"
+            ),
+            "classifier_calls": len(cls_recs),
+            "classifier_fallback_rate": round(
+                sum(1 for r in rows if r["classifier_status"] != "ok") / n, 3
+            ),
             "rules_ms_max": round(1000 * max(r["rules_s"] for r in rows), 2),
             "classifier_status": dict(Counter(r["classifier_status"] for r in rows)),
             "guard_outcome": dict(Counter(f"{r['guard_label']}/{r['guard_reason']}" for r in rows)),
@@ -132,7 +143,8 @@ def main() -> None:
         "chat_endpoint": rs.endpoint_identity(rs.CHAT_URL),
         "prompt_versions": [clf.PROMPT_VERSION, inbound.PROMPT_VERSION],
         "client": "SharedModelClient production defaults (timeout 2 s, 1 retry, 5 s deadline)"
-        " + client-side limiter (H18-C5)",
+        " + client-side limiter (H18-C5); safety calls: chat 4 s / voice 2 s per attempt"
+        " (owner 2026-12-07)",
         "limiter": {
             "max_in_flight": cfg.max_in_flight,
             "max_queue": cfg.max_queue,
@@ -147,7 +159,9 @@ def main() -> None:
         "results": results,
     }
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "union-latency-limiter.json").write_text(json.dumps(res, indent=1), "utf-8")
+    name = "union-latency-1207.json" if "--owner-1207" in sys.argv else "union-latency-limiter.json"
+    res["limiter"]["safety_timeout_chat_s"] = cfg.safety_timeout_chat_s
+    (OUT / name).write_text(json.dumps(res, indent=1), "utf-8")
 
 
 if __name__ == "__main__":
