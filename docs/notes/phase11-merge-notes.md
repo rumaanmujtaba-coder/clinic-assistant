@@ -45,22 +45,35 @@ used for the dev/train eval only. **Train/dev only; the frozen test split was no
   clinician/nurse scoped to the opened patient (×2), question + answer audited, model down
   fails closed. Mutation-checked (cache test fails with the checks removed). Unit:
   `tests/qa/test_qa_units.py` (4).
-- **Owner decisions:** (1) H06-C1 as written = row-level security → needs a migration; (2)
-  question/answer text in `audit_log`; (3) latency under M-02 load not measured.
-- Backend container not rebuilt (shared with main); gateway e2e for Q&A not run.
+- **Owner decisions (2026-12-07, ADR draft-phase11-qa §8):** (1) H06-C1 row-level security
+  **approved**; implemented in the merge session on main (migrations only on main); the code
+  filter stays as well. (2) Full question/answer text **kept** in `audit_log` for
+  accountability of clinical AI output; the audit log is readable only by the operator role,
+  the admin dashboard shows counts only. (3) Gateway e2e Q&A tests run in the merge session
+  after the backend rebuild.
+- Still open: latency under M-02 load not measured.
+
+## To do in the merge session on main
+1. Write the **RLS migration** for H06-C1 (policies on the clinical tables the Q&A reader
+   uses, keyed on a per-transaction patient setting for the Q&A connection), set that
+   setting in `services/qa/records.py`, and add a safety test proving a query without (or with
+   another) patient setting returns no rows. Keep the existing code filter.
+2. **Rebuild the backend container** from main, then run the gateway end-to-end Q&A tests
+   (`cd apps/web && npm run test:gateway`, plus a live ask through `/api/qa/*`).
+3. Apply the PROGRESS and hazard-log text below; number the ADR draft.
 
 ### Phase 11 section
 Replace the empty "## Phase 11: Clinician Q&A" heading with a pointer to the handoff above.
 
 ## hazard-log.md: H06 row update
 
-- **C1** (RLS): **still open.** Substitute in code (P11 branch): single patient-filtered reader,
+- **C1** (RLS): **approved by the owner 2026-12-07; open until the RLS migration and its test
+  land on main (merge session).** The code filter stays as a second layer (P11 branch): single patient-filtered reader,
   per-row re-check, server-side open-patient scope, cache key + value verification
   (`test_h06_every_record_query_filters_one_patient`,
   `test_h06_records_belong_to_the_selected_patient_only`, `test_h06_foreign_row_fails_closed`,
   `test_h06_cache_keys_and_values_cannot_cross_patients`,
-  `test_clinical_roles_scoped_to_the_opened_patient`). RLS itself awaits the owner's migration
-  decision.
+  `test_clinical_roles_scoped_to_the_opened_patient`).
 - **C2: verified (P11 branch, 2026-12-07)**, slightly stronger than written: citations can only
   name refs mapped to the opened patient's effective records; raw ids / unknown refs / foreign
   records are removed, and an answer with no supported claim is withheld as "Not in record"

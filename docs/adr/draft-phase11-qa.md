@@ -1,7 +1,8 @@
 # ADR draft (Phase 11): Clinician Q&A over one patient's approved record
 
-- **Status:** Draft (branch `phase11-qa`, 2026-12-07). To be numbered and merged by the owner.
-- **Deciders:** Rumaan Mujtaba (pending); proposed by Claude Code.
+- **Status:** Draft (branch `phase11-qa`, 2026-12-07). Owner decisions recorded 2026-12-07 (§8).
+  To be numbered and merged by the owner.
+- **Deciders:** Rumaan Mujtaba; proposed by Claude Code.
 - **Related:** design doc §2, metrics-spec M-14/M-15/M-16, hazard H06, ADR 0016/0020 (shared
   models on DGX-4), ADR 0018 (safety layer), ADR 0019 (web shell), ADR 0005 (stand-in judge).
 
@@ -22,8 +23,9 @@ unsupported facts, prompt injection through record text, untraceable AI output (
 - **Hard filter in code (H06-C1 substitute):** `services/qa/records.py` is the only reader of
   clinical tables for Q&A. Every query binds exactly one parameter, `patient_id = %(pid)s`; each
   row is re-checked in Python and a foreign row raises `CrossPatientRow` (fail closed). The
-  hazard log's H06-C1 wording is **row-level security in SQL**: that needs a migration and is
-  NOT done here (owner decision, §8).
+  hazard log's H06-C1 wording is **row-level security in SQL**. RLS is **approved by the owner
+  (2026-12-07)** and will be added by a migration in the merge session on `main` (migrations
+  only on main, §8.1); the code filter **stays** alongside it (defence in depth).
 
 ### §2 Sources: effective records only
 Approved note versions; approved results; follow-ups approved/scheduled/completed; referrals
@@ -68,8 +70,8 @@ role), `qa.answer` (ai; model ids of chat/embed/rerank as `repo@revision`, promp
 `source_links` = cited record ids, or the consulted records for "Not in record"; details: user,
 answer text, cited ids, removed/unsupported counts, flags, timings), `qa.answer_failed`
 (service), `qa.record_viewed`. If the answer's audit write fails, the answer is not released.
-Question and answer text are stored in the on-premises audit log (synthetic data only today);
-the model call records keep hashes only (H11-C6).
+Question and answer **text** are kept in the on-premises audit log (owner decision 2026-12-07,
+§8.2); the model call records keep hashes only (H11-C6).
 
 ### §6 UI
 `/staff/clinician/qa` (clinician, nurse): patient picker, open-patient header with "Change
@@ -84,16 +86,29 @@ sequential; automatic stand-in judge (ADR 0005). Prompt v1 → v2 changed on dev
 give dates; no computed numbers); the judge accepts the trend direction by stem
 (worsening/worsened). Results: see `docs/notes/phase11-merge-notes.md`.
 
-### §8 Owner decisions needed
-1. **H06-C1 as written (RLS) needs a migration** (policies on the clinical tables keyed on a
-   per-transaction patient setting for the Q&A role). This branch substitutes a code-level hard
-   filter + cache checks; H06-C1 stays open until RLS is approved and added.
-2. Storing question/answer **text** in `audit_log` (vs hashes only).
-3. Latency was measured without the M-02 concurrent load (single client); under load the
-   shared 30B's `max-num-seqs 4` queue (ADR 0020 §6) will dominate first-token time.
+### §8 Owner decisions (2026-12-07)
+1. **H06-C1 row-level security: APPROVED.** It is implemented in the **merge session on
+   `main`** (migrations are made only on main; this branch has none): RLS policies on the
+   clinical tables the Q&A reader uses, keyed on a per-transaction patient setting for the
+   Q&A connection. The code-level hard filter (`services/qa/records.py`: one bound patient id
+   per query, per-row re-check, open-patient scope, cache key + value verification) **stays as
+   well**: two independent layers. H06-C1 is verified only once the RLS migration and its test
+   exist on main.
+2. **Full question and answer text stay in `audit_log`.** Reason: accountability for clinical
+   AI output. A reviewer must be able to see exactly what was asked and what the system
+   answered (with its cited records, model ids and prompt version) to investigate an incident;
+   hashes alone cannot show that. Exposure is limited: the audit log is readable **only by the
+   operator role** (the app role is INSERT-only, H15-C1), and the admin dashboard shows
+   **counts only**, never the text. Model call records keep hashes only (H11-C6).
+3. **Gateway end-to-end Q&A tests** run in the merge session, after the backend container is
+   rebuilt from main (the container is shared with main, so it was not rebuilt on this branch).
+
+Still open (no decision taken): latency was measured without the M-02 concurrent load (single
+client); under load the shared 30B's `max-num-seqs 4` queue (ADR 0020 §6) will dominate
+first-token time.
 
 ## Consequences
-- No migration, no new service, no new dependency (httpx, redis already locked), no 4B model.
+- No migration on this branch (RLS follows on main, §8.1), no new service, no new dependency (httpx, redis already locked), no 4B model.
 - Unsupported answers degrade to "Not in record" — safe but can hide a correct answer whose
   wording the deterministic check cannot match (e.g. paraphrased complaints).
 - Valkey down → each open/ask re-embeds (slower), scope still enforced in process.
