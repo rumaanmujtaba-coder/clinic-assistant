@@ -405,6 +405,33 @@ def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
     return hits
 
 
+_SENTENCE = re.compile(r"[^|]+")
+
+
+def _sentence_hits(norm: str, lex: Lexicon, current_from: int, seen: list[Hit]) -> list[Hit]:
+    """Structural fix 2 (owner decision 2026-12-07, post-hoc failure analysis): the rules also
+    run on EACH sentence/clause of the current turn on its own, and the hits are unioned with
+    the whole-message scan. A sentence scan can only ADD a hit (a term at a position the whole
+    scan did not report); it never removes or changes one, so the route can only rise. Offsets
+    are absolute (in `norm`)."""
+    have = {(h.rule, h.start, h.end) for h in seen}
+    extra: list[Hit] = []
+    for m in _SENTENCE.finditer(norm, current_from):
+        seg = m.group(0)
+        if not seg.strip():
+            continue
+        for h in _scan(seg, lex, 0):
+            key = (h.rule, h.start + m.start(), h.end + m.start())
+            if key in have:
+                continue
+            have.add(key)
+            extra.append(
+                Hit(h.category, h.lang, h.rule, key[1], key[2], h.negated, h.route,
+                    h.context_denied)
+            )  # fmt: skip
+    return extra
+
+
 def route_for(hits: tuple[Hit, ...] | list[Hit]) -> Route:
     """Highest live category route; any denied term alone -> NURSE_REVIEW; none -> ROUTINE."""
     live = [h.route for h in hits if not h.denied]
@@ -439,6 +466,7 @@ def evaluate(text: object, *, partial: bool = False, history: Sequence[str] = ()
             else:  # cannot locate the current turn: scan everything (never less)
                 norm = joined
         hits = _scan(norm, lex, current_from)
+        hits += _sentence_hits(norm, lex, current_from, hits)
         route = route_for(hits)
         return RedFlagResult(
             route, tuple(hits), version, partial, None, (time.perf_counter() - t0) * 1000
@@ -504,6 +532,9 @@ class ClassifierOutcome:
     route: Route | None = None
     category: str | None = None
     call_id: str | None = None
+    # v4 (structural fix 2): every symptom the model listed, anywhere in the message. In memory
+    # only, never logged; used for "health content" (structural fix 1).
+    symptoms: tuple[str, ...] = ()
 
 
 def combine(

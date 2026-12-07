@@ -77,8 +77,8 @@ class PgEscalationStore:
             service = f"{service}.lexicon_v{rec.lexicon_version}"
         row = self.conn.execute(
             "INSERT INTO clinic.escalations (patient_id, conversation_ref, channel, source, "
-            "severity, reason_codes, raised_by_service) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id",
+            "severity, reason_codes, raised_by_service, model_id, prompt_version) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 rec.patient_id,
                 _conversation_ref(rec.conversation_ref),
@@ -87,6 +87,8 @@ class PgEscalationStore:
                 rec.severity,
                 list(rec.reason_codes),
                 service,
+                rec.model_id,
+                rec.prompt_version,
             ),
         ).fetchone()
         return str(row[0])

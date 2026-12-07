@@ -39,10 +39,10 @@ def test_h19_c3_safety_check_is_a_separate_call(kit) -> None:
 
     # Distinct prompt versions and prompts; neither prompt carries the other's output fields.
     assert inbound.PROMPT_VERSION == "safety-classifier-30b-inbound-v2"
-    assert classifier.PROMPT_VERSION == "redflag-classifier-30b-v3"
+    assert classifier.PROMPT_VERSION == "redflag-classifier-30b-v4"
     assert inbound.PROMPT != classifier.PROMPT
     assert set(inbound.SCHEMA["properties"]) == {"label"}  # label only
-    assert set(classifier.schema()["properties"]) == {"route", "category", "confidence"}
+    assert set(classifier.schema()["properties"]) == {"symptoms", "route", "category", "confidence"}
     for prompt in (inbound.PROMPT, classifier.PROMPT):
         assert "intent" not in prompt.lower()
     # One message -> one call per check, each with its own prompt version, never merged.

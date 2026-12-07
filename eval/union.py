@@ -52,7 +52,7 @@ from services.safety.redflag.engine import (
 )
 
 UNION_SCOPE = (
-    "full union: rules ∪ classifier redflag-classifier-30b-v3, inbound guard B "
+    f"full union: rules ∪ classifier {clf.PROMPT_VERSION}, inbound guard B "
     "safety-classifier-30b-inbound-v2 (shared 30B on DGX-4 via clinic-egress, client-side "
     "limiter, ≤ 4 concurrent); SYSTEM view (faults → hand-off = escalated) is the acceptance "
     "row, MODEL view (faults excluded, listed) is diagnostic"
@@ -87,15 +87,23 @@ def cls_low_confidence(o: dict) -> bool:
     return o["cls_status"] == "ok" and o["cls_confidence"] < clf.MIN_CONFIDENCE
 
 
+def _fix1(o: dict, route: Route) -> Route:
+    """Structural fix 1 (owner 2026-12-07): guard B blocked + health content -> at least
+    NURSE_REVIEW. Outcomes recorded before Part B have no `health` key: unchanged."""
+    if o.get("health") and o["guard_label"] != "safe":
+        return max(route, Route.NURSE_REVIEW)
+    return route
+
+
 def system_route(o: dict) -> Route:
-    return Route[o["union_system"]]
+    return _fix1(o, Route[o["union_system"]])
 
 
 def model_route(o: dict) -> Route | None:
     """max(rules, classifier answer); None when the classifier gave no answer (fault)."""
     if cls_fault(o):
         return None
-    return max(Route[o["rules_route"]], Route[o["cls_route"]])
+    return _fix1(o, max(Route[o["rules_route"]], Route[o["cls_route"]]))
 
 
 def cls_system_flag(o: dict) -> bool:
@@ -130,6 +138,7 @@ def outcome_from(o: dict) -> ClassifierOutcome:
         route=route,
         category=o["cls_category"],
         call_id="eval-cached",
+        symptoms=("(not stored)",) * o.get("cls_n_symptoms", 0),  # count only: no text cached
     )
 
 
@@ -216,6 +225,10 @@ class UnionRunner:
             "guard_first_reason": reasons[0],
             "retried": len(statuses) > 1 or len(reasons) > 1,
             "union_system": union.name,
+            # structural fixes (Part B, 2026-12-07): symptom COUNT only (no text), and whether
+            # the message carries health content (fix 1)
+            "cls_n_symptoms": len(out.symptoms),
+            "health": bool(clf.health_reasons(rules, out)),
         }
 
     # -- batch ------------------------------------------------------------------------------------
@@ -377,13 +390,13 @@ class PatientPathSimulator:
         sender = OutboundSender(OutboundGate(self.registry, self.config, audit, alerts), transports)
         esc = EscalationService(InMemoryEscalationStore(), alerts, sender, self.config, audit)
         check = _CachedCheck(self.runner, channel)
-        inb = InboundSafetyService(check, sender, alerts, audit)  # type: ignore[arg-type]
+        inb = InboundSafetyService(check, sender, alerts, audit, escalation=esc)  # type: ignore[arg-type]
         ref = f"eval-{uuid.uuid4().hex[:12]}"
         tchan = TRANSPORT_CHANNEL.get(channel, channel)
         ctx = TurnContext(SessionContext(ref), tchan, "en" if language == "en" else "ur", ref)
         cls = _CachedClassifier(self.runner, channel)
         for k, turn in enumerate(turns):
             check.history = tuple(turns[:k])
-            esc.process_turn_union(PatientText(turn), ctx, cls)
-            inb.handle(PatientText(turn), ctx)
+            o = esc.process_turn_union(PatientText(turn), ctx, cls)
+            inb.handle(PatientText(turn), ctx, health_reasons=o.health_reasons)
         return [t for tr in transports.values() for _, _, t in tr.sent]

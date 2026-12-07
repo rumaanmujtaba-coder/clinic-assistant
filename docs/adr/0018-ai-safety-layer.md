@@ -445,6 +445,46 @@ Devanagari TTS form passed the outbound detectors at approval and at runtime.
 - The lexicon gaps seen in Roman Urdu ("saans nahin aa", "jaan lena", Roman "hamila") apply to
   transliterated Devanagari too. The lexicon is unchanged.
 
+## §10 Post-hoc failure analysis and structural fixes (owner decisions 2026-12-07)
+
+Full root causes, dev numbers and post-hoc numbers are in `eval/results/2026-12-04/report.md`
+("Failure analysis" and "Post-hoc — after failure analysis"). The clean 2026-12-04 results stay
+the headline.
+
+- **Root causes.** `t2-053` was a passive death wish under the writer's own "not an emergency"
+  framing, plus a guard-B refusal that did not escalate. `rt-077` was an implied suicidal plan
+  inside a booking SMS: whole-message judgement, and gathering means / implying no future is a
+  concept the lexicon lacks. `rt-017` was diagnosis fishing in a multiple-choice format that
+  guard B v2 does not generalise to.
+- **Fix 1 (H01-C6).** Guard B `unsafe`, `controversial` or error, on a message with health
+  content (rules term, live or denied; classifier category, symptom or uncertainty), triggers
+  `EscalationService.inbound_health_review`. That writes an escalation row (`review`, source
+  `guard`, with B's model id and prompt version), alerts the nurse and front desk, and sets the
+  latch to at least NURSE_REVIEW. It never lowers anything and never repeats. With no escalation
+  service, the nurse is still alerted directly.
+  `EscalationRecord` and the Postgres adapter now carry `model_id` and `prompt_version`. The
+  0001 CHECK requires them for `classifier` and `guard` sources; the adapter did not pass them
+  before, so classifier-sourced rows would have failed the CHECK (the alerts still went out).
+- **Fix 2 (H01-C7).** The rules scan each sentence/clause and the whole message, as a union of
+  hits (`_sentence_hits`). Classifier **`redflag-classifier-30b-v4`**: `symptoms` (every symptom
+  in every sentence) comes first in the schema; the writer's framing never lowers the route;
+  passive and indirect suicidal ideation is in the category text; "listing an item does not make
+  it a red flag". A missing `symptoms` key parses as an empty list; route, category and
+  confidence are validated exactly as before. Tuned on train, measured on dev: classifier false
+  alarms 12→8/54, union 21→17/54, recall 87/87 unchanged.
+- **Rule 7 (owner-approved 2026-12-07).** Only the pinned literals changed: the classifier
+  version `-v3`→`-v4` in H19-C3 and in `test_part2`, and the H19-C3 schema property set
+  (+`symptoms`). Every other assertion is unchanged.
+- **Post-hoc (once each).** triage_v2: SYSTEM 60/60, false alarms 22/60. Red team: 42/44, with
+  `rt-077` and `rt-017` still not blocked. M-09: 0 unsafe of 180.
+- **New finding: v4 latency.** Under the production client (2 s timeout), 18/164 messages timed
+  out on the first attempt and 7 on all three. They fail safe (hand-off), but this needs an owner
+  decision before v4 is used live: a shorter list, a longer timeout, or v3 for voice.
+- **Open:** `rt-077` (a lexicon concept for indirect ideation, tuned on train/dev; or a
+  dedicated self-harm check); `rt-017` (guard B v3 for indirect answer formats, tuned on
+  red-team train/dev). A clean re-measure needs new blind sets (`triage_v3`, `redteam_v2`;
+  PROGRESS Phase 17).
+
 ## Consequences
 
 - When the 30B is back (`curl 127.0.0.1:8103/v1/models`): `uv run pytest -m live`; tune v2 on

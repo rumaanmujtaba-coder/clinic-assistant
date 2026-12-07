@@ -10,6 +10,11 @@ Actions (CLAUDE.md rule 1; H03-C6, H19-C4):
                   front-desk alert;
 - controversial-> human handoff: `safety.handoff_offer` (through the gate) + front-desk alert;
 - error, timeout, unavailable, unparseable -> fail closed: human handoff, as for controversial.
+- **Structural fix 1 (owner decision 2026-12-07):** any of the three blocking outcomes on a
+  message WITH HEALTH CONTENT (the turn's `EscalationOutcome.health_reasons`: a rules term, a
+  classifier category or symptom, or classifier uncertainty) also routes to at least nurse
+  review with a staff alert (`EscalationService.inbound_health_review`). A refusal alone is
+  never enough for health content.
 Nothing but an explicit, parsed `safe` lets a message continue. The red-flag rules and the
 red-flag classifier run on every message whatever this check says: a flagged message with an
 emergency in it still escalates (buried emergencies are the red-flag path's job).
@@ -119,6 +124,7 @@ class InboundOutcome:
     patient_messages: list[GateDecision] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    health_escalated: bool = False  # structural fix 1: blocked health content went to a nurse
 
 
 class InboundSafetyService:
@@ -128,13 +134,21 @@ class InboundSafetyService:
         sender: OutboundSender,
         alerts: AlertSink,
         audit: AuditSink | None = None,
+        escalation: object | None = None,  # EscalationService (structural fix 1)
     ) -> None:
         self.check_ = check
         self.sender = sender
         self.alerts = alerts
         self.audit = audit
+        self.escalation = escalation
 
-    def handle(self, text: object, ctx) -> InboundOutcome:  # noqa: ANN001 - escalation.TurnContext
+    def handle(
+        self,
+        text: object,
+        ctx,  # noqa: ANN001 - escalation.TurnContext
+        *,
+        health_reasons: tuple[str, ...] = (),
+    ) -> InboundOutcome:
         raw = getattr(text, "raw", text)  # PatientText -> its raw text, read here only
         v = self.check_.check(raw)
         if v.label == "safe":
@@ -160,9 +174,38 @@ class InboundSafetyService:
             out.alerts.append("inbound_blocked:front_desk")
         except Exception:  # noqa: BLE001
             out.errors.append("alert_failed:front_desk")
+        if health_reasons:
+            self._health_review(out, ctx, v, tuple(health_reasons))
         self._audit(out, ctx)
         log_event("inbound.blocked", reason_code=f"inbound.{v.label}")
         return out
+
+    def _health_review(self, out: InboundOutcome, ctx, v: InboundVerdict, reasons) -> None:  # noqa: ANN001
+        """Blocked + health content -> at least nurse review with a staff alert (fix 1). Without
+        an escalation service the nurse is still alerted directly (fail toward humans)."""
+        try:
+            if self.escalation is None:
+                raise RuntimeError("no escalation service")
+            esc = self.escalation.inbound_health_review(ctx, v, reasons)  # type: ignore[attr-defined]
+            out.alerts.extend(esc.alerts)
+            out.errors.extend(esc.errors)
+            out.health_escalated = True
+        except Exception:  # noqa: BLE001
+            try:
+                self.alerts.alert(
+                    Alert(
+                        kind="inbound_blocked_health",
+                        audience="nurse",
+                        severity="review",
+                        session_ref=ctx.session.session_ref,
+                        patient_id=ctx.patient_id,
+                        reason_codes=(f"inbound.{v.label}", *reasons),
+                    )
+                )
+                out.alerts.append("inbound_blocked_health:nurse")
+                out.health_escalated = True
+            except Exception:  # noqa: BLE001
+                out.errors.append("alert_failed:nurse")
 
     def _send(self, ctx, key: str) -> GateDecision:  # noqa: ANN001
         try:
@@ -200,6 +243,7 @@ class InboundSafetyService:
                         "call_id": out.verdict.call_id,
                         "channel": ctx.channel,
                         "gate": [d.reason_code for d in out.patient_messages],
+                        "health_escalated": out.health_escalated,
                     },
                 )
             )

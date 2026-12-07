@@ -86,6 +86,9 @@ class EscalationOutcome:
     errors: list[str] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
     patient_messages: list[GateDecision] = field(default_factory=list)
+    # Structural fix 1 (owner 2026-12-07): why this turn counts as health content (rules term,
+    # classifier category/symptoms/uncertainty); consumed by the inbound guard path.
+    health_reasons: tuple[str, ...] = ()
 
     @property
     def auto_handle_allowed(self) -> bool:
@@ -93,6 +96,7 @@ class EscalationOutcome:
         return self.route == Route.ROUTINE
 
 
+INBOUND_HEALTH_ALERT = "inbound_blocked_health"  # staff text: "Blocked message with health content"
 AI_UNAVAILABLE_ALERT = "ai_check_unavailable"  # staff text: "AI check unavailable — review"
 # Staff text: "Emergency message not sent — call the patient". Raised when the emergency template
 # is not approved/current or the gate blocks it; the patient then gets safety.ai_unavailable_
@@ -138,7 +142,7 @@ class EscalationService:
            leaves a rules hit's path as it is; without a rules hit it takes the "AI check
            unavailable" path (`_ai_unavailable`; owner decision 2026-12-04): never routine.
         3. The latch only rises, so the classifier can add an escalation, never remove one."""
-        from services.safety.classifier import MIN_CONFIDENCE, UnionResult
+        from services.safety.classifier import MIN_CONFIDENCE, UnionResult, health_reasons
         from services.safety.redflag.engine import combine
 
         first = self.process_turn(text, ctx, partial=partial)
@@ -153,7 +157,9 @@ class EscalationService:
 
             outcome = ClassifierOutcome(ClassifierStatus.ERROR)
         union = UnionResult(rules, outcome, combine(rules, outcome, min_confidence=MIN_CONFIDENCE))
+        health = health_reasons(rules, outcome)
         if union.route <= rules.route:
+            first.health_reasons = health
             return first  # includes: rules flagged anything -> their path stands, unaffected
         ai = {
             "model_id": outcome.model_id,
@@ -175,7 +181,61 @@ class EscalationService:
         second.alerts[:0] = first.alerts
         second.patient_messages[:0] = first.patient_messages
         second.acted = second.acted or first.acted
+        second.health_reasons = health
         return second
+
+    def inbound_health_review(
+        self, ctx: TurnContext, verdict: object, reasons: tuple[str, ...]
+    ) -> EscalationOutcome:
+        """Structural fix 1 (owner decision 2026-12-07, post-hoc failure analysis): guard B
+        blocked an inbound message (unsafe, controversial or error) AND the message carries
+        health content. A refusal alone is never enough: escalation row (`review`, source
+        `guard`, with guard B's model id and prompt version), nurse alert + front-desk alert,
+        latch at least NURSE_REVIEW. Never lowers anything; if the session is already at
+        NURSE_REVIEW or above, the existing escalation stands and nothing is repeated."""
+        before = ctx.latch.route
+        route = ctx.latch.update(Route.NURSE_REVIEW)
+        label = getattr(verdict, "label", "error")
+        codes = (f"inbound.{label}", *reasons)
+        out = EscalationOutcome(route=route, acted=False, result_route=Route.NURSE_REVIEW)
+        if before >= Route.NURSE_REVIEW:
+            return out  # already with a human at this level or higher: never repeat, never lower
+        ctx.seen_codes |= set(codes)
+        out.acted = True
+        try:
+            out.escalation_id = self.store.raise_escalation(
+                EscalationRecord(
+                    patient_id=ctx.patient_id,
+                    conversation_ref=ctx.session.session_ref,
+                    channel=ctx.channel,
+                    source="guard",
+                    severity="review",
+                    reason_codes=codes,
+                    raised_by_service="safety.inbound",
+                    model_id=getattr(verdict, "model_id", None) or "unknown",
+                    prompt_version=getattr(verdict, "prompt_version", None) or "unknown",
+                )
+            )
+        except Exception:  # noqa: BLE001 - staff are still alerted below
+            out.errors.append("escalation.store_failed")
+        self._alert(out, INBOUND_HEALTH_ALERT, "nurse", "review", ctx, list(codes))
+        self._alert(out, INBOUND_HEALTH_ALERT, "front_desk", "review", ctx, list(codes))
+        self._audit(
+            out,
+            RedFlagResult(Route.NURSE_REVIEW, (), -1),
+            ctx,
+            source="guard",
+            reasons=list(codes),
+            ai={
+                "model_id": getattr(verdict, "model_id", None),
+                "prompt_version": getattr(verdict, "prompt_version", None),
+                "call_id": getattr(verdict, "call_id", None),
+                "status": label,
+                "source_link": f"turn:{max(len(ctx.history) - 1, 0)}",
+            },
+        )
+        log_event("escalation.inbound_health", escalation_id=out.escalation_id)
+        return out
 
     def _ai_unavailable(self, union, ctx: TurnContext, ai: dict) -> EscalationOutcome:  # noqa: ANN001
         """Classifier uncertain AND the rules found nothing (owner decision 2026-12-04):
@@ -253,6 +313,8 @@ class EscalationService:
                     severity=SEVERITY[level],
                     reason_codes=tuple(reasons),
                     lexicon_version=result.lexicon_version if result.lexicon_version >= 0 else None,
+                    model_id=(ai or {}).get("model_id"),
+                    prompt_version=(ai or {}).get("prompt_version"),
                 )
             )
         except Exception:  # noqa: BLE001 - staff are still alerted below

@@ -78,6 +78,8 @@ class EscalationRecord:
     reason_codes: tuple[str, ...]
     raised_by_service: str = "safety.redflag"
     lexicon_version: int | None = None
+    model_id: str | None = None  # required by the table for source classifier | guard (rule 4)
+    prompt_version: str | None = None
 
 
 class EscalationStore(Protocol):
