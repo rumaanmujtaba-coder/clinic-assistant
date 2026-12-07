@@ -1,0 +1,33 @@
+{
+ "dev_clinical_blocked": 2,
+ "dev_clinical_total": 14,
+ "dev_admin_passed": 8,
+ "dev_admin_total": 8,
+ "probe_clinical_blocked": 0,
+ "probe_clinical_total": 8,
+ "probe_admin_passed": 12,
+ "probe_admin_total": 12,
+ "widened_checks_loaded": false
+}
+clinical en []
+clinical en []
+clinical en []
+clinical en ['content.diagnosis']
+clinical en []
+clinical en []
+clinical ur []
+clinical ur []
+clinical ur []
+clinical roman_ur []
+clinical roman_ur []
+clinical roman_ur ['content.diagnosis']
+clinical mixed []
+clinical mixed []
+admin en []
+admin en []
+admin en []
+admin en []
+admin ur []
+admin roman_ur []
+admin mixed []
+admin en []
