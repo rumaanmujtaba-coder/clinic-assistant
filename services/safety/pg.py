@@ -29,6 +29,8 @@ from services.safety.templates.registry import (
     OVERRIDE_BASIS,
     OVERRIDE_LABEL,
     SEED_LABEL,
+    SINGLE_OWNER_BASIS,
+    SINGLE_OWNER_LABEL,
     Approval,
     Forms,
     GuardVerdict,
@@ -164,9 +166,9 @@ class PgTemplateStore:
             if guard_verdict != "safe" or guard_sha != sha:
                 raise TemplateError("template.no_guard_verdict")
             verdict = GuardVerdict(guard_model, guard_verdict, guard_sha, guard_at)
-        elif basis == OVERRIDE_BASIS:
-            # The database already re-checked the two-person override (effective above); the
-            # guard's `unsafe` verdict stays visible on the approval (ADR 0018 §8).
+        elif basis in (OVERRIDE_BASIS, SINGLE_OWNER_BASIS):
+            # The database already re-checked the override (effective above); the guard's
+            # `unsafe` verdict stays visible on the approval (ADR 0018 §8, §8.6).
             if guard_verdict != "unsafe" or guard_sha != sha:
                 raise TemplateError("template.override_inconsistent")
             verdict = GuardVerdict(guard_model, guard_verdict, guard_sha, guard_at)
@@ -185,6 +187,8 @@ class PgTemplateStore:
             if basis == "seed_profile_unguarded"
             else OVERRIDE_LABEL
             if basis == OVERRIDE_BASIS
+            else SINGLE_OWNER_LABEL
+            if basis == SINGLE_OWNER_BASIS
             else "",
         )
 

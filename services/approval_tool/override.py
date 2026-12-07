@@ -1,5 +1,9 @@
 """Two-person TEMPLATE guard override (owner decision 2026-12-04; ADR 0018 §8; H03-C9).
 
+RETIRED as a command (owner decision 2026-12-07, ADR 0018 §8.6): replaced by the single-owner
+override (`services.approval_tool.owner_override`). The shared pieces below (checker, draft
+lookup, password session) are used by it; the database functions stay for the existing records.
+
     uv run python -m services.approval_tool.override --key KEY --approver USERNAME [--db NAME]
     uv run python -m services.approval_tool.override --key KEY --approver-token-file PATH ...
 
@@ -137,6 +141,19 @@ def find_draft(conn: psycopg.Connection, key: str, t: TemplateVersion) -> Draft:
     return Draft(row[0], row[1], row[6], row[7], row[8], bool(row[9]))
 
 
+def record_deterministic(
+    conn: psycopg.Connection, draft_id: uuid.UUID, t: TemplateVersion, scan: Scan = detectors.scan
+) -> tuple[str, list[str]]:
+    """Run the deterministic checks on every form and record the result on the draft (shared by
+    the single-owner override, ADR 0018 §8.6). Returns (result, findings)."""
+    result, findings = deterministic_check(t, scan)
+    conn.execute(
+        "SELECT clinic.record_template_deterministic_check(%s, %s, %s)",
+        (draft_id, result, checker_id()),
+    )
+    return result, findings
+
+
 @dataclass
 class OverrideResult:
     key: str
@@ -236,10 +253,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     who = ap.add_mutually_exclusive_group(required=True)
     who.add_argument("--approver", help="your clinician username (asks for YOUR password)")
     who.add_argument("--approver-token-file", type=Path, help="a clinician session token file")
+    ap.add_argument("--allow-retired-two-person", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise SystemExit("interactive only: each approver runs this in their own terminal")
+    if not args.allow_retired_two_person:
+        raise SystemExit(
+            "retired (owner decision 2026-12-07, ADR 0018 §8.6): the two-person override was "
+            "replaced by the single-owner override: uv run python -m "
+            "services.approval_tool.owner_override --key KEY --approver USERNAME"
+        )
     templates = load_catalog()
     if args.key not in templates:
         raise SystemExit(f"unknown template key {args.key!r}")

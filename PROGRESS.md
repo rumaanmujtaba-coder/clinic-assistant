@@ -18,6 +18,21 @@
 - **Tests through the gateway:** `tests/web/test_web_live.py` (JS `text/javascript`, CSS
   `text/css`) and `cd apps/web && npm run test:gateway` (Playwright: `/login` on :28000 shows text).
 
+## Session handoff (2026-12-07, H03-C9 correction: single-owner override; ADR 0018 §8.6-§8.8)
+
+- **Process failure recorded:** the two-person override of `safety.emergency_advice` v2 was one
+  operator with two accounts (not independent). Hazard log H03-C9 + new residual **RR-03**.
+- **Migration 0008** (dev DB migrated): single-owner override (one active owner/clinician,
+  justification, B `unsafe` kept, deterministic `pass`, fixed statement "single owner approval —
+  no independent second check", templates only, enforced in Postgres); audited withdrawal
+  (approved → withdrawn, reason, override rows kept and marked superseded); audited account
+  deactivation (no login, no session, no approval; no re-activation). Two-person command retired.
+- **Done:** `ayesha` deactivated (audited, reason recorded); v2 is no longer effective
+  (emergencies use the interim fallback, ADR 0018 §7.2).
+- **Owner to run (interactive, own password):** (1) withdraw v2; (2) re-record guard B on a new
+  draft (`approve --keys safety.emergency_advice`, shared 30B, no 4B); (3) single-owner override.
+  Then refresh the safety-case listing (`list_template_overrides --update-doc`).
+
 ## Session handoff (2026-12-07, owner decisions: lexicon merged, latency = capacity limit)
 
 - **Lexicon concept merged** (`pending/lexicon-indirect-si` → main). H20-C3 golden: only the

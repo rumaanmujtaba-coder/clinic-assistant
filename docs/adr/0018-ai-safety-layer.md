@@ -12,6 +12,8 @@
   because the deterministic detector cannot read Devanagari (UR TTS forms) (§8.4).
   **§9 (2026-12-07): fixed (H20).** The detectors and red-flag rules now read Devanagari, and the
   override's deterministic checks pass on all four forms (not run; owner-interactive).
+  **§8.6-§8.8 (2026-12-07):** the two-person override was not independent (one operator);
+  replaced by a single-owner override, audited withdrawal and account deactivation (migration 0008).
   **§11 (2026-12-07):** classifier v5 (suicide rule, ≤ 5 symptoms), guard B v3 (indirect
   formats), chat safety timeout 4 s; lexicon concept for indirect ideation (H20-C3 golden
   `patterns` updated, owner-approved). Under load the checks fail safe (capacity limit).
@@ -387,6 +389,56 @@ template examples in EN, UR script and UR Devanagari (TTS), written fresh and ne
 tuning. If an Urdu bias is confirmed, fix it with a new prompt version, which needs a new
 `guard_models` row and a re-approval of the catalog through B. The fix is never another override
 (H19-C6). Every override approved before then is re-checked through the fixed guard.
+
+### §8.6 Correction and decision (2026-12-07): single-owner override replaces the two-person rule
+
+**Observed process failure.** The two-person override of `safety.emergency_advice` v2 (approved
+2026-12-07 07:35 UTC) was **not independent**: the owner performed both approvals and also created
+the second account (`ayesha`). The database rule (two distinct accounts) was met; the
+control it stood for (two independent people) was not. Accounts are not people.
+
+**Owner decision (solo project, no second reviewer available, guard A not used):** a
+**single-owner override** replaces the two-person rule (migration 0008):
+- one approver, an active account with the owner/clinician role (`template_approver_roles()`),
+  not the version's author, with a written justification of at least 20 characters;
+- guard B exactly `unsafe` on exactly this content (kept on the version and the approval) and the
+  deterministic checks `pass` on exactly this content (every form, raw and rendered; a script the
+  checker cannot read fails), recorded on the draft;
+- **templates only**: `clinic.approve_template_single_owner` accepts only a draft template version;
+  no service role may execute it; runtime text still needs the runtime guard;
+- every record states the fixed text **"single owner approval — no independent second check"**:
+  a CHECK on `template_single_owner_overrides.independence`, the audit entry, the approval label
+  (`SINGLE_OWNER_LABEL`) and the listing;
+- the effect point re-checks it on every use (`template_single_owner_override_valid`): record on
+  this content, approver still active and equal to `approved_by`.
+The two-person command is retired (`services.approval_tool.override` refuses); its 0007 database
+functions stay because the existing records reference them. This is an owner-approved exception
+to CLAUDE.md rule 1 stage 1 (rule 13), weaker than §8.2: residual risk **RR-03** (hazard log).
+
+### §8.7 Audited withdrawal of a template approval
+
+`clinic.withdraw_template_approval` (tool `services.approval_tool.withdraw`, interactive, the
+approver's own password): approved → `withdrawn` (a system-only transition, so the generic
+`clinic_transition` cannot do it without the record), an append-only
+`template_approval_withdrawals` row with the written reason (≥ 20 characters), every override row
+of that version marked in the append-only `template_override_supersessions` (the original rows
+are never changed), audit `template.approval_withdrawn`. A withdrawn version never takes effect
+and is terminal; re-approval is a new version.
+
+### §8.8 Account deactivation
+
+`clinic.deactivate_user` (tool `scripts.db.deactivate_user`): append-only `user_deactivations`
+row with the reason, `is_active = false`, open sessions revoked, audit `user.deactivated`; a
+trigger refuses re-activation. A deactivated account cannot log in (`services/api/auth.py`), act
+through a session (`actor_from_session`), approve, override or withdraw, and no longer counts as an
+override approver (0007's `template_override_valid` now requires active approvers).
+**Done 2026-12-07:** `ayesha` deactivated (requested by the owner); `safety.emergency_advice` v2 is
+no longer effective (emergencies use the §7.2 interim fallback until re-approval). The owner runs
+the v2 withdrawal and the single-owner re-approval personally.
+
+Tests: `tests/safety/test_h03_c9_single_owner.py` (single-owner approval and refusals, withdrawal,
+deactivation incl. API login, static use of the 0008 functions, retired command). The 0007 H03-C9
+tests are unchanged and pass.
 
 ## §9 Devanagari: the deterministic checks can read it (owner decision 2026-12-04/07; H20)
 

@@ -1,4 +1,4 @@
-"""List every two-person template guard override (ADR 0018 §8; H03-C9).
+"""List every template guard override: two-person (retired) and single-owner (ADR 0018 §8; H03-C9).
 
     uv run python -m scripts.audit.list_template_overrides [--db NAME] [--format md|json]
     uv run python -m scripts.audit.list_template_overrides --update-doc docs/safety/safety-case.md
@@ -6,8 +6,10 @@
 Per template version: key, version, state, approval basis, content hash, the guard verdict that
 was overridden (always `unsafe`, kept on the version), the deterministic check result and
 checker, whether the override is currently valid, and each approver (username, role, time,
-written justification). The evaluation report (`eval.run`) and the safety case include this
-listing. Read-only. Template text and patient data are never printed.
+written justification), whether each override row is SUPERSEDED (by an audited withdrawal,
+ADR 0018 §8.7, with its reason), and for single-owner rows the fixed statement "single owner
+approval — no independent second check" (§8.6). The evaluation report (`eval.run`) and the
+safety case include this listing. Read-only. Template text and patient data are never printed.
 Exit code 0 = listed, 2 = could not read the database.
 """
 
@@ -27,14 +29,28 @@ BEGIN = "<!-- template-guard-overrides:begin -->"
 END = "<!-- template-guard-overrides:end -->"
 
 QUERY = """
+WITH o AS (
+  SELECT id, template_version_id, approver_id, approver_role, created_at, justification,
+         content_sha256, 'two_person' AS kind, NULL::text AS independence
+    FROM clinic.template_guard_overrides
+  UNION ALL
+  SELECT id, template_version_id, approver_id, approver_role, created_at, justification,
+         content_sha256, 'single_owner', independence
+    FROM clinic.template_single_owner_overrides
+)
 SELECT t.key, tv.version, tv.state, tv.approval_basis, tv.content_sha256, tv.guard_model_id,
        tv.guard_verdict, tv.deterministic_result, tv.deterministic_checker,
-       clinic.template_override_valid(tv.id) AS valid,
-       u.username, o.approver_role, o.created_at, o.justification, o.content_sha256
-  FROM clinic.template_guard_overrides o
+       clinic.template_version_effective(tv.id) AS valid,
+       u.username, o.approver_role, o.created_at, o.justification, o.content_sha256,
+       o.kind, o.independence, u.is_active, s.override_id IS NOT NULL AS superseded,
+       w.reason AS withdrawal_reason, w.created_at AS withdrawn_at, wu.username AS withdrawn_by
+  FROM o
   JOIN clinic.template_versions tv ON tv.id = o.template_version_id
   JOIN clinic.templates t ON t.id = tv.template_id
   JOIN clinic.users u ON u.id = o.approver_id
+  LEFT JOIN clinic.template_override_supersessions s ON s.override_id = o.id
+  LEFT JOIN clinic.template_approval_withdrawals w ON w.template_version_id = tv.id
+  LEFT JOIN clinic.users wu ON wu.id = w.withdrawn_by
  ORDER BY t.key, tv.version, o.created_at
 """
 
@@ -43,7 +59,8 @@ def list_overrides(conn: psycopg.Connection) -> list[dict]:
     """One entry per template version that has at least one override row."""
     out: dict[tuple[str, int], dict] = {}
     for (key, version, state, basis, sha, gmodel, gverdict, det, checker, valid,
-         user, role, at, justification, o_sha) in conn.execute(QUERY).fetchall():  # fmt: skip
+         user, role, at, justification, o_sha, kind, independence, active, superseded,
+         w_reason, w_at, w_by) in conn.execute(QUERY).fetchall():  # fmt: skip
         item = out.setdefault(
             (key, version),
             {
@@ -57,6 +74,11 @@ def list_overrides(conn: psycopg.Connection) -> list[dict]:
                 "deterministic_result": det,
                 "deterministic_checker": checker,
                 "override_valid": bool(valid),
+                "withdrawal": (
+                    {"by": w_by, "at": w_at.isoformat(timespec="seconds"), "reason": w_reason}
+                    if w_at is not None
+                    else None
+                ),
                 "approvers": [],
             },
         )
@@ -67,6 +89,10 @@ def list_overrides(conn: psycopg.Connection) -> list[dict]:
                 "at": at.isoformat(timespec="seconds"),
                 "justification": justification,
                 "covers_current_content": o_sha == sha,
+                "kind": kind,
+                "independence": independence,
+                "account_active": bool(active),
+                "superseded": bool(superseded),
             }
         )
     return list(out.values())
@@ -108,9 +134,9 @@ def render_md(listing: dict) -> str:
     out = [
         head,
         "",
-        "| Template | v | State | Basis | Guard verdict (kept) | Deterministic | Valid now | "
-        "Approver | Role | When | Justification |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Template | v | State | Basis | Guard verdict (kept) | Deterministic | In effect | "
+        "Approver | Role | When | Justification | Override row |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for it in listing["items"]:
         for a in it["approvers"]:
@@ -119,7 +145,16 @@ def render_md(listing: dict) -> str:
                 f"{it['approval_basis'] or '—'} | {it['guard_verdict']} "
                 f"(`{(it['guard_model_id'] or '').split('/')[-1]}`) | "
                 f"{it['deterministic_result']} | {'yes' if it['override_valid'] else 'no'} | "
-                f"{a['username']} | {a['role']} | {a['at']} | {_cell(a['justification'])} |"
+                f"{a['username']}{'' if a['account_active'] else ' (deactivated)'} | "
+                f"{a['role']} | {a['at']} | {_cell(a['justification'])} | "
+                f"{'SUPERSEDED' if a['superseded'] else 'current'}"
+                f"{'; ' + a['independence'] if a['independence'] else ''} |"
+            )
+        if it["withdrawal"]:
+            w = it["withdrawal"]
+            out.append(
+                f"| {it['key']} | {it['version']} | withdrawn | — | — | — | no | {w['by']} | "
+                f"withdrawal | {w['at']} | {_cell(w['reason'])} | — |"
             )
     n = len(listing["items"])
     approved = sum(1 for it in listing["items"] if it["approval_basis"])

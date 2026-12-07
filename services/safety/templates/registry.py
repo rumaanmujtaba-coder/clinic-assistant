@@ -39,6 +39,10 @@ SEED_LABEL = "SEED PROFILE: approved WITHOUT the model guard (Phase 5 part 1); r
 # database can grant it (PgTemplateStore); the in-memory registry has no override path.
 OVERRIDE_BASIS = "guard_override_two_person"
 OVERRIDE_LABEL = "GUARD OVERRIDE: guard B unsafe, approved by two clinicians (ADR 0018 §8)"
+# Owner decision 2026-12-07 (ADR 0018 §8.6): replaces the two-person override in the tooling.
+SINGLE_OWNER_BASIS = "guard_override_single_owner"
+INDEPENDENCE_STATEMENT = "single owner approval — no independent second check"
+SINGLE_OWNER_LABEL = f"GUARD OVERRIDE: guard B unsafe, {INDEPENDENCE_STATEMENT} (ADR 0018 §8.6)"
 APPROVER_ROLES = frozenset({"clinician"})  # artifact_transitions: template_version -> clinician
 
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
@@ -114,7 +118,7 @@ class Approval:
     key: str
     version: int
     content_sha256: str
-    basis: str  # model_guard | seed_profile_unguarded | guard_override_two_person (DB only)
+    basis: str  # model_guard | seed_profile_unguarded | guard_override_* (DB only)
     approved_by: str
     approved_role: str
     approved_at: dt.datetime
