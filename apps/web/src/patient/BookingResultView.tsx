@@ -1,4 +1,4 @@
-import type { BookingResult } from "../api/types";
+import type { AppointmentBase, BookingResult } from "../api/types";
 import { fmtDateTime } from "../format";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { AlertBanner } from "../components/AlertBanner";
@@ -21,7 +21,7 @@ const GENERIC: Record<ResultKind, MessageKey> = {
 // What the patient sees after a booking action. The ONLY server text shown is
 // `confirmation.text`: the gated render of an APPROVED template (CLAUDE.md rule 1). When the gate
 // blocked it (text null), our own i18n string is shown instead; the booking itself stands.
-export function BookingResultView({ result, kind }: { result: BookingResult; kind: ResultKind }) {
+export function BookingResultView({ result, kind }: { result: BookingResult<AppointmentBase>; kind: ResultKind }) {
   const { t, lang } = useI18n();
   const a = result.appointment;
   const text = result.confirmation?.text;

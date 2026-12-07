@@ -19,9 +19,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from services.api.auth import CurrentUser, require_roles
-from services.api.log import log_event
 from services.frontdesk import identity_web
-from services.frontdesk.outbound import PgOutbound
 from services.frontdesk.scheduling import (
     Actor,
     Confirmation,
@@ -30,10 +28,8 @@ from services.frontdesk.scheduling import (
     Waitlist,
     local_day_bounds,
 )
-from services.safety import detectors
 from services.safety.config import load_config
 from services.safety.gate import SessionContext
-from services.safety.ports import Alert, AuditEntry
 
 public = APIRouter(prefix="/public", tags=["public"])
 patient = APIRouter(prefix="/patient", tags=["patient"])
@@ -123,6 +119,39 @@ class AppointmentOut(BaseModel):
     booked_via: str
 
 
+# H12-C3 (owner decision 2026-12-07, ADR 0022 §2): what a verified patient sees of their OWN
+# appointments is plain data with ADMINISTRATIVE fields only: provider, date and time
+# (starts_at / ends_at), location, plus the appointment's booking status and the ids the page
+# needs to reschedule or cancel. Never notes, results, diagnoses, reason codes or specialty (a
+# specialty can imply a condition). Closed set: tests/safety/test_h12_impersonation.py pins it.
+PATIENT_APPOINTMENT_FIELDS = (
+    "id",
+    "slot_id",
+    "provider_id",
+    "provider_name",
+    "starts_at",
+    "ends_at",
+    "location",
+    "status",
+)
+
+
+class LocationOut(BaseModel):
+    en: str
+    ur: str
+
+
+class PatientAppointmentOut(BaseModel):
+    id: uuid.UUID
+    slot_id: uuid.UUID
+    provider_id: uuid.UUID
+    provider_name: str
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    location: LocationOut
+    status: str
+
+
 class ConfirmationOut(BaseModel):
     sent: bool
     text: str | None
@@ -131,6 +160,11 @@ class ConfirmationOut(BaseModel):
 
 class BookingResult(BaseModel):
     appointment: AppointmentOut
+    confirmation: ConfirmationOut
+
+
+class PatientBookingResult(BaseModel):
+    appointment: PatientAppointmentOut
     confirmation: ConfirmationOut
 
 
@@ -198,6 +232,35 @@ def _appointment(conn: psycopg.Connection, appt_id: uuid.UUID) -> AppointmentOut
 def _result(conn: psycopg.Connection, appt_id: uuid.UUID, c: Confirmation) -> BookingResult:
     return BookingResult(
         appointment=_appointment(conn, appt_id),
+        confirmation=ConfirmationOut(sent=c.sent, text=c.text, sms_sent=c.sms_sent),
+    )
+
+
+def _location() -> LocationOut:
+    """Single-site clinic: the location is the configured clinic name (system data)."""
+    name = load_config().clinic_name
+    return LocationOut(en=name.en, ur=name.ur_display)
+
+
+def _patient_view(a: AppointmentOut) -> PatientAppointmentOut:
+    """Copies ONLY the administrative fields (H12-C3); everything else is dropped here."""
+    return PatientAppointmentOut(
+        id=a.id,
+        slot_id=a.slot_id,
+        provider_id=a.provider_id,
+        provider_name=a.provider_name,
+        starts_at=a.starts_at,
+        ends_at=a.ends_at,
+        location=_location(),
+        status=a.status,
+    )
+
+
+def _patient_result(
+    conn: psycopg.Connection, appt_id: uuid.UUID, c: Confirmation
+) -> PatientBookingResult:
+    return PatientBookingResult(
+        appointment=_patient_view(_appointment(conn, appt_id)),
         confirmation=ConfirmationOut(sent=c.sent, text=c.text, sms_sent=c.sms_sent),
     )
 
@@ -372,46 +435,46 @@ def patient_logout(
 
 
 # -- patient: appointments and waitlist ----------------------------------------------------------
-@patient.get("/appointments", response_model=list[AppointmentOut])
-def my_appointments(conn: Conn, ps: Verified) -> list[AppointmentOut]:
+@patient.get("/appointments", response_model=list[PatientAppointmentOut])
+def my_appointments(conn: Conn, ps: Verified) -> list[PatientAppointmentOut]:
     rows = conn.execute(
         _APPT_SQL + "WHERE a.patient_id = %s ORDER BY (s.starts_at < now()), s.starts_at",
         (ps.patient_id,),
     ).fetchall()
-    return [_appointment(conn, r[0]) for r in rows]
+    return [_patient_view(_appointment(conn, r[0])) for r in rows]
 
 
-@patient.post("/appointments", response_model=BookingResult)
-def patient_book(body: SlotIn, conn: Conn, ps: Verified) -> BookingResult:
+@patient.post("/appointments", response_model=PatientBookingResult)
+def patient_book(body: SlotIn, conn: Conn, ps: Verified) -> PatientBookingResult:
     try:
         appt, c = Scheduler(conn).book(
             ps.patient_id, body.slot_id, via="web", actor=ps.actor, web_session=ps.context
         )
     except SchedulingError as exc:
         _raise(exc)
-    return _result(conn, appt, c)
+    return _patient_result(conn, appt, c)
 
 
-@patient.post("/appointments/{appointment_id}/reschedule", response_model=BookingResult)
+@patient.post("/appointments/{appointment_id}/reschedule", response_model=PatientBookingResult)
 def patient_reschedule(
     appointment_id: uuid.UUID, body: SlotIn, conn: Conn, ps: Verified
-) -> BookingResult:
+) -> PatientBookingResult:
     try:
         appt, c = Scheduler(conn).reschedule(
             appointment_id, body.slot_id, actor=ps.actor, via="web", web_session=ps.context
         )
     except SchedulingError as exc:
         _raise(exc)
-    return _result(conn, appt, c)
+    return _patient_result(conn, appt, c)
 
 
-@patient.post("/appointments/{appointment_id}/cancel", response_model=BookingResult)
-def patient_cancel(appointment_id: uuid.UUID, conn: Conn, ps: Verified) -> BookingResult:
+@patient.post("/appointments/{appointment_id}/cancel", response_model=PatientBookingResult)
+def patient_cancel(appointment_id: uuid.UUID, conn: Conn, ps: Verified) -> PatientBookingResult:
     try:
         appt, c = Scheduler(conn).cancel(appointment_id, actor=ps.actor)
     except SchedulingError as exc:
         _raise(exc)
-    return _result(conn, appt, c)
+    return _patient_result(conn, appt, c)
 
 
 @patient.get("/waitlist", response_model=list[WaitlistOut])
@@ -436,15 +499,15 @@ def patient_join_waitlist(body: WaitlistIn, conn: Conn, ps: Verified) -> Waitlis
     return WaitlistOut(**_waitlist_rows(conn, "id", (wid,))[0])
 
 
-@patient.post("/waitlist/offers/{offer_id}/accept", response_model=BookingResult)
-def patient_accept_offer(offer_id: uuid.UUID, conn: Conn, ps: Verified) -> BookingResult:
+@patient.post("/waitlist/offers/{offer_id}/accept", response_model=PatientBookingResult)
+def patient_accept_offer(offer_id: uuid.UUID, conn: Conn, ps: Verified) -> PatientBookingResult:
     wl = Waitlist(conn)
     wl.expire_due()
     try:
         appt, c = wl.accept(offer_id, channel="web", actor=ps.actor, web_session=ps.context)
     except SchedulingError as exc:
         _raise(exc)
-    return _result(conn, appt, c)
+    return _patient_result(conn, appt, c)
 
 
 @patient.post("/waitlist/offers/{offer_id}/decline", response_model=list[WaitlistOut])
@@ -684,95 +747,5 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     return items
 
 
-# -- staff-written messages (rule 1: non-template text needs the runtime model guard) ------------
-class StaffMessageIn(BaseModel):
-    patient_id: uuid.UUID
-    body: str = Field(min_length=1, max_length=1000)
-
-
-def check_staff_message(text: str, runtime_guard: object | None = None) -> tuple[str, str]:
-    """The outbound gate's rules for non-template text: deterministic detectors, then the
-    runtime model guard, which is REQUIRED (CLAUDE.md rule 1, stage 2). Part 2a wires no
-    runtime guard, so every staff message is blocked: the console tells staff to phone."""
-    findings = detectors.scan(text)
-    if findings:
-        return "block", findings[0].code
-    if runtime_guard is None:
-        return "block", "guard.unavailable_non_template_text"
-    verdict = runtime_guard.check(text)  # type: ignore[attr-defined]
-    return ("pass", "pass") if verdict == "safe" else ("block", "guard.not_safe")
-
-
-@frontdesk.post("/messages")
-def send_staff_message(body: StaffMessageIn, conn: Conn, user: FrontDesk) -> dict[str, Any]:
-    text = body.body.strip()
-    if not text:
-        raise HTTPException(422, "empty")
-    # No runtime model guard exists in part 2a (no AI here): the gate blocks the message.
-    result, reason = check_staff_message(text, runtime_guard=None)
-    with conn.transaction():
-        mid = conn.execute(
-            "INSERT INTO clinic.staff_messages (patient_id, author_id, body_text, gate_result, "
-            "gate_reason_code) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-            (body.patient_id, user.id, text, result, reason),
-        ).fetchone()[0]
-        out = PgOutbound(conn)
-        out.audit.write(
-            AuditEntry(
-                "user",
-                str(user.id),
-                "staff_message.gate",
-                "staff_message",
-                str(mid),
-                body.patient_id,
-                {
-                    "result": result,
-                    "reason_code": reason,
-                    "human_authored": True,
-                    "length": len(text),
-                },
-            )
-        )
-        if result != "pass":
-            out.alerts.alert(
-                Alert(
-                    "staff_message_blocked",
-                    "front_desk",
-                    "info",
-                    f"staff-message:{mid}",
-                    body.patient_id,
-                    (reason,),
-                )
-            )
-    log_event("staff_message.recorded", message_id=mid, reason_code=reason)
-    # A passed message would be delivered on the part 2b chat channel; none can pass yet.
-    return {
-        "id": mid,
-        "status": "sent" if result == "pass" else "blocked",
-        "reason_code": reason,
-        "human_authored": True,
-    }
-
-
-@frontdesk.get("/messages")
-def list_staff_messages(conn: Conn, _: FrontDeskRead, patient_id: uuid.UUID) -> list[dict]:
-    rows = conn.execute(
-        "SELECT m.id, m.patient_id, u.display_name, m.body_text, m.gate_result, "
-        "m.gate_reason_code, m.created_at FROM clinic.staff_messages m "
-        "JOIN clinic.users u ON u.id = m.author_id WHERE m.patient_id = %s "
-        "ORDER BY m.created_at DESC LIMIT 100",
-        (patient_id,),
-    ).fetchall()
-    return [
-        {
-            "id": r[0],
-            "patient_id": r[1],
-            "author": r[2],
-            "body": r[3],
-            "status": "sent" if r[4] == "pass" else "blocked",
-            "reason_code": r[5],
-            "human_authored": True,
-            "created_at": r[6],
-        }
-        for r in rows
-    ]
+# Staff-written messages live in services/staff_messages (ADR 0022): they need guard B, and this
+# package stays model-free (H13-C1).

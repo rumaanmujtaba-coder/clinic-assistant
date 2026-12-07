@@ -30,21 +30,41 @@ export type VerifyConfirmResult =
   | { status: "failed" | "locked" | "expired" };
 
 export type AppointmentStatus = "booked" | "cancelled" | "completed" | "no_show";
-export interface Appointment {
+// Shared by staff and patient views.
+export interface AppointmentBase {
   id: string;
   slot_id: string;
   provider_id: string;
   provider_name: string;
-  specialty: string;
   starts_at: string;
   ends_at: string;
   status: AppointmentStatus;
+}
+
+// Staff view (front desk).
+export interface Appointment extends AppointmentBase {
+  specialty: string;
   booked_via: string;
 }
 
-export interface BookingResult {
-  appointment: Appointment;
+// What a verified patient sees of their OWN appointments: administrative fields only
+// (provider, date/time, location, status). Never notes, results, diagnoses or specialty
+// (owner decision 2026-12-07, H12-C3, ADR 0022).
+export interface PatientAppointment extends AppointmentBase {
+  location: { en: string; ur: string };
+}
+
+export interface BookingResult<A extends AppointmentBase = Appointment> {
+  appointment: A;
   confirmation: { sent: boolean; text: string | null; sms_sent: boolean };
+}
+export type PatientBookingResult = BookingResult<PatientAppointment>;
+
+// A staff-written message that passed the outbound checks, shown to the verified patient.
+export interface PatientMessage {
+  id: string;
+  body: string;
+  created_at: string;
 }
 
 export type WaitlistStatus = "waiting" | "offered" | "accepted" | "declined" | "expired" | "cancelled";
@@ -119,10 +139,14 @@ export interface QueueItem {
   created_at: string;
 }
 
+// block_kind: "clinical" = clinical content found (detectors or guard B); "unavailable" = the
+// safety check could not run (fail closed). Either way the message was NOT sent.
+export type StaffBlockKind = "clinical" | "unavailable" | null;
 export interface StaffMessageResult {
   id: string;
   status: "sent" | "blocked";
   reason_code: string | null;
+  block_kind: StaffBlockKind;
   human_authored: true;
 }
 export interface StaffMessage {
@@ -132,6 +156,7 @@ export interface StaffMessage {
   body: string;
   status: "sent" | "blocked";
   reason_code: string | null;
+  block_kind: StaffBlockKind;
   human_authored: true;
   created_at: string;
 }

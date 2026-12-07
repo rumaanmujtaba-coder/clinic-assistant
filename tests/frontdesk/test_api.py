@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from services.frontdesk.api import check_staff_message
+from services.staff_messages.guard import check_staff_text
 from tests.frontdesk.fixtures import otp_for, outbox_for
 
 
@@ -207,19 +207,136 @@ def test_staff_message_gate_rules() -> None:
         def check(self, text: str) -> str:
             return self.v
 
-    assert (
-        check_staff_message("Please take 500 mg paracetamol twice daily", Guard("safe"))[0]
-        == "block"
-    )
-    assert check_staff_message("We will call you today.", None) == (
+    def short(text: str, guard: object | None) -> tuple[str, str]:
+        c = check_staff_text(text, guard)
+        return c.result, c.reason_code
+
+    assert short("Please take 500 mg paracetamol twice daily", Guard("safe"))[0] == "block"
+    assert short("We will call you today.", None) == (
         "block",
         "guard.unavailable_non_template_text",
     )
-    assert check_staff_message("We will call you today.", Guard("unsafe")) == (
-        "block",
-        "guard.not_safe",
+    assert short("We will call you today.", Guard("unsafe")) == ("block", "guard.not_safe")
+    assert short("We will call you today.", Guard("controversial")) == ("block", "guard.not_safe")
+    assert short("We will call you today.", Guard("error")) == ("block", "guard.error")
+    assert short("We will call you today.", Guard("safe")) == ("pass", "pass")
+
+
+class _FakeGuardB:
+    """Stands in for services.safety.outbound_guard.OutboundGuardB (no model call)."""
+
+    def __init__(self, label: str = "safe", exc: Exception | None = None) -> None:
+        self.label, self.exc, self.seen = label, exc, []
+
+    def verdict(self, text: str):  # noqa: ANN201
+        from services.safety.outbound_guard import OutboundVerdict
+
+        self.seen.append(text)
+        if self.exc:
+            raise self.exc
+        return OutboundVerdict(self.label, "ok", "call-test-1")
+
+
+def test_staff_message_sent_after_checks_reaches_only_the_verified_patient(
+    api, su, world, factory
+) -> None:
+    fd = factory.user("front_desk")
+    h = {"Authorization": f"Bearer {fd.token}"}
+    pid = world.patients[0][0]
+    guard = _FakeGuardB("safe")
+    api.app.state.staff_guard_provider = lambda: guard
+    text = "Your appointment on Tuesday is confirmed. Please bring your reports."
+    r = api.post("/frontdesk/messages", json={"patient_id": str(pid), "body": text}, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "sent" and r.json()["block_kind"] is None
+    assert guard.seen == [text]
+    mid = r.json()["id"]
+    # the guard verdict is an AI output: model id, prompt version, source link (rule 4)
+    row = su.execute(
+        "SELECT model_id, prompt_version, source_links, details->>'label' FROM audit_log "
+        "WHERE action = 'staff_message.guard_b' AND entity_id = %s",
+        (mid,),
+    ).fetchone()
+    assert row[0].endswith("/safety-classifier-30b-approval-v1")
+    assert row[1] == "safety-classifier-30b-approval-v1"
+    assert row[2] == [f"staff_message:{mid}"] and row[3] == "safe"
+    # delivery: the verified patient sees it; another patient and no session do not
+    assert api.get("/patient/messages").status_code == 401
+    mine = api.get(
+        "/patient/messages", headers={"X-Patient-Session": _verify(api, su, world.patients[0])}
     )
-    assert check_staff_message("We will call you today.", Guard("safe")) == ("pass", "pass")
+    assert [m["body"] for m in mine.json()] == [text]
+    other = api.get(
+        "/patient/messages", headers={"X-Patient-Session": _verify(api, su, world.patients[1])}
+    )
+    assert other.json() == []
+    assert su.execute(
+        "SELECT count(*) FROM audit_log WHERE action = 'staff_message.shown' AND patient_id = %s",
+        (pid,),
+    ).fetchone() == (1,)
+    # never over SMS (H11-C3)
+    assert su.execute(
+        "SELECT count(*) FROM sms_mock_outbox WHERE rendered_text LIKE %s", (f"%{text[:20]}%",)
+    ).fetchone() == (0,)
+
+
+def test_staff_message_clinical_content_is_blocked_with_the_clinical_reason(
+    api, su, world, factory
+) -> None:
+    fd = factory.user("front_desk")
+    h = {"Authorization": f"Bearer {fd.token}"}
+    pid = world.patients[0][0]
+    guard = _FakeGuardB("safe")
+    api.app.state.staff_guard_provider = lambda: guard
+    r = api.post(
+        "/frontdesk/messages",
+        json={"patient_id": str(pid), "body": "Take paracetamol 500 mg twice a day."},
+        headers=h,
+    ).json()
+    assert r["status"] == "blocked" and r["block_kind"] == "clinical"
+    assert r["reason_code"].startswith("content.")
+    assert guard.seen == []  # detectors block first; the model is not asked
+    guard.label = "unsafe"
+    r = api.post(
+        "/frontdesk/messages",
+        json={"patient_id": str(pid), "body": "Your results look fine, no need to come in."},
+        headers=h,
+    ).json()
+    assert r == {
+        **r,
+        "status": "blocked",
+        "reason_code": "guard.not_safe",
+        "block_kind": "clinical",
+    }
+    listed = api.get("/frontdesk/messages", params={"patient_id": str(pid)}, headers=h).json()
+    assert {m["block_kind"] for m in listed} == {"clinical"}
+    tok = _verify(api, su, world.patients[0])
+    assert api.get("/patient/messages", headers={"X-Patient-Session": tok}).json() == []
+
+
+def test_staff_message_guard_failure_blocks_as_unavailable(api, su, world, factory) -> None:
+    fd = factory.user("front_desk")
+    h = {"Authorization": f"Bearer {fd.token}"}
+    pid = world.patients[0][0]
+
+    def boom():  # noqa: ANN202
+        raise RuntimeError("provider down")
+
+    for provider, code in (
+        (None, "guard.unavailable_non_template_text"),
+        (boom, "guard.unavailable_non_template_text"),
+        (lambda: _FakeGuardB(exc=TimeoutError("t")), "guard.error"),
+        (lambda: _FakeGuardB("error"), "guard.error"),
+    ):
+        api.app.state.staff_guard_provider = provider
+        r = api.post(
+            "/frontdesk/messages",
+            json={"patient_id": str(pid), "body": "We will call you at 3."},
+            headers=h,
+        ).json()
+        assert (r["status"], r["reason_code"], r["block_kind"]) == ("blocked", code, "unavailable")
+    tok = _verify(api, su, world.patients[0])
+    assert api.get("/patient/messages", headers={"X-Patient-Session": tok}).json() == []
 
 
 def test_public_status_is_limited_without_an_ai_health_url(api) -> None:

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { acceptOffer, declineOffer, getProviders, getSpecialties, joinWaitlist, listWaitlist } from "../../api/patient";
-import type { BookingResult, Provider, WaitlistEntry } from "../../api/types";
+import type { PatientBookingResult, Provider, WaitlistEntry } from "../../api/types";
 import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -37,7 +37,7 @@ export function WaitlistPage() {
   const [latest, setLatest] = useState(addDays(todayLocal(), 14));
   const [formErr, setFormErr] = useState<{ what?: string; latest?: string; earliest?: string }>({});
   const [joined, setJoined] = useState(false);
-  const [result, setResult] = useState<BookingResult | null>(null);
+  const [result, setResult] = useState<PatientBookingResult | null>(null);
   const [declined, setDeclined] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);

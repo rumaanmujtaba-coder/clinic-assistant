@@ -34,7 +34,8 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
 const DAY = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
 const AT = (hhmm: string) => `${DAY}T${hhmm}:00Z`;
 const SLOT = { id: "s1", provider_id: "p1", provider_name: "Dr Synthetic Ahmed", specialty: "general_practice", starts_at: AT("05:00"), ends_at: AT("05:15") };
-const APPT = { id: "a1", slot_id: "s1", provider_id: "p1", provider_name: SLOT.provider_name, specialty: SLOT.specialty, starts_at: SLOT.starts_at, ends_at: SLOT.ends_at, status: "booked", booked_via: "web" };
+// Patient view: administrative fields only (H12-C3, ADR 0022).
+const APPT = { id: "a1", slot_id: "s1", provider_id: "p1", provider_name: SLOT.provider_name, starts_at: SLOT.starts_at, ends_at: SLOT.ends_at, location: { en: "Synthetic Clinic", ur: "مصنوعی کلینک" }, status: "booked" };
 const WL = {
   id: "w1", specialty: "general_practice", provider_id: null, provider_name: null, earliest: DAY, latest: DAY, status: "offered", created_at: AT("01:00"),
   offer: { id: "o1", slot_id: "s2", starts_at: AT("06:00"), provider_name: SLOT.provider_name, expires_at: AT("04:00") },
@@ -45,6 +46,7 @@ const API: Record<string, unknown> = {
   "GET /api/public/providers": [{ id: "p1", display_name: SLOT.provider_name, specialty: "general_practice" }],
   "GET /api/public/slots": [SLOT, { ...SLOT, id: "s3", starts_at: AT("05:15"), ends_at: AT("05:30") }],
   "GET /api/patient/appointments": [APPT, { ...APPT, id: "a2", status: "cancelled" }],
+  "GET /api/patient/messages": [{ id: "sm1", body: "Synthetic staff note: please bring your old reports.", created_at: AT("02:00") }],
   "GET /api/patient/waitlist": [WL, { ...WL, id: "w2", status: "waiting", offer: null }],
   "GET /api/frontdesk/queue": [
     { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00") },

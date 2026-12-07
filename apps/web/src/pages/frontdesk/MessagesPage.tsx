@@ -13,9 +13,10 @@ import { ErrorText, PatientSearch, staffErrorKey, useStaffToken } from "./shared
 const MAX = 1000;
 
 // Staff-written messages to a patient. Human-authored (never model text) and audited, but still
-// an outbound patient message with non-template text: the outbound gate needs the runtime model
-// guard (CLAUDE.md rule 1), which part 2a does not wire, so the server BLOCKS every one with
-// guard.unavailable_non_template_text. The console then says plainly: not sent, phone the patient.
+// an outbound patient message with non-template text (CLAUDE.md rule 1): the server sends it only
+// if the deterministic checks (doses, formulary drug names, diagnostic language) AND guard B pass
+// (owner decision 2026-12-07, ADR 0022). Clinical content -> "Clinical advice must come from a
+// clinician — please phone the patient"; check unavailable -> not sent (fail closed), phone.
 export function MessagesPage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -80,7 +81,7 @@ export function MessagesPage() {
           {result?.status === "blocked" && (
             <div data-testid="message-blocked" role="alert">
               <AlertBanner kind="warning" title={t("fd.messages.blocked.title")}>
-                {t("fd.messages.blocked.body")}{" "}
+                {t(result.block_kind === "clinical" ? "fd.messages.blocked.clinical" : "fd.messages.blocked.body")}{" "}
                 <span>
                   {t("fd.messages.reason")} <code dir="ltr">{result.reason_code ?? t("fd.none")}</code>
                 </span>
@@ -138,7 +139,7 @@ export function MessagesPage() {
                     m.status === "blocked" ? (
                       <span className="stack-tight">
                         <StatusBadge kind="blocked" />
-                        <span>{t("fd.messages.notSentShort")}</span>
+                        <span>{t(m.block_kind === "clinical" ? "fd.messages.notSentClinical" : m.block_kind === "unavailable" ? "fd.messages.notSentUnavailable" : "fd.messages.notSentShort")}</span>
                         {m.reason_code && <code dir="ltr">{m.reason_code}</code>}
                       </span>
                     ) : (

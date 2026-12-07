@@ -1,7 +1,8 @@
 import { apiJson, apiRequest } from "./http";
 import type {
-  Appointment,
-  BookingResult,
+  PatientAppointment,
+  PatientBookingResult,
+  PatientMessage,
   Provider,
   PublicStatus,
   Slot,
@@ -29,18 +30,20 @@ export async function patientLogout(token: string): Promise<void> {
   }
 }
 
-export const listAppointments = (tok: string) => apiJson<Appointment[]>("/patient/appointments", { patientToken: tok });
+export const listAppointments = (tok: string) => apiJson<PatientAppointment[]>("/patient/appointments", { patientToken: tok });
 export const book = (tok: string, slot_id: string) =>
-  apiJson<BookingResult>("/patient/appointments", { method: "POST", body: { slot_id }, patientToken: tok });
+  apiJson<PatientBookingResult>("/patient/appointments", { method: "POST", body: { slot_id }, patientToken: tok });
 export const reschedule = (tok: string, id: string, slot_id: string) =>
-  apiJson<BookingResult>(`/patient/appointments/${encodeURIComponent(id)}/reschedule`, { method: "POST", body: { slot_id }, patientToken: tok });
+  apiJson<PatientBookingResult>(`/patient/appointments/${encodeURIComponent(id)}/reschedule`, { method: "POST", body: { slot_id }, patientToken: tok });
 export const cancel = (tok: string, id: string) =>
-  apiJson<BookingResult>(`/patient/appointments/${encodeURIComponent(id)}/cancel`, { method: "POST", patientToken: tok });
+  apiJson<PatientBookingResult>(`/patient/appointments/${encodeURIComponent(id)}/cancel`, { method: "POST", patientToken: tok });
+
+export const listMyMessages = (tok: string) => apiJson<PatientMessage[]>("/patient/messages", { patientToken: tok });
 
 export const listWaitlist = (tok: string) => apiJson<WaitlistEntry[]>("/patient/waitlist", { patientToken: tok });
 export const joinWaitlist = (tok: string, body: { specialty?: string; provider_id?: string; earliest: string; latest: string }) =>
   apiJson<WaitlistEntry>("/patient/waitlist", { method: "POST", body, patientToken: tok });
 export const acceptOffer = (tok: string, offerId: string) =>
-  apiJson<BookingResult>(`/patient/waitlist/offers/${encodeURIComponent(offerId)}/accept`, { method: "POST", patientToken: tok });
+  apiJson<PatientBookingResult>(`/patient/waitlist/offers/${encodeURIComponent(offerId)}/accept`, { method: "POST", patientToken: tok });
 export const declineOffer = (tok: string, offerId: string) =>
   apiJson<WaitlistEntry>(`/patient/waitlist/offers/${encodeURIComponent(offerId)}/decline`, { method: "POST", patientToken: tok });

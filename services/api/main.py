@@ -22,6 +22,8 @@ from services.api.db import make_engine
 from services.api.log import configure_logging, log_event
 from services.api.settings import Settings, get_settings
 from services.frontdesk import api as frontdesk_api
+from services.staff_messages import api as staff_messages_api
+from services.staff_messages.guard import StaffGuardProvider
 
 
 def create_app(settings: Settings | None = None, db_name: str | None = None) -> FastAPI:
@@ -33,6 +35,9 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
         engine = make_engine(settings, db_name)
         app.state.settings = settings
         app.state.db_name = db_name
+        # Guard B for staff-written messages (ADR 0022): built lazily on the first message, so
+        # startup makes no model call; unavailable = blocked (fail closed).
+        app.state.staff_guard_provider = StaffGuardProvider()
         app.state.engine = engine
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         app.state.valkey = redis_async.Redis(
@@ -54,6 +59,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(frontdesk_api.public)
     app.include_router(frontdesk_api.patient)
     app.include_router(frontdesk_api.frontdesk)
+    app.include_router(staff_messages_api.staff)
+    app.include_router(staff_messages_api.patient)
 
     @app.middleware("http")
     async def access_log(

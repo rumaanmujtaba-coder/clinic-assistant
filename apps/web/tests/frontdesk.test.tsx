@@ -72,6 +72,43 @@ describe("staff messages", () => {
   });
 });
 
+describe("staff messages after the checks (ADR 0022)", () => {
+  async function write(text: string) {
+    renderApp("/staff/frontdesk/messages");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Find a patient", { exact: false }), "SYN");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.click(await screen.findByTestId("patient-hit"));
+    await user.type(await screen.findByLabelText("Message"), text);
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+  }
+
+  it("clinical content: not sent, staff told clinical advice must come from a clinician", async () => {
+    signInAs("front_desk");
+    mockApi({
+      "GET /api/frontdesk/patients": [PATIENT],
+      "GET /api/frontdesk/messages": [],
+      "POST /api/frontdesk/messages": { id: "m2", status: "blocked", reason_code: "content.dose", block_kind: "clinical", human_authored: true },
+    });
+    await write("Take 2 tablets.");
+    const blocked = await screen.findByTestId("message-blocked");
+    expect(blocked.textContent).toContain("Clinical advice must come from a clinician — please phone the patient.");
+    expect(blocked.textContent).toContain("content.dose");
+  });
+
+  it("passed both checks: sent", async () => {
+    signInAs("front_desk");
+    mockApi({
+      "GET /api/frontdesk/patients": [PATIENT],
+      "GET /api/frontdesk/messages": [],
+      "POST /api/frontdesk/messages": { id: "m3", status: "sent", reason_code: "pass", block_kind: null, human_authored: true },
+    });
+    await write("Your appointment on Tuesday is confirmed.");
+    expect((await screen.findByTestId("message-sent")).textContent).toContain("Message sent.");
+    expect(screen.queryByTestId("message-blocked")).toBeNull();
+  });
+});
+
 describe("outbox and schedule", () => {
   it("outbox shows rendered text with dir=auto; inbound simulation shows the outcome", async () => {
     signInAs("front_desk");

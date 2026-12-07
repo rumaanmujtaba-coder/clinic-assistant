@@ -41,16 +41,22 @@ front desk gets a queue item, and the patient page shows the clinic phone number
 
 | Method, path | Body | Response |
 |---|---|---|
-| `GET /patient/appointments` | | `[Appointment]` (own, upcoming first) |
-| `POST /patient/appointments` | `{"slot_id"}` | `BookingResult` |
-| `POST /patient/appointments/{id}/reschedule` | `{"slot_id"}` | `BookingResult` |
-| `POST /patient/appointments/{id}/cancel` | | `BookingResult` |
+| `GET /patient/appointments` | | `[PatientAppointment]` (own, upcoming first) |
+| `POST /patient/appointments` | `{"slot_id"}` | `PatientBookingResult` |
+| `POST /patient/appointments/{id}/reschedule` | `{"slot_id"}` | `PatientBookingResult` |
+| `POST /patient/appointments/{id}/cancel` | | `PatientBookingResult` |
+| `GET /patient/messages` | | `[{"id", "body", "created_at"}]`: own staff messages that passed the checks (ADR 0022); each showing audited |
 | `GET /patient/waitlist` | | `[WaitlistEntry]` (own) |
 | `POST /patient/waitlist` | `{"specialty"?: str, "provider_id"?: uuid, "earliest": date, "latest": date}` | `WaitlistEntry` |
-| `POST /patient/waitlist/offers/{offer_id}/accept` | | `BookingResult` (button in a verified web session) |
+| `POST /patient/waitlist/offers/{offer_id}/accept` | | `PatientBookingResult` (button in a verified web session) |
 | `POST /patient/waitlist/offers/{offer_id}/decline` | | `WaitlistEntry` |
 
-`Appointment = {"id", "slot_id", "provider_id", "provider_name", "specialty", "starts_at", "ends_at", "status": "booked"|"cancelled"|"completed"|"no_show", "booked_via"}`
+`Appointment = {"id", "slot_id", "provider_id", "provider_name", "specialty", "starts_at", "ends_at", "status": "booked"|"cancelled"|"completed"|"no_show", "booked_via"}` (staff endpoints)
+
+`PatientAppointment = {"id", "slot_id", "provider_id", "provider_name", "starts_at", "ends_at", "location": {"en", "ur"}, "status"}`:
+administrative fields only (owner decision 2026-12-07, H12-C3, ADR 0022 §2). Never specialty,
+`booked_via`, reason codes, notes, results or diagnoses. `PatientBookingResult` is
+`BookingResult` with a `PatientAppointment`.
 
 `BookingResult = {"appointment": Appointment, "confirmation": {"sent": bool, "text": str|null, "sms_sent": bool}}`
 `confirmation.text` is the gated render of the approved template `booking.appointment_confirmed`
@@ -78,12 +84,16 @@ Errors: 409 `{"detail": "slot_taken"}` (someone else got it), 409 `{"detail": "o
 | `GET /frontdesk/outbox` | | `[{"id", "to_number", "template_key", "rendered_text", "created_at"}]` newest first, max 100 (mock SMS outbox, ADR 0008) |
 | `POST /frontdesk/sms/inbound` | `{"from_number", "body"}` | `{"outcome": "accepted" \| "to_front_desk" \| "no_live_offer"}` (simulated inbound SMS reply) |
 | `GET /frontdesk/queue` | | `[{"id", "kind", "urgency": "emergency"\|"urgent"\|"review"\|"info", "reason_codes": [str], "patient_id"\|null, "patient_name"\|null, "created_at"}]` sorted: escalations first by severity, then by urgency, then oldest first. `kind`: `escalation`, `identity_locked`, `outbound_blocked`, `waitlist_reply`, `staff_message_blocked`, (part 2b: `chat`) |
-| `POST /frontdesk/messages` | `{"patient_id", "body"}` (1–1000 chars) | `{"id", "status": "sent"\|"blocked", "reason_code", "human_authored": true}` |
-| `GET /frontdesk/messages` | `?patient_id=` | `[{"id", "patient_id", "author", "body", "status", "reason_code", "human_authored": true, "created_at"}]` |
+| `POST /frontdesk/messages` | `{"patient_id", "body"}` (1–1000 chars) | `{"id", "status": "sent"\|"blocked", "reason_code", "block_kind": "clinical"\|"unavailable"\|null, "human_authored": true}` |
+| `GET /frontdesk/messages` | `?patient_id=` | `[{"id", "patient_id", "author", "body", "status", "reason_code", "block_kind", "human_authored": true, "created_at"}]` |
 
-**Staff messages and rule 1.** A staff-written message is human-authored (never model text) and
-audited. It is still an outbound patient message with non-template text, so the outbound gate
-requires the runtime model guard for it (CLAUDE.md rule 1, stage 2). No runtime guard is wired in
-part 2a (no AI in this part), so every staff message is recorded and **blocked** with
-`guard.unavailable_non_template_text`: the console says "Not sent: phone the patient" (design doc
-§7). Nothing is weakened to make it send.
+**Staff messages and rule 1 (owner decision 2026-12-07, ADR 0022).** A staff-written message is
+human-authored (never model text) and audited. It is an outbound patient message with
+non-template text, so it is sent only if the deterministic detectors (dose, formulary drug names,
+diagnostic language, prescription wording) AND guard B (outbound prompt
+`safety-classifier-30b-approval-v1`) pass. Clinical content → blocked, `block_kind = clinical`,
+console: "Clinical advice must come from a clinician — please phone the patient". Guard
+unavailable or failing → blocked, `block_kind = unavailable` (fail closed), console: phone the
+patient. A sent message reaches the patient only on the verified web page (`GET
+/patient/messages`), never by SMS. Implemented in `services/staff_messages` (outside the non-AI
+`services.frontdesk`, H13-C1).

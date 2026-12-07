@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { book } from "../../api/patient";
-import type { BookingResult, Slot } from "../../api/types";
+import type { PatientBookingResult, Slot } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -18,7 +18,7 @@ export function FindSlotPage() {
   const specialtyLabel = useSpecialtyLabel();
   const { token, clear } = usePatientSession();
   const [selected, setSelected] = useState<Slot | null>(null);
-  const [result, setResult] = useState<BookingResult | null>(null);
+  const [result, setResult] = useState<PatientBookingResult | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);

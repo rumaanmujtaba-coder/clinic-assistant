@@ -51,16 +51,16 @@ export const SLOT = {
   starts_at: "2031-03-10T05:00:00Z",
   ends_at: "2031-03-10T05:15:00Z",
 };
+// The PATIENT view of an appointment: administrative fields only (H12-C3, ADR 0022).
 export const APPT = {
   id: "appt-1",
   slot_id: SLOT.id,
   provider_id: SLOT.provider_id,
   provider_name: SLOT.provider_name,
-  specialty: SLOT.specialty,
   starts_at: SLOT.starts_at,
   ends_at: SLOT.ends_at,
+  location: { en: "Synthetic Clinic", ur: "مصنوعی کلینک" },
   status: "booked",
-  booked_via: "web",
 };
 export const PUBLIC_ROUTES = {
   "GET /api/public/status": { assistant: "available", clinic_phone: "+92 51 0000000" },

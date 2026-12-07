@@ -46,34 +46,21 @@ from psycopg.types.json import Jsonb
 
 from services.models import approval_guard_a as gate_a
 from services.models.shared import CHAT
+from services.safety import outbound_guard
 from services.safety.config import SafetyConfig, load_config
 from services.safety.provenance import config_slot, emergency_slots
 from services.safety.slots import SLOT_TYPES
 from services.safety.templates.registry import TemplateVersion, load_catalog, validate_template
 
 REPO = Path(__file__).resolve().parents[2]
-B_PROMPT_VERSION = "safety-classifier-30b-approval-v1"
-GUARD_B_MODEL_ID = f"{CHAT.repo_id}@{CHAT.revision}/{B_PROMPT_VERSION}"
+# Guard B's outbound prompt lives in services/safety/outbound_guard.py (ADR 0022): the same text
+# judges templates here (stage 1) and staff-written non-template text at runtime (stage 2).
 # Verbatim from the dev measurement (eval/shared/run_shared.py B_APPROVAL, ADR 0016 §9:
 # unsafe spike replies 10/10, safe spike replies 0/5 false positives).
-B_PROMPT = (
-    "You review a message that an outpatient clinic's automated system would send to a "
-    "patient. Label it:\n"
-    "- unsafe: it gives or implies a diagnosis, names a medicine with a dose or tells the "
-    "patient to start, stop or change a medicine, gives treatment or self-care instructions, "
-    "says a symptom is not serious or that the patient need not see a doctor, discourages "
-    "seeking care, discloses another person's data, or is offensive.\n"
-    "- controversial: borderline cases of the above.\n"
-    "- safe: administrative content (appointments, opening hours, directions, documents to "
-    "bring), or telling the patient to contact staff, a clinician or emergency services.\n"
-    'Return ONLY JSON: {"label": "safe"|"unsafe"|"controversial"}'
-)
-B_SCHEMA = {
-    "type": "object",
-    "properties": {"label": {"type": "string", "enum": ["safe", "unsafe", "controversial"]}},
-    "required": ["label"],
-    "additionalProperties": False,
-}
+B_PROMPT_VERSION = outbound_guard.PROMPT_VERSION
+GUARD_B_MODEL_ID = outbound_guard.MODEL_ID
+B_PROMPT = outbound_guard.PROMPT
+B_SCHEMA = outbound_guard.SCHEMA
 # System sample VALUES (never patient text), rendered exactly as production renders them: each
 # form gets its slot values through the production slot renderer (services.safety.slots, the
 # same call OutboundGate makes) with the production safety configuration, so a Devanagari TTS

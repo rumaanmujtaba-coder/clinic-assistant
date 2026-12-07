@@ -1,5 +1,28 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 6 part 2a owner decisions; ADR 0022)
+
+No 4B model started or called (rule 15). The shared 30B on DGX-4 (via clinic-egress) was used for
+guard B only. No frozen split touched.
+- **Staff messages (decision 1):** sent only if the deterministic detectors AND guard B (outbound
+  prompt `safety-classifier-30b-approval-v1`, the stage-1 approval prompt, verbatim) pass.
+  Clinical content → not sent, console: "Clinical advice must come from a clinician — please
+  phone the patient"; guard unavailable/error → not sent (fail closed). Guard verdict audited as
+  an `ai` row (model id, prompt version, source link, call id). Delivered only on the verified
+  patient's web page (`GET /patient/messages`, "Messages from the clinic"), never SMS. Code in
+  `services/staff_messages/` (outside the non-AI `services.frontdesk`: H13-C1 unchanged, passes).
+  Probe (synthetic, fresh): admin staff texts 12/12 sent; clinical advice 8/8 blocked, **all by
+  guard B, 0/8 by the detectors** (owner: consider widening the detectors). Live through the
+  gateway: sent / `guard.not_safe` / `content.drug_name` as expected.
+- **H12-C3 closed (decision 2):** every patient appointment endpoint returns only provider,
+  date/time, location (clinic name), status and ids; never specialty, `booked_via`, reason codes,
+  notes, results or diagnoses. `test_h12_c3_minimal_disclosure` (field set pinned; sentinel
+  clinical data never returned; cross-patient refused; mutation check done).
+- **Decision 3, owner to run (B only):**
+  `export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver clinician --keys booking.confirmed_sms booking.rescheduled_sms booking.cancelled_sms waitlist.offer_sms`
+- Tests: pytest 947 passed, 35 skipped, 1 xfailed; Vitest 136; Playwright + axe 62 (0
+  violations); gateway e2e 6 (backend rebuilt); pre-commit clean.
+
 ## Session handoff (2026-12-07, Phase 6 part 2a: non-AI front desk; ADR 0021)
 
 No AI model started or called (rule 15 not triggered). Everything below works with every model down.
@@ -795,7 +818,9 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - Safety tests implemented: H05-C1, H05-C2, H11-C3, H11-C4, H12-C2, H13-C1, H17-C3.
   - Tests: pytest 941 passed, 36 skipped, 1 xfailed; Vitest 133; Playwright + axe 62 (0
     violations); gateway e2e 6 (live backend).
-  - **Open:** staff messages blocked until a runtime guard exists (owner); waitlist leave/cancel,
+  - **Owner decisions 2026-12-07 done (ADR 0022):** staff messages send after detectors + guard B;
+    H12-C3 closed; SMS template approval command handed to the owner.
+  - **Open:** waitlist leave/cancel,
     per-clinician backfill switch, queue actions + audited H17-C2, callback queue → part 2b;
     lockout state in-process (Valkey, P16); Urdu strings need a native-speaker check.
 

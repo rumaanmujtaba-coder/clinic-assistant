@@ -127,6 +127,24 @@ describe("identity verification", () => {
   });
 });
 
+describe("my appointments: administrative fields only (H12-C3, ADR 0022)", () => {
+  it("shows provider, time and location, never specialty; shows clinic messages", async () => {
+    window.sessionStorage.setItem(PATIENT_TOKEN_KEY, "pt-1");
+    mockApi({
+      ...PUBLIC_ROUTES,
+      "GET /api/patient/appointments": [APPT],
+      "GET /api/patient/messages": [{ id: "sm1", body: "Please bring your old reports.", created_at: "2031-01-01T08:00:00Z" }],
+    });
+    renderApp("/book/appointments");
+    const card = await screen.findByTestId("appointment");
+    expect(card.textContent).toContain("Synthetic Clinic");
+    expect(card.textContent).toContain(APPT.provider_name);
+    expect(card.textContent).not.toMatch(/general|practice/i);
+    const msgs = await screen.findByTestId("clinic-messages");
+    expect(msgs.textContent).toContain("Please bring your old reports.");
+  });
+});
+
 describe("booking", () => {
   it("shows confirmation.text (approved template render) and the SMS note", async () => {
     window.sessionStorage.setItem(PATIENT_TOKEN_KEY, "pt-1");

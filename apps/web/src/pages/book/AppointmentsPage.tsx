@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancel, listAppointments, reschedule } from "../../api/patient";
-import type { Appointment, BookingResult } from "../../api/types";
+import { cancel, listAppointments, listMyMessages, reschedule } from "../../api/patient";
+import type { AppointmentStatus, PatientAppointment, PatientBookingResult, PatientMessage } from "../../api/types";
 import { fmtDateTime, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -8,23 +8,57 @@ import { Button } from "../../components/Button";
 import { BookingResultView, type ResultKind } from "../../patient/BookingResultView";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
 import { usePatientSession } from "../../patient/PatientSession";
-import { SlotFinder, useSpecialtyLabel } from "../../patient/SlotFinder";
+import { SlotFinder } from "../../patient/SlotFinder";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
 
-export const APPT_STATUS_KEY: Record<Appointment["status"], MessageKey> = {
+export const APPT_STATUS_KEY: Record<AppointmentStatus, MessageKey> = {
   booked: "appt.status.booked",
   cancelled: "appt.status.cancelled",
   completed: "appt.status.completed",
   no_show: "appt.status.no_show",
 };
 
-// /book/appointments: the verified patient's own appointments; reschedule and cancel.
+// Staff-written messages that passed the outbound checks (detectors + guard B, ADR 0022), for the
+// verified patient only. Human-authored text, shown as plain text with dir="auto".
+function ClinicMessages({ token }: { token: string }) {
+  const { t, lang } = useI18n();
+  const [items, setItems] = useState<PatientMessage[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    listMyMessages(token).then(
+      (m) => !cancelled && setItems(m),
+      () => !cancelled && setItems([]),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  if (!items || items.length === 0) return null;
+  return (
+    <section className="stack" aria-labelledby="clinic-msgs-h" data-testid="clinic-messages">
+      <h2 id="clinic-msgs-h">{t("book.msgs.title")}</h2>
+      <p className="muted">{t("book.msgs.intro")}</p>
+      <ul className="appt-list">
+        {items.map((m) => (
+          <li key={m.id} className="card stack">
+            <p className="muted">
+              <bdi>{fmtDateTime(m.created_at, lang)}</bdi>
+            </p>
+            <p dir="auto">{m.body}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// /book/appointments: the verified patient's own appointments (administrative fields only:
+// provider, date/time, location, status; H12-C3, ADR 0022); reschedule and cancel.
 export function AppointmentsPage() {
   const { t, lang } = useI18n();
-  const specialtyLabel = useSpecialtyLabel();
   const { token, clear } = usePatientSession();
-  const [items, setItems] = useState<Appointment[] | null>(null);
-  const [result, setResult] = useState<{ r: BookingResult; kind: ResultKind } | null>(null);
+  const [items, setItems] = useState<PatientAppointment[] | null>(null);
+  const [result, setResult] = useState<{ r: PatientBookingResult; kind: ResultKind } | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
@@ -60,7 +94,7 @@ export function AppointmentsPage() {
     if (result) resultRef.current?.focus();
   }, [result]);
 
-  async function act(fn: () => Promise<BookingResult>, kind: ResultKind) {
+  async function act(fn: () => Promise<PatientBookingResult>, kind: ResultKind) {
     setBusy(true);
     setError(null);
     setResult(null);
@@ -102,8 +136,12 @@ export function AppointmentsPage() {
           {t("common.loading")}
         </p>
       ) : items.length === 0 ? (
-        <p className="muted">{t("book.appts.none")}</p>
+        <>
+          <p className="muted">{t("book.appts.none")}</p>
+          <ClinicMessages token={token} />
+        </>
       ) : (
+        <>
         <ul className="appt-list" aria-label={t("book.appts.title")}>
           {items.map((a) => {
             const active = a.status === "booked" && new Date(a.starts_at).getTime() > Date.now();
@@ -113,7 +151,7 @@ export function AppointmentsPage() {
                   <bdi>{fmtDateTime(a.starts_at, lang)}</bdi>
                 </h2>
                 <p>
-                  <span dir="auto">{a.provider_name}</span> · {specialtyLabel(a.specialty)}
+                  <span dir="auto">{a.provider_name}</span> · <span dir="auto">{lang === "ur" ? a.location.ur : a.location.en}</span>
                 </p>
                 <p>
                   {t("book.appts.status")} <strong>{t(APPT_STATUS_KEY[a.status] ?? "appt.status.booked")}</strong>
@@ -144,7 +182,7 @@ export function AppointmentsPage() {
                   <section className="stack" aria-label={t("book.appts.pickNew")}>
                     <h3>{t("book.appts.pickNew")}</h3>
                     <SlotFinder
-                      initialSpecialty={a.specialty}
+                      initialProvider={a.provider_id}
                       initialDate={todayLocal(new Date(a.starts_at))}
                       excludeSlotId={a.slot_id}
                       chooseLabel={(s) => t("book.appts.moveTo", { when: fmtDateTime(s.starts_at, lang), provider: s.provider_name })}
@@ -156,6 +194,8 @@ export function AppointmentsPage() {
             );
           })}
         </ul>
+        <ClinicMessages token={token} />
+        </>
       )}
     </div>
   );

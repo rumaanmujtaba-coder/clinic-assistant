@@ -105,6 +105,8 @@ def world(su, fd_templates) -> World:
 def api(settings, test_db, fd_templates) -> Iterator[TestClient]:
     identity_web.reset_for_tests()
     with TestClient(create_app(settings, db_name=test_db)) as c:
+        # Unit tests never call a model: no guard B unless a test installs a fake (ADR 0022).
+        c.app.state.staff_guard_provider = None
         yield c
 
 

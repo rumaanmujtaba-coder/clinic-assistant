@@ -1,6 +1,8 @@
 # ADR 0021: Non-AI front desk (scheduling, web identity, waitlist backfill, console)
 
-- **Status:** Accepted (Phase 6 part 2a, built 2026-12-07)
+- **Status:** Accepted (Phase 6 part 2a, built 2026-12-07). **Amended by ADR 0022 (owner,
+  2026-12-07):** staff messages now send after detectors + guard B; H12-C3 closed
+  (administrative-only patient appointment view); SMS template approval command for the owner.
 - **Date:** 2026-12-07
 - **Deciders:** Rumaan Mujtaba (Phase 6 part 2a brief, 2026-12-07)
 

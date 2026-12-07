@@ -128,7 +128,10 @@ Enforcement:
 - **Offline models.** `HF_*_OFFLINE=1`, models are loaded only at pinned revisions, and
   `fetch --verify-only` runs before model services start (ADR 0003).
 - **Patients see their own PHI only** after identity verification (section 7), and only through
-  approved PHI-bearing templates.
+  approved PHI-bearing templates. **Owner decision 2026-12-07 (ADR 0022):** a verified patient's
+  own appointments are also shown as plain data, administrative fields only (provider, date,
+  time, location, status), never notes, results or diagnoses; staff-written messages that passed
+  the detectors and guard B are shown to the verified patient on the web page.
 - **SMS in this project is a mock** (ADR 0008). The outbox adapter writes to a Postgres table
   shown in the front-desk console. Nothing leaves the machine.
 - **Minimal-content reminders** (mock now, the GSM modem gateway in production) carry only
@@ -303,6 +306,9 @@ flowchart TD
   If no one is free, the patient gets the approved "we will call you back" template and a
   callback-queue entry. For a red flag, they also get the approved emergency-advice template.
   **Staff chat messages also pass the output gate.** If it blocks one, staff phone the patient.
+  Staff-written messages (ADR 0022): deterministic detectors AND guard B must pass; otherwise
+  "Clinical advice must come from a clinician — please phone the patient", or, with the guard
+  unavailable, not sent (fail closed).
 
 ## 8. Degradation: front desk never unreachable
 

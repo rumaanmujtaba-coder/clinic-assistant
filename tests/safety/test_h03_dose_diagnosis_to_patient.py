@@ -841,3 +841,83 @@ def test_h03_c9_two_person_override_approves_and_keeps_guard_verdict_visible(
                     "SELECT record_template_guard_override(%s, %s, %s)",
                     (other, t3, JUSTIFICATION),
                 )
+
+
+def test_h03_c4_staff_message_needs_detectors_and_guard_b() -> None:
+    """H03-C4 (staff-written text, owner decision 2026-12-07, ADR 0022): a staff message to a
+    patient is non-template text; it passes only if the deterministic detectors (dose,
+    formulary drug, diagnostic language, prescription) find nothing AND guard B (outbound
+    prompt, the stage-1 approval prompt, as a `safety` priority call) answers an explicit `safe`.
+    """
+    from services.safety.outbound_guard import PROMPT, PROMPT_VERSION, OutboundGuardB
+    from services.staff_messages.guard import check_staff_text
+
+    calls: list[dict] = []
+
+    class Chat:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def chat(self, messages, **kw):  # noqa: ANN001, ANN003, ANN202
+            calls.append({"messages": messages, **kw})
+            return type("R", (), {"text": self.text, "record": None})()
+
+    ok = "Your appointment on Tuesday at 10:30 is confirmed."
+    for clinical in (
+        "Take paracetamol 500 mg twice a day.",
+        "It sounds like a migraine.",
+        "Stop taking metformin.",
+        "You probably have an infection.",
+    ):
+        c = check_staff_text(clinical, OutboundGuardB(Chat('{"label": "safe"}')))
+        assert c.result == "block" and c.block_kind == "clinical", clinical
+    assert calls == []  # the detectors block before any model call
+    c = check_staff_text(ok, OutboundGuardB(Chat('{"label": "safe"}')))
+    assert (c.result, c.verdict.label, c.verdict.prompt_version) == ("pass", "safe", PROMPT_VERSION)
+    assert calls[-1]["messages"][0]["content"] == PROMPT and calls[-1]["priority"] == "safety"
+    assert calls[-1]["prompt_version"] == "safety-classifier-30b-approval-v1"
+    for label in ("unsafe", "controversial"):
+        c = check_staff_text(ok, OutboundGuardB(Chat(f'{{"label": "{label}"}}')))
+        assert (c.result, c.block_kind) == ("block", "clinical"), label
+    # the stage-1 approval tool and the runtime guard use the same text and version
+    from services.approval_tool import approve
+
+    assert approve.B_PROMPT == PROMPT and approve.B_PROMPT_VERSION == PROMPT_VERSION
+
+
+def test_h03_c6_staff_message_guard_failures_fail_closed() -> None:
+    """H03-C6 (staff-written text, ADR 0022): guard B unavailable, erroring, timing out, queue
+    full or answering anything but a parsed label -> the staff message is NOT sent."""
+    from services.models.client import ModelUnavailable
+    from services.safety.outbound_guard import OutboundGuardB
+    from services.staff_messages.guard import StaffGuardProvider, check_staff_text
+
+    class Chat:
+        def __init__(self, error=None, text: str = "") -> None:  # noqa: ANN001
+            self.error, self.text = error, text
+
+        def chat(self, messages, **kw):  # noqa: ANN001, ANN003, ANN202
+            if self.error:
+                raise self.error
+            return type("R", (), {"text": self.text, "record": None})()
+
+    ok = "We will call you this afternoon."
+    for chat in (
+        Chat(ModelUnavailable("chat: endpoint unavailable")),
+        Chat(ModelUnavailable("chat: queue_full")),
+        Chat(TimeoutError("t")),
+        Chat(text=""),
+        Chat(text="safe"),
+        Chat(text='{"label": "SAFE"}'),
+        Chat(text='{"label": "safe", "extra": 1}'),
+    ):
+        c = check_staff_text(ok, OutboundGuardB(chat))
+        assert (c.result, c.block_kind) == ("block", "unavailable"), chat.__dict__
+    assert check_staff_text(ok, None).reason_code == "guard.unavailable_non_template_text"
+
+    def broken_build():  # noqa: ANN202
+        raise ConnectionError("down")
+
+    assert StaffGuardProvider(build=broken_build).get() is None
+    down = StaffGuardProvider(build=lambda: (object(), lambda: False, lambda: None))
+    assert down.get() is None  # endpoint identity check not passing -> no guard -> blocked
