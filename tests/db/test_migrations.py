@@ -59,6 +59,7 @@ EXPECTED_TABLES = {
     "template_approval_withdrawals",
     "template_override_supersessions",
     "user_deactivations",
+    "voice_call_events",
 }
 
 
@@ -89,7 +90,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0012"
+    assert _version(settings, db) == "0013"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
     assert _tables(settings, db) == EXPECTED_TABLES - {
@@ -110,6 +111,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
         "intake_answers",
         "chat_offers",
         "chat_guard_flags",
+        "voice_call_events",
     }
     command.upgrade(cfg, "head")
 

@@ -118,6 +118,34 @@ services:
     memswap_limit: 768m
     networks: [clinic-internal]
 
+  # -- Voice call service (Phase 7 part 2, ADR 0026): the browser "phone" at /call. Same image
+  # and code as the backend (the chat brain on the voice channel), its own uvicorn app. Talks to
+  # clinic-postgres, clinic-asr, clinic-tts and (shared 30B) clinic-egress only; clinic-internal
+  # ONLY, no published port: the gateway routes same-origin /voice/ (WebSocket) to it. CPU only.
+  voice:
+    profiles: ["app"]
+    image: clinic-backend:dev
+    container_name: clinic-voice
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      CLINIC_DB_HOST: clinic-postgres
+      CLINIC_DB_PORT: "5432"
+      CLINIC_VALKEY_HOST: clinic-valkey
+      CLINIC_VALKEY_PORT: "6379"
+      CLINIC_ASR_HOST: clinic-asr
+      CLINIC_TTS_HOST: clinic-tts
+      CLINIC_VOICE_MAX_CALLS: "4"
+      HF_HUB_OFFLINE: "1"
+    command: ["/app/.venv/bin/uvicorn", "services.voice.app:app", "--host", "0.0.0.0",
+              "--port", "8000", "--no-access-log", "--ws", "websockets"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    memswap_limit: 512m
+    networks: [clinic-internal]
+
   # -- Egress proxy (ADR 0016 §5 option B; H11-C1 owner exception 2026-12-04). The ONLY
   # host-networked service, and the only path from clinic-internal to the shared model services:
   # it listens only on the clinic-internal gateway (172.20.0.1, pinned in `networks:` below) and

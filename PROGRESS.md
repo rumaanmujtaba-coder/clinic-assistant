@@ -1,5 +1,83 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 7 part 2: the voice call — WIP, interrupted by the owner)
+
+No 4B model started or called (rule 15). The shared 30B (DGX-4 via clinic-egress) was used only
+by live smoke calls. **No frozen split opened.** Audio = the 12 DEV-only spike clips plus ONE
+synthetic red-flag utterance synthesised by our own clinic-tts (text written for the test).
+**Brief truncated:** the pasted brief stopped after "6."; items 6–12 were never received.
+
+**Status per item**
+1. Browser phone at `/call` — **done.** `apps/web/src/pages/patient/CallPage.tsx`, an AudioWorklet
+   for 16 kHz capture, the `callClient.ts` player (flushes on `stop`), and a keypad. The page uses
+   the public patient shell (AI disclosure bar, degraded banner) and always shows the phone and
+   web-booking fallbacks. The service is `services/voice/app.py` (clinic-voice: backend image,
+   clinic-internal only, no published port). The gateway routes `/voice/` (WebSocket) to it. The
+   CSP is unchanged; `Permissions-Policy` moved from `microphone=()` to `microphone=(self)`.
+   **Pipecat was not used**: the pipeline is our own small asyncio orchestrator
+   (`services/voice/orchestrator.py`). Dependency added: `websockets` 17.4 (BSD; downloaded from
+   PyPI at build time, no runtime network).
+2. Call start — **done.** `voice.disclosure` plays as pre-synthesised audio, EN then UR. It
+   covers the AI disclosure, transcript consent and the language choice. Key 1 or "yes" consents
+   in English; key 2, "haan"/"جی ہاں" or "urdu" consents in Urdu; "no" declines. No answer: asked
+   once more, then treated as declined. Consent is recorded in **migration 0013**
+   `voice_call_events` (append-only; a DB trigger requires the method, key or speech) and in the
+   audit log. Key 0 or "staff" works in every state (safety test H13-C5).
+3. Turn loop — **done.** Silero VAD (400 ms) → clinic-asr stream → red-flag RULES on every
+   partial (their own brain and DB connection, so a slow final turn never delays them) → at end
+   of turn, `VoiceBrain`, which is `ChatEngine` with channel `voice` (classifier v5 + guard B v3
+   with the voice timeouts, intent, constrained replies, intake). Then approved template → gate →
+   voice transport → TTS. TTS uses cached template audio plus live slots, and falls back to
+   runtime TTS of the same gate text. Script detection is in code, as in chat.
+4. Emergency on a partial — **done, measured live once:** the interrupt came 5.4 s into a 9.4 s
+   utterance (before end of speech). The emergency audio started 2.4 ms later. Staff alert and
+   hand-off offer go through the existing escalation path. The emergency is spoken once per call.
+5. Barge-in — **done and measured live:** 12 spike clips, speech onset → `stop` at the client
+   ≈ 195–197 ms in the smoke runs (dominated by the VAD's 200 ms minimum speech). The server's own
+   cancel takes 0.1–0.24 ms (`/voice/metrics`, 10+ calls). 0 audio chunks after a stop. Outbound
+   audio is now paced to real time with a 0.25 s lead (bug found live: cached audio arrived as one
+   chunk).
+6–12. **Not received** (brief truncated). Nothing done for them.
+
+**Committed in this WIP commit:** everything above plus the tests: `tests/voice/` (28 + 1 live),
+`tests/safety/test_h01_c11_voice_call.py` (9, safety: H01-C11, H03-C13, H13-C5), and
+`apps/web/tests/call.test.tsx` (7), with `/call` in the a11y spec. Templates: 9 new `voice.*`
+templates; `faq.*` (5), `chat.goodbye` and `chat.clinical_question_handoff` gain the voice
+channel as **catalog version 3** (dev DB: v2 was the guard B approval). Also
+`eval/voice/call_client.py`.
+**Not committed / half-done:** the full measurement run (`eval.voice.call_client`) was stopped by
+the owner. `eval/voice/results/` is empty, so the numbers above are smoke runs only. No ADR 0026
+yet (the code and docstrings cite it). Hazard log (H01-C11, H03-C13, H13-C5), latency-budget.md
+and `docs/licences.md` (websockets) are not updated. Full `uv run pytest` and `pre-commit` were
+NOT run. Run so far: targeted pytest 279 passed (voice, chat, intake, migrations, web, H01/H03/
+H04/H11); safety suite 674 passed before the voice safety file was added; `make web` passed
+(unit + 79 a11y); ruff clean.
+**Dev stack state:** dev DB migrated to 0013, voice templates seed-approved (this supersedes the
+owner's guard B v2 approvals of the 7 changed templates in the dev DB only), template audio
+pre-rendered, clinic-backend:dev rebuilt, clinic-voice running, gateway restarted.
+
+**Decisions made (Claude Code; for owner review)**
+- The emergency, urgent and "AI unavailable" templates are protected: barge-in never cuts or drops
+  them. Key 0 still queues the transfer (it plays after the advice); the staff alert goes at once.
+- Declined or no consent → `voice.consent_declined`, front-desk alert, and audio is **no longer
+  sent to ASR**. Before consent the rules run on the answer, but nothing is stored as transcript.
+- "Recording" = the transcript. **Audio is never stored**, and the disclosure wording says so.
+- Voice has no identity flow yet. Booking (one spoken time, key 1 / "yes") and anything about own
+  appointments go to staff via alerts (`voice_booking_request`, `voice_identity_needed`).
+- The transcript row stores the TTS form (Devanagari for Urdu) of what was said.
+
+**Open questions for the owner**
+1. The rest of the brief (items 6–12).
+2. Is it acceptable to run the red-flag rules on the consent answer before consent?
+3. Is the protected-emergency choice right (barge-in cannot cut the emergency advice)?
+4. Guard B approval run for the 9 `voice.*` + 7 v3 templates (production); Urdu native-speaker
+   check.
+
+**Exact next action:** write ADR 0026; run
+`uv run python -m eval.voice.call_client --out eval/voice/results/2026-12-07` (≈10 min, stack is
+up); update the hazard log, latency budget and licences; run the full `uv run pytest` and
+`uv run pre-commit run --all-files`; commit.
+
 ## Session handoff (2026-12-07, Phase 7 part 1: own speech services on DGX-3; ADR 0025)
 
 No 4B model started or called (rule 15). No shared model used. **No frozen split opened**; audio

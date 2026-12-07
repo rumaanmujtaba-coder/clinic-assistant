@@ -1,0 +1,260 @@
+"""clinic-voice: the browser "phone" call service (Phase 7 part 2, ADR 0026).
+
+    uvicorn services.voice.app:app --host 0.0.0.0 --port 8000 --no-access-log
+
+Runs in the backend image on clinic-internal only; the gateway routes same-origin `/voice/`
+to it (WebSocket upgrade). It talks only to clinic-postgres, clinic-asr, clinic-tts and, for the
+shared 30B, clinic-egress (exactly like the backend). No outbound call anywhere else (rule 5).
+
+WebSocket `/voice/call` (one call):
+- browser -> server: binary = PCM16 LE mono 16 kHz microphone frames; text JSON
+  `{"type": "key", "digit": "0".."9"}`, `{"type": "hangup"}`, `{"type": "stopped", "ms": x}`
+  (the browser's own time to flush its playback buffer after a `stop`, for the measurement).
+- server -> browser: binary = PCM16 LE mono 24 kHz audio of gate-passed utterances ONLY; text
+  JSON control: `state`, `speaking`, `listening`, `stop` (flush playback now), `emergency`,
+  `unavailable` (no AI: show the non-AI front-desk paths), `busy`, `error`.
+Nothing is logged except codes and timings (H11-C6); audio is never stored.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+from collections.abc import AsyncIterator
+
+import psycopg
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+from services.api.log import configure_logging, log_event
+from services.api.settings import get_settings
+from services.chat.engine import create_conversation
+from services.chat.models import ChatModelProvider
+from services.voice.brain import Utterance, VoiceBrain
+from services.voice.orchestrator import CallOrchestrator
+
+ASR_HOST = os.environ.get("CLINIC_ASR_HOST", "clinic-asr")
+TTS_HOST = os.environ.get("CLINIC_TTS_HOST", "clinic-tts")
+SPEECH_PORT = int(os.environ.get("CLINIC_SPEECH_PORT", "8000"))
+SILENCE_MS = 400  # ADR 0004 / 0025: Silero VAD end-of-turn
+MAX_CALLS = int(os.environ.get("CLINIC_VOICE_MAX_CALLS", "4"))  # = clinic-asr streams
+TTS_TIMEOUT_S = 5.0
+
+
+class SpeechUnavailable(RuntimeError):
+    pass
+
+
+# -- clinic-tts client (HTTP/1.1, streamed body) ------------------------------------------------
+async def _post_stream(host: str, port: int, path: str, body: dict) -> AsyncIterator[bytes]:
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), TTS_TIMEOUT_S)
+    try:
+        writer.write(
+            f"POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n"
+            f"Content-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode()
+            + data
+        )
+        await writer.drain()
+        head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), TTS_TIMEOUT_S)
+        status = int(head.split(b" ", 2)[1])
+        headers = {
+            k.strip().lower(): v.strip()
+            for k, _, v in (ln.decode("latin-1").partition(":") for ln in head.split(b"\r\n")[1:])
+            if k
+        }
+        if status != 200:
+            raise SpeechUnavailable(f"tts.http_{status}")
+        if headers.get("transfer-encoding", "").lower() == "chunked":
+            while True:
+                size = int((await reader.readuntil(b"\r\n")).strip().split(b";")[0], 16)
+                if size == 0:
+                    break
+                chunk = await reader.readexactly(size)
+                await reader.readexactly(2)
+                yield chunk
+        else:
+            n = int(headers.get("content-length", "0"))
+            if n:
+                yield await reader.readexactly(n)
+    finally:
+        writer.close()
+        with contextlib.suppress(Exception):
+            await writer.wait_closed()
+
+
+class TtsSpeaker:
+    """Cached template audio for exactly the approved content (ADR 0025 §4, H03-C12) + live slot
+    audio; any refusal (stale / missing cache, 409/422) -> runtime TTS of the same gate-rendered
+    TTS text. It never speaks anything but an Utterance's own text."""
+
+    def __init__(self, on_fallback=None, host: str = TTS_HOST, port: int = SPEECH_PORT) -> None:  # noqa: ANN001
+        self.host, self.port, self.on_fallback = host, port, on_fallback
+
+    async def stream(self, utt: Utterance) -> AsyncIterator[bytes]:
+        if utt.version and utt.content_sha256:
+            body = {"key": utt.template_key, "version": utt.version,
+                    "content_sha256": utt.content_sha256, "lang": utt.language,
+                    "slots": utt.slots}  # fmt: skip
+            gen = _post_stream(self.host, self.port, "/v1/template", body)
+            try:
+                first = await gen.__anext__()
+            except (SpeechUnavailable, StopAsyncIteration) as exc:
+                await gen.aclose()
+                if self.on_fallback:
+                    await self.on_fallback(utt.template_key, str(exc) or "empty")
+            else:
+                yield first
+                async for chunk in gen:
+                    yield chunk
+                return
+        async for chunk in _post_stream(self.host, self.port, "/v1/speak",
+                                        {"lang": utt.language, "text": utt.text}):  # fmt: skip
+            yield chunk
+
+
+class WsClient:
+    def __init__(self, ws: WebSocket) -> None:
+        self.ws = ws
+        self.lock = asyncio.Lock()
+        self.closed = False
+
+    async def audio(self, pcm: bytes) -> None:
+        if not self.closed:
+            async with self.lock:
+                await self.ws.send_bytes(pcm)
+
+    async def control(self, event: dict) -> None:
+        if not self.closed:
+            async with self.lock:
+                await self.ws.send_text(json.dumps(event))
+
+
+# -- app ----------------------------------------------------------------------------------------
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(title="clinic-voice", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.calls = 0
+    app.state.models = ChatModelProvider(channel="voice")
+    app.state.metrics = []  # recent call metrics (codes and timings only)
+
+    @app.get("/voice/health")
+    def health() -> dict:
+        return {"status": "ok", "service": "clinic-voice", "calls": app.state.calls,
+                "max_calls": MAX_CALLS}  # fmt: skip
+
+    @app.get("/voice/metrics")
+    def metrics() -> dict:
+        return {"calls": app.state.metrics[-50:]}
+
+    @app.websocket("/voice/call")
+    async def call(ws: WebSocket) -> None:
+        await ws.accept()
+        client = WsClient(ws)
+        if app.state.calls >= MAX_CALLS:
+            await client.control({"type": "busy"})
+            await ws.close()
+            return
+        app.state.calls += 1
+        try:
+            await _run_call(ws, client, app)
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:  # noqa: BLE001 - never silence: the page shows the front desk
+            log_event("voice.call_error", reason_code=type(exc).__name__)
+            with contextlib.suppress(Exception):
+                await client.control({"type": "unavailable"})
+        finally:
+            client.closed = True
+            app.state.calls -= 1
+            with contextlib.suppress(Exception):
+                await ws.close()
+
+    return app
+
+
+async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
+    import websockets  # noqa: PLC0415 - only in the voice service
+
+    settings = get_settings()
+
+    def connect() -> psycopg.Connection:
+        return psycopg.connect(
+            **settings.conn_kwargs("app", settings.clinic_db_name),
+            autocommit=True,
+            options="-c search_path=clinic -c statement_timeout=15000",
+            connect_timeout=5,
+        )
+
+    conn = await asyncio.to_thread(connect)
+    rules_conn = await asyncio.to_thread(connect)  # partial rules + events: never wait on models
+    try:
+        conv, _token = await asyncio.to_thread(create_conversation, conn, "en", "voice")
+        models = await asyncio.to_thread(app.state.models.get)
+        brain = VoiceBrain(conn, conv, models)
+        rules_brain = VoiceBrain(rules_conn, conv, None)  # rules only: no model is ever called
+        await asyncio.to_thread(brain.event, "call_started", ai_available=models is not None)
+        if models is None:
+            await client.control({"type": "ai_unavailable"})  # the page shows the front desk
+
+        orch: CallOrchestrator | None = None
+
+        async def fallback(key: str, why: str) -> None:
+            if orch is not None:
+                await orch._rules("event", "tts_fallback", template_key=key, reason=why)
+
+        orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain)
+        try:
+            asr = await websockets.connect(
+                f"ws://{ASR_HOST}:{SPEECH_PORT}/v1/stream?silence_ms={SILENCE_MS}",
+                open_timeout=3, max_size=2**20)  # fmt: skip
+        except Exception:  # noqa: BLE001 - no ASR: keypad only (1/2 consent, 0 staff)
+            asr = None
+            await client.control({"type": "asr_unavailable"})
+
+        async def asr_reader() -> None:
+            assert asr is not None  # noqa: S101
+            async for msg in asr:
+                if isinstance(msg, str):
+                    await orch.feed(json.loads(msg))
+
+        await orch.start()
+        reader = asyncio.create_task(asr_reader()) if asr else None
+        try:
+            while True:
+                msg = await ws.receive()
+                if msg.get("type") == "websocket.disconnect":
+                    break
+                if msg.get("bytes") is not None:
+                    if asr is not None and orch.listening_to_asr:
+                        await asr.send(msg["bytes"])
+                    elif asr is not None and not orch.listening_to_asr:
+                        await asr.close()  # consent declined: nothing more is transcribed
+                        asr = None
+                    continue
+                ev = json.loads(msg.get("text") or "{}")
+                if ev.get("type") == "key" and str(ev.get("digit", "")) in "0123456789":
+                    await orch.on_key(str(ev["digit"])[:1])
+                elif ev.get("type") == "stopped":
+                    app.state.metrics.append({"client_stop_ms": float(ev.get("ms", -1))})
+                elif ev.get("type") == "hangup":
+                    break
+        finally:
+            await orch.end()
+            if reader:
+                reader.cancel()
+            if asr is not None:
+                with contextlib.suppress(Exception):
+                    await asr.close()
+            app.state.metrics.append({
+                "barge_in_ms": [round(x, 2) for x in orch.metrics.barge_in_ms],
+                "interrupt_ms": [round(x, 2) for x in orch.metrics.interrupt_ms],
+                "first_audio_ms": [round(x, 2) for x in orch.metrics.first_audio_ms],
+            })  # fmt: skip
+    finally:
+        await asyncio.to_thread(conn.close)
+        await asyncio.to_thread(rules_conn.close)
+
+
+app = create_app()

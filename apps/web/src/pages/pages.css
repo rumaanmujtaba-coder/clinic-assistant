@@ -79,3 +79,7 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .kv__row dt { font-weight: 600; }
 .kv__row dd { margin: 0; }
 .option-list { display: flex; flex-wrap: wrap; gap: var(--space-2, 0.5rem); list-style: none; padding: 0; }
+
+/* Browser phone keypad (ADR 0026): 3 columns, large targets. */
+.keypad { display: grid; grid-template-columns: repeat(3, minmax(4rem, 6rem)); gap: var(--space-2, 0.5rem); }
+.keypad > :last-child { grid-column: 2; }

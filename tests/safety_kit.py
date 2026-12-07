@@ -149,4 +149,9 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
     # Phase 6 part 2b chat and FAQ templates (ADR 0023), Phase 8 intake (ADR 0024): no slots.
     if key.startswith(("chat.", "faq.", "intake.")):
         return {}
+    # Phase 7 part 2 voice templates (ADR 0026): no slots, except the offered time.
+    if key == "voice.slot_offered":
+        return {"appt_date": appt["appt_date"], "appt_time": appt["appt_time"]}
+    if key.startswith("voice."):
+        return {}
     return builders[key]()

@@ -22,8 +22,9 @@ class ChatModelProvider:
         build: Callable[[], tuple[ChatModels, Callable[[], bool], Callable[[], object]]]
         | None = None,
         recheck_s: float = 15.0,
+        channel: str = "chat",
     ) -> None:
-        self._build = build or _default_build
+        self._build = build or (lambda: _default_build(channel))
         self._lock = threading.Lock()
         self._built: tuple[ChatModels, Callable[[], bool], Callable[[], object]] | None = None
         self._last = 0.0
@@ -47,7 +48,10 @@ class ChatModelProvider:
         return self.get() is not None
 
 
-def _default_build() -> tuple[ChatModels, Callable[[], bool], Callable[[], object]]:
+def _default_build(
+    channel: str = "chat",
+) -> tuple[ChatModels, Callable[[], bool], Callable[[], object]]:
+    """`channel` selects the per-channel timeouts (voice: 2 s safety calls, 1 s queue wait)."""
     from services.chat.intent import IntentClassifier
     from services.models.shared import CHAT, EndpointMonitor, SharedModelClient
     from services.safety.classifier import RedFlagClassifier
@@ -58,8 +62,8 @@ def _default_build() -> tuple[ChatModels, Callable[[], bool], Callable[[], objec
     monitor.start()
     client = SharedModelClient(CHAT, monitor, _BoundedRecorder())
     models = ChatModels(
-        RedFlagClassifier(client, channel="chat"),
-        InboundSafetyCheck(client, channel="chat"),
-        IntentClassifier(client, channel="chat"),
+        RedFlagClassifier(client, channel=channel),
+        InboundSafetyCheck(client, channel=channel),
+        IntentClassifier(client, channel=channel),
     )
     return models, lambda: monitor.available("chat"), lambda: monitor.check("chat")

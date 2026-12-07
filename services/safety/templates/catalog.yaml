@@ -353,8 +353,9 @@ templates:
           क्लिनिक आप को वापस कॉल करेगा।
 
   - key: chat.clinical_question_handoff
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: Chat - a health or medicine question; passed to the clinic team, never answered
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -395,8 +396,9 @@ templates:
         tts: ख़ुदकार मुआविन वापस आ गया है। क्लिनिक का अमला अब भी ये चैट पढ़ सकता है।
 
   - key: chat.goodbye
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: Chat - closing
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -410,8 +412,9 @@ templates:
   # purpose "faq", so it passes guard B at approval (stage 1) and the gate at runtime exactly like
   # every other template. Synthetic clinic details.
   - key: faq.hours
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: faq - opening hours
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -428,8 +431,9 @@ templates:
           छुट्टियों पर बंद रहता है।
 
   - key: faq.location
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: faq - location and parking
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -446,8 +450,9 @@ templates:
           दाख़िला साथ वाली गली से है।
 
   - key: faq.fees
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: faq - consultation fees and payment
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -464,8 +469,9 @@ templates:
           फ़ीस अलग है। अदायगी फ़्रंट डेस्क पर नक़द या कार्ड से हो सकती है।
 
   - key: faq.preparation
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: faq - preparation for a fasting blood test and what to bring
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -482,8 +488,9 @@ templates:
           अपना शनाख़्ती कार्ड और पुरानी रिपोर्टें साथ लाएँ।
 
   - key: faq.services
+    version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: faq - which clinics and services are offered
-    channels: [chat, web]
+    channels: [chat, web, voice]
     phi_level: none
     slots: {}
     forms:
@@ -597,3 +604,152 @@ templates:
       ur:
         display: آج کوئی خالی وقت باقی نہیں، اس لیے عملے کا کوئی فرد آج ہی آپ کو کال کرے گا۔
         tts: आज कोई ख़ाली वक़्त बाक़ी नहीं, इस लिए अमले का कोई फ़र्द आज ही आप को कॉल करेगा।
+
+  # -- Voice call (Phase 7 part 2, ADR 0026). Pre-synthesised template audio (ADR 0025 §4); the
+  # Urdu forms need the native-speaker check like every other template. Seeded in dev/test;
+  # production needs the owner's guard B approval run.
+  - key: voice.disclosure
+    purpose: Voice call opening - AI disclosure, transcript consent, language choice, how to reach a person
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Hello, you have reached the clinic. This is an automated assistant, not a doctor, and
+          it cannot give medical advice. This call is transcribed, and the text is kept in the
+          clinic's records. To continue in English, press 1 or say yes. To speak to a person,
+          press 0 or say staff at any time.
+      ur:
+        display: >-
+          السلام علیکم، آپ کلینک سے بات کر رہے ہیں۔ یہ ایک خودکار معاون ہے، ڈاکٹر نہیں، اور طبی
+          مشورہ نہیں دے سکتا۔ اس کال کی تحریر بنائی جاتی ہے جو کلینک کے ریکارڈ میں رکھی جاتی ہے۔
+          اردو میں جاری رکھنے کے لیے 2 دبائیں یا جی ہاں کہیں۔ کسی فرد سے بات کرنے کے لیے کسی بھی
+          وقت 0 دبائیں یا اسٹاف کہیں۔
+        tts: >-
+          अस्सलामु अलैकुम, आप क्लिनिक से बात कर रहे हैं। ये एक ख़ुदकार मुआविन है, डॉक्टर नहीं,
+          और तिब्बी मशवरा नहीं दे सकता। इस कॉल की तहरीर बनाई जाती है जो क्लिनिक के रिकॉर्ड में
+          रखी जाती है। उर्दू में जारी रखने के लिए दो दबाएँ या जी हाँ कहें। किसी फ़र्द से बात
+          करने के लिए किसी भी वक़्त सिफ़र दबाएँ या स्टाफ़ कहें।
+  - key: voice.consent_declined
+    purpose: Voice - the caller declined (or did not give) consent; no AI on this call, front desk
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. The automated assistant will not be used on this call. I am connecting you
+          to the front desk. If nobody is free, the clinic will call you back.
+      ur:
+        display: >-
+          شکریہ۔ اس کال پر خودکار معاون استعمال نہیں ہوگا۔ میں آپ کو استقبالیہ سے ملا رہا ہوں۔
+          اگر کوئی فارغ نہ ہو تو کلینک آپ کو واپس کال کرے گا۔
+        tts: >-
+          शुक्रिया। इस कॉल पर ख़ुदकार मुआविन इस्तेमाल नहीं होगा। मैं आप को इस्तक़बालिया से मिला
+          रहा हूँ। अगर कोई फ़ारिग़ न हो तो क्लिनिक आप को वापस कॉल करेगा।
+  - key: voice.menu
+    purpose: Voice - what the assistant can do (also when a request was not understood)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I can help with appointments and clinic information. Please say what you need. To
+          speak to a person, press 0 or say staff.
+      ur:
+        display: >-
+          میں اپائنٹمنٹ اور کلینک کی معلومات میں مدد کر سکتا ہوں۔ براہ کرم بتائیں آپ کو کیا
+          چاہیے۔ کسی فرد سے بات کرنے کے لیے 0 دبائیں یا اسٹاف کہیں۔
+        tts: >-
+          मैं अपॉइंटमेंट और क्लिनिक की मालूमात में मदद कर सकता हूँ। बराहे करम बताएँ आप को क्या
+          चाहिए। किसी फ़र्द से बात करने के लिए सिफ़र दबाएँ या स्टाफ़ कहें।
+  - key: voice.repeat
+    purpose: Voice - the speech was not recognised reliably (ASR suspect); ask again
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Sorry, I did not catch that. Please say it again, or press 0 to speak to a person.
+      ur:
+        display: معاف کیجیے، میں سمجھ نہیں سکا۔ براہ کرم دوبارہ کہیں، یا کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: माफ़ कीजिए, मैं समझ नहीं सका। बराहे करम दोबारा कहें, या किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  - key: voice.slot_offered
+    purpose: Voice - one free appointment time read out (system data); the caller can ask for it
+    channels: [voice]
+    phi_level: none
+    slots: {appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          The next free appointment is on {appt_date} at {appt_time}. To ask for this time,
+          press 1 or say yes.
+      ur:
+        display: اگلی خالی اپائنٹمنٹ {appt_date} کو {appt_time} بجے ہے۔ یہ وقت لینے کے لیے 1 دبائیں یا جی ہاں کہیں۔
+        tts: अगली ख़ाली अपॉइंटमेंट {appt_date} को {appt_time} बजे है। ये वक़्त लेने के लिए एक दबाएँ या जी हाँ कहें।
+  - key: voice.no_slots
+    purpose: Voice - no free time found; the front desk is asked to help
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I could not find a free appointment. I have asked the front desk to help you. If
+          nobody is free, the clinic will call you back.
+      ur:
+        display: >-
+          مجھے کوئی خالی اپائنٹمنٹ نہیں ملی۔ میں نے استقبالیہ کو آپ کی مدد کا کہا ہے۔ اگر کوئی
+          فارغ نہ ہو تو کلینک آپ کو واپس کال کرے گا۔
+        tts: >-
+          मुझे कोई ख़ाली अपॉइंटमेंट नहीं मिली। मैं ने इस्तक़बालिया को आप की मदद का कहा है। अगर
+          कोई फ़ारिग़ न हो तो क्लिनिक आप को वापस कॉल करेगा।
+  - key: voice.booking_handoff
+    purpose: Voice - the caller asked for the offered time; staff confirm it (identity first)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. A member of staff will check your details and confirm this appointment
+          with you. If nobody is free, the clinic will call you back.
+      ur:
+        display: >-
+          شکریہ۔ عملے کا ایک فرد آپ کی تفصیلات دیکھ کر یہ اپائنٹمنٹ آپ کے ساتھ پکی کرے گا۔ اگر
+          کوئی فارغ نہ ہو تو کلینک آپ کو واپس کال کرے گا۔
+        tts: >-
+          शुक्रिया। अमले का एक फ़र्द आप की तफ़सीलात देख कर ये अपॉइंटमेंट आप के साथ पक्की करेगा।
+          अगर कोई फ़ारिग़ न हो तो क्लिनिक आप को वापस कॉल करेगा।
+  - key: voice.verify_handoff
+    purpose: Voice - anything about the caller's own appointments needs staff to check identity
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          For anything about your own appointments, a member of staff needs to check who you
+          are first. I am connecting you to the front desk.
+      ur:
+        display: >-
+          آپ کی اپنی اپائنٹمنٹ کے بارے میں کسی بھی کام کے لیے پہلے عملے کو آپ کی شناخت کی تصدیق
+          کرنی ہوگی۔ میں آپ کو استقبالیہ سے ملا رہا ہوں۔
+        tts: >-
+          आप की अपनी अपॉइंटमेंट के बारे में किसी भी काम के लिए पहले अमले को आप की शनाख़्त की
+          तसदीक़ करनी होगी। मैं आप को इस्तक़बालिया से मिला रहा हूँ।
+  - key: voice.transfer
+    purpose: Voice - the caller asked for a person (key 0 or "staff"); staff are asked to join
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I am connecting you to a member of staff. If nobody is free, the clinic will call you
+          back.
+      ur:
+        display: میں آپ کو عملے کے ایک فرد سے ملا رہا ہوں۔ اگر کوئی فارغ نہ ہو تو کلینک آپ کو واپس کال کرے گا۔
+        tts: मैं आप को अमले के एक फ़र्द से मिला रहा हूँ। अगर कोई फ़ारिग़ न हो तो क्लिनिक आप को वापस कॉल करेगा।

@@ -9,6 +9,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFound } from "./pages/NotFound";
 import { Placeholder } from "./pages/Placeholder";
 import { ChatPage } from "./pages/patient/ChatPage";
+import { CallPage } from "./pages/patient/CallPage";
 import { TriagePage } from "./pages/clinician/TriagePage";
 import { ComponentsGallery } from "./pages/staff/ComponentsGallery";
 import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
@@ -40,6 +41,9 @@ export function AppRoutes() {
         <Route path="appointments" element={<AppointmentsPage />} />
         <Route path="waitlist" element={<WaitlistPage />} />
         <Route path="chat" element={<ChatPage />} />
+      </Route>
+      <Route path="/call" element={<PublicPatientLayout />}>
+        <Route index element={<CallPage />} />
       </Route>
       <Route path="/patient/booking" element={<Navigate to="/book" replace />} />
 

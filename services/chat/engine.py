@@ -139,15 +139,18 @@ class ChatOutbound(PgOutbound):
     patient_messages (gate record) AND the conversation transcript, in one transaction."""
 
     def __init__(self, conn: psycopg.Connection, conversation_id: uuid.UUID,
-                 config: SafetyConfig | None = None) -> None:  # fmt: skip
+                 config: SafetyConfig | None = None, channel: str = "chat") -> None:  # fmt: skip
         super().__init__(conn, config)
         self.conversation_id = conversation_id
-        self.sender.transports["chat"] = _ChatTransport(self)
+        self.sender.transports[channel] = self.transport_for(channel)
+
+    def transport_for(self, channel: str) -> _ChatTransport:
+        return _ChatTransport(self, channel)
 
 
 class _ChatTransport(_PgTransport):
-    def __init__(self, owner: ChatOutbound) -> None:
-        super().__init__(owner, "chat")
+    def __init__(self, owner: ChatOutbound, channel: str = "chat") -> None:
+        super().__init__(owner, channel)
 
     def deliver(self, recipient: str, text: str, *, message_id: str) -> None:
         p = self.owner._pending[message_id]
@@ -168,21 +171,24 @@ class Conversation:
     language: str
     patient_id: uuid.UUID | None
     mode: str
+    channel: str = "chat"  # chat | voice (ADR 0026: a call is a conversation too)
 
 
 def token_sha(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_conversation(conn: psycopg.Connection, language: str) -> tuple[Conversation, str]:
+def create_conversation(
+    conn: psycopg.Connection, language: str, channel: str = "chat"
+) -> tuple[Conversation, str]:
     token = secrets.token_urlsafe(32)
-    ref = "chat:" + secrets.token_hex(16)
+    ref = f"{channel}:" + secrets.token_hex(16)
     cid = conn.execute(
-        "INSERT INTO clinic.chat_conversations (ref, token_sha256, language) VALUES (%s, %s, %s) "
-        "RETURNING id",
-        (ref, token_sha(token), language),
+        "INSERT INTO clinic.chat_conversations (ref, token_sha256, language, channel) "
+        "VALUES (%s, %s, %s, %s) RETURNING id",
+        (ref, token_sha(token), language, channel),
     ).fetchone()[0]
-    return Conversation(cid, ref, language, None, "ai"), token
+    return Conversation(cid, ref, language, None, "ai", channel), token
 
 
 def load_conversation(
@@ -191,7 +197,8 @@ def load_conversation(
     if token is None and conversation_id is None:
         return None
     r = conn.execute(
-        "SELECT c.id, c.ref, c.language, c.patient_id, m.mode FROM clinic.chat_conversations c "
+        "SELECT c.id, c.ref, c.language, c.patient_id, m.mode, c.channel "
+        "FROM clinic.chat_conversations c "
         "JOIN clinic.chat_conversation_mode m ON m.id = c.id "
         "WHERE (%(t)s::text IS NOT NULL AND c.token_sha256 = %(t)s) "
         "OR (%(t)s::text IS NULL AND c.id = %(i)s)",
@@ -216,6 +223,8 @@ def _lang(text: str, fallback: str) -> str:
 
 
 class ChatEngine:
+    channel = "chat"  # the voice brain (services.voice.brain) is this engine with channel voice
+
     def __init__(
         self,
         conn: psycopg.Connection,
@@ -229,13 +238,22 @@ class ChatEngine:
         self.conv = conv
         self.models = models or ChatModels(None, None, None)
         self.verified = verified_patient_id if verified_patient_id == conv.patient_id else None
-        self.out = ChatOutbound(conn, conv.id)
+        self.out = self.make_outbound(conn, conv)
         self.today = today
+
+    def make_outbound(self, conn: psycopg.Connection, conv: Conversation) -> ChatOutbound:
+        return ChatOutbound(conn, conv.id, channel=self.channel)
+
+    def template_for(self, key: str) -> str:
+        """The template used on this channel for a chat template key (voice maps the screen
+        templates to spoken ones)."""
+        return key
 
     # -- context --------------------------------------------------------------------------------
     def _ctx(self, language: str) -> TurnContext:
         session = SessionContext(self.conv.ref, self.verified, self.conv.mode == "human")
-        ctx = TurnContext(session, "chat", language, self.conv.ref, patient_id=self.conv.patient_id)
+        ctx = TurnContext(session, self.channel, language, self.conv.ref,
+                          patient_id=self.conv.patient_id)  # fmt: skip
         latch = EscalationLatch()
         for sev, codes in self.conn.execute(
             "SELECT severity, reason_codes FROM clinic.escalations WHERE conversation_ref = %s",
@@ -272,9 +290,9 @@ class ChatEngine:
         try:
             return self.out.sender.send(
                 OutboundMessage(
-                    channel="chat",
+                    channel=self.channel,
                     language=language,
-                    template_key=key,
+                    template_key=self.template_for(key),
                     slots=slots or {},
                     session=SessionContext(
                         self.conv.ref, self.verified, self.conv.mode == "human"

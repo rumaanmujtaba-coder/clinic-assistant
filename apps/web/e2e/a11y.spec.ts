@@ -20,6 +20,7 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "book: my appointments", path: "/book/appointments", role: null, heading: /My appointments|میری اپائنٹمنٹس/, patientSession: true },
   { name: "book: waitlist + offer", path: "/book/waitlist", role: null, heading: /Waitlist|انتظار کی فہرست/, patientSession: true },
   { name: "book: assistant chat", path: "/book/chat", role: null, heading: /Chat with the clinic|کلینک سے چیٹ/ },
+  { name: "call: browser phone", path: "/call", role: null, heading: /Call the clinic|کلینک کو کال کریں/ },
   { name: "front desk live chats", path: "/staff/frontdesk/conversations", role: "front_desk", heading: /Live chats|جاری چیٹس/ },
   { name: "front desk queue", path: "/staff/frontdesk/queue", role: "front_desk", heading: /Live queue|لائیو قطار/ },
   { name: "front desk schedule", path: "/staff/frontdesk/schedule", role: "front_desk", heading: /Schedule|شیڈول/ },
