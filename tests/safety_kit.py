@@ -146,7 +146,7 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
         "waitlist.offer_sms",
     ):
         builders[k] = builders["booking.reminder_sms"]
-    # Phase 6 part 2b chat and FAQ templates (ADR 0023): no slots.
-    if key.startswith(("chat.", "faq.")):
+    # Phase 6 part 2b chat and FAQ templates (ADR 0023), Phase 8 intake (ADR 0024): no slots.
+    if key.startswith(("chat.", "faq.", "intake.")):
         return {}
     return builders[key]()

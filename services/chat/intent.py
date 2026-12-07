@@ -22,6 +22,9 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 PROMPT_VERSION = "chat-intent-30b-v1"
+# Phase 8 (ADR 0024 §5): date and time come from the deterministic parser when it finds exactly
+# one of each in the caller's message; the model's date/time is used only when it finds none.
+WHEN_PARSER_VERSION = "when-v1"
 MAX_TOKENS = 80
 
 # The calls dataset's intent labels (datasets/calls card), plus two FAQ topics it does not use.
@@ -217,4 +220,22 @@ class IntentClassifier:
         parsed = parse(getattr(res, "text", None))
         if parsed is None:
             return IntentOutcome("unparseable", call_id=call_id, model_id=self.model_id)
-        return IntentOutcome("ok", parsed[0], parsed[1], call_id, self.model_id)
+        return IntentOutcome(
+            "ok", parsed[0], with_parsed_when(parsed[1], text, today or dt.date.today()),
+            call_id, self.model_id,
+        )  # fmt: skip
+
+
+def with_parsed_when(slots: dict[str, str], text: str, today: dt.date) -> dict[str, str]:
+    """Deterministic date/time (services.intake.when) over the model's, on every turn: a
+    caller's "saade das" after an offer is still a time. Closed values only (ISO date, HH:MM),
+    used only to filter queries."""
+    from services.intake.when import parse_when
+
+    w = parse_when(text, today)
+    out = dict(slots)
+    if w.date is not None:
+        out["date"] = w.date.isoformat()
+    if w.time is not None:
+        out["time"] = f"{w.time:%H:%M}"
+    return out

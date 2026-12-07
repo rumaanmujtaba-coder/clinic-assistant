@@ -26,6 +26,7 @@ from services.chat.models import ChatModelProvider
 from services.frontdesk import api as frontdesk_api
 from services.staff_messages import api as staff_messages_api
 from services.staff_messages.guard import StaffGuardProvider
+from services.triage import api as triage_api
 
 
 def create_app(settings: Settings | None = None, db_name: str | None = None) -> FastAPI:
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(staff_messages_api.patient)
     app.include_router(chat_api.patient)
     app.include_router(chat_api.staff)
+    app.include_router(triage_api.router)
 
     @app.middleware("http")
     async def access_log(

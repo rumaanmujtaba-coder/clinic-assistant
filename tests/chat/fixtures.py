@@ -18,7 +18,7 @@ from services.safety.templates.registry import TemplateError, load_catalog
 CHAT_KEYS = tuple(
     k
     for k in load_catalog()
-    if k.startswith(("chat.", "faq.", "safety.")) or k == "booking.appointment_confirmed"
+    if k.startswith(("chat.", "faq.", "safety.", "intake.")) or k == "booking.appointment_confirmed"
 )
 
 

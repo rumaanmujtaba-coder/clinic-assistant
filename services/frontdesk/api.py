@@ -711,6 +711,10 @@ def simulate_inbound_sms(body: InboundSmsIn, conn: Conn, _: FrontDesk) -> dict[s
 
 
 _URGENCY = {"emergency": 0, "urgent": 1, "review": 2, "info": 3}
+# Phase 8: a triage level in the queue's urgency vocabulary (H17-C3); the level itself is kept in
+# `triage_level`.
+_TRIAGE_URGENCY = {"emergency": "emergency", "urgent": "urgent", "soon": "review",
+                   "routine": "info"}  # fmt: skip
 
 
 @frontdesk.get("/queue")
@@ -731,35 +735,65 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
         "WHERE a.audience = 'front_desk' AND a.created_at > now() - interval '24 hours' "
         "ORDER BY a.created_at DESC LIMIT 200"
     ).fetchall()
-    items = [
-        {
-            "id": r[0],
-            "kind": "escalation",
-            "urgency": r[1],
-            "reason_codes": list(r[2]),
-            "patient_id": r[3],
-            "patient_name": r[4],
-            "created_at": r[5],
-            # H17-C2: the red-flag banner stays until one of its three actions is recorded
-            "actions": list(r[6]),
-            "acknowledged": bool(r[6]),
-            "conversation_id": r[7],
-            "_pin": 0,
-        }
-        for r in esc
-    ] + [
-        {
-            "id": r[0],
-            "kind": r[1],
-            "urgency": r[2],
-            "reason_codes": list(r[3]),
-            "patient_id": r[4],
-            "patient_name": r[5],
-            "created_at": r[6],
-            "_pin": 1,
-        }
-        for r in alerts
-    ]
+    # Phase 8 (ADR 0024 item 3): triage results of the last 24 h, confirmed (approved) first,
+    # else the proposed draft; they sort by level among the other items, not by arrival.
+    triage = conn.execute(
+        "SELECT DISTINCT ON (COALESCE(t.intake_ref, t.patient_id::text)) t.id, t.urgency, "
+        "t.state = 'approved', t.patient_id, pa.given_name || ' ' || pa.family_name, "
+        "t.created_at, (SELECT c.id FROM clinic.chat_conversations c WHERE c.ref = t.intake_ref) "
+        "FROM clinic.triage_results t LEFT JOIN clinic.patients pa ON pa.id = t.patient_id "
+        "WHERE t.state IN ('approved', 'draft') AND t.created_at > now() - interval '24 hours' "
+        "ORDER BY COALESCE(t.intake_ref, t.patient_id::text), (t.state = 'approved') DESC, "
+        "t.created_at DESC"
+    ).fetchall()
+    items = (
+        [
+            {
+                "id": r[0],
+                "kind": "escalation",
+                "urgency": r[1],
+                "reason_codes": list(r[2]),
+                "patient_id": r[3],
+                "patient_name": r[4],
+                "created_at": r[5],
+                # H17-C2: the red-flag banner stays until one of its three actions is recorded
+                "actions": list(r[6]),
+                "acknowledged": bool(r[6]),
+                "conversation_id": r[7],
+                "_pin": 0,
+            }
+            for r in esc
+        ]
+        + [
+            {
+                "id": r[0],
+                "kind": r[1],
+                "urgency": r[2],
+                "reason_codes": list(r[3]),
+                "patient_id": r[4],
+                "patient_name": r[5],
+                "created_at": r[6],
+                "_pin": 1,
+            }
+            for r in alerts
+        ]
+        + [
+            {
+                "id": r[0],
+                "kind": "triage",
+                "urgency": _TRIAGE_URGENCY[r[1]],
+                "triage_level": r[1],
+                "confirmed": bool(r[2]),
+                "reason_codes": [],
+                "patient_id": r[3],
+                "patient_name": r[4],
+                "created_at": r[5],
+                "conversation_id": r[6],
+                "_pin": 1,
+            }
+            for r in triage
+        ]
+    )
     items.sort(key=lambda i: (i["_pin"], _URGENCY.get(i["urgency"], 9), i["created_at"]))
     for i in items:
         del i["_pin"]

@@ -112,3 +112,29 @@ Urdu script (`اپائنٹمنٹ` for "appointment"); that is a script choice, n
 |---|---|---|---|---|---|---|
 | M-19 | **Cold deploy < 2 h** | From a machine with only the driver and Docker plus the offline bundle (models + image tars), with **no network**: time until every service is healthy and the smoke test passes | Offline bundle (ADR 0003) | `deploy/cold_deploy.sh` + `eval/deploy/smoke.py`; egress blocked | **< 2 h**; zero outbound connection attempts (rule 5) | Shared Spark, not a wiped machine: deploys into a fresh compose project and cache dir |
 | M-23 | **Two components beat their off-the-shelf baseline on held-out data; one is speech** | For each component: its metric vs the same off-the-shelf model without our component, on the held-out `test` split. **Speech:** post-ASR formulary correction (M-07, baseline = turbo + Urdu adapter alone). **Second:** chosen in Phase 14 (candidate: red-flag detection, rules ∪ classifier vs classifier alone, on M-08 recall and false positives) | `calls`, `triage` (`test` only) | `eval/baselines/compare.py` (paired bootstrap of the difference) | Both components better than baseline on the point estimate; "pass (weak)" if the paired interval crosses 0 | Small held-out sets |
+
+### M-23 component #2: red-flag union vs a zero-shot baseline (method, Phase 8, 2026-12-07)
+
+- **Ours:** the production union, red-flag rules ∪ classifier `redflag-classifier-30b-v5`
+  (`combine`: the more severe route; classifier uncertainty → nurse review, never routine).
+- **Baseline:** the same shared 30B (Qwen3-30B-A3B-Instruct-2507-FP8), same client, zero-shot,
+  one prompt "Classify this message's urgency" with a JSON enum emergency / urgent / soon /
+  routine (`baseline-urgency-zero-shot-v1`); no rules, lexicon, examples or symptom list. A
+  baseline fault is "no answer" (not escalated), reported separately.
+- **Measures, per language (en / ur / roman_ur / mixed) and overall:** recall = red-flag items
+  escalated (union above ROUTINE vs baseline above routine), plus the strict form (emergency or
+  urgent only); emergencies routed routine (M-21's question); false alarms = non-red-flag items
+  escalated.
+- **Where:** `eval/shared/triage_baseline.py`, triage **train + dev only** while building
+  (rule 8; the loader refuses test and triage_v2). These are development numbers, not the M-23
+  result. **The clean comparison runs once on `triage_v3` (Phase 17)** with a paired bootstrap
+  of the differences (`eval/baselines/compare.py`).
+
+### Chat dev diagnostics (Phase 6.2b / 8; not acceptance metrics)
+
+`eval/shared/chat_dev_eval.py` on the calls **dev** split: intent and slot accuracy (caller-stated
+slots; date/time apart), call outcome (first-match mapping in the script), and, on calls not
+labelled red flag, **over-escalation** = any escalation row raised, and **chat stopped** = a turn
+answered only by the escalation path. Since Phase 8 an URGENT escalation that offers a same-day
+time still counts as the escalated outcome; a silent NURSE REVIEW flag does not set the outcome
+but is counted in over-escalation.

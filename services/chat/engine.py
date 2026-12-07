@@ -27,6 +27,22 @@ For every patient message, in this order of authority:
 
 The intent's slots are closed values used only to filter database queries; nothing a model wrote
 is ever shown to the patient.
+
+Phase 8 (ADR 0024, owner decisions A and B, 2026-12-07):
+- A. After an escalation, by route (nothing is ever lowered; every escalation stays recorded and
+  visible to staff): EMERGENCY -> unchanged (emergency template, alerts, hand-off; the AI does
+  nothing more). URGENT -> the urgent notice + staff alert (escalation service), then on the turn
+  it is raised the earliest same-day appointment (system data) or, if none, "a staff member will
+  call you today" + a front-desk alert; later turns continue for admin tasks. NURSE REVIEW ->
+  nurse flag, and the conversation continues normally.
+- B. Constrained replies: a message that is EXACTLY one option the assistant just offered
+  (recorded in `chat_offers`: a slot number, an intake option, the one-time code after the
+  verification prompt; the staff keyword as before) is handled like a button press, without
+  guard B or the intent model. The red-flag rules still run on it, with the session context.
+  Anything else goes through the full pipeline (`services.intake.flow.normalise_reply`).
+- Structured intake (report_symptoms): onset, severity, history as numbered templates; the
+  answers become a DRAFT triage result (`triage-proposal-v1`, never below the escalation floor)
+  for the nurse console. The patient never sees the level.
 """
 
 from __future__ import annotations
@@ -41,11 +57,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from services.api.log import log_event
 from services.chat.intent import IntentOutcome
 from services.frontdesk.outbound import PgOutbound, _PgTransport
 from services.frontdesk.scheduling import local_day_bounds
+from services.intake import flow
 from services.safety.config import SafetyConfig
 from services.safety.escalation import EscalationService, TurnContext
 from services.safety.gate import GateDecision, OutboundMessage, SessionContext
@@ -74,6 +92,8 @@ FAQ = {
 CLINICAL = {"report_symptoms", "medication_question", "medication_refill_request",
             "lab_result_query"}  # fmt: skip
 NEEDS_IDENTITY = {"reschedule_appointment", "cancel_appointment", "verify_identity"}
+ADMIN = {"book_appointment", "reschedule_appointment", "cancel_appointment", "verify_identity",
+         "request_human", "goodbye", *FAQ}  # fmt: skip
 STAFF_WORDS = {"staff", "0", "human", "person", "operator", "عملہ", "स्टाफ़"}
 
 
@@ -310,14 +330,32 @@ class ChatEngine:
         if _staff_word(text):
             # A closed keyword (like DTMF "0"), matched exactly in code: there is no free text for
             # guard B or the intent model to judge (ADR 0023 §2). The red-flag rules and the
-            # classifier still run first, and an escalation still wins.
+            # classifier still run first, and an emergency still wins.
             esc.process_turn_union(pt, ctx, m.classifier or _DownClassifier())
             res.route = ctx.latch.route.name.lower()
-            if ctx.latch.route > Route.ROUTINE:
+            if ctx.latch.route >= Route.EMERGENCY:
                 res.action = "escalated"
                 return
             self._request_human(language, res)
             return
+        offer = self._current_offer()
+        constrained = _match_constrained(text, offer)
+        if constrained is not None:
+            # Decision B: a button-equivalent reply. Rules only (with session context); no
+            # guard B, no intent model. The latch still only rises.
+            before = ctx.latch.route
+            esc.process_turn(pt, ctx)
+            res.route = ctx.latch.route.name.lower()
+            if ctx.latch.route >= Route.EMERGENCY:
+                res.action = "escalated"
+                return
+            self._audit_constrained(constrained)
+            if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
+                self._urgent_offer(language, res)
+                return
+            self._do_constrained(constrained, language, res)
+            return
+        before = ctx.latch.route
         last = self._last_assistant()
         with ThreadPoolExecutor(max_workers=2) as pool:  # model calls only; no DB in the pool
             f_guard = pool.submit(m.inbound.check, text) if m.inbound else None
@@ -333,18 +371,203 @@ class ChatEngine:
                                        self.out.audit, esc)  # fmt: skip
         in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons)
         res.route = ctx.latch.route.name.lower()
-        if ctx.latch.route > Route.ROUTINE:
-            res.action = "escalated"
+        if ctx.latch.route >= Route.EMERGENCY:
+            res.action = "escalated"  # decision A: the emergency path is unchanged
             return
         if not in_out.proceed:
             res.action = in_out.action
+            return
+        if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
+            self._urgent_offer(language, res)  # decision A: same-day offer, then admin continues
             return
         if intent is None or intent.status != "ok":
             res.action = "handoff"
             self.handoff(language, f"intent.{intent.status if intent else 'unavailable'}")
             return
         self._audit_intent(intent)
+        pending = offer if offer and offer[0] == "intake" else None
+        if pending and (intent.intent or "other") not in ADMIN:
+            # Free text while an intake question waits: the answer is not a listed option, so it
+            # is recorded as unknown (uncertainty raises the proposal) and intake moves on.
+            self._intake_answer(pending[1]["question"], None, language, res)
+            return
+        if pending:
+            self._intake_close(language, res, reply=False)  # an admin request ends the intake
         self._act(intent, language, res)
+
+    # -- decision B: offers and constrained replies ---------------------------------------------
+    def _current_offer(self) -> tuple[str, dict] | None:
+        """The offer attached to the LAST assistant message, if any."""
+        r = self.conn.execute(
+            "SELECT o.kind, o.payload FROM clinic.chat_offers o WHERE o.conversation_id = %s "
+            "AND o.chat_message_id = (SELECT max(id) FROM clinic.chat_messages "
+            "WHERE conversation_id = %s AND role = 'assistant') ORDER BY o.id DESC LIMIT 1",
+            (self.conv.id, self.conv.id),
+        ).fetchone()
+        return (r[0], r[1]) if r else None
+
+    def _offer(self, kind: str, payload: dict) -> None:
+        mid = self.conn.execute(
+            "SELECT max(id) FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'assistant'",
+            (self.conv.id,),
+        ).fetchone()[0]
+        if mid is not None:
+            self.conn.execute(
+                "INSERT INTO clinic.chat_offers (conversation_id, chat_message_id, kind, payload) "
+                "VALUES (%s, %s, %s, %s)",
+                (self.conv.id, mid, kind, Jsonb(payload)),
+            )
+
+    def _audit_constrained(self, c: tuple[str, Any]) -> None:
+        self.out.audit.write(
+            AuditEntry(
+                actor_type="service",
+                actor_id="chat.constrained_reply",
+                action="chat.constrained_reply",
+                entity_type="chat_conversation",
+                entity_id=str(self.conv.id),
+                patient_id=self.conv.patient_id,
+                details={
+                    "kind": c[0],
+                    "value": c[1] if c[0] != "otp" else "otp",
+                    "guard_b": "skipped_constrained_reply",
+                },  # fmt: skip
+            )
+        )
+
+    def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
+        kind, value = c
+        if kind == "slot":
+            res.action = "slot_chosen"
+            self._reply("chat.slots_offered", language, res)
+            if res.action == "slot_chosen":
+                res.ui = {"kind": "slots", "slots": [value]}
+                self._offer("slots", {"slots": [value]})
+        elif kind == "otp":
+            res.action = "verify_identity"  # the code belongs in the verification form
+            self._reply("chat.verify_needed", language, res)
+            if res.action == "verify_identity":
+                res.ui = {"kind": "verify"}
+                self._offer("verify", {})
+        elif kind == "intake":
+            self._intake_answer(value[0], value[1], language, res)
+
+    # -- decision A: urgent route --------------------------------------------------------------
+    def _urgent_offer(self, language: str, res: TurnResult) -> None:
+        """Earliest same-day appointment (system data), or a same-day call from staff."""
+        today = self.today()
+        slots = free_slots(self.conn, {"date": today.isoformat()}, today, limit=1)
+        if slots:
+            res.action = "escalated_urgent"
+            self._reply("chat.urgent_same_day_offered", language, res)
+            if res.action == "escalated_urgent":
+                res.ui = {"kind": "slots", "slots": slots}
+                self._offer("slots", {"slots": slots})
+        else:
+            res.action = "escalated_urgent"
+            self.alert("urgent_callback_today", "urgent", ("chat.urgent_no_same_day_slot",))
+            self._reply("chat.urgent_call_today", language, res)
+            if res.action == "handoff":
+                return
+            res.action = "escalated_urgent"
+
+    # -- intake ----------------------------------------------------------------------------------
+    def _intake_start(self, language: str, res: TurnResult) -> None:
+        self.conn.execute(
+            "INSERT INTO clinic.intake_answers (conversation_id, question, chat_message_id) "
+            "VALUES (%s, 'complaint', %s)",
+            (self.conv.id, self._last_patient_id()),
+        )
+        self._ask(flow.QUESTIONS[0], language, res)
+
+    def _ask(self, q: flow.Question, language: str, res: TurnResult) -> None:
+        res.action = "intake"
+        self._reply(q.template_key, language, res)
+        if res.action == "intake":
+            res.ui = {"kind": "options", "options": [o[0] for o in q.options.values()]}
+            self._offer("intake", {"question": q.key})
+
+    def _intake_answers(self) -> tuple[int | None, dict[str, str | None]]:
+        """Answers of the current (latest, not yet completed) intake."""
+        rows = self.conn.execute(
+            "SELECT id, question, answer_code FROM clinic.intake_answers "
+            "WHERE conversation_id = %s ORDER BY id",
+            (self.conv.id,),
+        ).fetchall()
+        start, answers = None, {}
+        for rid, q, code in rows:
+            if q == "complaint":
+                start, answers = rid, {}
+            elif q == "complete":
+                start, answers = None, {}
+            elif start is not None:
+                answers[q] = code
+        return start, answers
+
+    def _intake_answer(self, question: str, code: str | None, language: str,
+                       res: TurnResult) -> None:  # fmt: skip
+        self.conn.execute(
+            "INSERT INTO clinic.intake_answers (conversation_id, question, answer_code, "
+            "chat_message_id) VALUES (%s, %s, %s, %s)",
+            (self.conv.id, question, code, self._last_patient_id()),
+        )
+        _, answers = self._intake_answers()
+        nxt = flow.next_question(answers)  # type: ignore[arg-type]
+        if nxt is not None:
+            self._ask(nxt, language, res)
+        else:
+            self._intake_close(language, res)
+
+    def _intake_close(self, language: str, res: TurnResult, *, reply: bool = True) -> None:
+        """Intake finished (or cut short): a DRAFT triage result for the nurse. Never below the
+        escalation floor (also enforced in Postgres at approval, H02-C2); never shown to the
+        patient."""
+        start, answers = self._intake_answers()
+        if start is None:
+            return
+        sev = [r[0] for r in self.conn.execute(
+            "SELECT severity FROM clinic.escalations WHERE conversation_ref = %s",
+            (self.conv.ref,)).fetchall()]  # fmt: skip
+        level, why = flow.propose({k: v for k, v in answers.items() if v}, sev)
+        msg_ids = [r[0] for r in self.conn.execute(
+            "SELECT chat_message_id FROM clinic.intake_answers WHERE conversation_id = %s "
+            "AND id >= %s AND chat_message_id IS NOT NULL ORDER BY id",
+            (self.conv.id, start)).fetchall()]  # fmt: skip
+        links = [f"{self.conv.ref}:msg:{m}" for m in msg_ids]
+        tid = self.conn.execute(
+            "INSERT INTO clinic.triage_results (patient_id, intake_ref, urgency, rationale, "
+            "origin, model_id, prompt_version, source_links) VALUES "
+            "(%s, %s, %s, %s, 'system', 'rules:intake', %s, %s) RETURNING id",
+            (self.conv.patient_id, self.conv.ref, level, ";".join(why), flow.PROPOSAL_VERSION,
+             Jsonb(links)),
+        ).fetchone()[0]  # fmt: skip
+        self.conn.execute(
+            "INSERT INTO clinic.intake_answers (conversation_id, question, triage_result_id) "
+            "VALUES (%s, 'complete', %s)",
+            (self.conv.id, tid),
+        )
+        self.out.audit.write(
+            AuditEntry(
+                actor_type="service",
+                actor_id="intake.triage_proposal",
+                action="triage.proposed",
+                entity_type="triage_result",
+                entity_id=str(tid),
+                patient_id=self.conv.patient_id,
+                details={
+                    "state": "draft",
+                    "answers": sorted(k for k, v in answers.items() if v),
+                    "rationale": why,
+                },  # fmt: skip
+                prompt_version=flow.PROPOSAL_VERSION,
+                source_links=tuple(links),
+            )
+        )
+        self.alert("triage_review", "review", ("intake.complete",), audience="nurse")
+        if reply:
+            res.action = "intake_complete"
+            self._reply(flow.COMPLETE_TEMPLATE, language, res)
 
     def _last_assistant(self) -> str | None:
         r = self.conn.execute(
@@ -386,14 +609,18 @@ class ChatEngine:
             slots = free_slots(self.conn, o.slots, self.today())
             if slots:
                 self._reply("chat.slots_offered", language, res)
-                res.ui = {"kind": "slots", "slots": slots}
+                if res.action == i:
+                    res.ui = {"kind": "slots", "slots": slots}
+                    self._offer("slots", {"slots": slots})
             else:
                 self._reply("chat.no_slots", language, res)
                 res.ui = {"kind": "booking_link"}
         elif i in NEEDS_IDENTITY:
             if self.verified is None:
                 self._reply("chat.verify_needed", language, res)
-                res.ui = {"kind": "verify"}
+                if res.action == i:
+                    res.ui = {"kind": "verify"}
+                    self._offer("verify", {})
             else:
                 self._reply("chat.appointments_listed", language, res)
                 res.ui = {"kind": "appointments"}
@@ -401,6 +628,8 @@ class ChatEngine:
             self._reply(FAQ[i], language, res)
         elif i == "request_human":
             self._request_human(language, res)
+        elif i == "report_symptoms" and self._intake_answers()[0] is None:
+            self._intake_start(language, res)
         elif i in CLINICAL:
             self.alert("chat_clinical_question", "review", (f"intent.{i}",))
             self.alert("chat_clinical_question", "review", (f"intent.{i}",), audience="nurse")
@@ -425,6 +654,24 @@ class ChatEngine:
 
 def _staff_word(text: str) -> bool:
     return text.strip().lower().strip(".!") in STAFF_WORDS
+
+
+def _match_constrained(text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
+    """Decision B: the option the WHOLE message exactly matches, or None (-> full pipeline)."""
+    if offer is None:
+        return None
+    kind, payload = offer
+    if kind == "slots":
+        slots = payload.get("slots") or []
+        n = flow.match_number(text, len(slots))
+        return ("slot", slots[n - 1]) if n else None
+    if kind == "verify":
+        return ("otp", None) if flow.match_otp(text) else None
+    if kind == "intake":
+        q = {x.key: x for x in flow.QUESTIONS}.get(payload.get("question"))
+        code = flow.match_option(text, q) if q else None
+        return ("intake", (q.key, code)) if code else None
+    return None
 
 
 def free_slots(

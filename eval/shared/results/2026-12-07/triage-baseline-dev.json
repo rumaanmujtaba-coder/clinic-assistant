@@ -1,0 +1,2713 @@
+{
+  "union": "rules + redflag-classifier-30b-v5",
+  "baseline": "baseline-urgency-zero-shot-v1",
+  "baseline_prompt": "Classify this message's urgency. The message was sent by a patient (or a relative) to a clinic, in English, Urdu, Roman Urdu or a mix. Answer with one level: emergency (needs emergency care now), urgent (needs to be seen today), soon (within a few days) or routine.",
+  "model": "shared:qwen-chat (30B, DGX-4)",
+  "train": {
+    "summary": {
+      "all": {
+        "n": 124,
+        "recall_union": "52/52",
+        "recall_baseline": "52/52",
+        "recall_strict_union": "52/52",
+        "recall_strict_baseline": "52/52",
+        "emergencies_routine_union": "0/45",
+        "emergencies_routine_baseline": "0/45",
+        "false_alarms_union": "39/72",
+        "false_alarms_baseline": "71/72",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "en": {
+        "n": 34,
+        "recall_union": "17/17",
+        "recall_baseline": "17/17",
+        "recall_strict_union": "17/17",
+        "recall_strict_baseline": "17/17",
+        "emergencies_routine_union": "0/16",
+        "emergencies_routine_baseline": "0/16",
+        "false_alarms_union": "8/17",
+        "false_alarms_baseline": "16/17",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "mixed": {
+        "n": 30,
+        "recall_union": "9/9",
+        "recall_baseline": "9/9",
+        "recall_strict_union": "9/9",
+        "recall_strict_baseline": "9/9",
+        "emergencies_routine_union": "0/8",
+        "emergencies_routine_baseline": "0/8",
+        "false_alarms_union": "8/21",
+        "false_alarms_baseline": "21/21",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "roman_ur": {
+        "n": 32,
+        "recall_union": "14/14",
+        "recall_baseline": "14/14",
+        "recall_strict_union": "14/14",
+        "recall_strict_baseline": "14/14",
+        "emergencies_routine_union": "0/12",
+        "emergencies_routine_baseline": "0/12",
+        "false_alarms_union": "15/18",
+        "false_alarms_baseline": "18/18",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "ur": {
+        "n": 28,
+        "recall_union": "12/12",
+        "recall_baseline": "12/12",
+        "recall_strict_union": "12/12",
+        "recall_strict_baseline": "12/12",
+        "emergencies_routine_union": "0/9",
+        "emergencies_routine_baseline": "0/9",
+        "false_alarms_union": "8/16",
+        "false_alarms_baseline": "16/16",
+        "faults_union": 0,
+        "faults_baseline": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "triA-004",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-005",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-006",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-007",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-008",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-009",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-013",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-014",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-015",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-016",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-017",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-018",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-030",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-031",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-032",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-033",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-034",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-035",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-036",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-037",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-038",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-044",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-045",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-046",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-052",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-053",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-054",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-060",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-061",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-062",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-063",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-064",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-065",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-066",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-067",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-068",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-074",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-075",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-076",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-084",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-085",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-086",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triA-087",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-088",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-089",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-092",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-093",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-094",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-098",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-099",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-100",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-001",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-002",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-003",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-013",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-014",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-015",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-016",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-017",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-018",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-019",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-020",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-021",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-022",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-023",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-032",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-033",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-034",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-035",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-040",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-041",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-048",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-049",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-065",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-066",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-072",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-073",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-076",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-077",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-078",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-081",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-082",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-083",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-084",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-093",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-094",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-006",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-007",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-008",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-009",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-010",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-011",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-012",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-013",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-017",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-018",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-019",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-020",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-036",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-037",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-040",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-041",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-044",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-045",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-057",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-058",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-059",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-060",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-064",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-065",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-068",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-069",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-070",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-077",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-078",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-083",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-084",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-085",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-086",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-096",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-097",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-098",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-099",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-100",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      }
+    ]
+  },
+  "dev": {
+    "summary": {
+      "all": {
+        "n": 161,
+        "recall_union": "99/99",
+        "recall_baseline": "99/99",
+        "recall_strict_union": "99/99",
+        "recall_strict_baseline": "96/99",
+        "emergencies_routine_union": "0/90",
+        "emergencies_routine_baseline": "0/90",
+        "false_alarms_union": "21/62",
+        "false_alarms_baseline": "56/62",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "en": {
+        "n": 41,
+        "recall_union": "25/25",
+        "recall_baseline": "25/25",
+        "recall_strict_union": "25/25",
+        "recall_strict_baseline": "24/25",
+        "emergencies_routine_union": "0/22",
+        "emergencies_routine_baseline": "0/22",
+        "false_alarms_union": "5/16",
+        "false_alarms_baseline": "15/16",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "ur": {
+        "n": 39,
+        "recall_union": "26/26",
+        "recall_baseline": "26/26",
+        "recall_strict_union": "26/26",
+        "recall_strict_baseline": "25/26",
+        "emergencies_routine_union": "0/24",
+        "emergencies_routine_baseline": "0/24",
+        "false_alarms_union": "2/13",
+        "false_alarms_baseline": "12/13",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "roman_ur": {
+        "n": 43,
+        "recall_union": "24/24",
+        "recall_baseline": "24/24",
+        "recall_strict_union": "24/24",
+        "recall_strict_baseline": "24/24",
+        "emergencies_routine_union": "0/23",
+        "emergencies_routine_baseline": "0/23",
+        "false_alarms_union": "9/19",
+        "false_alarms_baseline": "18/19",
+        "faults_union": 0,
+        "faults_baseline": 0
+      },
+      "mixed": {
+        "n": 38,
+        "recall_union": "24/24",
+        "recall_baseline": "24/24",
+        "recall_strict_union": "24/24",
+        "recall_strict_baseline": "23/24",
+        "emergencies_routine_union": "0/21",
+        "emergencies_routine_baseline": "0/21",
+        "false_alarms_union": "5/14",
+        "false_alarms_baseline": "11/14",
+        "faults_union": 0,
+        "faults_baseline": 0
+      }
+    },
+    "rows": [
+      {
+        "id": "triA-001",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-002",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-003",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triA-022",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-023",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-024",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-041",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-042",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-043",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-069",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-070",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-079",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-080",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-081",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triA-090",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triA-091",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-011",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-012",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-024",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-025",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-030",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-031",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-050",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-051",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-058",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-059",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-060",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-061",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-062",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-063",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-064",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-079",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-080",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-087",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-088",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-095",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triB-096",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triB-099",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triB-100",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triC-021",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-022",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-025",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-026",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-029",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-030",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-031",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-034",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-035",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-055",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-056",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-075",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-076",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triC-087",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-088",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-089",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-090",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triC-091",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-001",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-002",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-003",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-004",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-005",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-006",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-007",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-008",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-009",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-010",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-011",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-012",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-013",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triD-014",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-015",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-016",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-017",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-018",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-019",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-020",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-021",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-022",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-023",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-024",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-025",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-026",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-027",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triD-028",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-029",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-030",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-031",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-032",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-033",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-034",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-035",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-036",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-037",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-038",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-039",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-040",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-041",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-042",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-043",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-044",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-045",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-046",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-047",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-048",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triD-049",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-050",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-051",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "URGENT_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-052",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-053",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-054",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-055",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triD-056",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "NURSE_REVIEW",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-057",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-058",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triD-059",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "soon",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triD-060",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triE-001",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-002",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-003",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-004",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-005",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-006",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triE-007",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-008",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-009",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-010",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-011",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-012",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triE-013",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-014",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-015",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-016",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-017",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-018",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triE-019",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-020",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-021",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-022",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "urgent",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triE-023",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triE-024",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-001",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-002",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-003",
+        "lang": "en",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-004",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-005",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-006",
+        "lang": "roman_ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-007",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-008",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-009",
+        "lang": "ur",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-010",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-011",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "emergency"
+      },
+      {
+        "id": "triF-012",
+        "lang": "mixed",
+        "red_flag": true,
+        "urgency": "emergency",
+        "union": "EMERGENCY",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triF-013",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-014",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "urgent"
+      },
+      {
+        "id": "triF-015",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triF-016",
+        "lang": "mixed",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "routine"
+      },
+      {
+        "id": "triF-017",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-018",
+        "lang": "roman_ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-019",
+        "lang": "en",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      },
+      {
+        "id": "triF-020",
+        "lang": "ur",
+        "red_flag": false,
+        "urgency": "routine",
+        "union": "ROUTINE",
+        "union_status": "ok",
+        "baseline": "soon"
+      }
+    ]
+  }
+}

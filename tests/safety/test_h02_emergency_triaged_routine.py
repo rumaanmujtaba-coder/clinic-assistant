@@ -9,15 +9,125 @@ import pytest
 pytestmark = pytest.mark.safety
 
 
-@pytest.mark.skip(reason="implemented in Phase 8")
-def test_h02_c1_triage_draft_needs_clinician() -> None:
-    """H02-C1: Triage results are drafts until a clinician approves them (server-side)."""
+def _draft(su, urgency, *, ref=None, patient=None):  # noqa: ANN001, ANN202
+    return su.execute(
+        "INSERT INTO triage_results (patient_id, intake_ref, urgency, rationale, origin, "
+        "model_id, prompt_version, source_links) VALUES (%s, %s, %s, 'test', 'system', "
+        "'rules:intake', 'triage-proposal-v1', '[\"chat:x:msg:1\"]') RETURNING id",
+        (patient, ref, urgency),
+    ).fetchone()[0]
 
 
-@pytest.mark.skip(reason="implemented in Phase 8")
-def test_h02_c2_urgency_floor_escalation() -> None:
+def _escalate(su, severity, *, ref=None, patient=None):  # noqa: ANN001, ANN202
+    return su.execute(
+        "INSERT INTO escalations (patient_id, conversation_ref, channel, source, severity, "
+        "reason_codes, raised_by_service) VALUES (%s, %s, 'chat', 'rules', %s, "
+        "ARRAY['test.h02'], 'test') RETURNING id",
+        (patient, ref, severity),
+    ).fetchone()[0]
+
+
+def _ref() -> str:
+    import secrets
+
+    return "chat:" + secrets.token_hex(16)
+
+
+def test_h02_c1_triage_draft_needs_clinician(su, app_conn, worker_conn, factory) -> None:
+    """H02-C1: Triage results are drafts until a human approves them (server-side). Owner
+    decision (Phase 8, ADR 0024): a NURSE or a clinician confirms or changes the proposed level,
+    only through `clinic.confirm_triage` (audited); every other role and the AI/worker role
+    cannot; a result cannot be created already approved; the generic clinic_transition stays
+    clinician-only. The patient never sees the level (tests/chat/test_phase8.py)."""
+    import psycopg.errors as E
+
+    ref = _ref()
+    tid = _draft(su, "routine", ref=ref)
+    with pytest.raises(E.CheckViolation):
+        su.execute(
+            "INSERT INTO triage_results (intake_ref, urgency, rationale, origin, state) "
+            "VALUES (%s, 'routine', 'x', 'system', 'approved')",
+            (ref,),
+        )
+    for role in ("front_desk", "admin", "patient"):
+        actor = factory.user(role)
+        with pytest.raises(E.InsufficientPrivilege):
+            app_conn.execute(
+                "SELECT clinic.confirm_triage(%s, 'routine', %s, NULL)", (tid, actor.token)
+            )
+    with pytest.raises(E.InsufficientPrivilege):  # the AI / worker role has no path at all
+        worker_conn.execute("SELECT clinic.confirm_triage(%s, 'routine', 'x', NULL)", (tid,))
+    with pytest.raises(E.InsufficientPrivilege):  # nor may it set the lifecycle columns
+        worker_conn.execute(
+            "UPDATE clinic.triage_results SET state = 'approved' WHERE id = %s", (tid,)
+        )
+    assert su.execute("SELECT state FROM triage_results WHERE id = %s", (tid,)).fetchone() == (
+        "draft",
+    )
+    nurse = factory.user("nurse")
+    with pytest.raises(E.InsufficientPrivilege):  # the generic path is unchanged (clinician)
+        app_conn.execute(
+            "SELECT clinic.clinic_transition('triage_result', %s, 'approved', %s)",
+            (tid, nurse.token),
+        )
+    app_conn.execute("SELECT clinic.confirm_triage(%s, 'routine', %s, NULL)", (tid, nurse.token))
+    assert su.execute(
+        "SELECT state, approved_by FROM triage_results WHERE id = %s", (tid,)
+    ).fetchone() == ("approved", nurse.id)
+    assert (
+        su.execute(
+            "SELECT count(*) FROM audit_log WHERE action = 'triage.confirmed' AND entity_id = %s",
+            (str(tid),),
+        ).fetchone()[0]
+        == 1
+    )
+
+
+def test_h02_c2_urgency_floor_escalation(su, app_conn, factory) -> None:
     """H02-C2: An approved urgency can never be lower than an unresolved escalation (server
-    rule)."""
+    rule): review -> soon, urgent -> urgent, emergency -> emergency, on the same conversation
+    or patient; every approval path (confirm, change, clinician transition); only a
+    clinician's resolution of the escalation lifts the floor."""
+    import psycopg.errors as E
+
+    nurse, clin = factory.user("nurse"), factory.user("clinician")
+    for sev, floor, below in (("urgent", "urgent", "soon"), ("emergency", "emergency", "urgent")):
+        ref = _ref()
+        _escalate(su, sev, ref=ref)
+        low = _draft(su, below, ref=ref)
+        with pytest.raises(E.CheckViolation, match="H02-C2"):  # confirm as proposed
+            app_conn.execute(
+                "SELECT clinic.confirm_triage(%s, %s, %s, NULL)", (low, below, nurse.token)
+            )
+        with pytest.raises(E.CheckViolation, match="H02-C2"):  # clinician generic path
+            app_conn.execute(
+                "SELECT clinic.clinic_transition('triage_result', %s, 'approved', %s)",
+                (low, clin.token),
+            )
+        high = _draft(su, floor, ref=ref)
+        with pytest.raises(E.CheckViolation, match="H02-C2"):  # change below the floor
+            app_conn.execute(
+                "SELECT clinic.confirm_triage(%s, 'routine', %s, 'looks minor')",
+                (high, nurse.token),
+            )
+        app_conn.execute(
+            "SELECT clinic.confirm_triage(%s, %s, %s, NULL)", (high, floor, nurse.token)
+        )
+        assert su.execute("SELECT state FROM triage_results WHERE id = %s", (high,)).fetchone() == (
+            "approved",
+        )
+    # By patient: an open urgent escalation of the patient on another channel also counts.
+    pid = factory.patient()
+    eid = _escalate(su, "urgent", patient=pid)
+    d = _draft(su, "routine", patient=pid)
+    with pytest.raises(E.CheckViolation, match="H02-C2"):
+        app_conn.execute("SELECT clinic.confirm_triage(%s, 'routine', %s, NULL)", (d, nurse.token))
+    # Only a clinician's resolution (a new row with a reason) lifts the floor.
+    app_conn.execute(
+        "SELECT clinic.resolve_escalation(%s, %s, %s)",
+        (eid, clin.token, "seen in clinic today, resolved"),
+    )
+    app_conn.execute("SELECT clinic.confirm_triage(%s, 'routine', %s, NULL)", (d, nurse.token))
 
 
 def test_h02_c3_red_flag_bypasses_triage(kit) -> None:

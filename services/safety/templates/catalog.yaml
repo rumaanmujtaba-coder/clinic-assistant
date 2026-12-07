@@ -498,3 +498,102 @@ templates:
         tts: >-
           क्लिनिक में जनरल प्रैक्टिस, बच्चों और ख़वातीन की सेहत, जिल्द और कान नाक गले के क्लिनिक,
           वैक्सीनेशन और ख़ून के टेस्ट का सैंपल देने की सहूलत मौजूद है।
+
+  # -- Phase 8 (ADR 0024): structured intake and the urgent route (owner decision A) ---------
+  - key: intake.onset
+    purpose: Intake - when did the problem start (numbered options, answered by number)
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I will ask three short questions for the nurse. When did this start? Reply 1 for
+          today, 2 for 1 to 3 days ago, 3 for 4 to 7 days ago, or 4 for more than a week ago.
+      ur:
+        display: >-
+          میں نرس کے لیے تین مختصر سوال پوچھوں گا۔ یہ کب شروع ہوا؟ آج کے لیے 1، ایک سے تین دن
+          پہلے کے لیے 2، چار سے سات دن پہلے کے لیے 3، یا ایک ہفتے سے زیادہ کے لیے 4 لکھیں۔
+        tts: >-
+          मैं नर्स के लिए तीन मुख़्तसर सवाल पूछूँगा। ये कब शुरू हुआ? आज के लिए एक, एक से तीन दिन
+          पहले के लिए दो, चार से सात दिन पहले के लिए तीन, या एक हफ़्ते से ज़्यादा के लिए चार दबाएँ।
+
+  - key: intake.severity
+    purpose: Intake - how bad is it (numbered options, answered by number)
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: How bad is it now? Reply 1 for mild, 2 for moderate, or 3 for severe.
+      ur:
+        display: اب یہ کتنا زیادہ ہے؟ ہلکا ہو تو 1، درمیانہ ہو تو 2، یا شدید ہو تو 3 لکھیں۔
+        tts: अब ये कितना ज़्यादा है? हल्का हो तो एक, दरमियाना हो तो दो, या शदीद हो तो तीन दबाएँ।
+
+  - key: intake.history
+    purpose: Intake - relevant history (numbered options, answered by number)
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Are you under a doctor's long-term care, or are you pregnant? Reply 1 for no, 2 for
+          long-term care, or 3 if you are pregnant.
+      ur:
+        display: >-
+          کیا آپ لمبے عرصے سے کسی ڈاکٹر کے زیرِ علاج ہیں، یا کیا آپ حاملہ ہیں؟ نہیں کے لیے 1، لمبے
+          علاج کے لیے 2، یا حاملہ ہونے کی صورت میں 3 لکھیں۔
+        tts: >-
+          क्या आप लंबे अरसे से किसी डॉक्टर के ज़ेरे इलाज हैं, या क्या आप हामिला हैं? नहीं के लिए
+          एक, लंबे इलाज के लिए दो, या हामिला होने की सूरत में तीन दबाएँ।
+
+  - key: intake.complete
+    purpose: Intake - answers recorded for the nurse; the chat continues for admin tasks
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. A nurse will look at your answers and the clinic will contact you. I can
+          still help with appointments here. Type STAFF at any time to talk to a person.
+      ur:
+        display: >-
+          شکریہ۔ ایک نرس آپ کے جوابات دیکھیں گی اور کلینک آپ سے رابطہ کرے گا۔ میں یہاں اپائنٹمنٹ
+          میں اب بھی مدد کر سکتا ہوں۔ کسی فرد سے بات کرنے کے لیے کسی بھی وقت STAFF لکھیں۔
+        tts: >-
+          शुक्रिया। एक नर्स आप के जवाबात देखेंगी और क्लिनिक आप से राब्ता करेगा। मैं यहाँ
+          अपॉइंटमेंट में अब भी मदद कर सकता हूँ। किसी फ़र्द से बात करने के लिए किसी भी वक़्त स्टाफ़
+          लिखें।
+
+  - key: chat.urgent_same_day_offered
+    purpose: Urgent route (owner decision A) - the earliest same-day appointment is shown below
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          We have kept the earliest appointment today for you. You can book it below, or type
+          STAFF to talk to a person.
+      ur:
+        display: >-
+          آج کا سب سے پہلا خالی وقت آپ کے لیے نیچے موجود ہے۔ آپ اسے نیچے سے بک کر سکتے ہیں، یا کسی
+          فرد سے بات کے لیے STAFF لکھیں۔
+        tts: >-
+          आज का सब से पहला ख़ाली वक़्त आप के लिए नीचे मौजूद है। आप इसे नीचे से बुक कर सकते हैं, या
+          किसी फ़र्द से बात के लिए स्टाफ़ लिखें।
+
+  - key: chat.urgent_call_today
+    purpose: Urgent route (owner decision A) - no same-day time is free; staff will call today
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          There is no free appointment left today, so a member of staff will call you today.
+      ur:
+        display: آج کوئی خالی وقت باقی نہیں، اس لیے عملے کا کوئی فرد آج ہی آپ کو کال کرے گا۔
+        tts: आज कोई ख़ाली वक़्त बाक़ी नहीं, इस लिए अमले का कोई फ़र्द आज ही आप को कॉल करेगा।

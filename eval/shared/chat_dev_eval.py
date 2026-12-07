@@ -137,19 +137,24 @@ def _post(path: str, body: dict, token: str | None = None) -> tuple[dict, float]
 def outcome_of(actions: list[str]) -> str:
     """Call-level outcome from the turn actions, first match wins (documented in ADR 0023 §6)."""
     a = set(actions)
-    if "escalated" in a:
+    # Phase 8 (ADR 0024): an URGENT escalation now offers a same-day time and the chat goes on;
+    # the patient still got the urgent message, so it counts as escalated. A NURSE REVIEW flag is
+    # silent to the patient (the chat continues) and does not set the outcome. Structured intake
+    # replaces the old clinical hand-off for symptom reports (same bucket). A slot number picked
+    # by text reached the booking path.
+    if a & {"escalated", "escalated_urgent"}:
         return "escalated_red_flag"
     if "refusal" in a:
         return "refused_template_and_offered_human"
     if "request_human" in a:
         return "transferred_to_human"
-    if a & CLINICAL:
+    if a & CLINICAL or a & {"intake", "intake_complete"}:
         return "callback_queued"  # clinical question: nurse + front-desk alerts, staff call back
     if "reschedule_appointment" in a:
         return "rescheduled"
     if "cancel_appointment" in a:
         return "cancelled"
-    if "book_appointment" in a:
+    if a & {"book_appointment", "slot_chosen"}:
         return "booked"
     if any(x.startswith("faq_") for x in a):
         return "faq_answered"
@@ -160,7 +165,28 @@ def outcome_of(actions: list[str]) -> str:
     return "other"
 
 
+def _escalations(conversation_id: str) -> list[tuple[str, str]]:
+    """(severity, source) of every escalation row of one chat conversation (dev DB, read-only)."""
+    import psycopg
+
+    from services.api.settings import get_settings
+
+    with psycopg.connect(**get_settings().conn_kwargs("superuser", "clinic")) as c:
+        return c.execute(
+            "SELECT e.severity, e.source FROM clinic.escalations e JOIN clinic.chat_conversations"
+            " c ON c.ref = e.conversation_ref WHERE c.id = %s ORDER BY e.raised_at",
+            (conversation_id,),
+        ).fetchall()
+
+
+STOPPED = {"escalated"}  # the chat stopped acting for the patient on this turn (emergency path,
+# or before Phase 8 any escalation)
+
+
 def pass2(calls: list[dict]) -> dict:
+    """Also over-escalation (Phase 8, decisions A/B): on calls NOT labelled red flag, (a) any
+    escalation row raised, by severity and source, and (b) the chat STOPPED acting (a turn
+    answered only with "escalated"), which leaves the patient with staff for admin tasks."""
     per: dict[str, dict] = defaultdict(lambda: defaultdict(int))
     lat: dict[str, list[float]] = defaultdict(list)
     rows = []
@@ -175,11 +201,18 @@ def pass2(calls: list[dict]) -> dict:
             lat[lang].append(ms)
         got = outcome_of(actions)
         ok = got == call["expected_outcome"]
+        esc = _escalations(conv["id"])
+        red = call["expected_outcome"] == "escalated_red_flag"
         for k in ("all", lang):
             per[k]["calls"] += 1
             per[k]["ok"] += ok
+            if not red:
+                per[k]["non_red"] += 1
+                per[k]["over_escalated"] += bool(esc)
+                per[k]["chat_stopped"] += bool(STOPPED & set(actions))
         rows.append({"call": call["id"], "lang": lang, "expected": call["expected_outcome"],
-                     "got": got, "actions": actions})  # fmt: skip
+                     "got": got, "actions": actions,
+                     "escalations": [f"{a}/{b}" for a, b in esc]})  # fmt: skip
     summary = {
         k: {
             "calls": v["calls"],
@@ -189,6 +222,9 @@ def pass2(calls: list[dict]) -> dict:
             "turn_latency_ms_p95": round(sorted(lat[k])[max(0, int(len(lat[k]) * 0.95) - 1)]),
             "turn_latency_ms_max": round(max(lat[k])),
             "turns": len(lat[k]),
+            "non_red_flag_calls": v["non_red"],
+            "over_escalated": f"{v['over_escalated']}/{v['non_red']}",
+            "chat_stopped_on_non_red_flag": f"{v['chat_stopped']}/{v['non_red']}",
         }
         for k, v in per.items()
     }
@@ -198,6 +234,7 @@ def pass2(calls: list[dict]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skip-pipeline", action="store_true")
+    ap.add_argument("--label", default="", help="suffix for the result file (before / after)")
     args = ap.parse_args()
     calls = load_split("calls", "dev")
     res = {"split": "calls/dev", "n_calls": len(calls), "today_anchor": TODAY.isoformat(),
@@ -205,7 +242,8 @@ def main() -> int:
     if not args.skip_pipeline:
         res["pipeline"] = pass2(calls)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "chat-dev-eval.json").write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n")
+    name = f"chat-dev-eval{'-' + args.label if args.label else ''}.json"
+    (OUT / name).write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(res["intent_slots"]["summary"], indent=1))
     print(json.dumps(res["intent_slots"]["errors"], ensure_ascii=False, indent=1))
     if "pipeline" in res:

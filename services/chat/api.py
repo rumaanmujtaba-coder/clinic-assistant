@@ -211,7 +211,13 @@ SELECT c.id, c.created_at, m.mode, c.patient_id,
        EXISTS (SELECT 1 FROM clinic.staff_alerts a
                 WHERE a.session_ref_sha256 = encode(sha256(convert_to(c.ref, 'UTF8')), 'hex')
                   AND a.kind IN ('chat_human_requested', 'chat_ai_unavailable',
-                                 'chat_clinical_question', 'inbound_blocked'))
+                                 'chat_clinical_question', 'inbound_blocked')),
+       (SELECT t.urgency FROM clinic.triage_results t
+         WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
+         ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
+       (SELECT t.state = 'approved' FROM clinic.triage_results t
+         WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
+         ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1)
   FROM clinic.chat_conversations c
   JOIN clinic.chat_conversation_mode m ON m.id = c.id
   LEFT JOIN clinic.patients pa ON pa.id = c.patient_id
@@ -237,11 +243,17 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
                 "urgency": urgency,
                 "escalated": bool(sev),
                 "needs_staff": bool(r[8]),
+                # Phase 8: the nurse-confirmed triage level, else the proposed draft (staff only)
+                "triage": r[9],
+                "triage_confirmed": bool(r[10]),
             }
         )
+    # Escalations stay pinned on top by severity (H17-C3); then by triage level (confirmed, else
+    # proposed; Phase 8 item 3) instead of arrival order; then the latest activity.
     rank = {"emergency": 0, "urgent": 1, "review": 2, "none": 3}
+    trank = {"emergency": 0, "urgent": 1, "soon": 2, "routine": 3, None: 4}
     out.sort(key=lambda c: c["last_activity"], reverse=True)
-    out.sort(key=lambda c: (not c["escalated"], rank[c["urgency"]]))
+    out.sort(key=lambda c: (not c["escalated"], rank[c["urgency"]], trank[c["triage"]]))
     return out
 
 

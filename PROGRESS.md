@@ -1,5 +1,47 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 8: intake & triage; owner decisions A and B; ADR 0024)
+
+No 4B model started or called (rule 15). Shared 30B (DGX-4 via clinic-egress) used for the two
+dev evaluations only. **Train/dev only; no frozen split opened.**
+- **A (after an escalation, by route):** EMERGENCY unchanged; URGENT → urgent notice + earliest
+  same-day time (or "staff will call you today" + front-desk alert), then admin continues;
+  NURSE REVIEW → chat continues. Nothing lowered or closed.
+- **B (constrained replies):** an EXACT offered option (slot number, intake option/keyword, the
+  one-time code after the verify prompt) = button press: no guard B / intent / classifier; the
+  red-flag rules still run. Anything else → full pipeline. New **H01-C9** safety tests prove free
+  text cannot take this path. Owner to confirm: classifier not run on these replies (rules only).
+- **Intake** (`services/intake/`): report_symptoms → onset / severity / history (numbered
+  templates) → DRAFT `triage_results` (`triage-proposal-v1`, never below the escalation floor;
+  patient never sees it). **Migration 0011** (dev DB migrated): intake answers, chat offers,
+  H02-C2 floor trigger, `confirm_triage()` (nurse or clinician, audited). Nurse API
+  `GET /triage/drafts`, `POST /triage/{id}/confirm`. **H02-C1, H02-C2 verified.**
+- **Front desk:** conversations + queue sorted by triage level (confirmed, else proposed) after
+  the pinned escalations (H17-C3 vocabulary kept).
+- **Date/time parser** `services/intake/when.py` (EN / Roman Urdu / Urdu / Devanagari, aaj/kal/
+  parson, weekdays, Urdu numerals, subah/shaam, saade/sawa/paune); 40 unit cases.
+- **Calls DEV before → after** (`chat-dev-eval-{before,after}.json`, same day, 1 concurrent):
+  outcome **7/17 → 6/17**; over-escalation (any escalation on 13 non-red-flag calls) **5/13 →
+  6/13** (classifier v5 urgent on one more FAQ call, model variance); chat stopped on
+  non-red-flag calls **5/13 → 0/13**; red-flag calls 4/4 → 4/4; intent 0.82 → 0.82; slots:
+  caller-stated 19/28 → 20/28, date/time 3/18 → 5/18; **Urdu (ur) caller-stated 3/6 → 3/6, ur
+  date/time 0/4 → 0/4** (roman_ur 0/4 → 1/4). Why flat: in the dev scripts Urdu dates/times
+  are mostly said by the assistant; the parser also misses "ہفتے کے دن" (Saturday; not tuned on
+  dev). Outcome misses are now mostly guard B refusals on short replies (5 calls) and classifier
+  urgent false alarms (3). p50/p95 turn 1.00/1.39 s → 1.09/1.48 s.
+- **Union vs zero-shot 30B baseline** (`triage-baseline-dev.json`, dev 161 / train 124):
+  dev recall 99/99 vs 99/99 (strict emergency/urgent 99/99 vs 96/99, baseline sent emergency
+  `triF-007` (ur, indirect SI) to "soon"); emergencies routed routine 0/90 vs 0/90; false alarms
+  **21/62 vs 56/62** (strict 13/62 vs 18/62). Train: recall 52/52 both; false alarms 39/72 vs
+  71/72. Per language in the file. Clean comparison: triage_v3, Phase 17 (method in
+  metrics-spec M-23).
+- **Owner to run (B only), 6 new templates:**
+  `export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver rumaan --keys intake.onset intake.severity intake.history intake.complete chat.urgent_same_day_offered chat.urgent_call_today`
+  (dev DB has seed approvals). Urdu forms need the native-speaker check.
+- **Not done:** web nurse console page and `options` buttons in the web chat (API only); new
+  web/a11y tests therefore none.
+- Tests: pytest 1105 passed, 32 skipped, 1 xfailed (new: H01-C9 ×11, H02-C1, H02-C2, chat Phase 8 ×17, intake ×65); pre-commit clean.
+
 ## Session handoff (2026-12-07, Phase 6 part 2b: patient AI chat + live front desk; ADR 0023)
 
 No 4B model started or called (rule 15). The shared 30B on DGX-4 (via clinic-egress) was used for
@@ -864,6 +906,9 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 ## Phase 7: Voice
 
 ## Phase 8: Intake & triage
+- [x] 8.1 **Intake, triage drafts, nurse confirm, queue by urgency, date/time parser, baseline
+  (dev), owner decisions A/B (ADR 0024), 2026-12-07.** See the handoff at the top. Open: web
+  nurse page, chat option buttons, Urdu "ہفتے کے دن", owner guard B run for 6 templates.
 - [ ] **Reduce red-flag false alarms with clarifying intake questions (owner, 2026-12-07).**
   Union false alarms are 37–42 % of non-red-flag messages (triage_v2, clean and post-hoc;
   mostly classifier urgent/emergency). Before routing a borderline or vague symptom to staff,
