@@ -9,8 +9,9 @@
   on the clean triage_v2 (59/60)**; red team 42/44 (inbound layer). Open owner questions in
   §6, §7 and §7.4. **§8 (2026-12-04, owner decision): two-person TEMPLATE guard override**
   (migration 0007, H03-C9) built; **not used yet**: on `safety.emergency_advice` it refuses,
-  because the deterministic detector cannot read Devanagari (UR TTS forms) (§8.4, owner
-  decision needed).
+  because the deterministic detector cannot read Devanagari (UR TTS forms) (§8.4).
+  **§9 (2026-12-07): fixed (H20).** The detectors and red-flag rules now read Devanagari, and the
+  override's deterministic checks pass on all four forms (not run; owner-interactive).
 - **Date:** 2026-12-04
 - **Deciders:** Rumaan Mujtaba (Phase 5 part 2 brief, 2026-12-04)
 
@@ -383,6 +384,66 @@ template examples in EN, UR script and UR Devanagari (TTS), written fresh and ne
 tuning. If an Urdu bias is confirmed, fix it with a new prompt version, which needs a new
 `guard_models` row and a re-approval of the catalog through B. The fix is never another override
 (H19-C6). Every override approved before then is re-checked through the fixed guard.
+
+## §9 Devanagari: the deterministic checks can read it (owner decision 2026-12-04/07; H20)
+
+### §9.1 Decision
+
+Owner decision on §8.4: fix the normaliser for Devanagari, extend the detectors and the red-flag
+rules to it, and prove that nothing else changes.
+
+- **Script-aware normaliser** (`services/safety/normalise.py`). Only Arabic-script combining
+  marks (harakat, superscript alef, Quranic marks) are stripped. Devanagari vowel signs, virama,
+  nukta, anusvara and chandrabindu stay part of the word, and danda / double danda are clause
+  boundaries.
+- **Deterministic transliteration** (`services/safety/translit.py`, committed 6ccf654).
+  Devanagari is mapped to Roman Urdu as the lexicon spells it (`सीने में दर्द` → `sine men dard`).
+  Text without Devanagari passes through unchanged.
+- **Outbound detectors** (`services/safety/detectors.py`). A text that contains Devanagari is
+  scanned twice, as written and transliterated, and the findings are unioned. Formulary names
+  are also matched on the transliterated text by consonant skeleton, because Devanagari spellings
+  of English drug names vary (`पैनाडोल` → `pinadol` ≈ `panadol`).
+- **Red-flag rules** (`services/safety/redflag/engine.py`). `evaluate()` transliterates
+  Devanagari text and session history before normalising, so every Roman Urdu pattern applies.
+  The lexicon is unchanged.
+
+### §9.2 Why this is H20 and not only an H03-C5 gap
+
+Whisper can write Urdu speech in Devanagari. Before this change, a voice caller's
+"सीने में दर्द, साँस नहीं आ रही" reached the red-flag rules as consonant fragments, and only the
+30B classifier could flag it (H19 common mode). In the other direction, a dose or drug name in a
+Devanagari TTS form passed the outbound detectors at approval and at runtime.
+
+### §9.3 Evidence (2026-12-07)
+
+- `tests/safety/test_h20_devanagari_blind_spot.py`: H20-C1 (normaliser; detectors catch dose,
+  drug, diagnosis and prescription in Devanagari; override checker no longer blind to
+  Devanagari), H20-C2 (red-flag rules route Devanagari chest pain, breathlessness, stroke and
+  similar; context across turns), H20-C3 (golden).
+- **Behaviour preservation (H20-C3):** `scripts/safety/normalise_golden.py` +
+  `tests/fixtures/normalise_golden.json` (sha256 only). The baseline came from commit 1c8c779 in a
+  scratch worktree. It covers every non-Devanagari input: train/dev of every dataset (never test,
+  never triage_v2), every test literal and every catalog form. **7258 texts and 51 call sessions,
+  0 differ.** The lexicon and detector patterns are identical except for the Devanagari literals,
+  and the formulary name set is identical. A mutation check produced 12 diffs, so the golden can
+  tell a change apart. Test literals are read at the golden's commit (6ccf654) **and** in the
+  working tree (owner decision 2026-12-07), so later wording edits in unrelated tests never drop
+  an input.
+- **Override (§8.4):** the deterministic checks pass on all four forms of
+  `safety.emergency_advice`, raw and rendered, and `blind_scripts() == set()`. Every other catalog
+  template also passes, with no new false positive. Nothing was approved; the two-person override
+  itself is still interactive and owner-run. The fail-closed path for an unreadable script is
+  kept; `test_h03_c9_blind_checker_fails_closed` needed no change (it uses a stand-in checker
+  that cannot read non-Latin scripts). Full suite 874 passed, 43 skipped, 1 xfailed.
+- No frozen set was re-run for this change. The red-flag rules read text without Devanagari
+  exactly as before (golden). No frozen item is in Devanagari, so §7.4 is unaffected.
+
+### §9.4 Residuals
+
+- English loanwords in Devanagari are transliterated phonetically (`प्रेग्नेंट` → `pregnent`
+  misses `pregnan\w*`).
+- The lexicon gaps seen in Roman Urdu ("saans nahin aa", "jaan lena", Roman "hamila") apply to
+  transliterated Devanagari too. The lexicon is unchanged.
 
 ## Consequences
 

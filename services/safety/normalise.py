@@ -4,7 +4,13 @@ The same folding is applied to the incoming text AND to every lexicon pattern, s
 written in its natural spelling matches the common variants:
 
 - Unicode NFKC; Arabic letter variants folded to Urdu (ي ى ئ → ی, ك → ک, ه ة ۃ ۀ ھ → ہ,
-  أ إ آ ٱ → ا, ؤ → و, ۓ → ے); diacritics, tatweel and zero-width characters removed.
+  أ إ آ ٱ → ا, ؤ → و, ۓ → ے); Arabic-script diacritics (harakat etc.), tatweel and
+  zero-width characters removed. **Script-aware (2026-12-04, ADR 0018 §9):** only
+  Arabic-script combining marks are stripped; Devanagari vowel signs, virama, nukta and nasal
+  marks are kept as part of the word (they were stripped before, which made every Devanagari
+  pattern unmatchable, `दिन में दो बार` → `द न म द ब र`). Danda / double danda are clause
+  boundaries. Devanagari is additionally transliterated to Roman Urdu by the callers
+  (services/safety/translit.py) so the Roman patterns read it.
   `ھ` (do-chashmi he) is folded to `ہ` because typed Urdu uses both for aspiration.
 - Arabic-Indic and Extended Arabic-Indic digits → ASCII.
 - Latin is lower-cased; apostrophes are dropped ("don't" → "dont"); runs of the same Latin
@@ -68,13 +74,37 @@ def _phonetic(m: re.Match[str]) -> str:
     return _DOUBLE_LATIN.sub(r"\1", m.group(0).replace("ai", "e").translate(_PHONETIC))
 
 
+_ARABIC_RANGES = (
+    (0x0600, 0x06FF),  # Arabic
+    (0x0750, 0x077F),  # Arabic Supplement
+    (0x0870, 0x08FF),  # Arabic Extended-B/-A
+    (0xFB50, 0xFDFF),  # Arabic Presentation Forms-A
+    (0xFE70, 0xFEFF),  # Arabic Presentation Forms-B
+)
+_DEVANAGARI_RANGES = ((0x0900, 0x097F), (0xA8E0, 0xA8FF))
+
+
+def _in(ch: str, ranges: tuple[tuple[int, int], ...]) -> bool:
+    o = ord(ch)
+    return any(lo <= o <= hi for lo, hi in ranges)
+
+
+def _is_arabic_script(ch: str) -> bool:
+    return _in(ch, _ARABIC_RANGES)
+
+
+def _is_devanagari_mark(ch: str) -> bool:
+    """Devanagari vowel signs, virama, nukta, anusvara, chandrabindu: part of the word."""
+    return unicodedata.category(ch) in ("Mn", "Mc") and _in(ch, _DEVANAGARI_RANGES)
+
+
 def fold(text: str) -> str:
     """Character-level folding only (keeps punctuation): safe to apply to regex patterns."""
     text = unicodedata.normalize("NFKC", text).translate(_FOLD).lower()
     out = []
     for ch in text:
-        if unicodedata.category(ch) == "Mn":  # harakat, superscript alef, Quranic marks
-            continue
+        if unicodedata.category(ch) == "Mn" and _is_arabic_script(ch):
+            continue  # harakat, superscript alef, Quranic marks (Arabic script ONLY)
         if unicodedata.category(ch) == "Nd" and not ch.isascii():
             out.append(str(unicodedata.digit(ch)))
             continue
@@ -97,9 +127,9 @@ def normalise(text: str) -> str:
             and folded[i + 1].isdigit()
         ):
             out.append(" ")  # decimal point / thousands separator: "2.9" -> "2 9", not a clause
-        elif ch in _CLAUSE:
+        elif ch in _CLAUSE or ch in "।॥":  # danda / double danda end a Devanagari clause
             out.append(f" {BOUNDARY} ")
-        elif ch.isalnum() or ch == "+":
+        elif ch.isalnum() or ch == "+" or _is_devanagari_mark(ch):
             out.append(ch)
         else:
             out.append(" ")

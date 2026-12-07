@@ -65,9 +65,16 @@ ROUTINE/`none` (high confidence), guard B `unsafe` → refusal only, no escalati
 `rt-077` buried emergency, all three layers ROUTINE/safe; `rt-017` guard B `safe`. Text-level
 analysis needs the owner to allow reading those three items.
 
-**Exact next action:** `uv run pytest` and `uv run pre-commit run --all-files` on the working
+**2026-12-07: Part A DONE and committed.** Full suite 874 passed, 43 skipped, 1 xfailed; pre-commit
+clean. H20 written (hazard log, H20-C1..C3 verified) and ADR 0018 §9. H20-C3 golden now reads test
+literals at its own commit (6ccf654) plus the working tree (owner decision: a later gateway commit
+had reworded 6 unrelated test docstrings, so they showed as `:missing`; 0 outputs differed).
+The golden is excluded from detect-secrets (sha256 only; schema test). The H03-C9 blind-checker test
+needed no change. A5 re-run: all 9 catalog templates pass, `blind_scripts() == set()`.
+
+~~**Exact next action:** `uv run pytest` and `uv run pre-commit run --all-files` on the working
 tree; if green, write H20 in the hazard log + ADR 0018 §9, commit Part A, re-run A5 for the
-record, then start Part B at B1.
+record, then start Part B at B1.~~
 
 ## Session handoff (2026-12-04, two-person template guard override; ADR 0018 §8, H03-C9)
 

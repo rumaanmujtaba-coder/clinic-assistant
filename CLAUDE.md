@@ -123,7 +123,7 @@ uv run python -m datasets.tools check     # dataset rules, frozen test splits, l
 make eval                                # eval harness -> eval/results/<date>/report.{json,md}
 uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed path (ADR 0010 §9)
 uv run python -m scripts.db.seed_templates             # dev/test only: catalog -> DB, unguarded seed approvals (ADR 0013 §5)
-uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
+uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' --exclude-files '^tests/fixtures/normalise_golden\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
 make web                                  # web app (ADR 0019): npm ci + colour check + build + unit + a11y
 docker compose -f deploy/compose.yaml up -d --no-deps gateway   # serves apps/web/dist at http://127.0.0.1:28000

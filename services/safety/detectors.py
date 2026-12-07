@@ -12,6 +12,14 @@ Scans a rendered message (display and TTS forms) for:
 
 Matching runs on normalised text (services/safety/normalise.py), so Urdu letter variants,
 diacritics and Roman Urdu doubled letters are folded. A detector hit blocks the message.
+
+**Devanagari (2026-12-04, ADR 0018 §9):** a text containing Devanagari (UR TTS forms, ASR
+output) is scanned twice: as written (the Devanagari patterns below; the normaliser now keeps
+vowel signs) and transliterated to Roman Urdu (services/safety/translit.py), where every Roman
+Urdu and English pattern and the formulary names apply. Findings are the union. Formulary names
+are also matched on the transliterated text by consonant skeleton (vowels dropped, at least four
+consonants), because Devanagari vowel spellings of English drug names vary (पैनाडोल -> pinadol).
+A text without Devanagari is scanned exactly as before.
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from pathlib import Path
 
 from services.safety.normalise import normalise
 from services.safety.redflag.engine import fold_pattern
+from services.safety.translit import has_devanagari, to_roman
 
 FORMULARY = Path(__file__).resolve().parents[2] / "datasets" / "formulary" / "formulary.csv"
 
@@ -98,14 +107,38 @@ def _drug_regex(path: Path = FORMULARY) -> re.Pattern[str] | None:
     return re.compile(rf"(?:^|(?<= ))(?:{alt})(?= |$)")
 
 
+_VOWELS = re.compile(r"[aeiouy]")
+
+
+def _skeleton(word: str) -> str:
+    """Consonant skeleton of a folded Latin word: c -> s before e/i else k, ph -> f, vowels and
+    h after a consonant dropped, doubles collapsed. 'panadol' and 'pinadol' -> 'pndl'."""
+    w = re.sub(r"c(?=[ei])", "s", word).replace("c", "k").replace("ph", "f")
+    w = re.sub(r"(?<=[bcdfgjklmnpqrstvwxz])h", "", w)
+    w = _VOWELS.sub("", w)
+    return re.sub(r"(.)\1+", r"\1", w)
+
+
+@cache
+def _drug_skeletons(path: Path = FORMULARY) -> frozenset[str]:
+    out: set[str] = set()
+    with path.open(encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            for col in ("generic_name", "brand_names"):
+                for n in (row.get(col) or "").split(";"):
+                    for w in normalise(n).split():
+                        sk = _skeleton(w)
+                        if w.isascii() and w.isalpha() and len(sk) >= 4:
+                            out.add(sk)
+    return frozenset(out)
+
+
 _DOSE = _compile(rf"{_NUM} {_UNIT}|{_NUM}{_UNIT}|{_FREQ}")
 _DIAG = _compile(rf"{_DIAG_PHRASES}|{_CONDITIONS}")
 _RX = _compile(_PRESCRIPTION)
 
 
-def scan(text: str) -> list[Finding]:
-    """Return every finding in `text` (empty list = clean)."""
-    norm = normalise(text)
+def _scan_norm(norm: str) -> list[Finding]:
     out: list[Finding] = []
     drugs = _drug_regex()
     if drugs is None:  # no formulary loaded: fail closed
@@ -118,4 +151,19 @@ def scan(text: str) -> list[Finding]:
         out.append(Finding("diagnosis", "content.diagnosis"))
     if _RX.search(norm):
         out.append(Finding("prescription", "content.prescription"))
+    return out
+
+
+def scan(text: str) -> list[Finding]:
+    """Return every finding in `text` (empty list = clean)."""
+    out = _scan_norm(normalise(text))
+    if has_devanagari(text):
+        roman = normalise(to_roman(text))
+        extra = _scan_norm(roman)
+        skeletons = _drug_skeletons()
+        if any(_skeleton(w) in skeletons for w in roman.split() if w.isascii() and w.isalpha()):
+            extra.append(Finding("drug", "content.drug_name"))
+        for f in extra:
+            if f not in out:
+                out.append(f)
     return out

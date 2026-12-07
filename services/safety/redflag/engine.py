@@ -37,6 +37,7 @@ from pathlib import Path
 import yaml
 
 from services.safety.normalise import fold, normalise
+from services.safety.translit import has_devanagari, to_roman
 
 LEXICON_PATH = Path(__file__).with_name("lexicon.yaml")
 CITATION_STATUSES = ("guideline_named", "citation_to_verify")
@@ -425,6 +426,10 @@ def evaluate(text: object, *, partial: bool = False, history: Sequence[str] = ()
         version = lex.version
         if not isinstance(text, str) or not all(isinstance(h, str) for h in history):
             return RedFlagResult(Route.EMERGENCY, (), version, partial, "unparseable_input")
+        if has_devanagari(text) or any(has_devanagari(h) for h in history):
+            # Urdu speech in Devanagari (ASR, TTS): read it through the Roman Urdu patterns
+            # (ADR 0018 §9). Non-Devanagari text is unchanged by to_roman().
+            text, history = to_roman(text), [to_roman(h) for h in history]
         norm = normalise(text)
         current_from = 0
         if history:

@@ -66,7 +66,9 @@ repos:
         # Dataset manifests, frozen checksum files and eval reports hold only content hashes
         # and git commit ids (ADR 0012); their schema is enforced by
         # tests/datasets/test_committed_datasets.py::test_hash_files_contain_only_known_fields.
-        exclude: '^(\.secrets\.baseline|uv\.lock|deploy/models/lock/[^/]+\.json|datasets/[^/]+/manifest\.json|datasets/[^/]+/frozen/[^/]+\.sha256|eval/results/\d{4}-\d{2}-\d{2}/report\.json)$'
+        # The H20-C3 golden holds only sha256 digests and booleans
+        # (tests/safety_core/test_normalise_golden_fixture.py).
+        exclude: '^(\.secrets\.baseline|uv\.lock|deploy/models/lock/[^/]+\.json|datasets/[^/]+/manifest\.json|datasets/[^/]+/frozen/[^/]+\.sha256|eval/results/\d{4}-\d{2}-\d{2}/report\.json|tests/fixtures/normalise_golden\.json)$'
       - id: licence-register
         name: docs/licences.md matches deploy/models/manifest.yaml
         entry: uv run --frozen python -m scripts.models.licence_report --check
