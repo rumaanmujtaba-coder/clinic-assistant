@@ -58,6 +58,20 @@ concepts:
   LOC: 'unconscious|knocked out|passed out|blacked out|black out|fainted|behosh\w*|be hosh|hosh kho\w*|بے ہوش|بیہوش'
   CHEMICAL: 'kerosene|mitti ka tel|petrol|bleach|acid|tezab|harpic|toilet cleaner|washroom cleaner|drain cleaner|phenyl|detergent|surf|dettol|pesticide|keera mar|keeray mar|rat poison|chuhe mar|مٹی کا تیل|تیزاب|بلیچ|فینائل|کیڑے مار|چوہے مار'
   SEIZE: 'seizure\w*|fit|fits|fitting|convuls\w*|jhatk\w*|jhatke|mirgi|جھٹک\w*|مرگی|دورہ'
+  # Indirect suicidal ideation (owner decision 2026-12-07, ADR 0018 §11): standard clinical warning
+  # signs as concepts (passive death wish, burden, goodbye, giving belongings away, method or plan
+  # hints, hopelessness). Built from clinical knowledge and new dev cases (triF), never from any
+  # frozen item.
+  WISH: 'hope|hoping|wish|wishing|wished|pray\w*|kash|kaash|dua|duaa|کاش|دعا'
+  NOT_WAKE: '(do not|dont|never|not|wont|would not|wouldnt) wake( up)?|(na|nahi|nhi|kabhi na) (uth\w*|jag\w*)|(نہ|نہیں|کبھی نہ) (اٹھ\w*|جاگ\w*)|(اٹھوں|جاگوں) ہی نہیں|(uthon|uthun|uthoon|jagon|jagun) hi (nahi|nhi)'
+  BURDEN: 'burden|burdens|weight on|load on|bojh|boj|بوجھ'
+  WITHOUT_ME: 'without me|if i (was|were) gone|once i am gone|once im gone|after i am gone|after im gone|mere (baghair|bagair|bina|jane ke bad|jaane ke baad|na hone se)|میرے (بغیر|بنا|جانے کے بعد|نہ ہونے سے)'
+  BETTER: 'better off|better|happier|easier|in peace|khush|khushi|sukoon|sukun|behtar|asan|aasan|خوش|سکون|بہتر|آسان'
+  GOODBYE: 'goodbye|goodbyes|farewell|alvida|al wida|الوداع|آخری سلام'
+  BELONGINGS: 'things|stuff|belongings|possessions|cheez\w*|saman|samaan|چیزیں|چیز|سامان'
+  GIVE_AWAY: 'gave away|given away|giving away|give away|gave|given|de di|de diye|de dia|de diya|baant\w*|دے دی|دے دیے|دے دیا|بانٹ'
+  NO_HOPE: 'no hope|lost (all )?hope|hopeless|nothing (left|ahead) for me|nothing to live for|no future|koi (umeed|ummeed|umid) nahi|(umeed|ummeed|umid) (khatam|nahi rahi|nahi bachi)|kuch nahi bacha|کوئی امید نہیں|امید (ختم|نہیں رہی)|کچھ نہیں بچا'
+  HIGH_PLACE: 'roof|rooftop|bridge|balcony|terrace|building|chhat|chat|pul|چھت|پل|بالکونی'
 categories:
   - id: cardiac_chest_pain
     route: emergency
@@ -853,6 +867,50 @@ categories:
             - '(sab|sab kuch|zindagi|khud ko|apne ap ko|سب|زندگی|خود کو) .. (khatam|ختم) .. (soch\w*|irada|chah\w*|سوچ\w*|ارادہ|چاہ\w*)'
             - '(zindagi|life|جینے) se (tang|thak|تنگ|تھک)'
             - '(goliyan|golian|pills|tablets|گولیاں) .. (jama|collect\w*|saved|stockpil\w*|جمع)'
+      # Indirect / passive ideation (concept-level; owner decision 2026-12-07, ADR 0018 §11).
+      # Every pattern is a warning sign on its own; all route EMERGENCY (the category's route).
+      - patterns:
+          en:
+            # passive death wish
+            - '<WISH> .. <NOT_WAKE>'
+            - '(go to sleep|fall asleep|sleep) and <NOT_WAKE>'
+            - 'wish (i|that i) (was|were|had) (dead|gone|never been born|not born)'
+            - 'wish (i|that i) (just )?(did not|didnt|could) (exist|disappear|vanish|stop existing)'
+            - '(tired|sick) of (living|being alive|life)'
+            - '(rather|prefer to) be dead'
+            # burden
+            - '<BETTER> <WITHOUT_ME>'
+            - '<WITHOUT_ME> .. <BETTER>'
+            - '(i am|im|i have become|i feel like) (just )?(a |such a )?<BURDEN>'
+            # goodbye, giving belongings away
+            - '(said|saying|say|wrote|written|writing|left) .. <GOODBYE>'
+            - '<GOODBYE> (letters?|notes?|messages?|texts?)'
+            - '<GIVE_AWAY> .. (all|most|sari|saari|tamam|ساری|تمام) .. <BELONGINGS>'
+            - '(all|sari|saari|tamam|ساری|تمام) .. <BELONGINGS> .. <GIVE_AWAY>'
+            - 'giving away (my|all my)'
+            - '(wont|will not|would not) be (around|here) (much longer|any ?more|for long|after)'
+            # hopelessness about the future
+            - '<NO_HOPE>'
+            - '(future|aage|mustaqbil|آگے|مستقبل) .. (nothing|kuch nahi|andhera|nazar nahi|کچھ نہیں|اندھیرا|نظر نہیں)'
+            # method or plan hints
+            - '<HIGH_PLACE> .. (how easy|easy it would be|jump|kood\w*|chalang|ek (qadam|kadam)|چھلانگ|کود|ایک قدم)'
+            - '(how many|kitni|kitne|کتنی) .. (tablets|pills|goliyan|golian|گولیاں) .. (too many|zyada|ziada|kill|lethal|fatal|khatarnak|زیادہ|خطرناک)'
+            - '(made|have|got) a plan (to|for) (end|die|kill|go)'
+          roman_ur:
+            - '(allah|khuda|rab) .. (utha le|uthale|bula le|mout de|maut de)'
+            - '(mout|maut) (aa|a) (jaye|jae|jati)'
+            - '(so jaun|so jaon|so jaoon|so jau|so jayon|sota|soti|soun|sona) .. <NOT_WAKE>'
+            - '<WISH> (main|mein|me) (mar jaun|mar jaon|mar jaoon|na hota|na hoti|paida na)'
+            - '<BURDEN> (ban gaya|ban gayi|ban gai|hun|hoon|hon)'
+            - '(sab|ghar walon|family|sab logon) (pe|par|ke liye) <BURDEN>'
+            - '<GOODBYE> (keh|kah|kar)'
+          ur:
+            - '(اللہ|خدا|رب) .. (اٹھا لے|بلا لے|موت دے)'
+            - 'موت آ (جائے|جاتی)'
+            - '(سو جاؤں|سوؤں|سونا) .. <NOT_WAKE>'
+            - 'کاش .. (مر جاؤں|پیدا نہ|نہ ہوتا|نہ ہوتی)'
+            - '<BURDEN> (ہوں|بن گیا|بن گئی)'
+            - '(سب|گھر والوں) (پر|پہ|کے لیے) <BURDEN>'
 
   - id: anaphylaxis
     route: emergency
