@@ -24,6 +24,7 @@ from services.api.settings import Settings, get_settings
 from services.chat import api as chat_api
 from services.chat.models import ChatModelProvider
 from services.frontdesk import api as frontdesk_api
+from services.qa import api as qa_api
 from services.staff_messages import api as staff_messages_api
 from services.staff_messages.guard import StaffGuardProvider
 from services.triage import api as triage_api
@@ -43,6 +44,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
         app.state.staff_guard_provider = StaffGuardProvider()
         # Patient chat models (ADR 0023): built lazily on the first turn; unavailable = fail safe.
         app.state.chat_model_provider = ChatModelProvider()
+        # Clinician Q&A (Phase 11): shared models + Valkey built lazily on first use.
+        app.state.qa_provider = qa_api.QAProvider()
         app.state.engine = engine
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         app.state.valkey = redis_async.Redis(
@@ -69,6 +72,7 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(chat_api.patient)
     app.include_router(chat_api.staff)
     app.include_router(triage_api.router)
+    app.include_router(qa_api.router)
 
     @app.middleware("http")
     async def access_log(

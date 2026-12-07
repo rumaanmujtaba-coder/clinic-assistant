@@ -19,10 +19,13 @@ export interface ApiOptions {
   /** Patient AI chat conversation token (X-Chat-Token); never in a URL. */
   chatToken?: string | null;
   query?: Record<string, string | undefined | null>;
+  /** Accept header (default application/json); e.g. text/event-stream for streamed answers. */
+  accept?: string;
+  signal?: AbortSignal;
 }
 
 export async function apiRequest(path: string, opts: ApiOptions = {}): Promise<Response> {
-  const headers = new Headers({ Accept: "application/json" });
+  const headers = new Headers({ Accept: opts.accept ?? "application/json" });
   if (opts.body !== undefined) headers.set("Content-Type", "application/json");
   if (opts.staffToken) headers.set("Authorization", `Bearer ${opts.staffToken}`);
   // The patient session token travels only in this header: never in a URL (ADR 0019 §4).
@@ -42,8 +45,10 @@ export async function apiRequest(path: string, opts: ApiOptions = {}): Promise<R
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       credentials: "same-origin",
+      signal: opts.signal,
     });
-  } catch {
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
     throw new ApiError(0, "network");
   }
   if (!res.ok) {

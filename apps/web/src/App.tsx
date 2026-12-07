@@ -10,6 +10,7 @@ import { NotFound } from "./pages/NotFound";
 import { Placeholder } from "./pages/Placeholder";
 import { ChatPage } from "./pages/patient/ChatPage";
 import { TriagePage } from "./pages/clinician/TriagePage";
+import { QaPage } from "./pages/clinician/QaPage";
 import { ComponentsGallery } from "./pages/staff/ComponentsGallery";
 import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
 import { FindSlotPage } from "./pages/book/FindSlotPage";
@@ -68,6 +69,7 @@ export function AppRoutes() {
           <Route index element={<Navigate to="reviews" replace />} />
           <Route path="reviews" element={<Placeholder title="page.clinician.reviews.title" body="page.clinician.reviews.body" />} />
           <Route path="triage" element={<TriagePage />} />
+          <Route path="qa" element={<QaPage />} />
           <Route path="escalations" element={<Placeholder title="page.clinician.escalations.title" body="page.clinician.escalations.body" />} />
           <Route path="patients" element={<Placeholder title="page.clinician.patients.title" body="page.clinician.patients.body" />} />
         </Route>
