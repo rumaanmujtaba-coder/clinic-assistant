@@ -156,10 +156,24 @@ def render_md(listing: dict) -> str:
                 f"| {it['key']} | {it['version']} | withdrawn | — | — | — | no | {w['by']} | "
                 f"withdrawal | {w['at']} | {_cell(w['reason'])} | — |"
             )
-    n = len(listing["items"])
-    approved = sum(1 for it in listing["items"] if it["approval_basis"])
-    out += ["", f"{n} template version(s) with overrides; {approved} approved through one."]
+    out += ["", summary_line(listing["items"])]
     return "\n".join(out)
+
+
+_OTHER_STATES = ("withdrawn", "superseded", "draft", "rejected")
+
+
+def summary_line(items: list[dict]) -> str:
+    """Counts by CURRENT state: only `approved` versions are currently approved; a withdrawn or
+    superseded version keeps its approval basis on record but is counted under its own state."""
+    n = len(items)
+    by_state = {
+        st: sum(1 for it in items if it["state"] == st) for st in ("approved", *_OTHER_STATES)
+    }
+    parts = [f"{n} template version{'' if n == 1 else 's'} with overrides",
+             f"{by_state['approved']} currently approved"]  # fmt: skip
+    parts += [f"{by_state[st]} {st}" for st in _OTHER_STATES if by_state[st]]
+    return "; ".join(parts) + "."
 
 
 def update_doc(path: Path, md: str) -> None:
