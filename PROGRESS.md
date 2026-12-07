@@ -1,5 +1,25 @@
 # Progress
 
+## Session handoff (2026-12-07, Phase 6 part 2a: non-AI front desk; ADR 0021)
+
+No AI model started or called (rule 15 not triggered). Everything below works with every model down.
+- **Built:** scheduling engine (book/reschedule/cancel/no-show, slot row lock + unique index,
+  audited), web identity verification (existing `IdentityVerifier`; OTP via gate → mock SMS
+  outbox; lockout), public `/book` pages, waitlist backfill (ADR 0007 (b)), front-desk console
+  (queue, schedule + book on behalf, waitlist, outbox + inbound-SMS simulator, staff messages),
+  degraded banner, 4 new SMS templates (clinic/date/time only), migration 0009 (dev DB migrated).
+- **Owner decisions needed:** (1) **staff free-text messages are recorded + audited but BLOCKED**
+  (`guard.unavailable_non_template_text`): rule 1 requires the runtime model guard on any
+  non-template text; wire guard B for staff text, or keep "phone the patient". (2) H12-C3: verified
+  patients see their own appointments as structured data on `/book/appointments` (not a
+  template render), OK? (3) the 4 new SMS templates need the guard B approval run before
+  production (dev uses the seed profile).
+- **Deploy changes:** PyYAML moved to runtime deps (the backend image could not load the safety
+  core before); the image copies `datasets/formulary`; backend rebuilt (locked packages downloaded
+  from PyPI at build time).
+- **Run:** `uv run python -m scripts.db.seed_frontdesk_e2e` (fresh synthetic fixture), then
+  `cd apps/web && npm run test:gateway`.
+
 ## Gateway
 
 - **2026-12-07, web app blank page fixed.** The gateway `http` block had no `mime.types`, so
@@ -763,6 +783,21 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   - Tests: 792 passed, 46 skipped, 1 xfailed; pre-commit clean.
   - **Next (part 2):** front-desk queue (urgency sort, escalations pinned, takeover), callback
     queue, mock SMS outbox, identity verification, booking flows, audited red-flag actions.
+- [x] 6.2a **Non-AI front desk, ADR 0021, 2026-12-07.** No AI model used (rule 15 not triggered).
+  - Backend `services/frontdesk/` + migration 0009; API contract `docs/design/frontdesk-api.md`.
+  - Double booking: slot `FOR UPDATE` + partial unique index; proved by an 8-connection race
+    (1 booked, 7 `slot_taken`) and a lock-bypassing insert refused by the index.
+  - Waitlist backfill: one offer at a time, held 15 min, priority = open escalation, then approved
+    triage only, then age; accept only by web button / SMS `1` / DTMF `1`; anything else → front
+    desk (red-flag rules run on it first); decline/expiry → next; concurrent accepts: 1 wins.
+  - UI: `/book` (find, verify, book, view, reschedule, cancel, waitlist offers) and the front-desk
+    console (queue, schedule, waitlist, outbox, messages); en/ur, both themes, RTL.
+  - Safety tests implemented: H05-C1, H05-C2, H11-C3, H11-C4, H12-C2, H13-C1, H17-C3.
+  - Tests: pytest 941 passed, 36 skipped, 1 xfailed; Vitest 133; Playwright + axe 62 (0
+    violations); gateway e2e 6 (live backend).
+  - **Open:** staff messages blocked until a runtime guard exists (owner); waitlist leave/cancel,
+    per-clinician backfill switch, queue actions + audited H17-C2, callback queue → part 2b;
+    lockout state in-process (Valkey, P16); Urdu strings need a native-speaker check.
 
 ## Phase 7: Voice
 

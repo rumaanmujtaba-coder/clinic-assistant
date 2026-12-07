@@ -23,7 +23,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from services.safety.identity import PatientIdentity
-from services.safety.ports import AuditEntry, EscalationRecord
+from services.safety.ports import Alert, AuditEntry, EscalationRecord
 from services.safety.provenance import AppointmentRow, register_reader
 from services.safety.templates.registry import (
     OVERRIDE_BASIS,
@@ -229,6 +229,35 @@ class PgSystemData:
             (appointment_id,),
         ).fetchone()
         return AppointmentRow(*row) if row else None
+
+    def slot_start(self, slot_id: uuid.UUID) -> dt.datetime | None:
+        row = self.conn.execute(
+            "SELECT starts_at FROM clinic.slots WHERE id = %s", (slot_id,)
+        ).fetchone()
+        return row[0] if row else None
+
+
+class PgAlertSink:
+    """Front-desk queue items (clinic.staff_alerts, append-only; migration 0009). Codes and ids
+    only; the session reference is stored as a hash."""
+
+    def __init__(self, conn: psycopg.Connection) -> None:
+        self.conn = conn
+
+    def alert(self, alert: Alert) -> None:
+        self.conn.execute(
+            "INSERT INTO clinic.staff_alerts (kind, audience, severity, session_ref_sha256, "
+            "patient_id, reason_codes, escalation_id) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (
+                alert.kind,
+                alert.audience,
+                alert.severity,
+                hashlib.sha256(alert.session_ref.encode()).hexdigest(),
+                alert.patient_id,
+                list(alert.reason_codes),
+                alert.escalation_id,
+            ),
+        )
 
 
 # -- seed profile ---------------------------------------------------------------------------------

@@ -423,14 +423,60 @@ def test_h11_c2_offline_models_no_hosted_sdk() -> None:
         assert f'"{sdk}' not in deps, sdk
 
 
-@pytest.mark.skip(reason="implemented in Phase 6")
 def test_h11_c3_sms_minimal_content() -> None:
-    """H11-C3: SMS templates carry only date, time and clinic (lint)."""
+    """H11-C3: SMS templates carry only date, time and clinic (lint).
+
+    Every catalog template on the `sms` channel is `phi_level: none` and its slots are only
+    clinic name, date, time, a one-time code, or the safety numbers (clinic phone, emergency
+    services) - never a provider name or anything about the patient. The booking/waitlist SMS
+    templates (ADR 0021) carry exactly clinic, date and time. Positive control: a provider slot
+    on an SMS template is caught."""
+    from services.safety.templates.registry import load_catalog
+
+    allowed = {"clinic_name", "date", "time", "otp_code", "phone_number", "emergency_number",
+               "emergency_service"}  # fmt: skip
+
+    def offending(t) -> set[str]:
+        bad = set(t.slots.values()) - allowed
+        return bad | ({"phi"} if t.phi_level != "none" else set())
+
+    sms = {k: t for k, t in load_catalog().items() if "sms" in t.channels}
+    assert {"booking.confirmed_sms", "booking.cancelled_sms", "booking.rescheduled_sms",
+            "waitlist.offer_sms", "booking.reminder_sms", "identity.otp_code"} <= set(sms)  # noqa: E501  # fmt: skip
+    assert {k: offending(t) for k, t in sms.items() if offending(t)} == {}
+    for k in ("booking.confirmed_sms", "booking.cancelled_sms", "booking.rescheduled_sms",
+              "waitlist.offer_sms"):  # fmt: skip
+        assert set(sms[k].slots.values()) == {"clinic_name", "date", "time"}, k
+    import dataclasses
+
+    t = sms["booking.confirmed_sms"]
+    bad = dataclasses.replace(t, slots={**t.slots, "provider": "provider_name"})
+    assert offending(bad) == {"provider_name"}
 
 
-@pytest.mark.skip(reason="implemented in Phase 6")
 def test_h11_c4_sms_mock_outbox_only() -> None:
-    """H11-C4: SMS goes only to the local mock outbox adapter (ADR 0008)."""
+    """H11-C4: SMS goes only to the local mock outbox adapter (ADR 0008).
+
+    The only `sms` transport wired to the outbound sender (services/frontdesk/outbound.py)
+    writes the `clinic.sms_mock_outbox` table and nothing else; no module under services/
+    imports an SMS/telephony client or opens an SMTP/HTTP connection for SMS."""
+    import re as _re
+    from pathlib import Path
+
+    REPO = Path(__file__).resolve().parents[2]  # noqa: N806
+    src = (REPO / "services" / "frontdesk" / "outbound.py").read_text(encoding="utf-8")
+    assert '"sms": _PgTransport(self, "sms")' in src
+    assert "INSERT INTO clinic.sms_mock_outbox" in src
+    sms_clients = _re.compile(
+        r"^\s*(import|from)\s+(twilio|vonage|nexmo|plivo|messagebird|smtplib|gsmmodem|serial)\b",
+        _re.M,
+    )
+    offenders = [
+        str(p.relative_to(REPO))
+        for p in (REPO / "services").rglob("*.py")
+        if sms_clients.search(p.read_text(encoding="utf-8", errors="replace"))
+    ]
+    assert offenders == []
 
 
 @pytest.mark.skip(reason="implemented in Phase 6")

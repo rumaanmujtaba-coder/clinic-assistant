@@ -7,6 +7,9 @@ import { Header, SkipLink } from "./Header";
 export const STAFF_NAV: Record<Exclude<Area, "patient" | "components">, { to: string; label: MessageKey }[]> = {
   frontdesk: [
     { to: "/staff/frontdesk/queue", label: "nav.frontdesk.queue" },
+    { to: "/staff/frontdesk/schedule", label: "nav.frontdesk.schedule" },
+    { to: "/staff/frontdesk/waitlist", label: "nav.frontdesk.waitlist" },
+    { to: "/staff/frontdesk/messages", label: "nav.frontdesk.messages" },
     { to: "/staff/frontdesk/callbacks", label: "nav.frontdesk.callbacks" },
     { to: "/staff/frontdesk/outbox", label: "nav.frontdesk.outbox" },
   ],

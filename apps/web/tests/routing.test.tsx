@@ -60,7 +60,8 @@ describe("route guards (rendered app)", () => {
       const { unmount } = renderApp(path);
       const bar = await screen.findByTestId("ai-disclosure");
       expect(bar.textContent).toContain("You are talking to an AI assistant; a staff member can take over at any time.");
-      expect(screen.getByTestId("location").textContent?.startsWith("/patient/")).toBe(true);
+      // /patient/booking now redirects to the public web booking at /book (also a patient page).
+      expect(screen.getByTestId("location").textContent).toMatch(/^\/(patient\/|book)/);
       const nav = screen.getByRole("navigation");
       expect(within(nav).queryByText(/queue|audit|components/i)).toBeNull();
       unmount();

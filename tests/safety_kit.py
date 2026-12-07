@@ -138,4 +138,12 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
             "appt_time": appt["appt_time"],
         },
     }
+    # Phase 6 part 2a SMS templates (ADR 0021): the same clinic/date/time slots as the reminder.
+    for k in (
+        "booking.confirmed_sms",
+        "booking.rescheduled_sms",
+        "booking.cancelled_sms",
+        "waitlist.offer_sms",
+    ):
+        builders[k] = builders["booking.reminder_sms"]
     return builders[key]()

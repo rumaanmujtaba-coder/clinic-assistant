@@ -182,6 +182,8 @@ class SystemDataReader(Protocol):
 
     def appointment(self, appointment_id: uuid.UUID) -> AppointmentRow | None: ...
 
+    def slot_start(self, slot_id: uuid.UUID) -> dt.datetime | None: ...
+
 
 _READERS: set[type] = set()
 
@@ -200,9 +202,13 @@ class InMemorySystemData:
         if os.environ.get("CLINIC_DEPLOY_PROFILE", "dev").strip().lower() == "production":
             raise ProvenanceError("slot.in_memory_reader_in_production")
         self._appointments = {a.appointment_id: a for a in appointments or []}
+        self.slot_starts: dict[uuid.UUID, dt.datetime] = {}
 
     def appointment(self, appointment_id: uuid.UUID) -> AppointmentRow | None:
         return self._appointments.get(appointment_id)
+
+    def slot_start(self, slot_id: uuid.UUID) -> dt.datetime | None:
+        return self.slot_starts.get(slot_id)
 
 
 CLINIC_TZ = dt.timezone(dt.timedelta(hours=5))  # Pakistan Standard Time, no DST
@@ -228,6 +234,25 @@ def appointment_slots(
     src = f"db:appointments:{appointment_id}"
     return {
         "provider": _mint("provider_name", row.provider_display_name, src),
+        "appt_date": _mint("date", local.date(), src),
+        "appt_time": _mint("time", local.time().replace(second=0, microsecond=0), src),
+    }
+
+
+def slot_time_slots(reader: SystemDataReader, slot_id: uuid.UUID) -> dict[str, SystemSlot]:
+    """`appt_date`, `appt_time` of one schedule slot, read from the database by id (ADR 0021:
+    SMS booking/cancellation/waitlist-offer templates carry date, time and clinic only). The
+    caller never supplies a value. Raises ProvenanceError if not found."""
+    if type(reader) not in _READERS:
+        raise ProvenanceError("slot.reader_not_registered")
+    if not isinstance(slot_id, uuid.UUID):
+        raise ProvenanceError("slot.lookup_key")
+    starts_at = reader.slot_start(slot_id)
+    if not isinstance(starts_at, dt.datetime) or starts_at.tzinfo is None:
+        raise ProvenanceError("slot.lookup_not_found")
+    local = starts_at.astimezone(CLINIC_TZ)
+    src = f"db:slots:{slot_id}"
+    return {
         "appt_date": _mint("date", local.date(), src),
         "appt_time": _mint("time", local.time().replace(second=0, microsecond=0), src),
     }

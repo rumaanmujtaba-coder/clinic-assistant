@@ -1,0 +1,129 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { APPT, PUBLIC_ROUTES, json, mockApi } from "./apiMock";
+import { renderApp, signInAs } from "./helpers";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const PATIENT = { id: "pat-1", mrn: "SYN-000201", name: "Synthetic Patient Two", date_of_birth: "1975-06-15" };
+
+describe("front-desk queue", () => {
+  it("renders rows in the server's order (escalations pinned), urgency as icon + text, no red-flag styling", async () => {
+    const items = [
+      { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.chest_pain"], patient_id: "p1", patient_name: "Synthetic A", created_at: "2031-01-01T09:05:00Z" },
+      { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: "2031-01-01T08:00:00Z" },
+      { id: "q3", kind: "staff_message_blocked", urgency: "review", reason_codes: ["guard.unavailable_non_template_text"], patient_id: "p2", patient_name: "Synthetic B", created_at: "2031-01-01T07:00:00Z" },
+      { id: "q4", kind: "future_kind", urgency: "info", reason_codes: [], patient_id: null, patient_name: null, created_at: "2031-01-01T06:00:00Z" },
+    ];
+    signInAs("front_desk");
+    mockApi({ "GET /api/frontdesk/queue": items });
+    renderApp("/staff/frontdesk/queue");
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
+      "Escalation",
+      "Identity check locked",
+      "Staff message not sent",
+      "future_kind",
+    ]);
+    expect(rows[0].textContent).toContain("Emergency");
+    expect(rows[0].querySelector("[data-urgency] .badge__icon")?.textContent).toBe("‼");
+    expect(rows[0].textContent).toContain("rf.chest_pain");
+    expect(table.innerHTML).not.toMatch(/redflag/i);
+    // Not re-sortable: the pinned order cannot be lost by a header click.
+    expect(within(table).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(/Chat conversations will also appear here/)).toBeTruthy();
+  });
+
+  it("shows an empty state", async () => {
+    signInAs("front_desk");
+    mockApi({ "GET /api/frontdesk/queue": [] });
+    renderApp("/staff/frontdesk/queue");
+    expect(await screen.findByText("The queue is empty. Nothing needs attention right now.")).toBeTruthy();
+  });
+});
+
+describe("staff messages", () => {
+  it("a blocked message says 'Not sent — phone the patient' with the reason code", async () => {
+    signInAs("front_desk");
+    const { calls } = mockApi({
+      "GET /api/frontdesk/patients": [PATIENT],
+      "GET /api/frontdesk/messages": [
+        { id: "m0", patient_id: PATIENT.id, author: "Front Desk", body: "Earlier note", status: "blocked", reason_code: "guard.unavailable_non_template_text", human_authored: true, created_at: "2031-01-01T08:00:00Z" },
+      ],
+      "POST /api/frontdesk/messages": { id: "m1", status: "blocked", reason_code: "guard.unavailable_non_template_text", human_authored: true },
+    });
+    renderApp("/staff/frontdesk/messages");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Find a patient", { exact: false }), "SYN");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.click(await screen.findByTestId("patient-hit"));
+    expect(await screen.findByTestId("human-badge")).toBeTruthy();
+    expect(screen.getByTestId("human-badge").textContent).toContain("Staff-written (human)");
+    await user.type(screen.getByLabelText("Message"), "Please call us about your appointment.");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    const blocked = await screen.findByTestId("message-blocked");
+    expect(blocked.textContent).toContain("Not sent — phone the patient");
+    expect(blocked.textContent).toContain("guard.unavailable_non_template_text");
+    const post = calls.find((c) => c.method === "POST" && c.path === "/api/frontdesk/messages")!;
+    expect(post.body).toEqual({ patient_id: PATIENT.id, body: "Please call us about your appointment." });
+    expect(post.headers.get("Authorization")).toBe("Bearer tok-front_desk");
+  });
+});
+
+describe("outbox and schedule", () => {
+  it("outbox shows rendered text with dir=auto; inbound simulation shows the outcome", async () => {
+    signInAs("front_desk");
+    mockApi({
+      "GET /api/frontdesk/outbox": [{ id: "o1", to_number: "+920000000001", template_key: "booking.appointment_confirmed", rendered_text: "Template text 10 March", created_at: "2031-01-01T08:00:00Z" }],
+      "POST /api/frontdesk/sms/inbound": { outcome: "no_live_offer" },
+    });
+    renderApp("/staff/frontdesk/outbox");
+    const text = await screen.findByTestId("outbox-text");
+    expect(text.getAttribute("dir")).toBe("auto");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("From number"), "+920000000001");
+    await user.type(screen.getByLabelText("Message"), "YES");
+    await user.click(screen.getByRole("button", { name: "Simulate reply" }));
+    expect((await screen.findByTestId("inbound-outcome")).textContent).toContain("There is no live offer for this number.");
+  });
+
+  it("books for a patient: search, choose an open slot, book", async () => {
+    signInAs("front_desk");
+    const schedule = [
+      {
+        provider_id: "prov-1",
+        provider_name: "Dr Synthetic Ahmed",
+        specialty: "general_practice",
+        slots: [
+          { slot_id: "s-open", starts_at: "2031-03-10T05:00:00Z", ends_at: "2031-03-10T05:15:00Z", status: "open", appointment: null },
+          { slot_id: "s-booked", starts_at: "2031-03-10T05:15:00Z", ends_at: "2031-03-10T05:30:00Z", status: "booked", appointment: { id: "a-9", patient_id: "p9", patient_name: "Synthetic Nine", mrn: "SYN-000009", status: "booked" } },
+        ],
+      },
+    ];
+    const { calls } = mockApi({
+      ...PUBLIC_ROUTES,
+      "GET /api/frontdesk/schedule": schedule,
+      "GET /api/frontdesk/patients": [PATIENT],
+      "POST /api/frontdesk/appointments": { appointment: { ...APPT, booked_via: "front_desk" }, confirmation: { sent: true, text: "x", sms_sent: true } },
+    });
+    renderApp("/staff/frontdesk/schedule");
+    const user = userEvent.setup();
+    expect(await screen.findByText("Synthetic Nine")).toBeTruthy();
+    await user.type(screen.getByLabelText("Find a patient", { exact: false }), "Two");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.click(await screen.findByTestId("patient-hit"));
+    await user.click(screen.getByRole("button", { name: /^Choose .* with Dr Synthetic Ahmed$/ }));
+    await user.click(screen.getByRole("button", { name: "Book appointment" }));
+    await waitFor(() => expect(screen.getByTestId("fd-notice").textContent).toContain("Appointment booked"));
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/frontdesk/appointments")!.body).toEqual({ patient_id: PATIENT.id, slot_id: "s-open" });
+  });
+
+  it("a 401 on a front-desk call shows text, not a crash", async () => {
+    signInAs("front_desk");
+    mockApi({ "GET /api/frontdesk/waitlist": () => json({ detail: "x" }, 401), ...PUBLIC_ROUTES });
+    renderApp("/staff/frontdesk/waitlist");
+    expect((await screen.findByRole("alert")).textContent).toContain("Your session has ended.");
+  });
+});

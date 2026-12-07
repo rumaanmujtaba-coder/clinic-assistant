@@ -83,3 +83,6 @@ datasets/synthetic/out/
 
 # Union model-outcome cache (eval/union.py): local crash-safety only; report.json holds the per-item outcomes
 eval/results/*/union-outcomes-*.json
+
+# Front-desk Playwright fixture (generated password; scripts/db/seed_frontdesk_e2e.py)
+apps/web/.e2e-fixture.json

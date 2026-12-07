@@ -21,6 +21,7 @@ from services.api import auth, escalations
 from services.api.db import make_engine
 from services.api.log import configure_logging, log_event
 from services.api.settings import Settings, get_settings
+from services.frontdesk import api as frontdesk_api
 
 
 def create_app(settings: Settings | None = None, db_name: str | None = None) -> FastAPI:
@@ -31,6 +32,7 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = make_engine(settings, db_name)
         app.state.settings = settings
+        app.state.db_name = db_name
         app.state.engine = engine
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         app.state.valkey = redis_async.Redis(
@@ -49,6 +51,9 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app = FastAPI(title="Clinic Assistant API", version="0.1.0", lifespan=lifespan)
     app.include_router(auth.router)
     app.include_router(escalations.router)
+    app.include_router(frontdesk_api.public)
+    app.include_router(frontdesk_api.patient)
+    app.include_router(frontdesk_api.frontdesk)
 
     @app.middleware("http")
     async def access_log(

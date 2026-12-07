@@ -27,6 +27,8 @@ export type AuthStatus = "loading" | "signedOut" | "signedIn";
 interface AuthValue {
   status: AuthStatus;
   user: User | null;
+  /** Staff bearer token for API calls (same value as in sessionStorage); null when signed out. */
+  token: string | null;
   signIn: (username: string, password: string) => Promise<User>;
   signOut: () => Promise<void>;
 }
@@ -80,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (t) await api.logout(t);
   }, [token]);
 
-  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut]);
+  const value = useMemo(() => ({ status, user, token, signIn, signOut }), [status, user, token, signIn, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

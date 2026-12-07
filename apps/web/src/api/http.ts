@@ -1,0 +1,62 @@
+import { API_BASE } from "../auth/api";
+
+// Small JSON client for the same-origin /api (CSP connect-src 'self'). Errors carry the HTTP
+// status and the backend's `detail` code (e.g. 409 "slot_taken") so pages can show clear text.
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly detail: string | null,
+  ) {
+    super(`${status}:${detail ?? ""}`);
+  }
+}
+
+export interface ApiOptions {
+  method?: "GET" | "POST";
+  body?: unknown;
+  staffToken?: string | null;
+  patientToken?: string | null;
+  query?: Record<string, string | undefined | null>;
+}
+
+export async function apiRequest(path: string, opts: ApiOptions = {}): Promise<Response> {
+  const headers = new Headers({ Accept: "application/json" });
+  if (opts.body !== undefined) headers.set("Content-Type", "application/json");
+  if (opts.staffToken) headers.set("Authorization", `Bearer ${opts.staffToken}`);
+  // The patient session token travels only in this header: never in a URL (ADR 0019 §4).
+  if (opts.patientToken) headers.set("X-Patient-Session", opts.patientToken);
+  let url = `${API_BASE}${path}`;
+  if (opts.query) {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts.query)) if (v) q.set(k, v);
+    const s = q.toString();
+    if (s) url += `?${s}`;
+  }
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: opts.method ?? "GET",
+      headers,
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new ApiError(0, "network");
+  }
+  if (!res.ok) {
+    let detail: string | null = null;
+    try {
+      const b = (await res.json()) as { detail?: unknown };
+      if (typeof b.detail === "string") detail = b.detail;
+    } catch {
+      /* no JSON body */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  return res;
+}
+
+export async function apiJson<T>(path: string, opts: ApiOptions = {}): Promise<T> {
+  const res = await apiRequest(path, opts);
+  return (await res.json()) as T;
+}

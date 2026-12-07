@@ -15,7 +15,7 @@ export function PatientLayout() {
         <nav className="patient-nav" aria-label={t("nav.main")}>
           <ul>
             <li><NavLink to="/patient/chat">{t("nav.patient.chat")}</NavLink></li>
-            <li><NavLink to="/patient/booking">{t("nav.patient.booking")}</NavLink></li>
+            <li><NavLink to="/book">{t("nav.patient.booking")}</NavLink></li>
           </ul>
         </nav>
         <main id="main" tabIndex={-1}>

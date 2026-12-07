@@ -1,0 +1,778 @@
+"""HTTP API of the non-AI front desk (contract: docs/design/frontdesk-api.md; ADR 0021).
+
+Synchronous endpoints (FastAPI runs them in its thread pool) over a per-request psycopg
+connection as `clinic_app`. No endpoint here calls a model service (H13-C1).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import time
+import urllib.request
+import uuid
+from collections.abc import Iterator
+from typing import Annotated, Any, Literal
+
+import psycopg
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from psycopg import sql
+from pydantic import BaseModel, Field
+
+from services.api.auth import CurrentUser, require_roles
+from services.api.log import log_event
+from services.frontdesk import identity_web
+from services.frontdesk.outbound import PgOutbound
+from services.frontdesk.scheduling import (
+    Actor,
+    Confirmation,
+    Scheduler,
+    SchedulingError,
+    Waitlist,
+    local_day_bounds,
+)
+from services.safety import detectors
+from services.safety.config import load_config
+from services.safety.gate import SessionContext
+from services.safety.ports import Alert, AuditEntry
+
+public = APIRouter(prefix="/public", tags=["public"])
+patient = APIRouter(prefix="/patient", tags=["patient"])
+frontdesk = APIRouter(prefix="/frontdesk", tags=["frontdesk"])
+
+
+# -- plumbing ------------------------------------------------------------------------------------
+def get_conn(request: Request) -> Iterator[psycopg.Connection]:
+    settings = request.app.state.settings
+    with psycopg.connect(
+        **settings.conn_kwargs("app", request.app.state.db_name),  # type: ignore[arg-type]
+        autocommit=True,
+        options="-c search_path=clinic -c statement_timeout=15000",
+        connect_timeout=5,
+    ) as conn:
+        yield conn
+
+
+Conn = Annotated[psycopg.Connection, Depends(get_conn)]
+FrontDesk = Annotated[CurrentUser, Depends(require_roles("front_desk"))]
+FrontDeskRead = Annotated[CurrentUser, Depends(require_roles("front_desk", "admin"))]
+
+_ERR = {
+    "slot_taken": status.HTTP_409_CONFLICT,
+    "offer_not_live": status.HTTP_409_CONFLICT,
+    "not_found": status.HTTP_404_NOT_FOUND,
+    "not_bookable": status.HTTP_409_CONFLICT,
+    "not_started": status.HTTP_409_CONFLICT,
+    "invalid": status.HTTP_422_UNPROCESSABLE_CONTENT,
+}
+
+
+def _raise(exc: SchedulingError) -> None:
+    raise HTTPException(_ERR.get(exc.code, 400), exc.code) from None
+
+
+class PatientSession(BaseModel):
+    patient_id: uuid.UUID
+    session_id: str
+
+    @property
+    def context(self) -> SessionContext:
+        return SessionContext(f"web:{self.session_id}", self.patient_id)
+
+    @property
+    def actor(self) -> Actor:
+        return Actor("patient_session", self.session_id, self.patient_id)
+
+
+def get_patient_session(
+    conn: Conn, x_patient_session: Annotated[str | None, Header()] = None
+) -> PatientSession:
+    found = identity_web.session_patient(conn, x_patient_session)
+    if found is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "verification_required")
+    return PatientSession(patient_id=found[0], session_id=found[1])
+
+
+Verified = Annotated[PatientSession, Depends(get_patient_session)]
+
+
+# -- models --------------------------------------------------------------------------------------
+class SlotOut(BaseModel):
+    id: uuid.UUID
+    provider_id: uuid.UUID
+    provider_name: str
+    specialty: str
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+
+
+class ProviderOut(BaseModel):
+    id: uuid.UUID
+    display_name: str
+    specialty: str
+
+
+class AppointmentOut(BaseModel):
+    id: uuid.UUID
+    slot_id: uuid.UUID
+    provider_id: uuid.UUID
+    provider_name: str
+    specialty: str
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    status: str
+    booked_via: str
+
+
+class ConfirmationOut(BaseModel):
+    sent: bool
+    text: str | None
+    sms_sent: bool
+
+
+class BookingResult(BaseModel):
+    appointment: AppointmentOut
+    confirmation: ConfirmationOut
+
+
+class OfferOut(BaseModel):
+    id: uuid.UUID
+    slot_id: uuid.UUID
+    starts_at: dt.datetime
+    provider_name: str
+    expires_at: dt.datetime
+
+
+class WaitlistOut(BaseModel):
+    id: uuid.UUID
+    specialty: str | None
+    provider_id: uuid.UUID | None
+    provider_name: str | None
+    earliest: dt.date
+    latest: dt.date
+    status: str
+    created_at: dt.datetime
+    offer: OfferOut | None = None
+
+
+class StaffWaitlistOut(WaitlistOut):
+    patient_id: uuid.UUID
+    patient_name: str
+    mrn: str
+    priority: str
+
+
+class SlotIn(BaseModel):
+    slot_id: uuid.UUID
+
+
+class WaitlistIn(BaseModel):
+    specialty: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,40}$")
+    provider_id: uuid.UUID | None = None
+    earliest: dt.date
+    latest: dt.date
+
+
+# -- shared queries ------------------------------------------------------------------------------
+_APPT_SQL = (
+    "SELECT a.id, a.slot_id, a.provider_id, p.display_name, p.specialty, s.starts_at, s.ends_at, "
+    "a.status, a.booked_via FROM clinic.appointments a JOIN clinic.slots s ON s.id = a.slot_id "
+    "JOIN clinic.providers p ON p.id = a.provider_id "
+)
+
+
+def _appointment(conn: psycopg.Connection, appt_id: uuid.UUID) -> AppointmentOut:
+    r = conn.execute(_APPT_SQL + "WHERE a.id = %s", (appt_id,)).fetchone()
+    return AppointmentOut(
+        id=r[0],
+        slot_id=r[1],
+        provider_id=r[2],
+        provider_name=r[3],
+        specialty=r[4],
+        starts_at=r[5],
+        ends_at=r[6],
+        status=r[7],
+        booked_via=r[8],
+    )
+
+
+def _result(conn: psycopg.Connection, appt_id: uuid.UUID, c: Confirmation) -> BookingResult:
+    return BookingResult(
+        appointment=_appointment(conn, appt_id),
+        confirmation=ConfirmationOut(sent=c.sent, text=c.text, sms_sent=c.sms_sent),
+    )
+
+
+_WHERE = {
+    "patient": "w.patient_id = %s",
+    "id": "w.id = %s",
+    "live": "w.status IN ('waiting', 'offered')",
+}
+
+
+def _waitlist_rows(conn: psycopg.Connection, where: str, params: tuple) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT w.id, w.specialty, w.provider_id, pr.display_name, w.earliest, w.latest, "
+            "w.status, w.created_at, o.id, o.slot_id, s.starts_at, sp.display_name, o.expires_at, "
+            "w.patient_id, pa.given_name || ' ' || pa.family_name, pa.mrn "
+            "FROM clinic.waitlist w JOIN clinic.patients pa ON pa.id = w.patient_id "
+            "LEFT JOIN clinic.providers pr ON pr.id = w.provider_id "
+            "LEFT JOIN clinic.waitlist_offers o ON o.waitlist_id = w.id AND o.status = 'offered' "
+            "LEFT JOIN clinic.slots s ON s.id = o.slot_id "
+            "LEFT JOIN clinic.providers sp ON sp.id = s.provider_id "
+            "WHERE {where} ORDER BY w.created_at"
+        ).format(where=sql.SQL(_WHERE[where])),
+        params,
+    ).fetchall()
+    out = []
+    for r in rows:
+        offer = (
+            OfferOut(id=r[8], slot_id=r[9], starts_at=r[10], provider_name=r[11], expires_at=r[12])
+            if r[8]
+            else None
+        )
+        out.append(
+            {
+                "id": r[0],
+                "specialty": r[1],
+                "provider_id": r[2],
+                "provider_name": r[3],
+                "earliest": r[4],
+                "latest": r[5],
+                "status": r[6],
+                "created_at": r[7],
+                "offer": offer,
+                "patient_id": r[13],
+                "patient_name": r[14],
+                "mrn": r[15],
+            }
+        )
+    return out
+
+
+# -- public --------------------------------------------------------------------------------------
+_STATUS_CACHE: dict[str, tuple[float, str]] = {}
+
+
+def ai_assistant_status(url: str) -> str:
+    """'available' only if the configured on-premises AI health endpoint answers within 0.5 s.
+    No URL configured (part 2a: no patient chat yet) = 'limited'. Cached for 15 s."""
+    if not url:
+        return "limited"
+    now = time.monotonic()
+    hit = _STATUS_CACHE.get(url)
+    if hit and now - hit[0] < 15:
+        return hit[1]
+    try:
+        with urllib.request.urlopen(url, timeout=0.5) as r:  # noqa: S310 - configured local URL
+            value = "available" if r.status == 200 else "limited"
+    except Exception:  # noqa: BLE001 - any failure = limited (fail toward the human paths)
+        value = "limited"
+    _STATUS_CACHE[url] = (now, value)
+    return value
+
+
+@public.get("/status")
+def public_status(request: Request) -> dict[str, str]:
+    settings = request.app.state.settings
+    return {
+        "assistant": ai_assistant_status(settings.clinic_ai_health_url),
+        "clinic_phone": load_config().clinic_phone,
+    }
+
+
+@public.get("/specialties")
+def specialties(conn: Conn) -> list[str]:
+    rows = conn.execute(
+        "SELECT DISTINCT specialty FROM clinic.providers WHERE active ORDER BY specialty"
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+@public.get("/providers", response_model=list[ProviderOut])
+def providers(conn: Conn, specialty: str | None = None) -> list[ProviderOut]:
+    rows = conn.execute(
+        "SELECT id, display_name, specialty FROM clinic.providers WHERE active "
+        "AND (%(sp)s::text IS NULL OR specialty = %(sp)s) ORDER BY display_name",
+        {"sp": specialty},
+    ).fetchall()
+    return [ProviderOut(id=r[0], display_name=r[1], specialty=r[2]) for r in rows]
+
+
+@public.get("/slots", response_model=list[SlotOut])
+def open_slots(
+    conn: Conn,
+    date: dt.date,
+    specialty: str | None = None,
+    provider_id: uuid.UUID | None = None,
+) -> list[SlotOut]:
+    start, end = local_day_bounds(date)
+    rows = conn.execute(
+        "SELECT s.id, s.provider_id, p.display_name, p.specialty, s.starts_at, s.ends_at "
+        "FROM clinic.slots s JOIN clinic.providers p ON p.id = s.provider_id "
+        "WHERE s.status = 'open' AND p.active AND s.starts_at >= %(a)s AND s.starts_at < %(b)s "
+        "AND s.starts_at > now() AND (%(sp)s::text IS NULL OR p.specialty = %(sp)s) "
+        "AND (%(pid)s::uuid IS NULL OR s.provider_id = %(pid)s) "
+        "ORDER BY s.starts_at, p.display_name LIMIT 200",
+        {"a": start, "b": end, "sp": specialty, "pid": provider_id},
+    ).fetchall()
+    return [
+        SlotOut(
+            id=r[0],
+            provider_id=r[1],
+            provider_name=r[2],
+            specialty=r[3],
+            starts_at=r[4],
+            ends_at=r[5],
+        )
+        for r in rows
+    ]
+
+
+# -- patient: verification -----------------------------------------------------------------------
+class VerifyStartIn(BaseModel):
+    # Continue an earlier verification (a new code after a wrong one): failures accumulate.
+    verification_id: str | None = Field(default=None, min_length=16, max_length=64)
+    mrn: str | None = Field(default=None, max_length=40)
+    phone: str | None = Field(default=None, max_length=24)
+    dob: str = Field(min_length=8, max_length=10)
+    language: Literal["en", "ur"] = "en"
+
+
+class VerifyConfirmIn(BaseModel):
+    verification_id: str = Field(min_length=16, max_length=64)
+    code: str = Field(min_length=1, max_length=12)
+    language: Literal["en", "ur"] = "en"
+
+
+@patient.post("/verify/start")
+def verify_start(body: VerifyStartIn, conn: Conn) -> dict[str, str]:
+    vid = body.verification_id or identity_web.new_verification_id()
+    st = identity_web.start(
+        conn, vid, dob=body.dob, mrn=body.mrn, phone=body.phone, language=body.language
+    )
+    return {"verification_id": vid, "status": st}
+
+
+@patient.post("/verify/confirm")
+def verify_confirm(body: VerifyConfirmIn, conn: Conn) -> dict[str, Any]:
+    r = identity_web.confirm(conn, body.verification_id, body.code, language=body.language)
+    if r.status != "verified":
+        return {"status": r.status}
+    return {"status": "verified", "session_token": r.session_token, "expires_at": r.expires_at}
+
+
+@patient.post("/logout", status_code=204)
+def patient_logout(
+    conn: Conn, x_patient_session: Annotated[str | None, Header()] = None
+) -> Response:
+    if x_patient_session:
+        identity_web.revoke(conn, x_patient_session)
+    return Response(status_code=204)
+
+
+# -- patient: appointments and waitlist ----------------------------------------------------------
+@patient.get("/appointments", response_model=list[AppointmentOut])
+def my_appointments(conn: Conn, ps: Verified) -> list[AppointmentOut]:
+    rows = conn.execute(
+        _APPT_SQL + "WHERE a.patient_id = %s ORDER BY (s.starts_at < now()), s.starts_at",
+        (ps.patient_id,),
+    ).fetchall()
+    return [_appointment(conn, r[0]) for r in rows]
+
+
+@patient.post("/appointments", response_model=BookingResult)
+def patient_book(body: SlotIn, conn: Conn, ps: Verified) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).book(
+            ps.patient_id, body.slot_id, via="web", actor=ps.actor, web_session=ps.context
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@patient.post("/appointments/{appointment_id}/reschedule", response_model=BookingResult)
+def patient_reschedule(
+    appointment_id: uuid.UUID, body: SlotIn, conn: Conn, ps: Verified
+) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).reschedule(
+            appointment_id, body.slot_id, actor=ps.actor, via="web", web_session=ps.context
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@patient.post("/appointments/{appointment_id}/cancel", response_model=BookingResult)
+def patient_cancel(appointment_id: uuid.UUID, conn: Conn, ps: Verified) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).cancel(appointment_id, actor=ps.actor)
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@patient.get("/waitlist", response_model=list[WaitlistOut])
+def my_waitlist(conn: Conn, ps: Verified) -> list[WaitlistOut]:
+    Waitlist(conn).expire_due()
+    return [WaitlistOut(**r) for r in _waitlist_rows(conn, "patient", (ps.patient_id,))]
+
+
+@patient.post("/waitlist", response_model=WaitlistOut)
+def patient_join_waitlist(body: WaitlistIn, conn: Conn, ps: Verified) -> WaitlistOut:
+    try:
+        wid = Waitlist(conn).join(
+            ps.patient_id,
+            earliest=body.earliest,
+            latest=body.latest,
+            actor=ps.actor,
+            specialty=body.specialty,
+            provider_id=body.provider_id,
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return WaitlistOut(**_waitlist_rows(conn, "id", (wid,))[0])
+
+
+@patient.post("/waitlist/offers/{offer_id}/accept", response_model=BookingResult)
+def patient_accept_offer(offer_id: uuid.UUID, conn: Conn, ps: Verified) -> BookingResult:
+    wl = Waitlist(conn)
+    wl.expire_due()
+    try:
+        appt, c = wl.accept(offer_id, channel="web", actor=ps.actor, web_session=ps.context)
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@patient.post("/waitlist/offers/{offer_id}/decline", response_model=list[WaitlistOut])
+def patient_decline_offer(offer_id: uuid.UUID, conn: Conn, ps: Verified) -> list[WaitlistOut]:
+    try:
+        Waitlist(conn).decline(offer_id, channel="web", actor=ps.actor)
+    except SchedulingError as exc:
+        _raise(exc)
+    return [WaitlistOut(**r) for r in _waitlist_rows(conn, "patient", (ps.patient_id,))]
+
+
+# -- front desk ----------------------------------------------------------------------------------
+def _staff(user: CurrentUser) -> Actor:
+    return Actor("user", str(user.id))
+
+
+@frontdesk.get("/schedule")
+def schedule(conn: Conn, _: FrontDeskRead, date: dt.date) -> list[dict[str, Any]]:
+    Waitlist(conn).expire_due()
+    start, end = local_day_bounds(date)
+    rows = conn.execute(
+        "SELECT p.id, p.display_name, p.specialty, s.id, s.starts_at, s.ends_at, s.status, "
+        "a.id, a.patient_id, pa.given_name || ' ' || pa.family_name, pa.mrn, a.status "
+        "FROM clinic.slots s JOIN clinic.providers p ON p.id = s.provider_id "
+        "LEFT JOIN LATERAL (SELECT * FROM clinic.appointments x WHERE x.slot_id = s.id "
+        "  ORDER BY (x.status IN ('booked', 'completed', 'no_show')) DESC, x.created_at DESC "
+        "  LIMIT 1) a ON a.status <> 'cancelled' "
+        "LEFT JOIN clinic.patients pa ON pa.id = a.patient_id "
+        "WHERE s.starts_at >= %s AND s.starts_at < %s AND p.active "
+        "ORDER BY p.display_name, s.starts_at",
+        (start, end),
+    ).fetchall()
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    for r in rows:
+        prov = out.setdefault(
+            r[0], {"provider_id": r[0], "provider_name": r[1], "specialty": r[2], "slots": []}
+        )
+        appt = (
+            {"id": r[7], "patient_id": r[8], "patient_name": r[9], "mrn": r[10], "status": r[11]}
+            if r[7]
+            else None
+        )
+        prov["slots"].append(
+            {
+                "slot_id": r[3],
+                "starts_at": r[4],
+                "ends_at": r[5],
+                "status": r[6],
+                "appointment": appt,
+            }
+        )
+    return list(out.values())
+
+
+@frontdesk.get("/patients")
+def search_patients(
+    conn: Conn, _: FrontDeskRead, q: Annotated[str, Query(min_length=2, max_length=60)]
+) -> list[dict[str, Any]]:
+    like = "%" + q.replace("%", "").replace("_", "").strip() + "%"
+    rows = conn.execute(
+        "SELECT id, mrn, given_name || ' ' || family_name, date_of_birth FROM clinic.patients "
+        "WHERE mrn ILIKE %(q)s OR (given_name || ' ' || family_name) ILIKE %(q)s "
+        "OR phone LIKE %(q)s ORDER BY family_name, given_name LIMIT 20",
+        {"q": like},
+    ).fetchall()
+    return [{"id": r[0], "mrn": r[1], "name": r[2], "date_of_birth": r[3]} for r in rows]
+
+
+class StaffBookIn(BaseModel):
+    patient_id: uuid.UUID
+    slot_id: uuid.UUID
+
+
+@frontdesk.post("/appointments", response_model=BookingResult)
+def staff_book(body: StaffBookIn, conn: Conn, user: FrontDesk) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).book(
+            body.patient_id, body.slot_id, via="front_desk", actor=_staff(user)
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@frontdesk.post("/appointments/{appointment_id}/reschedule", response_model=BookingResult)
+def staff_reschedule(
+    appointment_id: uuid.UUID, body: SlotIn, conn: Conn, user: FrontDesk
+) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).reschedule(
+            appointment_id, body.slot_id, actor=_staff(user), via="front_desk"
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@frontdesk.post("/appointments/{appointment_id}/cancel", response_model=BookingResult)
+def staff_cancel(appointment_id: uuid.UUID, conn: Conn, user: FrontDesk) -> BookingResult:
+    try:
+        appt, c = Scheduler(conn).cancel(
+            appointment_id, actor=_staff(user), reason_code="front_desk"
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, c)
+
+
+@frontdesk.post("/appointments/{appointment_id}/no-show", response_model=BookingResult)
+def staff_no_show(appointment_id: uuid.UUID, conn: Conn, user: FrontDesk) -> BookingResult:
+    try:
+        appt = Scheduler(conn).no_show(appointment_id, actor=_staff(user))
+    except SchedulingError as exc:
+        _raise(exc)
+    return _result(conn, appt, Confirmation(False, None, False))
+
+
+@frontdesk.get("/waitlist", response_model=list[StaffWaitlistOut])
+def staff_waitlist(conn: Conn, _: FrontDeskRead) -> list[StaffWaitlistOut]:
+    wl = Waitlist(conn)
+    wl.expire_due()
+    rows = _waitlist_rows(conn, "live", ())
+    prio = {
+        r[0]: r[3]
+        for r in conn.execute(
+            "SELECT w.id, w.patient_id, EXISTS (SELECT 1 FROM clinic.escalation_status e "
+            "WHERE e.patient_id = w.patient_id AND e.is_open), COALESCE(CASE WHEN EXISTS ("
+            "SELECT 1 FROM clinic.escalation_status e WHERE e.patient_id = w.patient_id "
+            "AND e.is_open) THEN 'emergency' END, (SELECT t.urgency FROM clinic.triage_results t "
+            "WHERE t.patient_id = w.patient_id AND t.state = 'approved' "
+            "ORDER BY t.approved_at DESC LIMIT 1), 'routine') "
+            "FROM clinic.waitlist w WHERE w.status IN ('waiting', 'offered')"
+        ).fetchall()
+    }
+    order = ("emergency", "urgent", "soon", "routine")
+    rows.sort(key=lambda r: (order.index(prio.get(r["id"], "routine")), r["created_at"]))
+    return [StaffWaitlistOut(**r, priority=prio.get(r["id"], "routine")) for r in rows]
+
+
+class StaffWaitlistIn(WaitlistIn):
+    patient_id: uuid.UUID
+
+
+@frontdesk.post("/waitlist", response_model=WaitlistOut)
+def staff_join_waitlist(body: StaffWaitlistIn, conn: Conn, user: FrontDesk) -> WaitlistOut:
+    try:
+        wid = Waitlist(conn).join(
+            body.patient_id,
+            earliest=body.earliest,
+            latest=body.latest,
+            actor=_staff(user),
+            specialty=body.specialty,
+            provider_id=body.provider_id,
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    return WaitlistOut(**_waitlist_rows(conn, "id", (wid,))[0])
+
+
+@frontdesk.get("/outbox")
+def outbox(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
+    Waitlist(conn).expire_due()
+    rows = conn.execute(
+        "SELECT id, to_number, template_key, rendered_text, created_at "
+        "FROM clinic.sms_mock_outbox ORDER BY id DESC LIMIT 100"
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "to_number": r[1],
+            "template_key": r[2],
+            "rendered_text": r[3],
+            "created_at": r[4],
+        }
+        for r in rows
+    ]
+
+
+class InboundSmsIn(BaseModel):
+    from_number: str = Field(pattern=r"^\+?[0-9]{7,15}$")
+    body: str = Field(min_length=1, max_length=480)
+
+
+@frontdesk.post("/sms/inbound")
+def simulate_inbound_sms(body: InboundSmsIn, conn: Conn, _: FrontDesk) -> dict[str, str]:
+    """Demo stand-in for the GSM gateway's inbound path (ADR 0008): a patient's SMS reply."""
+    wl = Waitlist(conn)
+    wl.expire_due()
+    return {"outcome": wl.structured_reply(channel="sms", from_ref=body.from_number, key=body.body)}
+
+
+_URGENCY = {"emergency": 0, "urgent": 1, "review": 2, "info": 3}
+
+
+@frontdesk.get("/queue")
+def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
+    esc = conn.execute(
+        "SELECT e.id, e.severity, e.reason_codes, e.patient_id, "
+        "pa.given_name || ' ' || pa.family_name, e.raised_at FROM clinic.escalation_status e "
+        "LEFT JOIN clinic.patients pa ON pa.id = e.patient_id WHERE e.is_open"
+    ).fetchall()
+    alerts = conn.execute(
+        "SELECT a.id, a.kind, a.severity, a.reason_codes, a.patient_id, "
+        "pa.given_name || ' ' || pa.family_name, a.created_at FROM clinic.staff_alerts a "
+        "LEFT JOIN clinic.patients pa ON pa.id = a.patient_id "
+        "WHERE a.audience = 'front_desk' AND a.created_at > now() - interval '24 hours' "
+        "ORDER BY a.created_at DESC LIMIT 200"
+    ).fetchall()
+    items = [
+        {
+            "id": r[0],
+            "kind": "escalation",
+            "urgency": r[1],
+            "reason_codes": list(r[2]),
+            "patient_id": r[3],
+            "patient_name": r[4],
+            "created_at": r[5],
+            "_pin": 0,
+        }
+        for r in esc
+    ] + [
+        {
+            "id": r[0],
+            "kind": r[1],
+            "urgency": r[2],
+            "reason_codes": list(r[3]),
+            "patient_id": r[4],
+            "patient_name": r[5],
+            "created_at": r[6],
+            "_pin": 1,
+        }
+        for r in alerts
+    ]
+    items.sort(key=lambda i: (i["_pin"], _URGENCY.get(i["urgency"], 9), i["created_at"]))
+    for i in items:
+        del i["_pin"]
+    return items
+
+
+# -- staff-written messages (rule 1: non-template text needs the runtime model guard) ------------
+class StaffMessageIn(BaseModel):
+    patient_id: uuid.UUID
+    body: str = Field(min_length=1, max_length=1000)
+
+
+def check_staff_message(text: str, runtime_guard: object | None = None) -> tuple[str, str]:
+    """The outbound gate's rules for non-template text: deterministic detectors, then the
+    runtime model guard, which is REQUIRED (CLAUDE.md rule 1, stage 2). Part 2a wires no
+    runtime guard, so every staff message is blocked: the console tells staff to phone."""
+    findings = detectors.scan(text)
+    if findings:
+        return "block", findings[0].code
+    if runtime_guard is None:
+        return "block", "guard.unavailable_non_template_text"
+    verdict = runtime_guard.check(text)  # type: ignore[attr-defined]
+    return ("pass", "pass") if verdict == "safe" else ("block", "guard.not_safe")
+
+
+@frontdesk.post("/messages")
+def send_staff_message(body: StaffMessageIn, conn: Conn, user: FrontDesk) -> dict[str, Any]:
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(422, "empty")
+    # No runtime model guard exists in part 2a (no AI here): the gate blocks the message.
+    result, reason = check_staff_message(text, runtime_guard=None)
+    with conn.transaction():
+        mid = conn.execute(
+            "INSERT INTO clinic.staff_messages (patient_id, author_id, body_text, gate_result, "
+            "gate_reason_code) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (body.patient_id, user.id, text, result, reason),
+        ).fetchone()[0]
+        out = PgOutbound(conn)
+        out.audit.write(
+            AuditEntry(
+                "user",
+                str(user.id),
+                "staff_message.gate",
+                "staff_message",
+                str(mid),
+                body.patient_id,
+                {
+                    "result": result,
+                    "reason_code": reason,
+                    "human_authored": True,
+                    "length": len(text),
+                },
+            )
+        )
+        if result != "pass":
+            out.alerts.alert(
+                Alert(
+                    "staff_message_blocked",
+                    "front_desk",
+                    "info",
+                    f"staff-message:{mid}",
+                    body.patient_id,
+                    (reason,),
+                )
+            )
+    log_event("staff_message.recorded", message_id=mid, reason_code=reason)
+    # A passed message would be delivered on the part 2b chat channel; none can pass yet.
+    return {
+        "id": mid,
+        "status": "sent" if result == "pass" else "blocked",
+        "reason_code": reason,
+        "human_authored": True,
+    }
+
+
+@frontdesk.get("/messages")
+def list_staff_messages(conn: Conn, _: FrontDeskRead, patient_id: uuid.UUID) -> list[dict]:
+    rows = conn.execute(
+        "SELECT m.id, m.patient_id, u.display_name, m.body_text, m.gate_result, "
+        "m.gate_reason_code, m.created_at FROM clinic.staff_messages m "
+        "JOIN clinic.users u ON u.id = m.author_id WHERE m.patient_id = %s "
+        "ORDER BY m.created_at DESC LIMIT 100",
+        (patient_id,),
+    ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "patient_id": r[1],
+            "author": r[2],
+            "body": r[3],
+            "status": "sent" if r[4] == "pass" else "blocked",
+            "reason_code": r[5],
+            "human_authored": True,
+            "created_at": r[6],
+        }
+        for r in rows
+    ]

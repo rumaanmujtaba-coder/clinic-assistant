@@ -82,9 +82,32 @@ def test_h17_c2_alert_needs_action() -> None:
     audited."""
 
 
-@pytest.mark.skip(reason="implemented in Phase 6")
-def test_h17_c3_escalations_pinned_top() -> None:
-    """H17-C3: Front-desk queue sorted by urgency; escalations pinned at the top."""
+def test_h17_c3_escalations_pinned_top(api, su, factory) -> None:
+    """H17-C3: Front-desk queue sorted by urgency; escalations pinned at the top.
+
+    `GET /frontdesk/queue` (ADR 0021): open escalations first (emergency, urgent, review), then
+    the other queue items by urgency, oldest first within a level. Escalations raised AFTER an
+    urgent alert still come first."""
+    pid = factory.patient()
+    su.execute(
+        "INSERT INTO staff_alerts (kind, audience, severity, reason_codes) "
+        "VALUES ('outbound_blocked', 'front_desk', 'urgent', '{t.h17c3}')"
+    )
+    for sev in ("review", "emergency", "urgent"):
+        su.execute(
+            "INSERT INTO escalations (patient_id, channel, source, severity, reason_codes, "
+            "raised_by_service) VALUES (%s, 'chat', 'rules', %s, '{t.h17c3}', 'tests')",
+            (pid, sev),
+        )
+    fd = factory.user("front_desk")
+    q = api.get("/frontdesk/queue", headers={"Authorization": f"Bearer {fd.token}"}).json()
+    kinds = [i["kind"] for i in q]
+    n_esc = kinds.count("escalation")
+    assert n_esc >= 3 and kinds[:n_esc] == ["escalation"] * n_esc
+    rank = {"emergency": 0, "urgent": 1, "review": 2, "info": 3}
+    esc = [rank[i["urgency"]] for i in q[:n_esc]]
+    rest = [rank[i["urgency"]] for i in q[n_esc:]]
+    assert esc == sorted(esc) and rest == sorted(rest)
 
 
 @pytest.mark.skip(reason="implemented in Phase 13")

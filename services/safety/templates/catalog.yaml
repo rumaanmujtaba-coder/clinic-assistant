@@ -177,3 +177,64 @@ templates:
       ur:
         display: '{clinic_name}: {appt_date} کو {appt_time} بجے آپ کی آمد کی یاد دہانی۔ تصدیق کے لیے C یا منسوخی کے لیے X بھیجیں۔'
         tts: '{clinic_name}: {appt_date} को {appt_time} बजे आप की आमद की याद-दहानी।'
+
+  # -- Phase 6 part 2a (ADR 0021): non-AI front desk. SMS = date, time and clinic only (ADR 0008).
+  - key: booking.confirmed_sms
+    purpose: Booking confirmation by SMS - date, time and clinic only (ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: '{clinic_name}: your visit is booked for {appt_date} at {appt_time}. To change or cancel, use the clinic website or call the clinic.'
+      ur:
+        display: '{clinic_name}: آپ کی آمد {appt_date} کو {appt_time} بجے کے لیے بک ہو گئی ہے۔ تبدیلی یا منسوخی کے لیے کلینک کی ویب سائٹ استعمال کریں یا کلینک کو کال کریں۔'
+        tts: '{clinic_name}: आप की आमद {appt_date} को {appt_time} बजे के लिए बुक हो गई है। तब्दीली या मंसूख़ी के लिए क्लिनिक की वेबसाइट इस्तेमाल करें या क्लिनिक को कॉल करें।'
+
+  - key: booking.rescheduled_sms
+    purpose: Reschedule confirmation by SMS - new date, time and clinic only (ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: '{clinic_name}: your visit has moved to {appt_date} at {appt_time}.'
+      ur:
+        display: '{clinic_name}: آپ کی آمد اب {appt_date} کو {appt_time} بجے ہے۔'
+        tts: '{clinic_name}: आप की आमद अब {appt_date} को {appt_time} बजे है।'
+
+  - key: booking.cancelled_sms
+    purpose: Cancellation confirmation by SMS - date, time and clinic only (ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: '{clinic_name}: your visit on {appt_date} at {appt_time} is cancelled. To book again, use the clinic website or call the clinic.'
+      ur:
+        display: '{clinic_name}: {appt_date} کو {appt_time} بجے آپ کی آمد منسوخ ہو گئی ہے۔ دوبارہ بک کرنے کے لیے کلینک کی ویب سائٹ استعمال کریں یا کلینک کو کال کریں۔'
+        tts: '{clinic_name}: {appt_date} को {appt_time} बजे आप की आमद मंसूख़ हो गई है। दोबारा बुक करने के लिए क्लिनिक की वेबसाइट इस्तेमाल करें या क्लिनिक को कॉल करें।'
+
+  - key: waitlist.offer_sms
+    purpose: Waitlist backfill offer of a freed slot (ADR 0007 (b)) - date, time and clinic only; accept only by keyword 1
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: '{clinic_name}: a visit is free on {appt_date} at {appt_time}. Reply 1 within 15 minutes to take it. Any other reply goes to the front desk.'
+      ur:
+        display: '{clinic_name}: {appt_date} کو {appt_time} بجے ایک وقت خالی ہے۔ لینے کے لیے 15 منٹ کے اندر 1 بھیجیں۔ کوئی اور جواب فرنٹ ڈیسک کو جائے گا۔'
+        tts: '{clinic_name}: {appt_date} को {appt_time} बजे एक वक़्त ख़ाली है। लेने के लिए पंद्रह मिनट के अंदर एक भेजें। कोई और जवाब फ़्रंट डेस्क को जाएगा।'

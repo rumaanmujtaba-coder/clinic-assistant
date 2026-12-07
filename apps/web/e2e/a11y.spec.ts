@@ -12,15 +12,65 @@ const USERS: Record<Role, object> = {
   admin: { id: "00000000-0000-4000-8000-000000000005", username: "admin", role: "admin", display_name: "Administrator" },
 };
 
-const PAGES: { name: string; path: string; role: Role | null; heading: RegExp }[] = [
+const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; patientSession?: boolean }[] = [
   { name: "login", path: "/login", role: null, heading: /Sign in|سائن ان/ },
   { name: "patient chat", path: "/patient/chat", role: "patient", heading: /Chat with the clinic|کلینک سے چیٹ/ },
-  { name: "patient booking", path: "/patient/booking", role: "patient", heading: /Book an appointment|اپائنٹمنٹ بک/ },
-  { name: "front desk", path: "/staff/frontdesk/queue", role: "front_desk", heading: /Live queue|لائیو قطار/ },
+  { name: "book: find a time", path: "/book", role: null, heading: /Book an appointment|اپائنٹمنٹ بک/ },
+  { name: "book: verify identity", path: "/book/appointments", role: null, heading: /My appointments|میری اپائنٹمنٹس/ },
+  { name: "book: my appointments", path: "/book/appointments", role: null, heading: /My appointments|میری اپائنٹمنٹس/, patientSession: true },
+  { name: "book: waitlist + offer", path: "/book/waitlist", role: null, heading: /Waitlist|انتظار کی فہرست/, patientSession: true },
+  { name: "front desk queue", path: "/staff/frontdesk/queue", role: "front_desk", heading: /Live queue|لائیو قطار/ },
+  { name: "front desk schedule", path: "/staff/frontdesk/schedule", role: "front_desk", heading: /Schedule|شیڈول/ },
+  { name: "front desk waitlist", path: "/staff/frontdesk/waitlist", role: "front_desk", heading: /Waitlist|انتظار کی فہرست/ },
+  { name: "front desk outbox", path: "/staff/frontdesk/outbox", role: "front_desk", heading: /SMS outbox|SMS آؤٹ باکس/ },
+  { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
   { name: "admin", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
   { name: "component gallery", path: "/staff/components", role: "admin", heading: /Component gallery|اجزاء کی گیلری/ },
 ];
+
+// Synthetic API answers for the booking and front-desk pages (docs/design/frontdesk-api.md).
+// The assistant is "limited" so the degraded banner is part of every patient page checked.
+const DAY = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+const AT = (hhmm: string) => `${DAY}T${hhmm}:00Z`;
+const SLOT = { id: "s1", provider_id: "p1", provider_name: "Dr Synthetic Ahmed", specialty: "general_practice", starts_at: AT("05:00"), ends_at: AT("05:15") };
+const APPT = { id: "a1", slot_id: "s1", provider_id: "p1", provider_name: SLOT.provider_name, specialty: SLOT.specialty, starts_at: SLOT.starts_at, ends_at: SLOT.ends_at, status: "booked", booked_via: "web" };
+const WL = {
+  id: "w1", specialty: "general_practice", provider_id: null, provider_name: null, earliest: DAY, latest: DAY, status: "offered", created_at: AT("01:00"),
+  offer: { id: "o1", slot_id: "s2", starts_at: AT("06:00"), provider_name: SLOT.provider_name, expires_at: AT("04:00") },
+};
+const API: Record<string, unknown> = {
+  "GET /api/public/status": { assistant: "limited", clinic_phone: "+92 51 0000000" },
+  "GET /api/public/specialties": ["dermatology", "endocrinology", "ent", "general_practice", "orthopaedics", "psychiatry"],
+  "GET /api/public/providers": [{ id: "p1", display_name: SLOT.provider_name, specialty: "general_practice" }],
+  "GET /api/public/slots": [SLOT, { ...SLOT, id: "s3", starts_at: AT("05:15"), ends_at: AT("05:30") }],
+  "GET /api/patient/appointments": [APPT, { ...APPT, id: "a2", status: "cancelled" }],
+  "GET /api/patient/waitlist": [WL, { ...WL, id: "w2", status: "waiting", offer: null }],
+  "GET /api/frontdesk/queue": [
+    { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00") },
+    { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: AT("01:05") },
+    { id: "q3", kind: "staff_message_blocked", urgency: "review", reason_codes: ["guard.unavailable_non_template_text"], patient_id: "x2", patient_name: "Synthetic Patient B", created_at: AT("01:10") },
+    { id: "q4", kind: "waitlist_reply", urgency: "info", reason_codes: [], patient_id: null, patient_name: null, created_at: AT("01:15") },
+  ],
+  "GET /api/frontdesk/schedule": [
+    {
+      provider_id: "p1", provider_name: SLOT.provider_name, specialty: "general_practice",
+      slots: [
+        { slot_id: "s1", starts_at: AT("05:00"), ends_at: AT("05:15"), status: "booked", appointment: { id: "a1", patient_id: "x1", patient_name: "Synthetic Patient A", mrn: "SYN-000001", status: "booked" } },
+        { slot_id: "s3", starts_at: AT("05:15"), ends_at: AT("05:30"), status: "open", appointment: null },
+        { slot_id: "s4", starts_at: AT("05:30"), ends_at: AT("05:45"), status: "blocked", appointment: null },
+      ],
+    },
+  ],
+  "GET /api/frontdesk/waitlist": [
+    { ...WL, patient_id: "x2", patient_name: "Synthetic Patient B", mrn: "SYN-000002", priority: "urgent" },
+    { ...WL, id: "w3", status: "waiting", offer: null, patient_id: "x3", patient_name: "Synthetic Patient C", mrn: "SYN-000003", priority: "routine" },
+  ],
+  "GET /api/frontdesk/outbox": [
+    { id: "m1", to_number: "+920000000001", template_key: "booking.appointment_confirmed", rendered_text: "Synthetic confirmation text.", created_at: AT("01:00") },
+    { id: "m2", to_number: "+920000000002", template_key: "verify.code", rendered_text: "آپ کا کوڈ 123456 ہے۔", created_at: AT("00:59") },
+  ],
+};
 
 async function guard(page: Page) {
   const external: string[] = [];
@@ -34,17 +84,23 @@ async function guard(page: Page) {
   return { external, csp };
 }
 
-async function prepare(page: Page, role: Role | null, lang: "en" | "ur") {
+async function prepare(page: Page, role: Role | null, lang: "en" | "ur", patientSession = false) {
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    const body = API[`${route.request().method()} ${url.pathname}`];
+    return body === undefined ? route.fulfill({ status: 404, json: { detail: "not_found" } }) : route.fulfill({ json: body });
+  });
   await page.route("**/api/auth/me", (route) => {
     const tok = route.request().headers()["authorization"]?.replace("Bearer tok-", "") as Role | undefined;
     return tok && USERS[tok] ? route.fulfill({ json: USERS[tok] }) : route.fulfill({ status: 401, json: {} });
   });
   await page.addInitScript(
-    ([r, l]) => {
+    ([r, l, ps]) => {
       if (r) window.sessionStorage.setItem("clinic.session.v1", `tok-${r}`);
+      if (ps) window.sessionStorage.setItem("clinic.patient.session.v1", "pt-synthetic");
       window.localStorage.setItem("clinic.lang.v1", l as string);
     },
-    [role, lang],
+    [role, lang, patientSession] as const,
   );
 }
 
@@ -54,9 +110,10 @@ for (const theme of ["light", "dark"] as const) {
       test(`axe: ${p.name} (${theme}, ${lang})`, async ({ page }) => {
         const seen = await guard(page);
         await page.emulateMedia({ colorScheme: theme });
-        await prepare(page, p.role, lang);
+        await prepare(page, p.role, lang, p.patientSession);
         await page.goto(p.path);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.heading);
+        await expect(page.getByText(/Loading|لوڈ ہو رہا ہے/)).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === "ur" ? "rtl" : "ltr");
         const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -124,4 +181,47 @@ test("red-flag banner in the gallery cannot be closed with Escape", async ({ pag
   await expect(banners).toHaveCount(4); // one per gallery frame (2 themes × 2 languages)
   await page.keyboard.press("Escape");
   await expect(banners).toHaveCount(4);
+});
+
+test("web booking: degraded banner, verification form, and booking flow under the CSP", async ({ page }) => {
+  const seen = await guard(page);
+  await prepare(page, null, "en");
+  await page.route("**/api/patient/verify/start", (r) => r.fulfill({ json: { verification_id: "v1", status: "challenge_issued" } }));
+  await page.route("**/api/patient/verify/confirm", (r) => r.fulfill({ json: { status: "verified", session_token: "pt-e2e", expires_at: AT("09:00") } }));
+  await page.route("**/api/patient/appointments", (r) =>
+    r.request().method() === "POST"
+      ? r.fulfill({ json: { appointment: APPT, confirmation: { sent: true, text: "Synthetic approved confirmation.", sms_sent: true } } })
+      : r.fulfill({ json: [APPT] }),
+  );
+  await page.goto("/book");
+  await expect(page.getByTestId("degraded-banner")).toContainText("+92 51 0000000");
+  await page.getByRole("button", { name: /^Book .* with Dr Synthetic Ahmed$/ }).first().click();
+  await page.getByLabel("Medical record number (MRN)").fill("SYN-000001");
+  await page.getByLabel("Date of birth").fill("1980-01-31");
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await expect(page.getByText("If the details match our records, we sent a code to the registered phone.")).toBeVisible();
+  await page.getByLabel("One-time code").fill("123456");
+  await page.getByRole("button", { name: "Confirm code" }).click();
+  await page.getByRole("button", { name: "Confirm booking" }).click();
+  await expect(page.getByTestId("confirmation-text")).toHaveText("Synthetic approved confirmation.");
+  expect(await page.evaluate(() => window.sessionStorage.getItem("clinic.patient.session.v1"))).toBe("pt-e2e");
+  expect(await page.evaluate(() => JSON.stringify({ ...window.localStorage }))).not.toContain("pt-e2e");
+  expect(page.url()).not.toContain("pt-e2e");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+  expect(seen.external).toEqual([]);
+  expect(seen.csp).toEqual([]);
+});
+
+test("patient booking touch targets are at least 44 px", async ({ page }) => {
+  await prepare(page, null, "en", true);
+  await page.goto("/book");
+  await expect(page.getByTestId("slot").first()).toBeVisible();
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("main button, main input, main select, main label.choice, .patient-nav a")]
+      .filter((e) => e.offsetParent !== null)
+      .map((e) => ({ tag: e.tagName, text: e.textContent?.trim().slice(0, 30), h: e.getBoundingClientRect().height }))
+      .filter((e) => e.h < 44),
+  );
+  expect(small).toEqual([]);
 });

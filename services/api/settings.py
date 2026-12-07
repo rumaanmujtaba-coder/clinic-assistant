@@ -37,6 +37,10 @@ class Settings(BaseSettings):
 
     clinic_session_ttl_minutes: int = 480
 
+    # Patient-page "assistant limited" banner (ADR 0021): an on-premises AI health URL probed
+    # with a 0.5 s timeout. Empty (the default in part 2a, which has no patient chat) = limited.
+    clinic_ai_health_url: str = ""
+
     # ADR 0010 §9: 'production' refuses the seed profile (clinic.seed_transition).
     clinic_deploy_profile: DeployProfile = "dev"
 

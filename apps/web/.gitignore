@@ -2,3 +2,5 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+# Written by the backend seed script for e2e-gateway/frontdesk.spec.ts (credentials): never commit.
+.e2e-fixture.json

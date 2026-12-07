@@ -1,0 +1,64 @@
+/* Page styles for web booking and the front-desk console (Phase 6 part 2a). Tokens only,
+ * logical properties only (RTL mirrors). The reserved alert colour is NOT used here (H17-C1). */
+
+/* ---- Patient booking ------------------------------------------------------------------ */
+.finder-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); align-items: start; }
+select.input--patient { min-block-size: var(--touch-min); }
+.slot-list, .appt-list, .hit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.slot-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); background: var(--color-surface);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
+.slot-item__info { display: flex; flex-direction: column; gap: var(--space-1); }
+.slot-item__time { font-weight: 600; }
+.appt__when { margin: 0; }
+.appt p { margin: 0; }
+.session-bar { justify-content: flex-end; }
+.result-sms { display: block; margin-block-start: var(--space-2); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; }
+
+/* Radio choice (MRN or phone): whole label is the 44 px touch target. */
+.choice-group { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.choice-group legend { padding: 0; margin-block-end: var(--space-2); }
+.choice {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-block-size: var(--touch-min); padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-pill);
+  background: var(--color-surface); cursor: pointer;
+}
+.choice input { inline-size: 20px; block-size: 20px; accent-color: var(--color-accent); margin: 0; }
+.choice:has(input:checked) { border-color: var(--color-accent); border-width: 2px; font-weight: 600; }
+
+/* ---- Front desk ----------------------------------------------------------------------- */
+.page-head { justify-content: space-between; }
+.page-head h1 { margin: 0; }
+.note { padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--color-border-control); background: var(--color-surface-2); border-radius: var(--radius-sm); margin: 0; }
+.empty-state {
+  border: 1px dashed var(--color-border-control); border-radius: var(--radius-md);
+  padding: var(--space-5); color: var(--color-text-muted); background: var(--color-surface); margin: 0;
+}
+.codes { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
+.outbox-text { margin: 0; white-space: pre-wrap; max-inline-size: 60ch; }
+.search-row { align-items: flex-end; }
+.picker { align-items: flex-end; }
+.stack-tight { display: inline-flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.hit {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; inline-size: 100%;
+  padding: var(--space-2) var(--space-3); text-align: start; cursor: pointer;
+  background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+}
+.hit:hover { background: var(--color-surface-2); }
+.hit--selected { border: 2px solid var(--color-accent); }
+.hit__name { font-weight: 600; }
+/* The schedule tables carry action buttons: let them grow rather than scroll twice. */
+.fd-page .table-wrap { max-block-size: none; }
+
+/* Narrow screens: the patient nav wraps instead of overflowing. */
+.patient-nav ul { flex-wrap: wrap; }
+/* Nastaliq is tall: give selects room so Urdu option text is not clipped. */
+:root[lang="ur"] select.input { line-height: var(--line-urdu); padding-block: var(--space-1); min-block-size: 52px; }

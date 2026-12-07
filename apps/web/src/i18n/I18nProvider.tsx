@@ -16,6 +16,15 @@ export function translate(lang: Lang, key: MessageKey, vars?: Record<string, str
   return template.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
 }
 
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.prototype.hasOwnProperty.call(MESSAGES.en, key);
+}
+
+/** Translate a key built at runtime (e.g. "specialty." + code); unknown keys show the fallback. */
+export function translateOr(lang: Lang, key: string, fallback: string, vars?: Record<string, string | number>): string {
+  return isMessageKey(key) ? translate(lang, key, vars) : fallback;
+}
+
 export function applyLang(lang: Lang): void {
   const html = document.documentElement;
   html.lang = lang;
@@ -27,6 +36,7 @@ interface I18nValue {
   dir: "ltr" | "rtl";
   setLang: (lang: Lang) => void;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  tOr: (key: string, fallback: string) => string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -56,6 +66,7 @@ export function I18nProvider({ children, lang: forced }: { children: ReactNode; 
       dir: lang === "ur" ? "rtl" : "ltr",
       setLang,
       t: (key, vars) => translate(lang, key, vars),
+      tOr: (key, fallback) => translateOr(lang, key, fallback),
     }),
     [lang, setLang],
   );

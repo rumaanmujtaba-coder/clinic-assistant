@@ -11,6 +11,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --no-dev --no-install-project
 COPY services ./services
 COPY scripts ./scripts
+# The outbound detectors read the formulary (drug names, public data; no patient data).
+COPY datasets/formulary ./datasets/formulary
 RUN useradd --system --uid 10001 clinic && chown -R clinic /app
 USER clinic
 EXPOSE 8000

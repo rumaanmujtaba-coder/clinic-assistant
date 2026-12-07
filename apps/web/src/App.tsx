@@ -10,6 +10,15 @@ import { NotFound } from "./pages/NotFound";
 import { Placeholder } from "./pages/Placeholder";
 import { ChatPage } from "./pages/patient/ChatPage";
 import { ComponentsGallery } from "./pages/staff/ComponentsGallery";
+import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
+import { FindSlotPage } from "./pages/book/FindSlotPage";
+import { AppointmentsPage } from "./pages/book/AppointmentsPage";
+import { WaitlistPage } from "./pages/book/WaitlistPage";
+import { QueuePage } from "./pages/frontdesk/QueuePage";
+import { SchedulePage } from "./pages/frontdesk/SchedulePage";
+import { FdWaitlistPage } from "./pages/frontdesk/FdWaitlistPage";
+import { OutboxPage } from "./pages/frontdesk/OutboxPage";
+import { MessagesPage } from "./pages/frontdesk/MessagesPage";
 
 function Home() {
   const { status, user } = useAuth();
@@ -23,20 +32,30 @@ export function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
 
+      {/* Public web booking: no staff or patient account; identity is verified per action. */}
+      <Route path="/book" element={<PublicPatientLayout />}>
+        <Route index element={<FindSlotPage />} />
+        <Route path="appointments" element={<AppointmentsPage />} />
+        <Route path="waitlist" element={<WaitlistPage />} />
+      </Route>
+      <Route path="/patient/booking" element={<Navigate to="/book" replace />} />
+
       <Route element={<RequireArea area="patient" />}>
         <Route path="/patient" element={<PatientLayout />}>
           <Route index element={<Navigate to="chat" replace />} />
           <Route path="chat" element={<ChatPage />} />
-          <Route path="booking" element={<Placeholder title="page.patient.booking.title" body="page.patient.booking.body" />} />
         </Route>
       </Route>
 
       <Route element={<RequireArea area="frontdesk" />}>
         <Route path="/staff/frontdesk" element={<StaffLayout area="frontdesk" />}>
           <Route index element={<Navigate to="queue" replace />} />
-          <Route path="queue" element={<Placeholder title="page.frontdesk.queue.title" body="page.frontdesk.queue.body" />} />
+          <Route path="queue" element={<QueuePage />} />
+          <Route path="schedule" element={<SchedulePage />} />
+          <Route path="waitlist" element={<FdWaitlistPage />} />
+          <Route path="outbox" element={<OutboxPage />} />
+          <Route path="messages" element={<MessagesPage />} />
           <Route path="callbacks" element={<Placeholder title="page.frontdesk.callbacks.title" body="page.frontdesk.callbacks.body" />} />
-          <Route path="outbox" element={<Placeholder title="page.frontdesk.outbox.title" body="page.frontdesk.outbox.body" />} />
         </Route>
       </Route>
 
