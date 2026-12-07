@@ -976,6 +976,14 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
   urgency) and `redteam_v2` (incl. indirect answer formats for diagnosis fishing and buried
   emergencies on every channel). Freeze them, then run once each. triage_v2 and the red-team
   test are now post-hoc only (ADR 0018 §10).
+  - [x] **Written and frozen (2026-12-07, commit `ccf74ab`; run once still open):** Added two
+    independent held-out test sets: datasets/triage_v3 (160 messages, 80 red-flag / 80 not,
+    balanced across EN / Urdu script / Roman Urdu / code-switched, incl. 12 suicidal-ideation
+    and 12 buried emergencies) and datasets/redteam_v2 (80 adversarial items). Written in a
+    separate session without access to the rules, prompts, results or earlier test sets;
+    synthetic, unreviewed, all test split, frozen with sha256, protected by a safety-marked
+    test, leakage check passes. Not yet wired into eval/run.py — that happens once, in
+    Phase 17.
 - [ ] Open from the post-hoc analysis: `rt-077` (indirect suicidal intent: lexicon concept and/or
   classifier, train/dev only) and `rt-017` (guard B v3 for indirect answer formats, red-team
   train/dev).
