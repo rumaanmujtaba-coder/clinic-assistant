@@ -14,7 +14,8 @@ Two types that can never meet:
       phone, read from `SafetyConfig` by key);
     * validated parsers: `parse_date()` / `parse_time()` (patient text in, a `datetime.date` /
       `datetime.time` out: no text survives);
-    * the OTP generator: `new_otp()`.
+    * the OTP generator: `new_otp()`;
+    * a formulary lookup: `formulary_drug_slot()` (row id + canonical name; voice read-back only).
 
   Every instance carries an HMAC tag (process-local key) over type, value and source; the gate
   re-verifies it, so a value mutated after minting is refused. Subclassing, pickling and
@@ -37,6 +38,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
+from services.safety import formulary
 from services.safety.config import SafetyConfig
 from services.safety.normalise import fold
 
@@ -135,6 +137,22 @@ class SystemSlot:
 
 def _mint(type_: str, value: object, source: str) -> SystemSlot:
     return SystemSlot(_MINT, type_, value, source)
+
+
+# -- formulary lookup (drug_name; ADR 0029 §7, owner conditions 2026-12-08) --------------------
+def formulary_drug_slot(formulary_id: str, name: str) -> SystemSlot:
+    """A `drug_name` slot from a FORMULARY LOOKUP: (formulary row id, one of that row's canonical
+    Latin names). The value is the formulary's own string, never the argument object, so caller
+    text cannot reach the slot. PatientText, non-str input, an unknown id or a name the row does
+    not have -> ProvenanceError. Used only by the voice read-back (voice.drug_readback)."""
+    if isinstance(name, PatientText) or isinstance(formulary_id, PatientText):
+        raise ProvenanceError("slot.patient_text")
+    if type(formulary_id) is not str or type(name) is not str:
+        raise ProvenanceError("slot.lookup_key")
+    entry = formulary.lookup(formulary_id, name)
+    if entry is None:
+        raise ProvenanceError("slot.drug_name_not_in_formulary")
+    return _mint("drug_name", entry.latin, f"config:formulary:{formulary_id.lower()}")
 
 
 # -- configuration readers ------------------------------------------------------------------------

@@ -8,6 +8,7 @@ dependencies = [
     "alembic>=1.14",
     "argon2-cffi>=23.1",
     "fastapi>=0.115",
+    "httpx>=0.28",  # runtime: Q&A model clients (services/qa/models.py, ADR 0027)
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
     "pyyaml>=6.0.4",
@@ -20,7 +21,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "detect-secrets>=1.5.0",
-    "httpx>=0.28",
     "huggingface-hub>=2.5.0",
     "pre-commit>=4.7.0",
     "pre-commit-hooks>=6.0.0",

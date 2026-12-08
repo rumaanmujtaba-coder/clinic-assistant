@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from services.models.client import SAFETY_SEED
+from services.models.limiter import is_queue_full
 from services.safety.redflag.engine import (
     ClassifierOutcome,
     ClassifierStatus,
@@ -225,6 +226,8 @@ def parse(raw: str | None) -> tuple[Route, str, float] | None:
 
 
 def _status_for(exc: Exception) -> ClassifierStatus:
+    if is_queue_full(exc):  # capacity, not a fault: own reason code, same escalation (rule 2)
+        return ClassifierStatus.QUEUE_FULL
     msg = str(exc)
     if "endpoint unavailable" in msg or "breaker_open" in msg:
         return ClassifierStatus.UNAVAILABLE

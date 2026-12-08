@@ -40,6 +40,15 @@ from services.safety.templates.registry import TemplateError, TemplateStore
 
 CHANNELS = ("chat", "web", "sms", "voice")
 
+# The ONE narrow exception to the drug-name check (owner conditions 2026-12-08, ADR 0029 §7):
+# the voice read-back template with exactly one `drug_name` slot. Only the formulary drug name in
+# that slot is exempt from `content.drug_name`; every other check (dose, frequency, diagnosis,
+# prescription, H03-C11) still runs on the full rendered text, and the drug-name check still runs
+# on the template text around the slot. Every other template still blocks drug names.
+DRUG_READBACK_KEY = "voice.drug_readback"
+DRUG_READBACK_SLOTS = {"drug_name": "drug_name"}
+DRUG_NAME_CODES = frozenset({"content.drug_name"})
+
 
 @dataclass(frozen=True)
 class SessionContext:
@@ -149,9 +158,27 @@ class OutboundGate:
                 return GateDecision(False, "guard.not_safe")
             display = f"{display} {msg.extra_text}"
             tts = f"{tts} {msg.extra_text}"
+        readback = msg.template_key == DRUG_READBACK_KEY and dict(t.slots) == DRUG_READBACK_SLOTS
+        masked: tuple[str, ...] = ()
+        if readback:  # the template text around the slot: still no drug names at all
+            masked = (
+                forms.display.replace("{drug_name}", " "),
+                forms.tts.replace("{drug_name}", " "),
+            )
         for text in (display, tts):
             # H03-C5 detectors, then the widened result-disclosure / reassurance checks (H03-C11)
-            findings = detectors.scan(text) or advice_detectors.scan(text)
+            if readback:  # exempt ONLY the drug-name finding, ONLY for this template + slot
+                findings = [
+                    f
+                    for f in (*detectors.scan(text), *advice_detectors.scan(text))
+                    if f.code not in DRUG_NAME_CODES
+                ]
+            else:  # unchanged for every other template
+                findings = detectors.scan(text) or advice_detectors.scan(text)
+            if findings:
+                return GateDecision(False, findings[0].code)
+        for text in masked:
+            findings = [*detectors.scan(text), *advice_detectors.scan(text)]
             if findings:
                 return GateDecision(False, findings[0].code)
         text = tts if msg.channel == "voice" else display

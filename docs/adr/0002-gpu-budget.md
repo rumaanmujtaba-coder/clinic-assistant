@@ -123,6 +123,8 @@ callback queue. They MUST NOT depend on any GPU service.
   - swap use growing over 15 minutes
   - any service above 95 % of its cap
 - **Phase 13:** our own exporter and dashboard. We don't depend on other teams' Prometheus/Grafana.
+  **Partially delivered (2026-12-08, ADR 0028):** the admin dashboard shows memory against these
+  budget lines with on-page alerts (< 8 GiB headroom); no exporter and no alert delivery yet.
 - Re-survey before Phase 4 (model serving) and before any cap change.
 
 ## Measured footprint (Step 0.4, 2026-12-01)

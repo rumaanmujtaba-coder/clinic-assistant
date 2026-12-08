@@ -152,6 +152,14 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
     # Phase 7 part 2 voice templates (ADR 0026): no slots, except the offered time ...
     if key == "voice.slot_offered":
         return {"appt_date": appt["appt_date"], "appt_time": appt["appt_time"]}
+    # ... the drug-name read-back (owner decision 2026-12-08, narrow, ADR 0029 §7): ONLY this
+    # template and ONLY its formulary drug_name slot, minted by the formulary lookup.
+    if key == "voice.drug_readback":
+        from services.safety.provenance import formulary_drug_slot
+
+        t = kit.registry.templates[key]
+        assert dict(t.slots) == {"drug_name": "drug_name"}, t.slots
+        return {"drug_name": formulary_drug_slot("F011", "Augmentin")}
     # ... and (owner decision 2026-12-08, narrow) templates explicitly marked as requiring
     # identity verification (`phi_level: phi`, which the gate refuses without a verified
     # session), whose slots are ONLY the H12-C3 administrative types. Every other voice.*

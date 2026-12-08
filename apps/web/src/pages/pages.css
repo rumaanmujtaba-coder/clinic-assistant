@@ -111,3 +111,5 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .qa-source__text-wrap { align-items: stretch; }
 
 .admin-hash { word-break: break-all; font-size: 0.85em; }
+.drug-note { margin-block: var(--space-1, 0.25rem) var(--space-3, 0.75rem); padding-inline-start: var(--space-3, 0.75rem); border-inline-start: 3px solid var(--color-warning-fg); }
+.drug-note ul { margin: 0; padding-inline-start: var(--space-4, 1rem); }

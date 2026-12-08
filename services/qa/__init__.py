@@ -1,4 +1,4 @@
-"""Clinician Q&A over ONE patient's approved record (Phase 11, docs/adr/draft-phase11-qa.md).
+"""Clinician Q&A over ONE patient's approved record (Phase 11, docs/adr/0027-clinician-qa.md).
 
 Hazard H06 (cross-patient leakage) and rule 3 (drafts never take effect) are enforced here:
 every record read goes through `services.qa.records.load_effective_records`, which takes exactly

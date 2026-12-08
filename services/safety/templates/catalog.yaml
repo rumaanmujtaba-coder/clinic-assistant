@@ -866,6 +866,20 @@ templates:
       ur:
         display: شکریہ، آپ کی شناخت کی تصدیق ہو گئی ہے۔
         tts: शुक्रिया, आप की शनाख़्त की तसदीक़ हो गई है।
+  - key: voice.drug_readback
+    purpose: >-
+      Voice - read a recognised medicine name back to the caller before anyone acts on it (ADR
+      0029 §6). The ONLY template with a drug_name slot (formulary name, never caller text); a
+      question, never advice. "No" or no answer = unrecognised (staff review / callback).
+    channels: [voice]
+    phi_level: none
+    slots: {drug_name: drug_name}
+    forms:
+      en:
+        display: Did you say {drug_name}? Press 1 for yes, or 2 for no.
+      ur:
+        display: کیا آپ نے {drug_name} کہا؟ ہاں کے لیے 1 دبائیں، نہیں کے لیے 2 دبائیں۔
+        tts: क्या आप ने {drug_name} कहा? हाँ के लिए एक दबाएँ, नहीं के लिए दो दबाएँ।
   - key: voice.appointment_handoff
     purpose: Voice - a verified caller asked about their own appointment; staff make the change
     channels: [voice]

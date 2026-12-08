@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from services.safety.config import SafetyConfig
+from services.safety.formulary import canonical_latin_names, urdu_for
 from services.safety.provenance import PatientText, SystemSlot
 
 
@@ -95,6 +96,20 @@ def _v_time(v: Any, cfg: SafetyConfig) -> None:
     _require(isinstance(v, dt.time), "slot.time_invalid")
 
 
+def _v_drug_name(v: Any, cfg: SafetyConfig) -> None:
+    # Exactly a canonical formulary Latin name (ADR 0029 §7). The value is minted only by
+    # provenance.formulary_drug_slot (a formulary lookup); this re-checks it at the gate.
+    _require(type(v) is str and v in canonical_latin_names(), "slot.drug_name_not_in_formulary")
+
+
+def _r_drug_name(v: str, language: str, form: str, cfg: SafetyConfig) -> str:
+    # UR display: the formulary's own Urdu-script surface; UR TTS: the Latin name (the formulary
+    # has no Devanagari; listening check pending). EN: the Latin name.
+    if language == "ur" and form == "display":
+        return urdu_for(v) or v
+    return v
+
+
 def _r_date(v: dt.date, language: str, form: str, cfg: SafetyConfig) -> str:
     wd, m = v.weekday(), v.month - 1
     if language == "en":
@@ -131,6 +146,9 @@ SLOT_TYPES: dict[str, SlotType] = {
     "provider_name": SlotType("provider_name", _v_provider, lambda v, lang, f, c: v),
     "date": SlotType("date", _v_date, _r_date),
     "time": SlotType("time", _v_time, _r_time),
+    # ONE template only (voice.drug_readback; enforced in the database, migration 0017) and the
+    # gate's narrow drug-name exception covers exactly that template + this type (ADR 0029 §7).
+    "drug_name": SlotType("drug_name", _v_drug_name, _r_drug_name),
 }
 # H04-C2: no free-text type may ever be added to this set.
 FORBIDDEN_TYPE_NAMES = frozenset({"text", "str", "string", "free_text", "freetext", "any", "raw"})

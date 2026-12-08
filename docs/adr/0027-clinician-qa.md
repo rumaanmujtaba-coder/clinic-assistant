@@ -1,7 +1,7 @@
-# ADR draft (Phase 11): Clinician Q&A over one patient's approved record
+# ADR 0027: Clinician Q&A over one patient's approved record
 
-- **Status:** Draft (branch `phase11-qa`, 2026-12-07). Owner decisions recorded 2026-12-07 (§8).
-  To be numbered and merged by the owner.
+- **Status:** Accepted (written on branch `phase11-qa` 2026-12-07 as draft-phase11-qa; merged to
+  `main` and numbered 2026-12-08). Owner decisions recorded 2026-12-07 (§8).
 - **Deciders:** Rumaan Mujtaba; proposed by Claude Code.
 - **Related:** design doc §2, metrics-spec M-14/M-15/M-16, hazard H06, ADR 0016/0020 (shared
   models on DGX-4), ADR 0018 (safety layer), ADR 0019 (web shell), ADR 0005 (stand-in judge).
@@ -94,6 +94,14 @@ give dates; no computed numbers); the judge accepts the trend direction by stem
    per query, per-row re-check, open-patient scope, cache key + value verification) **stays as
    well**: two independent layers. H06-C1 is verified only once the RLS migration and its test
    exist on main.
+   **Done 2026-12-08 (merge session):** migration 0016 adds the NOLOGIN role
+   `clinic_qa_reader` (SELECT only on the reader's tables; `clinic_app` may SET ROLE to it) and
+   RLS on the ten patient-scoped tables the reader touches (appointments, encounters, notes,
+   note_versions, results, vitals, medications, orders, follow_ups, referrals). Policy:
+   `patient_id = nullif(current_setting('clinic.qa_patient_id', true), '')::uuid` for
+   `clinic_qa_reader`; an unrestricted policy keeps `clinic_app` / `clinic_worker` exactly as
+   before. `load_effective_records` runs in one transaction as that role with the setting
+   (`SET LOCAL`, cleared before returning). Verified by `tests/safety/test_h06_c1_rls.py`.
 2. **Full question and answer text stay in `audit_log`.** Reason: accountability for clinical
    AI output. A reviewer must be able to see exactly what was asked and what the system
    answered (with its cited records, model ids and prompt version) to investigate an incident;
@@ -109,6 +117,9 @@ first-token time.
 
 ## Consequences
 - No migration on this branch (RLS follows on main, §8.1), no new service, no new dependency (httpx, redis already locked), no 4B model.
+- **Merge session 2026-12-08:** `httpx` moved from the dev group to the runtime dependencies
+  (same locked 0.29.0): the Q&A model clients use it at runtime and the backend image installs
+  `--no-dev`, so the backend failed to start. Guarded by `tests/serving/test_runtime_dependencies.py`.
 - Unsupported answers degrade to "Not in record" — safe but can hide a correct answer whose
   wording the deterministic check cannot match (e.g. paraphrased complaints).
 - Valkey down → each open/ask re-embeds (slower), scope still enforced in process.

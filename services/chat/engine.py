@@ -83,6 +83,7 @@ from services.safety.redflag.engine import (
     EscalationLatch,
     Route,
 )
+from services.speech.drugnames.transcript import annotate as drug_annotate
 
 SEVERITY_ROUTE = {"review": Route.NURSE_REVIEW, "urgent": Route.URGENT_REVIEW,
                   "emergency": Route.EMERGENCY}  # fmt: skip
@@ -324,11 +325,15 @@ class ChatEngine:
     # -- one patient turn -----------------------------------------------------------------------
     def turn(self, text: str) -> TurnResult:
         before = self._last_id()
-        self.conn.execute(
-            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
-            "VALUES (%s, 'patient', %s)",
-            (self.conv.id, text),
-        )
+        # Drug-name correction for STAFF (ADR 0029 §6): stored with the line, never sent to the
+        # patient; the rules, classifier and intent below keep reading the original `text`.
+        dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
+        mid = self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names) "
+            "VALUES (%s, 'patient', %s, %s) RETURNING id",
+            (self.conv.id, text, Jsonb(dn)),
+        ).fetchone()[0]
+        self._audit_drug_names(mid, dn)
         language = _lang(text, self.conv.language)
         res = TurnResult()
         try:
@@ -503,6 +508,40 @@ class ChatEngine:
                 "VALUES (%s, %s, %s, %s)",
                 (self.conv.id, mid, kind, Jsonb(payload)),
             )
+
+    def _audit_drug_names(self, message_id: int, dn: dict) -> None:
+        """Rule 4 for the (deterministic) correction: versions, sources, formulary ids, counts.
+        No transcript text in the audit entry (H11-C6). Never raises."""
+        try:
+            ms = dn.get("mentions", [])
+            self.out.audit.write(
+                AuditEntry(
+                    actor_type="service",
+                    actor_id="speech.drugnames",
+                    action="transcript.drug_names",
+                    entity_type="chat_message",
+                    entity_id=str(message_id),
+                    patient_id=self.conv.patient_id,
+                    details={
+                        "channel": self.channel,
+                        "unavailable": bool(dn.get("unavailable")),
+                        "algorithm_version": dn.get("algorithm_version"),
+                        "lexicon_sha256": dn.get("lexicon_sha256"),
+                        "patient_list_used": dn.get("patient_list_used", False),
+                        "mentions": [
+                            {
+                                "action": m["action"],
+                                "formulary_ids": m["formulary_ids"],
+                                "source": m["source"],
+                                "method": m["method"],
+                            }  # fmt: skip
+                            for m in ms
+                        ],
+                    },
+                )
+            )
+        except Exception:  # noqa: BLE001 - staff annotation only; the turn goes on
+            log_event("chat.drug_names_audit_failed", reason_code="transcript.drug_names")
 
     def _audit_constrained(self, c: tuple[str, Any]) -> None:
         self.out.audit.write(
@@ -793,21 +832,47 @@ def free_slots(
     ]
 
 
-def messages(conn: psycopg.Connection, conversation_id: uuid.UUID, after_id: int = 0) -> list:
+def messages(
+    conn: psycopg.Connection, conversation_id: uuid.UUID, after_id: int = 0, *, staff: bool = False
+) -> list:
+    """`staff=True` (front-desk view only) adds the drug-name correction of patient lines
+    (ADR 0029 §6). The patient's own view NEVER gets it (rule 1: staff-facing only)."""
     rows = conn.execute(
-        "SELECT m.id, m.role, m.body_text, m.template_key, m.created_at, u.display_name "
-        "FROM clinic.chat_messages m LEFT JOIN clinic.users u ON u.id = m.author_id "
+        "SELECT m.id, m.role, m.body_text, m.template_key, m.created_at, u.display_name, "
+        "m.drug_names FROM clinic.chat_messages m LEFT JOIN clinic.users u ON u.id = m.author_id "
         "WHERE m.conversation_id = %s AND m.id > %s ORDER BY m.id",
         (conversation_id, after_id),
     ).fetchall()
-    return [
-        {
+    out = []
+    for r in rows:
+        m = {
             "id": r[0],
             "role": r[1],
             "text": r[2],
             "template_key": r[3],
             "created_at": r[4].isoformat(),
             "author": r[5],
-        }  # fmt: skip
-        for r in rows
-    ]
+        }
+        if staff and r[1] == "patient" and r[6] is not None:
+            m["drug_names"] = _staff_drug_names(r[6])
+        out.append(m)
+    return out
+
+
+def _staff_drug_names(dn: dict) -> dict:
+    if dn.get("unavailable"):
+        return {"unavailable": True}
+    ms = dn.get("mentions", [])
+    return {
+        "marked_text": dn.get("marked_text"),
+        "corrections": [
+            {"heard": m["original"], "name": m["name"], "source": m["source"]}
+            for m in ms
+            if m["action"] == "corrected"
+        ],
+        "flags": [
+            {"heard": m["original"], "suggestion": m["name"], "source": m["source"]}
+            for m in ms
+            if m["action"] == "flagged"
+        ],
+    }

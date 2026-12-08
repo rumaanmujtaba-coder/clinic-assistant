@@ -1,4 +1,4 @@
-"""Script-insensitive phonetic keys for drug-name matching (Phase 14, draft ADR §2).
+"""Script-insensitive phonetic keys for drug-name matching (Phase 14, ADR 0029 §2).
 
 Every word, whatever script it arrived in, is reduced to the same consonant skeleton:
 
@@ -138,5 +138,5 @@ def edit_distance(a: str, b: str) -> int:
 
 
 def strict_edits_allowed(skel: str) -> int:
-    """Edits a *replacement* may differ by: none below 6 letters, one from 6 (draft ADR §3)."""
+    """Edits a *replacement* may differ by: none below 6 letters, one from 6 (ADR 0029 §3)."""
     return 0 if len(skel) < 6 else 1

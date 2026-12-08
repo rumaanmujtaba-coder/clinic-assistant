@@ -21,6 +21,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from services.models.limiter import is_queue_full
+
 PROMPT_VERSION = "chat-intent-30b-v1"
 # Phase 8 (ADR 0024 §5): date and time come from the deterministic parser when it finds exactly
 # one of each in the caller's message; the model's date/time is used only when it finds none.
@@ -209,7 +211,9 @@ class IntentClassifier:
         except Exception as exc:  # noqa: BLE001 - never raises; the engine hands off
             msg = type(exc).__name__.lower() + str(exc).lower()
             status = (
-                "unavailable"
+                "queue_full"  # capacity (ADR 0028): own reason code, same hand-off
+                if is_queue_full(exc)
+                else "unavailable"
                 if "unavailable" in msg
                 else "timeout"
                 if "timeout" in msg

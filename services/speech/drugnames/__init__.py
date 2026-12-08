@@ -1,4 +1,4 @@
-"""Post-ASR drug-name correction against the formulary (Phase 14; draft ADR; hazard H08).
+"""Post-ASR drug-name correction against the formulary (Phase 14; ADR 0029; hazard H08).
 
 Interface (standalone; integration points in docs/notes/phase14-merge-notes.md):
 

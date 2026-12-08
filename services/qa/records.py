@@ -16,6 +16,13 @@ Drafts, rejected and superseded rows are never selected. Each returned row is ch
 Python (`patient_id == requested`); a mismatch raises `CrossPatientRow` (fail closed, never
 filtered silently). Record text is DATA: it is rendered verbatim into the prompt inside an
 escaped data block (services.qa.answer), never as instructions.
+
+Row-level security (H06-C1 in the database; migration 0016, ADR 0027 §8.1): the queries run in
+one transaction as the NOLOGIN role `clinic_qa_reader`, with the transaction-local setting
+`clinic.qa_patient_id` = the requested patient. Postgres then returns only that patient's rows
+from every patient-scoped table, whatever the SQL says; no setting = no rows. Both are
+transaction-local (`SET LOCAL`, `set_config(..., true)`) and are reset before returning, so
+nothing outlives the read. The code filter and the per-row re-check above stay (two layers).
 """
 
 from __future__ import annotations
@@ -281,17 +288,55 @@ def _render(table: str, row: tuple) -> Record:  # noqa: PLR0911 - one branch per
     raise ValueError(table)
 
 
+# Row-level security scope (migration 0016). Transaction-local only.
+QA_READER_ROLE = "clinic_qa_reader"
+QA_PATIENT_SETTING = "clinic.qa_patient_id"
+_SCOPE_SET = "SELECT set_config('clinic.qa_patient_id', %(pid)s, true)"
+_SCOPE_ROLE = "SET LOCAL ROLE clinic_qa_reader"
+_SCOPE_CLEAR = "SELECT set_config('clinic.qa_patient_id', '', true)"
+_SCOPE_ROLE_CLEAR = "SET LOCAL ROLE NONE"
+
+
+def _owns_transaction(conn: object) -> bool:
+    """True if this call must open (and close) the transaction itself: an autocommit connection
+    with no transaction in progress. Inside a caller's transaction the SET LOCALs are cleared
+    explicitly instead, so the caller's transaction is never committed here."""
+    info = getattr(conn, "info", None)
+    return bool(getattr(conn, "autocommit", False)) and (
+        getattr(info, "transaction_status", None) == psycopg.pq.TransactionStatus.IDLE
+    )
+
+
 def load_effective_records(conn: psycopg.Connection, patient_id: uuid.UUID | str) -> list[Record]:
-    """All effective records of ONE patient. Raises CrossPatientRow on any foreign row."""
+    """All effective records of ONE patient. Raises CrossPatientRow on any foreign row.
+
+    Runs as `clinic_qa_reader` with `clinic.qa_patient_id` set (RLS, H06-C1) AND with the
+    per-query patient filter and per-row re-check (code layer)."""
     pid = str(uuid.UUID(str(patient_id)))  # validates; never interpolated into SQL
-    out: list[Record] = []
-    for table in TABLES:
-        for row in conn.execute(_Q[table], {"pid": pid}).fetchall():
-            rec = _render(table, row)
-            if rec.patient_id != pid:
-                raise CrossPatientRow(table)
-            out.append(rec)
-    return out
+    own = _owns_transaction(conn)
+    if own:
+        conn.execute("BEGIN", None)
+    ok = False
+    try:
+        conn.execute(_SCOPE_SET, {"pid": pid})
+        conn.execute(_SCOPE_ROLE, None)
+        out: list[Record] = []
+        for table in TABLES:
+            for row in conn.execute(_Q[table], {"pid": pid}).fetchall():
+                rec = _render(table, row)
+                if rec.patient_id != pid:
+                    raise CrossPatientRow(table)
+                out.append(rec)
+        ok = True
+        return out
+    finally:
+        if own:
+            conn.execute("COMMIT" if ok else "ROLLBACK", None)
+        elif getattr(getattr(conn, "info", None), "transaction_status", None) != (
+            psycopg.pq.TransactionStatus.INERROR
+        ):  # an aborted caller transaction is rolled back by its owner, which clears both
+            conn.execute(_SCOPE_ROLE_CLEAR, None)
+            conn.execute(_SCOPE_CLEAR, None)
 
 
 def patient_exists(conn: psycopg.Connection, patient_id: uuid.UUID | str) -> dict | None:

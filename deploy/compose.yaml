@@ -112,7 +112,7 @@ services:
       # Admin dashboard inputs (Phase 13, owner 2026-12-08): read-only, no secrets in either.
       CLINIC_EVAL_RESULTS_DIR: /data/eval-results
       CLINIC_ADMIN_SNAPSHOT: /data/admin/snapshot.json
-    # Read-only bind mounts, owner-approved 2026-12-08 (draft ADR phase13-admin §4): the eval
+    # Read-only bind mounts, owner-approved 2026-12-08 (ADR 0028 §4): the eval
     # reports and the operator snapshot folder only (counts, ids, hashes; no PHI, no secrets).
     # Create deploy/admin first (`uv run python -m scripts.admin.snapshot` does).
     volumes:

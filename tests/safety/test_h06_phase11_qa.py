@@ -1,5 +1,5 @@
 """Phase 11 clinician Q&A safety tests (H06 cross-patient leakage; rule 3 drafts; rule 4 audit;
-prompt injection; citation check; role gate). docs/adr/draft-phase11-qa.md.
+prompt injection; citation check; role gate). docs/adr/0027-clinician-qa.md.
 
 Deterministic: fake embed / rerank / chat models; the small synthetic population database.
 The live-model prompt-injection probes are in eval/qa/qa_eval.py (3/3 on 2026-12-07).

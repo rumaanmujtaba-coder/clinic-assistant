@@ -23,6 +23,7 @@ import json
 from dataclasses import dataclass
 from typing import Protocol
 
+from services.models.limiter import is_queue_full
 from services.models.shared import CHAT
 
 PROMPT_VERSION = "safety-classifier-30b-approval-v1"
@@ -66,7 +67,7 @@ def parse_label(raw: str | None) -> str | None:
 @dataclass(frozen=True)
 class OutboundVerdict:
     label: str  # safe | unsafe | controversial | error
-    reason: str  # ok | unparseable | call_failed | not_text
+    reason: str  # ok | unparseable | call_failed | queue_full | not_text
     call_id: str | None = None
     model_id: str = MODEL_ID
     prompt_version: str = PROMPT_VERSION
@@ -95,8 +96,9 @@ class OutboundGuardB:
                 priority="safety",  # a safety check: ahead of other LLM work (H18-C5)
                 channel=self.channel,
             )
-        except Exception:  # noqa: BLE001 - fail closed on ANY fault
-            return OutboundVerdict("error", "call_failed")
+        except Exception as exc:  # noqa: BLE001 - fail closed on ANY fault
+            reason = "queue_full" if is_queue_full(exc) else "call_failed"  # label stays error
+            return OutboundVerdict("error", reason)
         call_id = getattr(getattr(res, "record", None), "call_id", None)
         label = parse_label(getattr(res, "text", None))
         if label is None:

@@ -1,4 +1,4 @@
-"""Context cues and common words for drug-name correction (Phase 14, draft ADR §3).
+"""Context cues and common words for drug-name correction (Phase 14, ADR 0029 §3).
 
 - CONTEXT cues: dose units, dosage forms and medicine words near a candidate make it more
   likely to be a drug name. A fuzzy match is only *replaced* with a cue nearby (or when it is a

@@ -303,7 +303,7 @@ def conversation(conversation_id: uuid.UUID, conn: Conn, _: FrontDeskRead) -> di
             }  # fmt: skip
             for e in esc
         ],
-        "messages": messages(conn, conv.id),
+        "messages": messages(conn, conv.id, staff=True),
     }
 
 

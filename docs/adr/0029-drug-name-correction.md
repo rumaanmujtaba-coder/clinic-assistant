@@ -1,7 +1,7 @@
-# ADR (draft, Phase 14): Post-ASR drug-name correction against the formulary
+# ADR 0029: Post-ASR drug-name correction against the formulary
 
-- **Status:** **Draft**, branch `phase14-drugnames`. Gets a number on merge. One open owner
-  decision (see "Open").
+- **Status:** Accepted (written on branch `phase14-drugnames` as draft-phase14-drugnames; merged
+  to `main` and numbered 2026-12-08). One open owner decision (see "Open").
 - **Date:** 2026-12-08
 - **Deciders:** Rumaan Mujtaba
 - **Related:** ADR 0004 (ASR selection, drug baseline 0/7), ADR 0025 (clinic-asr),
@@ -100,6 +100,62 @@ The simulated variants come from rules written by the same author as the matcher
 overstate real performance. The spike shows the hard part: names heard as different words
 (`گھرپن` for Brufen, `رائے سے` for Risek, `glucose` for Glucophage) are not recoverable from
 text alone and must stay "unrecognised" (H08-C2).
+
+### §6 Integration on main (merge session 2026-12-08)
+
+- **Transcript path, voice and chat.** Every patient line goes through
+  `services.speech.drugnames.transcript.annotate()` in `ChatEngine.turn` (typed chat and every
+  voice final, which use the same engine) and in `VoiceBrain.listen` (staff takeover). The
+  result is stored with the line in `chat_messages.drug_names` (migration 0017; CHECK: patient
+  lines only) and audited as `transcript.drug_names` (versions, sources, formulary ids, actions;
+  **no text**, H11-C6). The rules, classifier, guard B and intent keep reading the original text.
+- **Staff-facing only.** `messages(..., staff=True)` (front-desk conversation view only) adds the
+  marked text, corrections and flags. The patient's own view never gets them (rule 1).
+- **Patient medication list first (route a).** After identity verification the line is matched
+  against the verified patient's ACTIVE medications first, then the full formulary; before
+  verification only the formulary (no PHI-derived matching). Each mention carries its source
+  (`patient_list` / `formulary`). An exact full-formulary name always wins over a patient-list
+  fuzzy correction, so a caller naming a medicine not on their list is never "corrected" to one
+  that is.
+- **Never blocks.** A corrector or formulary fault stores `{"unavailable": true}` ("drug-name
+  check unavailable") and the turn continues.
+- Not done: ASR model id / revision in the audit entry (the engine does not know it; the voice
+  call record has it), and the web UI rendering of the marked text (the API returns it).
+
+### §7 Voice read-back (owner conditions 2026-12-08, rule 1)
+
+Built exactly to the four conditions:
+1. **Typed slot.** New slot type `drug_name` (Python `SLOT_TYPES` and the database
+   `slot_types()`, migration 0017). Its value is minted only by
+   `provenance.formulary_drug_slot(formulary_id, name)`, a formulary lookup that stores the
+   formulary's own canonical Latin string; PatientText, str subclasses, unknown ids, another
+   row's name or any extra text are refused. The gate re-validates it against the formulary.
+   Rendering: EN and UR TTS = the Latin name (the formulary has no Devanagari: listening check
+   pending), UR display = the formulary's Urdu-script surface.
+2. **One template.** `voice.drug_readback` ("Did you say {drug_name}? Press 1 for yes, or 2 for
+   no."), voice only, `phi_level: none`. The database refuses a `drug_name` slot in any other
+   template key, and any other slot schema in this one (trigger, migration 0017).
+3. **Narrow gate exception** (`services/safety/gate.py`, `DRUG_READBACK_KEY`): only for that key
+   with exactly `{drug_name: drug_name}`, only the `content.drug_name` finding is dropped; dose,
+   frequency, diagnosis, prescription and H03-C11 checks run on the full rendered text, and the
+   template text around the slot is scanned with every check including drug names. Every other
+   template is unchanged (same code path as before).
+4. **Safety tests:** `tests/safety/test_h08_drug_readback.py` (27; two gate mutations caught).
+
+**Resolved (owner 2026-12-08):** the shared safety fixture and the H12-C4 voice-slot test admit
+ONLY this template with ONLY its `drug_name` slot (narrow); `validate_template` refuses
+`drug_name` anywhere else (`template.drug_name_slot_not_allowed`). The owner also approved the
+two implementation choices: exact formulary name beats the patient-list correction; only
+"1"/"2" answer a read-back.
+
+Flow (`VoiceBrain`): a `medication_refill_request` whose last patient line has exactly ONE
+recognised (matched / corrected) mention alerts staff and the nurse first
+(`drug.unconfirmed`), then reads the name back and offers 1 / 2. Key or spoken digit "1" →
+`drug.caller_confirmed` (still a staff-review item, never an action); "2" →
+`drug.unrecognised`; any other reply (including spoken "yes" / "haan", not matched yet) goes
+through the full pipeline and the medicine stays unconfirmed. Never retried with the next suggestion. Flagged, several or no mentions: no read-back,
+the normal clinical hand-off. Until the owner approves the template through guard B the gate
+refuses it and the caller gets the clinical hand-off.
 
 ## Consequences
 
