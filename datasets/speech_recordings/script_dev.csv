@@ -1,0 +1,31 @@
+utt_id,split,family,language,intent,text,drug_names,formulary_ids
+rd01,dev,rd-fam01,en,refill,"Hello, I'd like a refill of my Glucophage 500, please.",Glucophage,F095
+rd02,dev,rd-fam02,en,question,Can I take Panadol with my blood pressure tablets?,Panadol,F001
+rd03,dev,rd-fam03,en,booking,I want to book a follow-up about the amlodipine the doctor started.,amlodipine,F065
+rd04,dev,rd-fam04,en,refill,Is my Ciproxin prescription ready to collect today?,Ciproxin,F019
+rd05,dev,rd-fam05,en,question,"My son has a fever, is Calpol syrup okay for him?",Calpol,F001
+rd06,dev,rd-fam06,en,refill,"I need more Lasix, forty milligrams, I have two days left.",Lasix,F082
+rd07,dev,rd-fam07,en,question,Should Risek be taken before or after breakfast?,Risek,F047
+rd08,dev,rd-fam08,en,booking,"Please book me with the doctor, the Flagyl made me feel sick.",Flagyl,F022
+rd09,dev,rd-fam09,en,refill,Could you renew my Ventolin inhaler before the weekend?,Ventolin,F115
+rd10,dev,rd-fam10,en,question,"I was given Ponstan for period pain, can I take it twice a day?",Ponstan,F003
+rd11,dev,rd-fam11,ur,refill,مجھے Brufen کی گولیاں دوبارہ چاہئیں، چار سو والی۔,Brufen,F002
+rd12,dev,rd-fam12,ur,question,کیا Augmentin کھانے کے بعد لینی ہے یا پہلے؟,Augmentin,F011
+rd13,dev,rd-fam13,ur,booking,ڈاکٹر صاحب سے ملنا ہے، Disprin سے پیٹ میں جلن ہو رہی ہے۔,Disprin,F006
+rd14,dev,rd-fam14,ur,refill,امی کی Concor ختم ہو گئی ہے، نسخہ دوبارہ مل سکتا ہے؟,Concor,F068
+rd15,dev,rd-fam15,ur,question,کیا بچے کو Motilium کا شربت دے سکتے ہیں؟,Motilium,F051
+rd16,dev,rd-fam16,ur,refill,میری Euthyrox کی گولیاں ختم ہونے والی ہیں۔,Euthyrox,F110
+rd17,dev,rd-fam17,ur,booking,مجھے کل کا وقت چاہیے، Amoxil سے خارش ہو گئی ہے۔,Amoxil,F010
+rd18,dev,rd-fam18,ur,question,Zyrtec رات کو لینی ہے یا صبح؟,Zyrtec,F121
+rd19,dev,rd-fam19,ur,refill,ابو کی Getryl اور metformin دونوں چاہئیں۔,Getryl;metformin,F095;F096
+rd20,dev,rd-fam20,ur,question,کیا Septran دودھ کے ساتھ لے سکتے ہیں؟,Septran,F025
+rd21,dev,rd-fam21,mixed,refill,"Mujhe Lipitor ki refill chahiye, twenty mg wali.",Lipitor,F084
+rd22,dev,rd-fam22,mixed,question,"Doctor ne Buscopan likhi thi, kya din mein teen dafa le sakte hain?",Buscopan,F060
+rd23,dev,rd-fam23,mixed,booking,"Meri appointment book kar dein, Novidat ka course khatam ho gaya hai.",Novidat,F019
+rd24,dev,rd-fam24,mixed,question,Gravinate safar se pehle leni hai ya safar mein?,Gravinate,F054
+rd25,dev,rd-fam25,mixed,refill,"Omeprazole ke capsules khatam ho gaye hain, refill mil sakti hai?",omeprazole,F047
+rd26,dev,rd-fam26,mixed,question,"Bachay ko Avil syrup diya tha, ab neend bohat aa rahi hai.",Avil,F126
+rd27,dev,rd-fam27,mixed,booking,"Friday ko slot chahiye, Xanax ke baare mein baat karni hai.",Xanax,F136
+rd28,dev,rd-fam28,mixed,refill,Ammi ki Softin aur Panadol dono ki refill chahiye.,Softin;Panadol,F001;F123
+rd29,dev,rd-fam29,mixed,question,Kya Flagyl ke saath chai pi sakte hain?,Flagyl,F022
+rd30,dev,rd-fam30,mixed,refill,Mere Ventolin inhaler ka prescription renew kar dein please.,Ventolin,F115

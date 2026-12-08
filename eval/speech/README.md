@@ -21,3 +21,14 @@ uv run python -m scripts.serving.measure --label <label>     # memory footprint 
 index) and synthetic slot values in each language's TTS form. WER uses the Urdu convention
 (`eval/spikes/score_asr.py`: strict and script-insensitive). Groups: en = clips 01–03, ur = 04–07,
 code_switched = 08–12.
+
+## Phase 14: drug-name correction (DEV only)
+
+```bash
+uv run python -m eval.speech.drugnames_dev        # -> results/<date>/drugnames_dev.{json,md}
+```
+
+Spike clips: transcripts of the deployed clinic-asr from `results/2026-12-07/raw.json`
+(re-run 2026-12-08: identical). Text part: **simulated** ASR spellings of drug mentions in the
+calls and consultations **dev** scripts (rule-generated, not ASR output). Draft ADR:
+`docs/adr/draft-phase14-drugnames.md`.

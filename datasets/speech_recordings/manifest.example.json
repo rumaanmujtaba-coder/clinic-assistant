@@ -1,0 +1,35 @@
+{
+  "dataset": "speech_recordings",
+  "purpose": "Held-out evidence for drug-name correction (M-07, M-23 speech component)",
+  "synthetic_content": true,
+  "convention": "docs/design/urdu-script-convention.md (Urdu words in Urdu script, English in Latin)",
+  "script_sheets": {
+    "dev": {"file": "script_dev.csv", "sha256": "<sha256 of script_dev.csv>"},
+    "test": {"file": "script_test.csv", "sha256": "e8deec164334b65d2ba66482be215297d4e31fd3be0b85b026e0165e4ce608d2"}
+  },
+  "speakers": [
+    {"speaker_id": "S01", "consent_ref": "C-2026-01", "l1": "urdu", "gender": "", "age_band": "",
+     "device": "phone model as reported, e.g. 'Android, built-in recorder'", "withdrawn": false}
+  ],
+  "items": [
+    {
+      "path": "audio/S01/S01_rd07_t1.m4a",
+      "sha256": "<64 hex>",
+      "speaker_id": "S01",
+      "utt_id": "rd07",
+      "split": "dev",
+      "family": "rd-fam07",
+      "take": 1,
+      "language": "en",
+      "duration_s": 3.9,
+      "recorded_on": "2026-12-15",
+      "reference_text": "Should Risek be taken before or after breakfast?",
+      "drug_names": ["Risek"],
+      "formulary_ids": ["F047"],
+      "notes": "",
+      "reviewed_by": "",
+      "reviewer_role": "",
+      "review_date": ""
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+utt_id,split,family,language,intent,text,drug_names,formulary_ids
+rt01,test,rt-fam01,en,refill,"I'd like to reorder my Norvasc, five milligrams once a day.",Norvasc,F065
+rt02,test,rt-fam02,en,question,Is it safe to take Klaricid if I'm allergic to penicillin?,Klaricid,F017
+rt03,test,rt-fam03,en,booking,Can I see the doctor this week? The Azomax hasn't helped my cough.,Azomax,F016
+rt04,test,rt-fam04,en,refill,"Please refill my mother's Januvia, she has three tablets left.",Januvia,F099
+rt05,test,rt-fam05,en,question,Should I stop Plavix before my dental appointment?,Plavix,F087
+rt06,test,rt-fam06,en,refill,I need my Lantus pens renewed before Friday.,Lantus,F106
+rt07,test,rt-fam07,en,question,Can Brufen be taken on an empty stomach?,Brufen,F002
+rt08,test,rt-fam08,en,booking,Book me in to talk about switching from atorvastatin.,atorvastatin,F084
+rt09,test,rt-fam09,en,refill,"My Montiget tablets ran out, can I get a refill?",Montiget,F120
+rt10,test,rt-fam10,en,question,How long after Imodium can I eat normally?,Imodium,F055
+rt11,test,rt-fam11,ur,refill,مجھے Galvus Met کی گولیاں دوبارہ لینی ہیں۔,Galvus Met,F102
+rt12,test,rt-fam12,ur,question,کیا Tegretol کے ساتھ Panadol لے سکتے ہیں؟,Tegretol;Panadol,F001;F142
+rt13,test,rt-fam13,ur,booking,ڈاکٹر سے وقت چاہیے، Lyrica سے چکر آ رہے ہیں۔,Lyrica,F146
+rt14,test,rt-fam14,ur,refill,ابو کی Tenormin ختم ہو گئی ہے۔,Tenormin,F067
+rt15,test,rt-fam15,ur,question,Velosef کا کورس کتنے دن کا ہے؟,Velosef,F012
+rt16,test,rt-fam16,ur,refill,میری Nexum کی ڈبی ختم ہونے والی ہے، نسخہ چاہیے۔,Nexum,F048
+rt17,test,rt-fam17,ur,booking,کل شام کا وقت دے دیں، Deltacortril کے بارے میں پوچھنا ہے۔,Deltacortril,F112
+rt18,test,rt-fam18,ur,question,کیا Duphalac بچے کو دے سکتے ہیں؟,Duphalac,F057
+rt19,test,rt-fam19,ur,refill,امی کو Rivotril اور Lipiget دونوں چاہئیں۔,Rivotril;Lipiget,F084;F137
+rt20,test,rt-fam20,ur,question,Augmentin کی گولی آدھی کر کے لے سکتے ہیں؟,Augmentin,F011
+rt21,test,rt-fam21,mixed,refill,"Mujhe Cefspan ka syrup dobara chahiye, bachay ke liye.",Cefspan,F013
+rt22,test,rt-fam22,mixed,question,Leflox lene ke baad dhoop mein ja sakte hain?,Leflox,F020
+rt23,test,rt-fam23,mixed,booking,"Monday ki appointment chahiye, Risek se faida nahi ho raha.",Risek,F047
+rt24,test,rt-fam24,mixed,refill,"Glucophage ki refill chahiye, eight fifty wali.",Glucophage,F095
+rt25,test,rt-fam25,mixed,question,Kya cetirizine aur Panadol ek saath le sakte hain?,cetirizine;Panadol,F001;F121
+rt26,test,rt-fam26,mixed,refill,"Abbu ki losartan khatam ho gayi hai, prescription renew kar dein.",losartan,F072
+rt27,test,rt-fam27,mixed,question,Bachay ko paracetamol kitne ghante baad de sakte hain?,paracetamol,F001
+rt28,test,rt-fam28,mixed,booking,"Doctor sahab se milna hai, Ciproxin ke baad bhi infection hai.",Ciproxin,F019
+rt29,test,rt-fam29,mixed,refill,Mere Seretide inhaler ki refill aaj mil sakti hai?,Seretide,F117
+rt30,test,rt-fam30,mixed,question,Kya Ponstan aur Brufen ek din mein le sakte hain?,Ponstan;Brufen,F002;F003
