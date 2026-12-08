@@ -145,6 +145,11 @@ def validate_template(t: TemplateVersion) -> None:
     for name, typ in t.slots.items():
         if typ in FORBIDDEN_TYPE_NAMES or typ not in SLOT_TYPES:
             raise TemplateError("template.free_text_slot", f"{t.key}.{name}: {typ}")
+    # drug_name: ONE template, exactly one slot (owner 2026-12-08, ADR 0029 §7; DB: migration 0017)
+    if "drug_name" in t.slots.values() and (
+        t.key != "voice.drug_readback" or dict(t.slots) != {"drug_name": "drug_name"}
+    ):
+        raise TemplateError("template.drug_name_slot_not_allowed", t.key)
     if set(t.forms) != set(LANGUAGES):
         raise TemplateError("template.missing_language", t.key)
     for lang, f in t.forms.items():

@@ -142,10 +142,11 @@ Built exactly to the four conditions:
    template is unchanged (same code path as before).
 4. **Safety tests:** `tests/safety/test_h08_drug_readback.py` (27; two gate mutations caught).
 
-**Open (owner, rule 7):** two existing safety tests fail with the catalog entry:
-`test_h03_c3_runtime_deterministic_checks` (the shared `slots_for` fixture has no builder for
-it) and `test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified` (a non-PHI voice
-template may have no slots; only `voice.slot_offered` is exempt). Neither was edited.
+**Resolved (owner 2026-12-08):** the shared safety fixture and the H12-C4 voice-slot test admit
+ONLY this template with ONLY its `drug_name` slot (narrow); `validate_template` refuses
+`drug_name` anywhere else (`template.drug_name_slot_not_allowed`). The owner also approved the
+two implementation choices: exact formulary name beats the patient-list correction; only
+"1"/"2" answer a read-back.
 
 Flow (`VoiceBrain`): a `medication_refill_request` whose last patient line has exactly ONE
 recognised (matched / corrected) mention alerts staff and the nurse first

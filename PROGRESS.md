@@ -2,9 +2,10 @@
 
 ## Session handoff (2026-12-08, merge session: Phases 11, 13, 14 into main; ADR 0027, 0028, 0029)
 
-No 4B model started or called (rule 15); no model called at all. No frozen split opened
-(`datasets/speech_recordings/script_test.csv` merged unread). Diagnosis of 4 guard-B refusals was
-read-only (DB rows + rendered forms; nothing re-run, re-worded or overridden).
+No 4B model started or called (rule 15). The shared 30B was called only for the owner-approved
+per-form guard B diagnostic (no DB writes) and the live gateway checks (chat/call e2e, Q&A). No
+frozen split opened (`datasets/speech_recordings/script_test.csv` merged unread). Nothing was
+re-worded, re-approved or overridden.
 
 **Merges (merge commits, no squash):** `phase11-qa` (conflicts en/ur.json, pages.css: both sides
 additive, kept both), `phase13-admin` (.gitignore, en/ur.json, pages.css, services/api/main.py:
@@ -30,23 +31,35 @@ numbered **0027** (Q&A), **0028** (admin), **0029** (drug names), set Accepted, 
   exception, `tests/safety/test_h08_drug_readback.py` (27; two gate mutations caught),
   `tests/speech/test_drugnames_integration.py` (6). Route c (ASR prompt biasing) not started.
 
-**BLOCKED (rule 7), 2 safety tests fail with the new `voice.drug_readback` catalog entry;
-neither edited, owner decision pending:**
-- `tests/safety/test_h03_dose_diagnosis_to_patient.py::test_h03_c3_runtime_deterministic_checks`:
-  `tests/safety_kit.py::slots_for` has no builder for the template (`slot.set_mismatch`).
-- `tests/safety/test_h12_c4_voice_appointment.py::test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified`:
-  a `phi_level: none` voice template must have no slots (only `voice.slot_offered` is exempt).
-Full pytest on this branch: **1580 passed, 2 failed (the two above), 32 skipped, 1 xfailed**.
-`make web`: 173 unit + 95 a11y passed. pre-commit: passed. Because of the two failures this work
-is committed on branch `merge-session-todos`, not `main` (`main` = the three green merges).
+**Owner decisions (2026-12-08, same session), applied**
+1. Fixture, NARROW: `tests/safety_kit.py::slots_for` and `test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified`
+   admit ONLY `voice.drug_readback` with ONLY `{drug_name: drug_name}`; every other template keeps
+   its rules. New load-time rule `template.drug_name_slot_not_allowed` (`validate_template`) +
+   `test_no_template_but_the_readback_can_use_the_drug_name_slot` (mutation-checked).
+2. Approved: an exact formulary name beats a patient-list correction; only "1"/"2" answer a
+   read-back.
+3. Guard B per-form diagnostic (shared 30B, no DB writes, 3 runs each, stable):
+   `voice.identity_ask_id` and `voice.identity_ask_dob`: **EN display + EN TTS unsafe**, both UR
+   forms safe; `voice.staff_joined` and `voice.one_moment`: **UR TTS (Devanagari) unsafe only**.
+   Controls (identity_ask_code, identity_verified, transfer): all safe. Re-wordings proposed to the
+   owner; **no approval run until the owner's OK**.
 
-**Needs the owner**
-1. The fixture decision above.
-2. Docker: rebuild backend + voice, migrate the dev DB to 0017 (`scripts.db.bootstrap`), then
-   the gateway e2e tests (web, Q&A, admin, voice).
-3. Approval run for `voice.drug_readback` (guard B only).
-4. The 4 voice templates guard B refused today (diagnosis in the session report).
-5. Worktrees not removed yet (step 7 waits for everything to pass).
+**Deploy (dev):** dev DB migrated 0015 → 0017 (`scripts.db.bootstrap`); backend image rebuilt;
+backend + voice restarted. **Found at deploy:** the backend did not start, because
+`services/qa/models.py` (Phase 11) imports `httpx`, which was a dev-only dependency and the image
+installs `--no-dev`. Fixed by moving `httpx` (same locked 0.29.0) to the runtime dependencies
+(ADR 0027 Consequences); new `tests/serving/test_runtime_dependencies.py` (fails without the fix).
+
+**Results:** full pytest **1583 passed, 0 failed**, 32 skipped, 1 xfailed (+1 new dependency test);
+`make web` 173 unit + 95 a11y passed; pre-commit passed; gateway e2e (`npm run test:gateway`)
+**17 passed**, 1 skipped (the ASR-down test skips while ASR is up); Q&A through the gateway (live
+30B, throwaway dev accounts, deactivated after): open patient (231 records via the RLS reader),
+cited answer, "Not in record", admin refused 403; admin `/operations`, `/ai-quality`, `/health`
+200, clinician refused 403.
+
+**Next for the owner:** the `voice.drug_readback` approval run (B only); OK on the re-wordings of
+the four refused voice templates; the native-speaker check of the new Urdu strings (`fd.drug.*`,
+Phase 11/13 strings) and a listening check of the Latin drug name in the UR TTS read-back.
 
 ## Session handoff (2026-12-08, Phase 13 admin dashboard; merged from branch `phase13-admin`; ADR 0028)
 

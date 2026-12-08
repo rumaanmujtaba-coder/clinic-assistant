@@ -29,6 +29,8 @@ def test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified() -> None:
             continue
         if key == "voice.slot_offered":
             assert set(t.slots.values()) == {"date", "time"} and t.phi_level == "none"
+        elif key == "voice.drug_readback":  # owner decision 2026-12-08, narrow (ADR 0029 §7)
+            assert dict(t.slots) == {"drug_name": "drug_name"} and t.phi_level == "none"
         elif t.phi_level == "phi":
             assert set(t.slots.values()) <= H12_C3_TYPES, key
         else:
@@ -109,3 +111,21 @@ def test_h12_c4_verified_caller_reads_cancels_and_changes_own_appointment(conn, 
     assert _keys(t) == ["voice.appointment_cancelled"]
     assert su.execute("SELECT count(*) FROM appointments WHERE patient_id = %s AND "
                       "status = 'booked'", (pid,)).fetchone()[0] == 0  # fmt: skip
+
+
+def test_no_template_but_the_readback_can_use_the_drug_name_slot() -> None:
+    """Owner decision 2026-12-08: the drug_name slot type is confined to voice.drug_readback, in
+    the catalog, at template load (validate_template) and in the database (migration 0017)."""
+    import dataclasses
+
+    from services.safety.templates.registry import TemplateError, validate_template
+
+    cat = load_catalog()
+    assert [k for k, t in cat.items() if "drug_name" in t.slots.values()] == ["voice.drug_readback"]
+    rb = cat["voice.drug_readback"]
+    for key in ("voice.repeat", "chat.menu", "booking.appointment_confirmed"):
+        bad = dataclasses.replace(rb, key=key)
+        with pytest.raises(TemplateError) as e:
+            validate_template(bad)
+        assert e.value.code == "template.drug_name_slot_not_allowed", key
+    validate_template(rb)  # the one allowed use still loads
