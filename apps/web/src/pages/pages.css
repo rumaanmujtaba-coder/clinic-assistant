@@ -109,3 +109,5 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .qa-source h2 { margin: 0; }
 .qa-source__text { margin: 0; white-space: pre-wrap; }
 .qa-source__text-wrap { align-items: stretch; }
+
+.admin-hash { word-break: break-all; font-size: 0.85em; }

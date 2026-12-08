@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from services.admin import api as admin_api
 from services.api import auth, escalations
 from services.api.db import make_engine
 from services.api.log import configure_logging, log_event
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(chat_api.staff)
     app.include_router(triage_api.router)
     app.include_router(qa_api.router)
+    app.include_router(admin_api.router)
 
     @app.middleware("http")
     async def access_log(

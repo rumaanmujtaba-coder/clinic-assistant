@@ -131,6 +131,21 @@ class RequestLimiter:
         self._queue: list[_Waiter] = []  # kept sorted by (rank, seq)
         self._seq = 0
         self.peak_in_flight = 0  # observability / tests
+        # Rejections since process start (admin dashboard, Phase 13): counts only.
+        self.rejected = {"queue_full": 0, "queue_timeout": 0}
+
+    def stats(self) -> dict[str, int]:
+        """Read-only counters for the admin dashboard: no request content, no timing per call."""
+        with self._lock:
+            return {
+                "in_flight": self._in_flight,
+                "queued": len(self._queue),
+                "max_in_flight": self.config.max_in_flight,
+                "max_queue": self.config.max_queue,
+                "peak_in_flight": self.peak_in_flight,
+                "rejected_queue_full": self.rejected["queue_full"],
+                "rejected_queue_timeout": self.rejected["queue_timeout"],
+            }
 
     @property
     def in_flight(self) -> int:
@@ -153,6 +168,7 @@ class RequestLimiter:
             if len(self._queue) >= self.config.max_queue:
                 victim = next((w for w in reversed(self._queue) if w.rank > rank), None)
                 if victim is None:
+                    self.rejected["queue_full"] += 1
                     raise QueueFull(f"client queue full ({self.config.max_queue})")
                 self._queue.remove(victim)
                 victim.evicted = True
@@ -167,6 +183,7 @@ class RequestLimiter:
                 return self._clock() - t0
             if w in self._queue:
                 self._queue.remove(w)
+            self.rejected["queue_full" if w.evicted else "queue_timeout"] += 1
         if w.evicted:
             raise QueueFull("evicted by a safety call (client queue full)")
         raise QueueTimeout(f"no slot within {max_wait_s:.2f} s")
@@ -195,6 +212,12 @@ class RequestLimiter:
 
 _LIMITERS: dict[str, RequestLimiter] = {}
 _LIMITERS_LOCK = threading.Lock()
+
+
+def existing_limiters() -> dict[str, RequestLimiter]:
+    """The limiters created so far in this process (never creates one)."""
+    with _LIMITERS_LOCK:
+        return dict(_LIMITERS)
 
 
 def limiter_for(endpoint_name: str) -> RequestLimiter:
