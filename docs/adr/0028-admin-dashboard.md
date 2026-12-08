@@ -1,7 +1,7 @@
-# ADR (draft, number assigned at merge): Admin dashboard: operations, AI quality, system health
+# ADR 0028: Admin dashboard: operations, AI quality, system health
 
-- **Status:** Proposed (draft on branch `phase13-admin`; the merge session on `main` assigns the
-  number and moves it to Accepted)
+- **Status:** Accepted (written on branch `phase13-admin` as draft-phase13-admin; merged to `main`
+  and numbered 2026-12-08)
 - **Date:** 2026-12-08
 - **Deciders:** Rumaan Mujtaba (project owner); Claude Code (implementation)
 - **Relates to:** ADR 0002 "Monitoring" (partly delivered here), ADR 0010 (audit log, H15-C1/C2),
@@ -75,6 +75,19 @@ whether the machine is within its budget. Constraints:
 10. **UI.** Card / Table / StatusBadge from the component library; every status is icon + text,
     never colour alone; both themes; English and Urdu strings; axe checks in both themes and both
     languages.
+
+### Merge session (2026-12-08)
+
+- **Capacity reason code (owner-approved).** A client-queue rejection (`QueueFull`, including
+  eviction by a safety call) is recorded as `classifier.queue_full` (new `ClassifierStatus`),
+  `intent.queue_full` and guard B reason `queue_full` (inbound and outbound; label still `error`).
+  Was `classifier.error`, `intent.unavailable`, `call_failed`. Behaviour is unchanged: every
+  non-OK classifier status still escalates (rule 2), intent still hands off, guard B still fails
+  closed. Queue TIMEOUT keeps its timeout code. Tests: `tests/safety/test_queue_full_reason_code.py`.
+  The dashboard note "counted under Error" (`admin.q.queueFullNote`) can go once rows older
+  than this change leave the 14-day window (after 2026-12-22).
+- **RR-01 → Phase 16** (scheduled verifier + head-hash anchoring); the operator snapshot records
+  the head hash.
 
 ## Consequences
 

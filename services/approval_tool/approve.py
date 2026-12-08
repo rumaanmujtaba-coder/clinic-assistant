@@ -76,6 +76,8 @@ SAMPLE_VALUES: dict[str, object] = {
     "provider_name": "Dr Sana Malik",  # providers table display names are Latin (slots.py)
     "date": dt.date(2026, 12, 14),
     "time": dt.time(10, 30),
+    # A formulary brand name (canonical Latin; the UR display form gets its Urdu-script surface).
+    "drug_name": "Augmentin",
 }
 
 

@@ -175,6 +175,14 @@ export interface ChatMessage {
   template_key: string | null;
   created_at: string;
   author: string | null;
+  /** Staff view only (ADR 0029 §6): drug-name correction of a patient line. */
+  drug_names?: DrugNames;
+}
+export interface DrugNames {
+  unavailable?: boolean;
+  marked_text?: string;
+  corrections?: { heard: string; name: string; source: string }[];
+  flags?: { heard: string; suggestion: string; source: string }[];
 }
 export interface ChatSlot {
   slot_id: string;

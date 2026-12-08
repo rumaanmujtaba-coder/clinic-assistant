@@ -1,6 +1,6 @@
 import { apiJson } from "./http";
 
-// Admin dashboard (Phase 13, draft ADR phase13-admin). Admin role only; read-only; every view is
+// Admin dashboard (Phase 13, ADR 0028). Admin role only; read-only; every view is
 // audited server-side as `admin.view`. Responses carry counts, ids, labels and timestamps only.
 type Tok = string | null;
 

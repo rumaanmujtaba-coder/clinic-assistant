@@ -1,4 +1,4 @@
-"""Post-ASR drug-name correction against the formulary (Phase 14; draft ADR; hazard H08).
+"""Post-ASR drug-name correction against the formulary (Phase 14; ADR 0029; hazard H08).
 
 Input: one transcript (Urdu script, Latin, Devanagari or a mix). Output: a `CorrectionResult`
 with every drug mention found, each one:
@@ -44,7 +44,7 @@ from services.speech.drugnames.vocab import COMMON_WORDS, CONTEXT_CUES, CONTEXT_
 
 ALGORITHM_VERSION = "drugnames-v1"
 
-# Thresholds (draft ADR §3). Tuned on DEV only (spike clips + dev scripts, simulated variants).
+# Thresholds (ADR 0029 §3). Tuned on DEV only (spike clips + dev scripts, simulated variants).
 REPLACE_MIN = 0.85  # fuzzy similarity needed to replace (with a context cue)
 NO_CONTEXT_REPLACE_MIN = 0.95  # ... without a context cue (long names only)
 NO_CONTEXT_MIN_SKEL = 5  # a no-context replacement needs a skeleton this long

@@ -518,6 +518,7 @@ class ClassifierStatus(enum.Enum):
     TIMEOUT = "timeout"
     UNPARSEABLE = "unparseable"
     UNAVAILABLE = "unavailable"
+    QUEUE_FULL = "queue_full"  # client queue full (capacity); escalates like every non-OK
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getStaffChat, handBack, listChats, staffSay, takeOver } from "../../api/chat";
-import type { ChatSummary, StaffChatView } from "../../api/types";
+import type { ChatSummary, DrugNames, StaffChatView } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -169,7 +169,10 @@ export function ConversationsPage() {
               )}
               <ChatLog label={t("fd.chat.transcript")}>
                 {view.messages.map((m) => (
-                  <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                  <div key={m.id}>
+                    <ChatBubble author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                    {m.drug_names && <DrugNameNote dn={m.drug_names} />}
+                  </div>
                 ))}
               </ChatLog>
               {view.mode === "human" && (
@@ -192,6 +195,31 @@ export function ConversationsPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Staff-only drug-name check of a patient line (ADR 0029 §6, H08-C2/C5): corrections are
+ * suggestions with the heard words shown; flags are "possible medicine" items to confirm. */
+function DrugNameNote({ dn }: { dn: DrugNames }) {
+  const { t } = useI18n();
+  if (dn.unavailable) {
+    return <p className="muted drug-note" data-testid="drug-note">{t("fd.drug.unavailable")}</p>;
+  }
+  const corr = dn.corrections ?? [];
+  const flags = dn.flags ?? [];
+  if (corr.length === 0 && flags.length === 0) return null;
+  return (
+    <div className="drug-note" data-testid="drug-note">
+      <p className="muted">{t("fd.drug.title")}</p>
+      <ul>
+        {corr.map((c, i) => (
+          <li key={`c${i}`} dir="auto">{t("fd.drug.corrected", { name: c.name, heard: c.heard })}</li>
+        ))}
+        {flags.map((f, i) => (
+          <li key={`f${i}`} dir="auto">{t("fd.drug.flag", { name: f.suggestion, heard: f.heard })}</li>
+        ))}
+      </ul>
     </div>
   );
 }

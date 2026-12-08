@@ -1,4 +1,4 @@
-"""Build the drug-name corrector's common-word list from TRAIN splits only (draft ADR §3).
+"""Build the drug-name corrector's common-word list from TRAIN splits only (ADR 0029 §3).
 
     uv run python -m scripts.speech.build_drugname_vocab
 

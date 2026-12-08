@@ -64,9 +64,12 @@ from services.safety.provenance import (
     ProvenanceError,
     appointment_slots,
     config_slot,
+    formulary_drug_slot,
     slot_time_slots,
 )
 from services.safety.redflag.engine import Route
+from services.speech.drugnames.transcript import annotate as drug_annotate
+from services.speech.drugnames.transcript import readback_candidate
 from services.speech.template_audio import split_form
 
 VOICE_KEYS = {
@@ -366,11 +369,13 @@ class VoiceBrain(ChatEngine):
     def listen(self, text: str) -> VoiceTurn:
         """Waiting for / talking to staff: the transcript is recorded (staff see it live) and
         the red-flag rules run; the AI says nothing else."""
-        self.conn.execute(
-            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
-            "VALUES (%s, 'patient', %s)",
-            (self.conv.id, text),
-        )
+        dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
+        mid = self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names) "
+            "VALUES (%s, 'patient', %s, %s) RETURNING id",
+            (self.conv.id, text, Jsonb(dn)),
+        ).fetchone()[0]
+        self._audit_drug_names(mid, dn)
         return self.partial(text, self.conv.language)
 
     # -- staff takeover (item 8): what staff did since `after_id` -------------------------------
@@ -576,6 +581,9 @@ class VoiceBrain(ChatEngine):
         self._reply("voice.appointment_cancelled", language, res)
 
     def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
+        if offer is not None and offer[0] == "drug_readback":
+            n = flow.match_number(text, 2) or flow.match_choice(text, 2)
+            return ("drug_readback", "yes" if n == 1 else "no") if n else None
         if offer is not None and offer[0] == "appointment":
             t = (flow.normalise_reply(text) or "").strip()
             if t in CANCEL_WORDS:
@@ -620,7 +628,41 @@ class VoiceBrain(ChatEngine):
             else:
                 self._read_appointment(language, res)
             return
+        if i == "medication_refill_request" and self._drug_readback(language, res):
+            return
         super()._act(o, language, res)
+
+    # -- drug-name read-back (ADR 0029 §7; owner conditions 2026-12-08) -------------------------
+    def _drug_readback(self, language: str, res: TurnResult) -> bool:
+        """Refill request naming ONE recognised medicine: staff are alerted first (as for every
+        clinical question, so "no" or no answer still leaves it with staff as UNCONFIRMED), then
+        the name is read back through voice.drug_readback. The slot is minted from the formulary
+        (formulary_drug_slot), never from the heard text. False -> the normal clinical hand-off."""
+        cand = readback_candidate(self._last_patient_drug_names())
+        if cand is None:
+            return False
+        try:
+            slot = {"drug_name": formulary_drug_slot(*cand)}
+        except ProvenanceError:
+            return False
+        codes = ("intent.medication_refill_request", "drug.unconfirmed")
+        self.alert("chat_clinical_question", "review", codes)
+        self.alert("chat_clinical_question", "review", codes, audience="nurse")
+        if not self.send("voice.drug_readback", language, slot).allowed:
+            res.action = "medication_refill_request"
+            self._reply("chat.clinical_question_handoff", language, res)  # may set "handoff"
+            return True
+        res.action = "drug_readback"
+        self._offer("drug_readback", {"formulary_id": cand[0], "name": cand[1]})
+        return True
+
+    def _last_patient_drug_names(self) -> dict | None:
+        r = self.conn.execute(
+            "SELECT drug_names FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'patient' ORDER BY id DESC LIMIT 1",
+            (self.conv.id,),
+        ).fetchone()
+        return r[0] if r else None
 
     def _urgent_offer(self, language: str, res: TurnResult) -> None:
         today = self.today()
@@ -632,6 +674,14 @@ class VoiceBrain(ChatEngine):
         self._reply("chat.urgent_call_today", language, res)
 
     def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
+        if c[0] == "drug_readback":
+            # yes -> staff see the formulary name as caller-CONFIRMED (still staff review, never
+            # an action); no -> unrecognised. Never a retry with the next suggestion.
+            code = "drug.caller_confirmed" if c[1] == "yes" else "drug.unrecognised"
+            self.alert("chat_clinical_question", "review", (code,))
+            res.action = "drug_readback_" + c[1]
+            self._reply("chat.clinical_question_handoff", language, res)
+            return
         if c[0] == "slot":
             slot = {k: v for k, v in c[1].items() if k != "reschedule_of"}
             payload = {"slot": slot, "reschedule_of": c[1].get("reschedule_of")}

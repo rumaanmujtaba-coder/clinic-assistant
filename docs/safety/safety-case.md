@@ -229,7 +229,8 @@ safe to the hand-off, and was fixed.
 a chain that still verifies, because the head hash is not anchored outside the database.
 
 **Status: supported, with RR-01 open. Pending:** head-hash anchoring and the scheduled verifier
-job (Phase 13).
+job (Phase 16; moved from Phase 13 by the owner 2026-12-08). The Phase 13 operator snapshot
+(`scripts.admin.snapshot`) runs verify_chain and records the head hash, but is not scheduled.
 
 ## 9. G7: Dependence on the shared model is controlled; G8: only licensed models are used
 
@@ -269,7 +270,7 @@ the safety checks. Hazards H18, H19.
 
 | ID | Risk | Where | Why it remains | Closed by |
 |---|---|---|---|---|
-| RR-01 | Audit-log tail truncation by a superuser is undetectable | G6, H15 | Head hash not anchored outside the DB | Phase 13 anchoring + verifier job |
+| RR-01 | Audit-log tail truncation by a superuser is undetectable | G6, H15 | Head hash not anchored outside the DB | Phase 16 (scheduled verifier + head-hash anchoring); Phase 13 operator snapshot records the head hash |
 | RR-02 | Host wildcard ports reachable from our containers | G3, H11 | Needs root firewall rules on a shared machine | Phase 16 firewall + probe test |
 | RR-03 | No independent second reviewer for template overrides | G2, H03 | Solo project; the two-person rule was not independent in practice | Phase 17: H19-C6 fix so no override is needed; independent re-check |
 | Capacity | Under load, AI checks fail safe to the hand-off; at 10 concurrent most messages lose AI checks | G5, H18 | 4 slots on the shared 30B, 2 calls per message | Owner action: other team's `--max-num-seqs`, or own 30B on DGX-3 |

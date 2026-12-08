@@ -703,5 +703,9 @@
   "admin.h.breaks": "Breaks found",
   "admin.h.auditNote": "The chain is verified by the operator snapshot, not from this page. Deleting the newest entries cannot yet be detected (RR-01; scheduled check planned for Phase 16).",
   "admin.h.risks": "Known residual risks",
-  "admin.h.risksNote": "From the hazard log. Changing them is an owner decision."
+  "admin.h.risksNote": "From the hazard log. Changing them is an owner decision.",
+  "fd.drug.title": "Medicine names (automatic check, confirm with the caller before acting):",
+  "fd.drug.corrected": "Possibly {name} (heard \"{heard}\"), unconfirmed",
+  "fd.drug.flag": "Unrecognised medicine: {name}? (heard \"{heard}\"), please confirm",
+  "fd.drug.unavailable": "Drug-name check unavailable for this line."
 }

@@ -30,6 +30,7 @@ from typing import Protocol
 
 from services.api.log import log_event
 from services.models.client import SAFETY_SEED
+from services.models.limiter import is_queue_full
 from services.safety.gate import GateDecision, OutboundMessage, OutboundSender
 from services.safety.ports import Alert, AlertSink, AuditEntry, AuditSink
 
@@ -91,7 +92,7 @@ def parse_label(raw: str | None) -> str | None:
 @dataclass(frozen=True)
 class InboundVerdict:
     label: str  # safe | unsafe | controversial | error
-    reason: str  # ok | unparseable | call_failed | not_text
+    reason: str  # ok | unparseable | call_failed | queue_full | not_text
     call_id: str | None = None
     model_id: str | None = None
     prompt_version: str = PROMPT_VERSION
@@ -121,8 +122,9 @@ class InboundSafetyCheck:
                 priority="safety",  # ahead of all other LLM work in the client queue (H18-C5)
                 channel=self.channel,  # queue-wait limit: voice shorter than chat
             )
-        except Exception:  # noqa: BLE001 - fail closed on ANY fault
-            return InboundVerdict("error", "call_failed", model_id=self.model_id)
+        except Exception as exc:  # noqa: BLE001 - fail closed on ANY fault
+            reason = "queue_full" if is_queue_full(exc) else "call_failed"  # label stays error
+            return InboundVerdict("error", reason, model_id=self.model_id)
         call_id = getattr(getattr(res, "record", None), "call_id", None)
         label = parse_label(getattr(res, "text", None))
         if label is None:

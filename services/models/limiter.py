@@ -48,6 +48,20 @@ class QueueFull(LimiterRejected):
     outcome = "queue_full"
 
 
+def is_queue_full(exc: BaseException | None) -> bool:
+    """True if `exc` is, or was caused by, a client-queue rejection for capacity (`QueueFull`,
+    incl. eviction by a safety call). Used only to give capacity hand-offs their own reason code
+    (owner 2026-12-08, ADR 0028): the hand-off itself is unchanged (fail closed, rule 2)."""
+    seen: set[int] = set()
+    e = exc
+    while e is not None and id(e) not in seen:
+        if isinstance(e, QueueFull) or "queue_full" in str(e):
+            return True
+        seen.add(id(e))
+        e = e.__cause__ or e.__context__
+    return False
+
+
 class QueueTimeout(LimiterRejected):
     outcome = "queue_timeout"
 

@@ -30,5 +30,5 @@ uv run python -m eval.speech.drugnames_dev        # -> results/<date>/drugnames_
 
 Spike clips: transcripts of the deployed clinic-asr from `results/2026-12-07/raw.json`
 (re-run 2026-12-08: identical). Text part: **simulated** ASR spellings of drug mentions in the
-calls and consultations **dev** scripts (rule-generated, not ASR output). Draft ADR:
-`docs/adr/draft-phase14-drugnames.md`.
+calls and consultations **dev** scripts (rule-generated, not ASR output). ADR 0029:
+`docs/adr/0029-drug-name-correction.md`.

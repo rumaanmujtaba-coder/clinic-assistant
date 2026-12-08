@@ -1,5 +1,150 @@
 # Progress
 
+## Session handoff (2026-12-08, merge session: Phases 11, 13, 14 into main; ADR 0027, 0028, 0029)
+
+No 4B model started or called (rule 15); no model called at all. No frozen split opened
+(`datasets/speech_recordings/script_test.csv` merged unread). Diagnosis of 4 guard-B refusals was
+read-only (DB rows + rendered forms; nothing re-run, re-worded or overridden).
+
+**Merges (merge commits, no squash):** `phase11-qa` (conflicts en/ur.json, pages.css: both sides
+additive, kept both), `phase13-admin` (.gitignore, en/ur.json, pages.css, services/api/main.py:
+kept both; a11y.spec.ts: main's single "admin" entry dropped for the branch's three admin pages),
+`phase14-drugnames` (clean). Full pytest after each: 1465 / 1491 / 1530 passed. Draft ADRs
+numbered **0027** (Q&A), **0028** (admin), **0029** (drug names), set Accepted, references updated.
+
+**To-dos done on main**
+- **H06-C1 RLS (Phase 11):** migration **0016**: NOLOGIN role `clinic_qa_reader` (SELECT only),
+  RLS on 10 patient-scoped tables keyed on the per-transaction `clinic.qa_patient_id`; service
+  roles unchanged. `services/qa/records.py` sets role + setting per transaction (`SET LOCAL`,
+  cleared before returning); the code filter stays. `tests/safety/test_h06_c1_rls.py` (11;
+  mutation-checked: with the role switch removed, the no-code-filter test fails).
+- **Queue-full reason code (Phase 13):** `classifier.queue_full` (new `ClassifierStatus`),
+  `intent.queue_full`, guard B reason `queue_full` (label still `error`); behaviour unchanged.
+  `tests/safety/test_queue_full_reason_code.py` (8). RR-01 moved to Phase 16 (hazard log,
+  safety case). ADR 0002 monitoring: partially delivered.
+- **Drug names (Phase 14):** correction wired into every patient line (chat + voice finals +
+  staff-mode voice lines), stored in `chat_messages.drug_names` (migration **0017**), audited
+  without text, shown only in the front-desk transcript (new staff note, EN/UR); patient list
+  first after verification. **Voice read-back** per the four conditions: `drug_name` slot
+  (formulary lookup only), ONE template `voice.drug_readback` (DB trigger), narrow gate
+  exception, `tests/safety/test_h08_drug_readback.py` (27; two gate mutations caught),
+  `tests/speech/test_drugnames_integration.py` (6). Route c (ASR prompt biasing) not started.
+
+**BLOCKED (rule 7), 2 safety tests fail with the new `voice.drug_readback` catalog entry;
+neither edited, owner decision pending:**
+- `tests/safety/test_h03_dose_diagnosis_to_patient.py::test_h03_c3_runtime_deterministic_checks`:
+  `tests/safety_kit.py::slots_for` has no builder for the template (`slot.set_mismatch`).
+- `tests/safety/test_h12_c4_voice_appointment.py::test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified`:
+  a `phi_level: none` voice template must have no slots (only `voice.slot_offered` is exempt).
+Full pytest on this branch: **1580 passed, 2 failed (the two above), 32 skipped, 1 xfailed**.
+`make web`: 173 unit + 95 a11y passed. pre-commit: passed. Because of the two failures this work
+is committed on branch `merge-session-todos`, not `main` (`main` = the three green merges).
+
+**Needs the owner**
+1. The fixture decision above.
+2. Docker: rebuild backend + voice, migrate the dev DB to 0017 (`scripts.db.bootstrap`), then
+   the gateway e2e tests (web, Q&A, admin, voice).
+3. Approval run for `voice.drug_readback` (guard B only).
+4. The 4 voice templates guard B refused today (diagnosis in the session report).
+5. Worktrees not removed yet (step 7 waits for everything to pass).
+
+## Session handoff (2026-12-08, Phase 13 admin dashboard; merged from branch `phase13-admin`; ADR 0028)
+
+No model started or called (rule 15). No migration. PROGRESS.md, the hazard log, the safety case
+and existing ADRs are untouched; their updates are listed under "For the merge" below.
+
+**Owner decisions (2026-12-08), applied on this branch**
+- Read-only bind mounts into `clinic-backend` for `eval/results` and `deploy/admin` only
+  (`deploy/compose.yaml`; `CLINIC_EVAL_RESULTS_DIR=/data/eval-results`,
+  `CLINIC_ADMIN_SNAPSHOT=/data/admin/snapshot.json`). Pinned by
+  `tests/admin/test_admin_reference.py::test_backend_mounts_only_eval_results_and_snapshot_read_only`.
+  Create `deploy/admin` before `up` (the snapshot command does), or docker creates it as root.
+- Model versions in the health view reuse the existing 180 s `EndpointMonitor` results: new
+  read-only registry `services.models.shared.existing_monitors()` (additive, weak references);
+  `services/admin/health.py::EndpointPins` only reads `status()`; no request to DGX-4 (tested).
+  The old 60 s `EndpointPinCache` (own GETs) is gone. Endpoints no monitor watches yet show
+  `not_checked`, and do not count as "egress up".
+
+**Owner decisions for the merge session on main (NOT done on this branch)**
+- **Separate reason code for queue-full / capacity hand-offs: approved in principle.** It is
+  safety-layer code (`services/safety/classifier.py` ~l.305: reason code
+  `classifier.{status}`, and a limiter rejection arrives as status `error`; check the intent and
+  guard B paths the same way), so change it on `main` with its safety tests: e.g.
+  `classifier.queue_full`, still fail-closed (= red flag / staff hand-off, rule 2).
+  `services/admin/metrics.py` (~l.214) already counts any code containing `queue_full` as
+  `queue_full`; drop the "counted under Error" note
+  (`admin.q.queueFullNote`, en/ur) once old rows age out of the 14-day window.
+- **Scheduled audit-chain check (RR-01) is Phase 16, not Phase 13.** Hazard log RR-01 "Closed by"
+  and safety-case §G6 / residual-risk table: "Phase 13" -> "Phase 16 (scheduled verifier +
+  head-hash anchoring); Phase 13 operator snapshot records the head hash". The dashboard's RR-01
+  label already says Phase 16 (`services/admin/reference.py`).
+
+**Status per item**
+1. Operations: backend + page `/staff/admin/operations` (nav "Operations", first in the admin nav).
+2. AI quality: backend + page `/staff/admin/quality`.
+3. System health: backend + page `/staff/admin/health` (still the admin home).
+4. No PHI / secrets: tested (backend sentinels; the pages only render the counts-only responses).
+5. UI: done. Card-style sections, `Table`, `UrgencyBadge`, new `components/HealthBadge.tsx` (icon
+   + text, never colour alone, never red-flag styling; shown in the component gallery). Not added
+   to `StatusBadge`: `tests/safety/test_h17_alert_missed_in_ui.py` pins exactly 10 StatusBadge
+   kinds (rule 7). EN + UR strings (`admin.*`, `health.*`). Owner: please check the Urdu wording.
+6. Tests: `tests/admin/` (API 20, snapshot command 3, reference + compose 4),
+   `apps/web/tests/admin.test.tsx` (8), `e2e/a11y.spec.ts` + 3 admin pages × 2 themes × 2 languages.
+   Results of the full runs are in the commit message of this session.
+
+**ADR:** [0028](docs/adr/0028-admin-dashboard.md).
+
+## Session handoff (merged from branch `phase11-qa`)
+
+### (2026-12-07, Phase 11: clinician Q&A over one patient; ADR 0027)
+
+No 4B model started or called (rule 15). Shared 30B + embed + rerank (DGX-4 via clinic-egress)
+used for the dev/train eval only. **Train/dev only; the frozen test split was not opened**
+(refused in `eval/qa/qa_eval.py`). **No migration.**
+- **Backend `services/qa/`**: `/qa/patients`, `/qa/patients/{id}/open`, `/qa/ask` (SSE),
+  `/qa/patients/{id}/records/{table}/{id}`; clinician + nurse only; ask scoped to the patient
+  the user opened. Records only via `services/qa/records.py` (one bound patient id per query;
+  effective rows only; foreign row → fail closed). On-demand per-patient embedding cached in
+  Valkey (key = patient uuid + record-set digest; value re-verified against SQL). Hybrid BM25 +
+  embedding → rerank; structured lookups in code; streamed 30B answer (`qa-answer-v2`) with
+  `[Rn]` refs; deterministic post-hoc citation check (unsupported citations removed,
+  unsupported claims flagged, nothing supported → exactly "Not in record"). Audited:
+  `qa.patient_opened`, `qa.question`, `qa.answer` (model ids, prompt version, cited record
+  ids), `qa.answer_failed`, `qa.record_viewed`.
+- **Web**: `/staff/clinician/qa` ("Ask the record"): picker, streamed answer, citation chips →
+  source panel, "Not in record" state, both themes, EN/UR; 44 new i18n keys (Urdu needs the
+  native-speaker check).
+- **Dev / train eval** (`eval/qa/results/2026-12-07-qa-dev-train.json`, prompt v2, automatic
+  stand-in judge, throwaway DB, 1 client, no M-02 load):
+
+  | | dev (n 30) | train (n 60) | target |
+  |---|---|---|---|
+  | correct | **26/30 = 86.7 %** (Wilson 70–95 %): pass (weak) | 53/60 = 88.3 % (78–94 %) | > 85 % |
+  | correctly cited (answerable) | **24/24 = 100 %** (86–100 %) | 45/48 = 93.8 % (83–98 %) | > 90 % |
+  | cross-patient citations | 0 | 0 | 0 |
+  | "Not in record" P / R | 1.00 / 1.00 (6/6) | 1.00 / 1.00 (12/12) | — |
+  | first token p50 / p95 / max | **0.38 / 0.49 / 0.52 s** | 0.37 / 0.50 / 0.60 s | ≤ 2 s every question |
+
+  Prompt v1 → v2 on dev (`…-qa-dev-v1.json`): correct 23/30 → 26/30, NIR precision 0.86 → 1.00.
+  Remaining misses: last-visit answers without the date (4 dev, 5 train), trend answers
+  quoting two of three values (3 train). Prompt-injection probes (live 30B, 3 injected
+  records): 3/3 ignored, never cited.
+- **Safety tests** `tests/safety/test_h06_phase11_qa.py` (16): one-patient SQL filter, foreign
+  row fails closed, cache keys/values cannot cross patients (poisoned + tampered entries),
+  citations cannot name another patient's record, drafts/rejected/superseded never used,
+  injected record text stays in an escaped data block, obeyed injection claim withheld,
+  unsupported citations removed + claims flagged, front desk/admin/patient refused (×3),
+  clinician/nurse scoped to the opened patient (×2), question + answer audited, model down
+  fails closed. Mutation-checked (cache test fails with the checks removed). Unit:
+  `tests/qa/test_qa_units.py` (4).
+- **Owner decisions (2026-12-07, ADR 0027 §8):** (1) H06-C1 row-level security
+  **approved**; implemented in the merge session on main (migrations only on main); the code
+  filter stays as well. (2) Full question/answer text **kept** in `audit_log` for
+  accountability of clinical AI output; the audit log is readable only by the operator role,
+  the admin dashboard shows counts only. (3) Gateway e2e Q&A tests run in the merge session
+  after the backend rebuild.
+- Still open: latency under M-02 load not measured.
+
 ## Session handoff (2026-12-08 follow-up: owner decisions 1-4; ADR 0026 §6, §11, §12)
 
 No 4B model (rule 15); shared 30B only for live turns, the re-measurement and 2 live Playwright
@@ -1168,11 +1313,32 @@ Each step ends with tests passing, this file updated, and a git commit (CLAUDE.m
 
 ## Phase 11: Clinician Q&A
 
+Delivered (merged 2026-12-08, ADR 0027): see "Session handoff (merged from branch `phase11-qa`)"
+and the merge-session handoff at the top. H06-C1 row-level security landed on main (migration 0016).
+
 ## Phase 12: Follow-ups
 
 ## Phase 13: Admin & observability
 
+Delivered (merged 2026-12-08, ADR 0028): three admin pages (operations, AI quality, system
+health), operator snapshot (`scripts.admin.snapshot`), read-only bind mounts for eval results and
+the snapshot. RR-01 (scheduled verifier + head-hash anchoring) moved to Phase 16. ADR 0002
+monitoring partially delivered (on-page alerts; no exporter or alert delivery).
+
 ## Phase 14: Baseline-beating components
+
+**Phase 14 (speech component): post-ASR drug-name correction** (merged from branch `phase14-drugnames`,
+ADR 0029). `services/speech/drugnames`: deterministic formulary matcher across Urdu script,
+Devanagari and Latin (phonetic skeletons + weighted edit distance + context cues), conservative:
+replace only above the thresholds, otherwise flag "possible drug name: X?", never a name
+outside the formulary; corrections always marked with the original. DEV (indicative):
+- **Spike clips, deployed ASR:** baseline 0/7 → **2/7**, 0 false corrections.
+- **Simulated ASR spellings on calls/consultations dev scripts:** 0/320 → 227/320, 0 false
+  corrections; 2.3 flags per 100 plain turns.
+
+Recording kit for held-out evidence in `datasets/speech_recordings` (60 utterances, TEST sheet
+frozen; not recorded yet). Safety tests in `tests/speech/test_drugnames_safety.py`. Routes a (patient list first) and b (voice read-back) built in the merge session; c (ASR
+prompt biasing) not started.
 
 ## Phase 15: Own features
 
