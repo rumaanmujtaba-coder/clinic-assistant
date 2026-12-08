@@ -42,9 +42,24 @@ b. **Voice read-back.** Confirm a recognised drug name back to the caller ("Did 
      data), never the heard text. The output gate runs as for every message.
    - "No" or no answer → treat as unrecognised (staff review or callback); never retry with the
      next suggestion.
-   - Owner/ADR check (rule 1): a name *selected* from patient speech counts as system data, not
-     echoed free text.
+   - Rule 1 status: confirmed by the owner under the conditions below.
    - Never for dose or instruction content.
+**Voice read-back: when the drug name counts as system data** (owner, 2026-12-08; rule 1).
+All of these must hold. It is built at the merge on main, not on this branch.
+
+1. **Typed slot.** The slot is a typed drug-name slot that can only be created by a formulary
+   lookup and holds the canonical formulary name. It is never created from caller text.
+2. **One template.** It is used only in ONE dedicated, approved read-back template ("Did you
+   say X? 1 yes, 2 no"). The template is a question, never advice.
+3. **Narrow gate exception.** The outbound gate's drug-name check gets an exception for exactly
+   that template + slot type.
+   - The dose, frequency and diagnosis checks still apply in full.
+   - Every other template still blocks drug names.
+4. **Safety tests:**
+   - caller text can't reach the slot;
+   - the exception doesn't apply to any other template;
+   - a read-back with a dose or frequency is still blocked.
+
 c. **ASR prompt biasing.** Whisper `prompt_ids` with formulary terms, combined with correction.
    - Option to measure; ideally the patient's list after verification, otherwise a fixed short
      list.

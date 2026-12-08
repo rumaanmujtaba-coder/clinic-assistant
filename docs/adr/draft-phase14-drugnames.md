@@ -124,6 +124,22 @@ text alone and must stay "unrecognised" (H08-C2).
    - confirm a recognised drug back to the voice caller before acting on it;
    - ASR prompt biasing with formulary terms, combined with correction.
 
+**Voice read-back: when the drug name counts as system data** (owner, 2026-12-08; rule 1).
+All of these must hold. It is built at the merge on main, not on this branch.
+
+1. **Typed slot.** The slot is a typed drug-name slot that can only be created by a formulary
+   lookup and holds the canonical formulary name. It is never created from caller text.
+2. **One template.** It is used only in ONE dedicated, approved read-back template ("Did you
+   say X? 1 yes, 2 no"). The template is a question, never advice.
+3. **Narrow gate exception.** The outbound gate's drug-name check gets an exception for exactly
+   that template + slot type.
+   - The dose, frequency and diagnosis checks still apply in full.
+   - Every other template still blocks drug names.
+4. **Safety tests:**
+   - caller text can't reach the slot;
+   - the exception doesn't apply to any other template;
+   - a read-back with a dose or frequency is still blocked.
+
 ## Open
 
 - Whether a no-context replacement for 4-letter skeletons is ever acceptable (§3 evidence says
