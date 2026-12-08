@@ -1,0 +1,3214 @@
+{
+ "date": "2026-12-08",
+ "commit": "37fb638",
+ "algorithm": "drugnames-v1",
+ "lexicon_sha256": "3732a788008fcbfeab4c22177c53b3c65724ded90ae674547e3120a57a1bb96e",
+ "dev_only": true,
+ "spike": {
+  "source": "eval/speech/results/2026-12-07/raw.json",
+  "mentions": 7,
+  "baseline_accuracy": {
+   "k": 0,
+   "n": 7,
+   "p": 0.0,
+   "wilson95": [
+    0.0,
+    0.354
+   ]
+  },
+  "corrected_accuracy": {
+   "k": 2,
+   "n": 7,
+   "p": 0.286,
+   "wilson95": [
+    0.082,
+    0.641
+   ]
+  },
+  "flagged_top1": 0,
+  "flagged_in_alternatives": 0,
+  "missed": 5,
+  "false_corrections": [],
+  "flags_not_on_a_drug": [
+   {
+    "clip": "clip12",
+    "start": 14,
+    "end": 20,
+    "original": "اپراکس",
+    "action": "flagged",
+    "name": "Plavix",
+    "formulary_ids": [
+     "F087"
+    ],
+    "kind": "brand",
+    "confidence": 0.875,
+    "method": "fuzzy",
+    "context_cues": [],
+    "alternatives": [
+     [
+      "Zyprexa",
+      0.7
+     ],
+     [
+      "Forxiga",
+      0.7
+     ]
+    ],
+    "reason": "1 sound edit(s) from the formulary spelling; no dose/medicine context"
+   }
+  ],
+  "rows": [
+   {
+    "clip": "clip01",
+    "asr": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning.",
+    "marked": "Hi, I'd like to book an appointment with Dr. Ahmed for next Tuesday morning."
+   },
+   {
+    "clip": "clip02",
+    "drug": "glucophage",
+    "baseline": false,
+    "corrected": "missed"
+   },
+   {
+    "clip": "clip02",
+    "asr": "Like if my prescription for glucose is ready for backup today?",
+    "marked": "Like if my prescription for glucose is ready for backup today?"
+   },
+   {
+    "clip": "clip03",
+    "drug": "ciproxin",
+    "baseline": false,
+    "corrected": "correct"
+   },
+   {
+    "clip": "clip03",
+    "asr": "I need to reschedule my evening slot to Thursday and also ask about Cyproxin.",
+    "marked": "I need to reschedule my evening slot to Thursday and also ask about ⟦Ciproxin · corrected, heard \"Cyproxin\"⟧."
+   },
+   {
+    "clip": "clip04",
+    "asr": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا",
+    "marked": "سامرکا مجھے آج شام کے لیے ڈاکٹر سے وقت لینا تھا"
+   },
+   {
+    "clip": "clip05",
+    "asr": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟",
+    "marked": "کیا کل صبح دس بجے کلیرک کھلا ہو گا؟"
+   },
+   {
+    "clip": "clip06",
+    "asr": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔",
+    "marked": "میلی طبیعت ٹھیک نہیں ہے، بخار اور سر میں درد ہو رہا ہے۔"
+   },
+   {
+    "clip": "clip07",
+    "asr": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟",
+    "marked": "ڈاکٹر صاحب سے خوچ ندھا کہ کھانے سے پہلے کون سی دوائی لینی ہے؟"
+   },
+   {
+    "clip": "clip08",
+    "drug": "augmentin",
+    "baseline": false,
+    "corrected": "correct"
+   },
+   {
+    "clip": "clip08",
+    "asr": "آگمنٹین کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟",
+    "marked": "⟦Augmentin · corrected, heard \"آگمنٹین\"⟧ کی ڈوز کے بارے میں پوچھنا تھا، کیا پوائنٹ منٹ کل ہو سکتی ہے؟"
+   },
+   {
+    "clip": "clip09",
+    "drug": "panadol",
+    "baseline": false,
+    "corrected": "missed"
+   },
+   {
+    "clip": "clip09",
+    "drug": "brufen",
+    "baseline": false,
+    "corrected": "missed"
+   },
+   {
+    "clip": "clip09",
+    "asr": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے",
+    "marked": "جواپٹر نے مجھے پانڈ اور گھرپن لکھ بھی تھی لیکن ابھی بھی پین ہو رہا ہے"
+   },
+   {
+    "clip": "clip10",
+    "drug": "risek",
+    "baseline": false,
+    "corrected": "missed"
+   },
+   {
+    "clip": "clip10",
+    "asr": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟",
+    "marked": "صبح ناشتہ کرنے سے پہلی رائے سے کیپسل لینا ہے یا آباد میں؟"
+   },
+   {
+    "clip": "clip11",
+    "asr": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی",
+    "marked": "میرا نام بلال ہے فرائیڈی کو 5 پیم کی بوکنگ کنفرم کرنی تھی"
+   },
+   {
+    "clip": "clip12",
+    "drug": "ciproxin",
+    "baseline": false,
+    "corrected": "missed"
+   },
+   {
+    "clip": "clip12",
+    "asr": "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟",
+    "marked": "کیا آپ کی پاس اپراکس ⟦possible drug name: Plavix? / Zyprexa? / Forxiga? · unconfirmed⟧ اینس 500 ایم جی اویلیبل ہے یا مجھے باہر سے لینی پڑے گی؟"
+   }
+  ]
+ },
+ "text": {
+  "label": "SIMULATED ASR spellings on DEV scripts (not ASR output)",
+  "turns_as_written": 597,
+  "by_variant_type": {
+   "as_written": {
+    "mentions": 64,
+    "baseline_accuracy": {
+     "k": 64,
+     "n": 64,
+     "p": 1.0,
+     "wilson95": [
+      0.943,
+      1.0
+     ]
+    },
+    "corrected_accuracy": {
+     "k": 64,
+     "n": 64,
+     "p": 1.0,
+     "wilson95": [
+      0.943,
+      1.0
+     ]
+    },
+    "flag_top1": 0,
+    "flag_in_alternatives": 0,
+    "flag_wrong": 0,
+    "missed": 0,
+    "false_corrections": 0
+   },
+   "devanagari": {
+    "mentions": 64,
+    "baseline_accuracy": {
+     "k": 0,
+     "n": 64,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.057
+     ]
+    },
+    "corrected_accuracy": {
+     "k": 41,
+     "n": 64,
+     "p": 0.641,
+     "wilson95": [
+      0.518,
+      0.747
+     ]
+    },
+    "flag_top1": 23,
+    "flag_in_alternatives": 0,
+    "flag_wrong": 0,
+    "missed": 0,
+    "false_corrections": 0
+   },
+   "latin_misspelling": {
+    "mentions": 128,
+    "baseline_accuracy": {
+     "k": 0,
+     "n": 128,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.029
+     ]
+    },
+    "corrected_accuracy": {
+     "k": 85,
+     "n": 128,
+     "p": 0.664,
+     "wilson95": [
+      0.579,
+      0.74
+     ]
+    },
+    "flag_top1": 24,
+    "flag_in_alternatives": 0,
+    "flag_wrong": 0,
+    "missed": 19,
+    "false_corrections": 0
+   },
+   "urdu_script": {
+    "mentions": 64,
+    "baseline_accuracy": {
+     "k": 0,
+     "n": 64,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.057
+     ]
+    },
+    "corrected_accuracy": {
+     "k": 64,
+     "n": 64,
+     "p": 1.0,
+     "wilson95": [
+      0.943,
+      1.0
+     ]
+    },
+    "flag_top1": 0,
+    "flag_in_alternatives": 0,
+    "flag_wrong": 0,
+    "missed": 0,
+    "false_corrections": 0
+   },
+   "urdu_script_perturbed": {
+    "mentions": 64,
+    "baseline_accuracy": {
+     "k": 0,
+     "n": 64,
+     "p": 0.0,
+     "wilson95": [
+      0.0,
+      0.057
+     ]
+    },
+    "corrected_accuracy": {
+     "k": 37,
+     "n": 64,
+     "p": 0.578,
+     "wilson95": [
+      0.456,
+      0.691
+     ]
+    },
+    "flag_top1": 23,
+    "flag_in_alternatives": 0,
+    "flag_wrong": 0,
+    "missed": 4,
+    "false_corrections": 0
+   }
+  },
+  "simulated_total": {
+   "mentions": 320,
+   "baseline_correct": 0,
+   "corrected_correct": 227,
+   "flagged_any": 70,
+   "missed": 23,
+   "baseline_accuracy": {
+    "k": 0,
+    "n": 320,
+    "p": 0.0,
+    "wilson95": [
+     0.0,
+     0.012
+    ]
+   },
+   "corrected_accuracy": {
+    "k": 227,
+    "n": 320,
+    "p": 0.709,
+    "wilson95": [
+     0.657,
+     0.756
+    ]
+   }
+  },
+  "false_corrections": [],
+  "labelled_script_misspellings_corrected": [
+   {
+    "item": "call-011",
+    "turn": 1,
+    "start": 39,
+    "end": 49,
+    "original": "amlodapine",
+    "action": "corrected",
+    "name": "amlodipine",
+    "formulary_ids": [
+     "F065"
+    ],
+    "kind": "generic",
+    "confidence": 1.0,
+    "method": "fuzzy",
+    "context_cues": [
+     "دوائی"
+    ],
+    "alternatives": [
+     [
+      "nifedipine",
+      0.7
+     ]
+    ],
+    "reason": ""
+   }
+  ],
+  "flags_on_plain_dev_text": {
+   "count": 14,
+   "per_100_turns": 2.35,
+   "items": [
+    {
+     "item": "call-012",
+     "turn": 1,
+     "start": 23,
+     "end": 30,
+     "original": "started",
+     "action": "flagged",
+     "name": "Seretide",
+     "formulary_ids": [
+      "F117"
+     ],
+     "kind": "brand",
+     "confidence": 0.8,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling"
+    },
+    {
+     "item": "call-012",
+     "turn": 1,
+     "start": 58,
+     "end": 66,
+     "original": "pressure",
+     "action": "flagged",
+     "name": "Proscar",
+     "formulary_ids": [
+      "F152"
+     ],
+     "kind": "brand",
+     "confidence": 0.8,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [
+      [
+       "Lopressor",
+       0.7
+      ]
+     ],
+     "reason": "ordinary word; low similarity; ambiguous: another formulary name is close; 1 sound edit(s) from the formulary spelling"
+    },
+    {
+     "item": "call-051",
+     "turn": 2,
+     "start": 31,
+     "end": 37,
+     "original": "ground",
+     "action": "flagged",
+     "name": "Gravinate",
+     "formulary_ids": [
+      "F054"
+     ],
+     "kind": "brand",
+     "confidence": 0.875,
+     "method": "fuzzy",
+     "context_cues": [
+      "pharmacy"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; 1 sound edit(s) from the formulary spelling"
+    },
+    {
+     "item": "con-108",
+     "turn": 30,
+     "start": 0,
+     "end": 7,
+     "original": "Allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "dawai"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-113",
+     "turn": 24,
+     "start": 14,
+     "end": 21,
+     "original": "allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "dawai"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-202",
+     "turn": 24,
+     "start": 89,
+     "end": 96,
+     "original": "allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "medicines"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-202",
+     "turn": 37,
+     "start": 0,
+     "end": 8,
+     "original": "Continue",
+     "action": "flagged",
+     "name": "Canesten",
+     "formulary_ids": [
+      "F034"
+     ],
+     "kind": "brand",
+     "confidence": 0.8,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [
+      [
+       "Capoten",
+       0.75
+      ],
+      [
+       "Augmentin",
+       0.7
+      ]
+     ],
+     "reason": "ordinary word; low similarity; ambiguous: another formulary name is close; 1 sound edit(s) from the formulary spelling"
+    },
+    {
+     "item": "con-401",
+     "turn": 21,
+     "start": 45,
+     "end": 50,
+     "original": "thing",
+     "action": "flagged",
+     "name": "Tavanic",
+     "formulary_ids": [
+      "F020"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-405",
+     "turn": 15,
+     "start": 108,
+     "end": 112,
+     "original": "risk",
+     "action": "flagged",
+     "name": "Risek",
+     "formulary_ids": [
+      "F047"
+     ],
+     "kind": "brand",
+     "confidence": 1.0,
+     "method": "fuzzy",
+     "context_cues": [
+      "painkillers"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; short name"
+    },
+    {
+     "item": "con-405",
+     "turn": 17,
+     "start": 4,
+     "end": 11,
+     "original": "allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "dawai"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-405",
+     "turn": 37,
+     "start": 89,
+     "end": 100,
+     "original": "kahin khara",
+     "action": "flagged",
+     "name": "Concor",
+     "formulary_ids": [
+      "F068"
+     ],
+     "kind": "brand",
+     "confidence": 1.0,
+     "method": "fuzzy",
+     "context_cues": [],
+     "alternatives": [],
+     "reason": "no dose/medicine context"
+    },
+    {
+     "item": "con-408",
+     "turn": 23,
+     "start": 44,
+     "end": 51,
+     "original": "Allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    },
+    {
+     "item": "con-408",
+     "turn": 36,
+     "start": 22,
+     "end": 31,
+     "original": "condition",
+     "action": "flagged",
+     "name": "Canesten",
+     "formulary_ids": [
+      "F034"
+     ],
+     "kind": "brand",
+     "confidence": 0.8,
+     "method": "fuzzy",
+     "context_cues": [
+      "drug-name nearby"
+     ],
+     "alternatives": [],
+     "reason": "low similarity; 1 sound edit(s) from the formulary spelling"
+    },
+    {
+     "item": "con-410",
+     "turn": 24,
+     "start": 4,
+     "end": 11,
+     "original": "allergy",
+     "action": "flagged",
+     "name": "Lyrica",
+     "formulary_ids": [
+      "F146"
+     ],
+     "kind": "brand",
+     "confidence": 0.833,
+     "method": "fuzzy",
+     "context_cues": [
+      "dawai"
+     ],
+     "alternatives": [],
+     "reason": "ordinary word; low similarity; 1 sound edit(s) from the formulary spelling; short name"
+    }
+   ]
+  },
+  "examples": [
+   {
+    "item": "call-012",
+    "turn": 1,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "amlodypine",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-012",
+    "turn": 1,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "amlodipin",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-012",
+    "turn": 1,
+    "drug": "amlodipine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایملوڈپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-012",
+    "turn": 1,
+    "drug": "amlodipine",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "ایملوڈپیین",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-012",
+    "turn": 1,
+    "drug": "amlodipine",
+    "variant": "devanagari",
+    "spelling": "अम्लोडिपिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 1,
+    "drug": "calpol",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "kalpol",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 1,
+    "drug": "calpol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "clpol",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 1,
+    "drug": "calpol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کیلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 1,
+    "drug": "calpol",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "کییلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 1,
+    "drug": "calpol",
+    "variant": "devanagari",
+    "spelling": "कल्पोल",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 3,
+    "drug": "calpol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "calpo",
+    "outcome": "missed"
+   },
+   {
+    "item": "call-051",
+    "turn": 3,
+    "drug": "calpol",
+    "variant": "latin_misspelling:split",
+    "spelling": "cal pol",
+    "outcome": "missed"
+   },
+   {
+    "item": "call-051",
+    "turn": 3,
+    "drug": "calpol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کیلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "call-051",
+    "turn": 3,
+    "drug": "calpol",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "کلپول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "call-051",
+    "turn": 3,
+    "drug": "calpol",
+    "variant": "devanagari",
+    "spelling": "कल्पोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-107",
+    "turn": 23,
+    "drug": "ciprofloxacin",
+    "variant": "latin_misspelling:split",
+    "spelling": "ciprof loxacin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 23,
+    "drug": "ciprofloxacin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "cprofloxacin",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-107",
+    "turn": 23,
+    "drug": "ciprofloxacin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "سپروفلوکساسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 23,
+    "drug": "ciprofloxacin",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "سپروفل وکساسن",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-107",
+    "turn": 23,
+    "drug": "ciprofloxacin",
+    "variant": "devanagari",
+    "spelling": "सिप्रोफ़्लोक्ससिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 24,
+    "drug": "ciprofloxacin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "cprofloxacin",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-107",
+    "turn": 24,
+    "drug": "ciprofloxacin",
+    "variant": "latin_misspelling:split",
+    "spelling": "ciprof loxacin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 24,
+    "drug": "ciprofloxacin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "سپروفلوکساسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 24,
+    "drug": "ciprofloxacin",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "صپروفلوکساسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 24,
+    "drug": "ciprofloxacin",
+    "variant": "devanagari",
+    "spelling": "सिप्रोफ़्लोक्ससिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "levothyroxine",
+    "variant": "latin_misspelling:ph_f",
+    "spelling": "levotyroxine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "levothyroxine",
+    "variant": "latin_misspelling:split",
+    "spelling": "levoth yroxine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "levothyroxine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیووتھائیروکسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "levothyroxine",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "لییووتھائیروکسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "levothyroxine",
+    "variant": "devanagari",
+    "spelling": "लेवोथिरोक्सिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "euthyrox",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "euthyro",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "euthyrox",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "euthyroks",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "euthyrox",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "یوتھائیروکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "euthyrox",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "یویتھائیروکس",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-107",
+    "turn": 34,
+    "drug": "euthyrox",
+    "variant": "devanagari",
+    "spelling": "एउथिरोक्स",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-107",
+    "turn": 44,
+    "drug": "levothyroxine",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "levothyroksine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 44,
+    "drug": "levothyroxine",
+    "variant": "latin_misspelling:ph_f",
+    "spelling": "levotyroxine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 44,
+    "drug": "levothyroxine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیووتھائیروکسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 44,
+    "drug": "levothyroxine",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "لیووٹھائیروکسن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-107",
+    "turn": 44,
+    "drug": "levothyroxine",
+    "variant": "devanagari",
+    "spelling": "लेवोथिरोक्सिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 27,
+    "drug": "xanax",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "ksanax",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 27,
+    "drug": "xanax",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "xnax",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 27,
+    "drug": "xanax",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "زینیکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 27,
+    "drug": "xanax",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "زینیکص",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-108",
+    "turn": 27,
+    "drug": "xanax",
+    "variant": "devanagari",
+    "spelling": "क्सनक्स",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 42,
+    "drug": "sertraline",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "sertralin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 42,
+    "drug": "sertraline",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "srtraline",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 42,
+    "drug": "sertraline",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "سرٹرالین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 42,
+    "drug": "sertraline",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "سریٹرالین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 42,
+    "drug": "sertraline",
+    "variant": "devanagari",
+    "spelling": "सेर्ट्रलिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 44,
+    "drug": "xanax",
+    "variant": "latin_misspelling:double",
+    "spelling": "xannax",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 44,
+    "drug": "xanax",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "xnax",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 44,
+    "drug": "xanax",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "زینیکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-108",
+    "turn": 44,
+    "drug": "xanax",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "زیینیکس",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-108",
+    "turn": 44,
+    "drug": "xanax",
+    "variant": "devanagari",
+    "spelling": "क्सनक्स",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 21,
+    "drug": "brufen",
+    "variant": "latin_misspelling:ph_f",
+    "spelling": "bruphen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 21,
+    "drug": "brufen",
+    "variant": "latin_misspelling:split",
+    "spelling": "bru fen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 21,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 21,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "برفین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 21,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 22,
+    "drug": "brufen",
+    "variant": "latin_misspelling:split",
+    "spelling": "bru fen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 22,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "brufe",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-113",
+    "turn": 22,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 22,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "بروفیین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 22,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "ibuprofen",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "ibuprufen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "ibuprofen",
+    "variant": "latin_misspelling:double",
+    "spelling": "ibbuprofen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "ibuprofen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "آئبوپروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "ibuprofen",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "آئبوپروفیین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "ibuprofen",
+    "variant": "devanagari",
+    "spelling": "इबुप्रोफ़ेन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "brfen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "brufen",
+    "variant": "latin_misspelling:double",
+    "spelling": "brrufen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "بروفیین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "tizanidine",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "tzanidine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "tizanidine",
+    "variant": "latin_misspelling:split",
+    "spelling": "tizan idine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "tizanidine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ٹیزانیڈین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "tizanidine",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "تیزانیڈین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-113",
+    "turn": 36,
+    "drug": "tizanidine",
+    "variant": "devanagari",
+    "spelling": "टिज़निडिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "lasix",
+    "variant": "latin_misspelling:double",
+    "spelling": "lassix",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "lasix",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "lasyx",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "lasix",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "lasix",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "لسکس",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "lasix",
+    "variant": "devanagari",
+    "spelling": "लसिक्स",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "ramipril",
+    "variant": "latin_misspelling:split",
+    "spelling": "rami pril",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "ramipril",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "ramypril",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "ramipril",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "رامیپرل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "ramipril",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "رام یپرل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "ramipril",
+    "variant": "devanagari",
+    "spelling": "रमिप्रिल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "carvedilol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "crvedilol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "carvedilol",
+    "variant": "latin_misspelling:double",
+    "spelling": "carveddilol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "carvedilol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کارویڈیلول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "carvedilol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "کاروی ڈیلول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "carvedilol",
+    "variant": "devanagari",
+    "spelling": "कर्वेडिलोल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "dilatrend",
+    "variant": "latin_misspelling:double",
+    "spelling": "dillatrend",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "dilatrend",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "dilatren",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "dilatrend",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ڈائلاٹرینڈ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "dilatrend",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "ڈائلاترینڈ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "dilatrend",
+    "variant": "devanagari",
+    "spelling": "डिलट्रेन्ड",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aldactone",
+    "variant": "latin_misspelling:double",
+    "spelling": "alddactone",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aldactone",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "aldaktone",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aldactone",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایلڈیکٹون",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aldactone",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "ایلڈیکتون",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aldactone",
+    "variant": "devanagari",
+    "spelling": "अल्डक्टोने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:split",
+    "spelling": "asp irin",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:double",
+    "spelling": "asppirin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aspirin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aspirin",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "اسپرن",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 20,
+    "drug": "aspirin",
+    "variant": "devanagari",
+    "spelling": "अस्पिरिन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 22,
+    "drug": "lasix",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "lasyx",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 22,
+    "drug": "lasix",
+    "variant": "latin_misspelling:double",
+    "spelling": "lassix",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 22,
+    "drug": "lasix",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 22,
+    "drug": "lasix",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "لیصکس",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 22,
+    "drug": "lasix",
+    "variant": "devanagari",
+    "spelling": "लसिक्स",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 25,
+    "drug": "septran",
+    "variant": "latin_misspelling:double",
+    "spelling": "septrran",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 25,
+    "drug": "septran",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "saptran",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 25,
+    "drug": "septran",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "سیپٹران",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 25,
+    "drug": "septran",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "سیپ ٹران",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 25,
+    "drug": "septran",
+    "variant": "devanagari",
+    "spelling": "सेप्ट्रन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 26,
+    "drug": "co-trimoxazole",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "co-trmoxazole",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 26,
+    "drug": "co-trimoxazole",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "co-trimoxazol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 26,
+    "drug": "co-trimoxazole",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کو ٹرائی موکسازول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 26,
+    "drug": "co-trimoxazole",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "ک ٹرائی موکسازول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 26,
+    "drug": "co-trimoxazole",
+    "variant": "devanagari",
+    "spelling": "कोट्रिमोक्सज़ोले",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 32,
+    "drug": "lasix",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "lasiks",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 32,
+    "drug": "lasix",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "lsix",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 32,
+    "drug": "lasix",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 32,
+    "drug": "lasix",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "لییسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 32,
+    "drug": "lasix",
+    "variant": "devanagari",
+    "spelling": "लसिक्स",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "ramipril",
+    "variant": "latin_misspelling:double",
+    "spelling": "rammipril",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "ramipril",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "rmipril",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "ramipril",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "رامیپرل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "ramipril",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "رمیپرل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "ramipril",
+    "variant": "devanagari",
+    "spelling": "रमिप्रिल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "dilatrend",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "dylatrend",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "dilatrend",
+    "variant": "latin_misspelling:double",
+    "spelling": "dillatrend",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "dilatrend",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ڈائلاٹرینڈ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "dilatrend",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "ڈایئلاٹرینڈ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "dilatrend",
+    "variant": "devanagari",
+    "spelling": "डिलट्रेन्ड",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "aldactone",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "aldactune",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "aldactone",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "aldacton",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "aldactone",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایلڈیکٹون",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "aldactone",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "ایلڈیکتون",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "aldactone",
+    "variant": "devanagari",
+    "spelling": "अल्डक्टोने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "carvedilol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "crvedilol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "carvedilol",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "carvedylol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "carvedilol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کارویڈیلول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "carvedilol",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "کرویڈیلول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 37,
+    "drug": "carvedilol",
+    "variant": "devanagari",
+    "spelling": "कर्वेडिलोल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 38,
+    "drug": "jardiance",
+    "variant": "latin_misspelling:split",
+    "spelling": "jard iance",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 38,
+    "drug": "jardiance",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "jrdiance",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 38,
+    "drug": "jardiance",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "جارڈیئنس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 38,
+    "drug": "jardiance",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "جرڈیئنس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 38,
+    "drug": "jardiance",
+    "variant": "devanagari",
+    "spelling": "जर्डिअन्से",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 39,
+    "drug": "empagliflozin",
+    "variant": "latin_misspelling:split",
+    "spelling": "empagl iflozin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 39,
+    "drug": "empagliflozin",
+    "variant": "latin_misspelling:double",
+    "spelling": "emppagliflozin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 39,
+    "drug": "empagliflozin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایمپاگلیفلوزن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 39,
+    "drug": "empagliflozin",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "ایمپاگلیفلوزین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 39,
+    "drug": "empagliflozin",
+    "variant": "devanagari",
+    "spelling": "एम्पग्लिफ़्लोज़िन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 41,
+    "drug": "lasix",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "lasiks",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 41,
+    "drug": "lasix",
+    "variant": "latin_misspelling:double",
+    "spelling": "lassix",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 41,
+    "drug": "lasix",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 41,
+    "drug": "lasix",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "لیصکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 41,
+    "drug": "lasix",
+    "variant": "devanagari",
+    "spelling": "लसिक्स",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 47,
+    "drug": "lasix",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "lasiks",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 47,
+    "drug": "lasix",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "lsix",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 47,
+    "drug": "lasix",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "لیسکس",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-202",
+    "turn": 47,
+    "drug": "lasix",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "لییسکس",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-202",
+    "turn": 47,
+    "drug": "lasix",
+    "variant": "devanagari",
+    "spelling": "लसिक्स",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 35,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "panado",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-304",
+    "turn": 35,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 35,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-304",
+    "turn": 35,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "پین اڈول",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-304",
+    "turn": 35,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 46,
+    "drug": "isoniazid",
+    "variant": "latin_misspelling:split",
+    "spelling": "ison iazid",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 46,
+    "drug": "isoniazid",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "isonyazid",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 46,
+    "drug": "isoniazid",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "آئسونیازڈ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-304",
+    "turn": 46,
+    "drug": "isoniazid",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "آئسونیازد",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-304",
+    "turn": 46,
+    "drug": "isoniazid",
+    "variant": "devanagari",
+    "spelling": "इसोनिअज़िड",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 16,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "amldipine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 16,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "amlodypine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 16,
+    "drug": "amlodipine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایملوڈپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 16,
+    "drug": "amlodipine",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "املوڈپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 16,
+    "drug": "amlodipine",
+    "variant": "devanagari",
+    "spelling": "अम्लोडिपिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 18,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:split",
+    "spelling": "amlod ipine",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 18,
+    "drug": "amlodipine",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "amlodipin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 18,
+    "drug": "amlodipine",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایملوڈپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 18,
+    "drug": "amlodipine",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "ایملودپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 18,
+    "drug": "amlodipine",
+    "variant": "devanagari",
+    "spelling": "अम्लोडिपिने",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 21,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 21,
+    "drug": "panadol",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "panadul",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 21,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 21,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "پین اڈول",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-401",
+    "turn": 21,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 23,
+    "drug": "augmentin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "augmentyn",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 23,
+    "drug": "augmentin",
+    "variant": "latin_misspelling:double",
+    "spelling": "augmmentin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 23,
+    "drug": "augmentin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "آگمینٹن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 23,
+    "drug": "augmentin",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "آگیمینٹن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 23,
+    "drug": "augmentin",
+    "variant": "devanagari",
+    "spelling": "औग्मेन्टिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:double",
+    "spelling": "asppirin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "aspyrin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "اسپرن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "devanagari",
+    "spelling": "अस्पिरिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "disprin",
+    "variant": "latin_misspelling:split",
+    "spelling": "dis prin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "disprin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "dsprin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "disprin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ڈسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "disprin",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "ڈسپرن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "disprin",
+    "variant": "devanagari",
+    "spelling": "डिस्प्रिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "aspiri",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:double",
+    "spelling": "asppirin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "اسپرن",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 38,
+    "drug": "aspirin",
+    "variant": "devanagari",
+    "spelling": "अस्पिरिन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 39,
+    "drug": "disprin",
+    "variant": "latin_misspelling:split",
+    "spelling": "dis prin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 39,
+    "drug": "disprin",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "dispri",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-401",
+    "turn": 39,
+    "drug": "disprin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ڈسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 39,
+    "drug": "disprin",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "ڈسپ رین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 39,
+    "drug": "disprin",
+    "variant": "devanagari",
+    "spelling": "डिस्प्रिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "glyceryl trinitrate",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "glyceryl trynitrate",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "glyceryl trinitrate",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "glycryl trinitrate",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "glyceryl trinitrate",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "گلیسرل ٹرائی نائٹریٹ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "glyceryl trinitrate",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "گلیسرل ترائی نائٹریٹ",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "glyceryl trinitrate",
+    "variant": "devanagari",
+    "spelling": "ग्लिसेरिल ट्रिनिट्रटे",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "atorvastatin",
+    "variant": "latin_misspelling:ph_f",
+    "spelling": "atorwastatin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "atorvastatin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "atorvastatyn",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "atorvastatin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ایٹوروسٹیٹن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "atorvastatin",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "اییٹوروسٹیٹن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 42,
+    "drug": "atorvastatin",
+    "variant": "devanagari",
+    "spelling": "अटोर्वस्टटिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 45,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "aspiri",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-401",
+    "turn": 45,
+    "drug": "aspirin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "aspyrin",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 45,
+    "drug": "aspirin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-401",
+    "turn": 45,
+    "drug": "aspirin",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "اسپریین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-401",
+    "turn": 45,
+    "drug": "aspirin",
+    "variant": "devanagari",
+    "spelling": "अस्पिरिन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 13,
+    "drug": "panadol",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "panadul",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 13,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 13,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 13,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "پینادول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 13,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "panadol",
+    "variant": "latin_misspelling:double",
+    "spelling": "pannadol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "پین اڈول",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "brufe",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "brufen",
+    "variant": "latin_misspelling:split",
+    "spelling": "bru fen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "بریوفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 14,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "brufe",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "brfen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "برو فین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "brfen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "latin_misspelling:split",
+    "spelling": "bru fen",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "بروفیین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "disprin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "dysprin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "disprin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "dsprin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "disprin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "ڈسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "disprin",
+    "variant": "urdu_script_perturbed:retroflex",
+    "spelling": "دسپرین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "disprin",
+    "variant": "devanagari",
+    "spelling": "डिस्प्रिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "panado",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "پین اڈول",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 15,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 33,
+    "drug": "brufen",
+    "variant": "latin_misspelling:ph_f",
+    "spelling": "bruphen",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 33,
+    "drug": "brufen",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "brufe",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 33,
+    "drug": "brufen",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بروفین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 33,
+    "drug": "brufen",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "برفین",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 33,
+    "drug": "brufen",
+    "variant": "devanagari",
+    "spelling": "ब्रुफ़ेन",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 34,
+    "drug": "panadol",
+    "variant": "latin_misspelling:split",
+    "spelling": "pan adol",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-405",
+    "turn": 34,
+    "drug": "panadol",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "pnadol",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 34,
+    "drug": "panadol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "پیناڈول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-405",
+    "turn": 34,
+    "drug": "panadol",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "پناڈول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-405",
+    "turn": 34,
+    "drug": "panadol",
+    "variant": "devanagari",
+    "spelling": "पनडोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-408",
+    "turn": 23,
+    "drug": "buscopan",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "buskopan",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 23,
+    "drug": "buscopan",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "buscupan",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 23,
+    "drug": "buscopan",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "بسکوپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 23,
+    "drug": "buscopan",
+    "variant": "urdu_script_perturbed:drop_vowel_letter",
+    "spelling": "بسکپین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 23,
+    "drug": "buscopan",
+    "variant": "devanagari",
+    "spelling": "बुस्कोपन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 35,
+    "drug": "metformin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "mtformin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 35,
+    "drug": "metformin",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "metformyn",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 35,
+    "drug": "metformin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "میٹفارمن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 35,
+    "drug": "metformin",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "میٹف ارمن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 35,
+    "drug": "metformin",
+    "variant": "devanagari",
+    "spelling": "मेट्फ़ोर्मिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 36,
+    "drug": "metformin",
+    "variant": "latin_misspelling:drop_vowel",
+    "spelling": "mtformin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 36,
+    "drug": "metformin",
+    "variant": "latin_misspelling:double",
+    "spelling": "metfformin",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 36,
+    "drug": "metformin",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "میٹفارمن",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 36,
+    "drug": "metformin",
+    "variant": "urdu_script_perturbed:yeh_barree",
+    "spelling": "میٹفارمین",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-408",
+    "turn": 36,
+    "drug": "metformin",
+    "variant": "devanagari",
+    "spelling": "मेट्फ़ोर्मिन",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 23,
+    "drug": "calpol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "calpo",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-410",
+    "turn": 23,
+    "drug": "calpol",
+    "variant": "latin_misspelling:c_k",
+    "spelling": "kalpol",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 23,
+    "drug": "calpol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کیلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 23,
+    "drug": "calpol",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "کییلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 23,
+    "drug": "calpol",
+    "variant": "devanagari",
+    "spelling": "कल्पोल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 35,
+    "drug": "amoxil",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "amoxi",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-410",
+    "turn": 35,
+    "drug": "amoxil",
+    "variant": "latin_misspelling:split",
+    "spelling": "amo xil",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 35,
+    "drug": "amoxil",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اموکسل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 35,
+    "drug": "amoxil",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "امیوکسل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 35,
+    "drug": "amoxil",
+    "variant": "devanagari",
+    "spelling": "अमोक्सिल",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 36,
+    "drug": "amoxil",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "amoxyl",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 36,
+    "drug": "amoxil",
+    "variant": "latin_misspelling:split",
+    "spelling": "amo xil",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 36,
+    "drug": "amoxil",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "اموکسل",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 36,
+    "drug": "amoxil",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "امیوکسل",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 36,
+    "drug": "amoxil",
+    "variant": "devanagari",
+    "spelling": "अमोक्सिल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 37,
+    "drug": "calpol",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "calpul",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 37,
+    "drug": "calpol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "calpo",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-410",
+    "turn": 37,
+    "drug": "calpol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کیلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 37,
+    "drug": "calpol",
+    "variant": "urdu_script_perturbed:insert_yeh",
+    "spelling": "کییلپول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 37,
+    "drug": "calpol",
+    "variant": "devanagari",
+    "spelling": "कल्पोल",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 40,
+    "drug": "calpol",
+    "variant": "latin_misspelling:drop_final",
+    "spelling": "calpo",
+    "outcome": "missed"
+   },
+   {
+    "item": "con-410",
+    "turn": 40,
+    "drug": "calpol",
+    "variant": "latin_misspelling:vowel_swap",
+    "spelling": "calpul",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 40,
+    "drug": "calpol",
+    "variant": "urdu_script:formulary_spelling",
+    "spelling": "کیلپول",
+    "outcome": "correct"
+   },
+   {
+    "item": "con-410",
+    "turn": 40,
+    "drug": "calpol",
+    "variant": "urdu_script_perturbed:split",
+    "spelling": "کیل پول",
+    "outcome": "flag_top1"
+   },
+   {
+    "item": "con-410",
+    "turn": 40,
+    "drug": "calpol",
+    "variant": "devanagari",
+    "spelling": "कल्पोल",
+    "outcome": "flag_top1"
+   }
+  ]
+ }
+}
