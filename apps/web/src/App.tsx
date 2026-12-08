@@ -21,6 +21,9 @@ import { SchedulePage } from "./pages/frontdesk/SchedulePage";
 import { FdWaitlistPage } from "./pages/frontdesk/FdWaitlistPage";
 import { OutboxPage } from "./pages/frontdesk/OutboxPage";
 import { MessagesPage } from "./pages/frontdesk/MessagesPage";
+import { OperationsPage } from "./pages/admin/OperationsPage";
+import { QualityPage } from "./pages/admin/QualityPage";
+import { HealthPage } from "./pages/admin/HealthPage";
 
 function Home() {
   const { status, user } = useAuth();
@@ -76,8 +79,9 @@ export function AppRoutes() {
       <Route element={<RequireArea area="admin" />}>
         <Route path="/staff/admin" element={<StaffLayout area="admin" />}>
           <Route index element={<Navigate to="health" replace />} />
-          <Route path="health" element={<Placeholder title="page.admin.health.title" body="page.admin.health.body" />} />
-          <Route path="quality" element={<Placeholder title="page.admin.quality.title" body="page.admin.quality.body" />} />
+          <Route path="operations" element={<OperationsPage />} />
+          <Route path="health" element={<HealthPage />} />
+          <Route path="quality" element={<QualityPage />} />
           <Route path="audit" element={<Placeholder title="page.admin.audit.title" body="page.admin.audit.body" />} />
           <Route path="templates" element={<Placeholder title="page.admin.templates.title" body="page.admin.templates.body" />} />
         </Route>

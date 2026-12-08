@@ -41,7 +41,7 @@ RESIDUAL_RISKS: tuple[dict, ...] = (
         "id": "RR-01",
         "hazard": "H15",
         "title": "Audit-log tail truncation is undetectable from the table alone",
-        "treatment": "Head-hash anchoring outside the database + scheduled verifier (open)",
+        "treatment": "Phase 16: scheduled verifier + head-hash anchoring",
     },
     {
         "id": "RR-02",

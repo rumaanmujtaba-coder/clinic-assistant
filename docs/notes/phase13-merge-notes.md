@@ -1,6 +1,62 @@
 # Phase 13 (admin dashboard): merge notes
 
-## Session handoff (2026-12-07, branch phase13-admin, WIP; not merged)
+## Session handoff (2026-12-08, branch phase13-admin; ready for the merge session, not merged)
+
+No model started or called (rule 15). No migration. PROGRESS.md, the hazard log, the safety case
+and existing ADRs are untouched; their updates are listed under "For the merge" below.
+
+**Owner decisions (2026-12-08), applied on this branch**
+- Read-only bind mounts into `clinic-backend` for `eval/results` and `deploy/admin` only
+  (`deploy/compose.yaml`; `CLINIC_EVAL_RESULTS_DIR=/data/eval-results`,
+  `CLINIC_ADMIN_SNAPSHOT=/data/admin/snapshot.json`). Pinned by
+  `tests/admin/test_admin_reference.py::test_backend_mounts_only_eval_results_and_snapshot_read_only`.
+  Create `deploy/admin` before `up` (the snapshot command does), or docker creates it as root.
+- Model versions in the health view reuse the existing 180 s `EndpointMonitor` results: new
+  read-only registry `services.models.shared.existing_monitors()` (additive, weak references);
+  `services/admin/health.py::EndpointPins` only reads `status()`; no request to DGX-4 (tested).
+  The old 60 s `EndpointPinCache` (own GETs) is gone. Endpoints no monitor watches yet show
+  `not_checked`, and do not count as "egress up".
+
+**Owner decisions for the merge session on main (NOT done on this branch)**
+- **Separate reason code for queue-full / capacity hand-offs: approved in principle.** It is
+  safety-layer code (`services/safety/classifier.py` ~l.305: reason code
+  `classifier.{status}`, and a limiter rejection arrives as status `error`; check the intent and
+  guard B paths the same way), so change it on `main` with its safety tests: e.g.
+  `classifier.queue_full`, still fail-closed (= red flag / staff hand-off, rule 2).
+  `services/admin/metrics.py` (~l.214) already counts any code containing `queue_full` as
+  `queue_full`; drop the "counted under Error" note
+  (`admin.q.queueFullNote`, en/ur) once old rows age out of the 14-day window.
+- **Scheduled audit-chain check (RR-01) is Phase 16, not Phase 13.** Hazard log RR-01 "Closed by"
+  and safety-case §G6 / residual-risk table: "Phase 13" -> "Phase 16 (scheduled verifier +
+  head-hash anchoring); Phase 13 operator snapshot records the head hash". The dashboard's RR-01
+  label already says Phase 16 (`services/admin/reference.py`).
+
+**Status per item**
+1. Operations: backend + page `/staff/admin/operations` (nav "Operations", first in the admin nav).
+2. AI quality: backend + page `/staff/admin/quality`.
+3. System health: backend + page `/staff/admin/health` (still the admin home).
+4. No PHI / secrets: tested (backend sentinels; the pages only render the counts-only responses).
+5. UI: done. Card-style sections, `Table`, `UrgencyBadge`, new `components/HealthBadge.tsx` (icon
+   + text, never colour alone, never red-flag styling; shown in the component gallery). Not added
+   to `StatusBadge`: `tests/safety/test_h17_alert_missed_in_ui.py` pins exactly 10 StatusBadge
+   kinds (rule 7). EN + UR strings (`admin.*`, `health.*`). Owner: please check the Urdu wording.
+6. Tests: `tests/admin/` (API 20, snapshot command 3, reference + compose 4),
+   `apps/web/tests/admin.test.tsx` (8), `e2e/a11y.spec.ts` + 3 admin pages × 2 themes × 2 languages.
+   Results of the full runs are in the commit message of this session.
+
+**Draft ADR:** `docs/adr/draft-phase13-admin.md` (number assigned at merge).
+
+**For the merge (PROGRESS / hazard log / safety case, to apply on main):**
+- PROGRESS: Phase 13 admin dashboard delivered (three pages, operator snapshot, read-only mounts).
+- Hazard log H15-C2: Phase 13 part = operator snapshot with verify_chain + head hash; scheduled
+  job -> Phase 16. RR-01 "Closed by" -> Phase 16 (see above).
+- ADR 0002 "Monitoring: Phase 13 dashboard": partially delivered (on-page alerts; no exporter or
+  alert delivery).
+- Rename the draft ADR to the next free number and set Status: Accepted.
+
+---
+
+## Earlier handoff (2026-12-07)
 
 No model started or called (rule 15). No migration. PROGRESS.md, the hazard log and existing ADRs
 are untouched; their updates are listed below for the merge.

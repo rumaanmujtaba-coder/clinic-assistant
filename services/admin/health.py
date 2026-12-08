@@ -5,8 +5,8 @@
   service as `down` / `unreachable`; the page still renders (graceful degradation).
 - The 4B pair (clinic-llm, clinic-guard) and the standalone 30B/embed/rerank are OFF by default
   (ADR 0016, standalone profiles) and are NEVER probed from here (CLAUDE.md rule 15).
-- DGX-4 shared endpoints: the existing identity/version-pin check (`EndpointMonitor`, ADR 0016 §3
-  / ADR 0020 §3: GET /v1/models and /version, no inference), cached for 60 s.
+- DGX-4 shared endpoints: the LAST RESULT of the backend's existing identity/version-pin checks
+  (`EndpointMonitor`, ADR 0016 §3 / ADR 0020 §3, every 180 s). This view makes no call to DGX-4.
 - The client-side limiter (ADR 0020 §8): queue depth, in flight, rejections since start.
 - Memory: /proc/meminfo against the ADR 0002 envelope; per-service footprints come from the
   operator snapshot (the backend cannot see other containers).
@@ -45,7 +45,6 @@ NOT_PROBED_SERVICES: dict[str, str] = {
     "clinic-rerank": "standalone_profile_off",
 }
 PROBE_TIMEOUT_S = 0.5
-ENDPOINT_CACHE_S = 60.0
 
 HttpProbe = Callable[[str, float], int]
 
@@ -65,42 +64,56 @@ def probe_http(name: str, probe: HttpProbe = _http_status) -> dict[str, Any]:
         return {"name": name, "status": DOWN, "detail": "unreachable"}
 
 
-class EndpointPinCache:
-    """Runs the existing version-pin check at most once per ENDPOINT_CACHE_S (thread-safe)."""
+class EndpointPins:
+    """The last result of the backend's existing version-pin checks (owner, 2026-12-08).
 
-    def __init__(self, monitor_factory: Callable[[], Any] | None = None) -> None:
-        self._factory = monitor_factory
-        self._monitor: Any = None
-        self._lock = threading.Lock()
-        self._at = 0.0
-        self._result: list[dict[str, Any]] | None = None
+    The chat models and the staff-message guard each run an `EndpointMonitor` (startup check, then
+    every 180 s). This view only READS their last status: it never fetches from DGX-4 itself. An
+    endpoint no monitor watches yet (built lazily on first use) is shown as `not_checked`."""
 
-    def _make(self) -> Any:
-        if self._factory is not None:
-            return self._factory()
-        from services.models.shared import CHAT, EMBED, RERANK, EndpointMonitor
+    ENDPOINTS = ("chat", "embed", "rerank")
 
-        return EndpointMonitor((CHAT, EMBED, RERANK))
+    def __init__(self, monitors: Callable[[], list[Any]] | None = None) -> None:
+        self._monitors = monitors
+
+    def _list(self) -> list[Any]:
+        if self._monitors is not None:
+            return self._monitors()
+        from services.models.shared import existing_monitors
+
+        return existing_monitors()
 
     def check(self) -> list[dict[str, Any]]:
-        with self._lock:
-            if self._result is not None and time.monotonic() - self._at < ENDPOINT_CACHE_S:
-                return self._result
-            try:
-                if self._monitor is None:
-                    self._monitor = self._make()
-                statuses = self._monitor.check_all()
-                result = []
-                for st in statuses.values():
-                    d = asdict(st)
-                    d["checked_at"] = st.checked_at.isoformat() if st.checked_at else None
-                    d["pin_ok"] = st.reason == "ok"
-                    result.append(d)
-            except Exception:  # noqa: BLE001
-                result = [{"name": "shared", "state": UNKNOWN, "reason": "check_failed",
-                           "pin_ok": False}]  # fmt: skip
-            self._result, self._at = result, time.monotonic()
+        try:
+            latest: dict[str, Any] = {}
+            for mon in self._list():
+                for name in mon.endpoints:
+                    st = mon.status(name)
+                    cur = latest.get(name)
+                    if st.checked_at is not None and (
+                        cur is None or cur.checked_at is None or st.checked_at > cur.checked_at
+                    ):
+                        latest[name] = st
+                    elif cur is None:
+                        latest[name] = st
+            result = []
+            for name in self.ENDPOINTS:
+                st = latest.get(name)
+                if st is None:
+                    result.append({"name": name, "state": UNKNOWN, "reason": "not_checked",
+                                   "pin_ok": False, "endpoint": None, "observed_served_id": None,
+                                   "observed_root": None, "observed_version": None,
+                                   "checked_at": None, "source": "no_monitor"})  # fmt: skip
+                    continue
+                d = asdict(st)
+                d["checked_at"] = st.checked_at.isoformat() if st.checked_at else None
+                d["pin_ok"] = st.reason == "ok"
+                d["source"] = "backend_monitor"
+                result.append(d)
             return result
+        except Exception:  # noqa: BLE001
+            return [{"name": "shared", "state": UNKNOWN, "reason": "check_failed",
+                     "pin_ok": False}]  # fmt: skip
 
 
 def limiter_stats() -> list[dict[str, Any]]:
@@ -212,7 +225,9 @@ def egress_from_endpoints(endpoints: list[dict[str, Any]]) -> dict[str, Any]:
     """clinic-egress is the only path to DGX-4: reachable if any endpoint answered at all."""
     if not endpoints or all(e.get("state") == UNKNOWN for e in endpoints):
         return {"name": "clinic-egress", "status": UNKNOWN, "detail": "not_checked"}
-    answered = any(e.get("reason") not in ("unreachable", "check_failed") for e in endpoints)
+    answered = any(
+        e.get("reason") not in ("unreachable", "check_failed", "not_checked") for e in endpoints
+    )
     return {
         "name": "clinic-egress",
         "status": UP if answered else DOWN,

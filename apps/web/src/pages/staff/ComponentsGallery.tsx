@@ -5,6 +5,7 @@ import { Select, TextArea, TextInput } from "../../components/Field";
 import { Card } from "../../components/Card";
 import { Table } from "../../components/Table";
 import { BADGES, StatusBadge, type BadgeKind } from "../../components/StatusBadge";
+import { HEALTH_BADGES, HealthBadge, type HealthKind } from "../../components/HealthBadge";
 import { AlertBanner } from "../../components/AlertBanner";
 import { RedFlagBanner } from "../../components/alerts/RedFlagBanner";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
@@ -98,6 +99,9 @@ function Frame({ theme, lang, idx }: { theme: "light" | "dark"; lang: Lang; idx:
         {sec("gallery.badges")}
         <div className="row">
           {(Object.keys(BADGES) as BadgeKind[]).map((k) => <StatusBadge key={k} kind={k} />)}
+        </div>
+        <div className="row">
+          {(Object.keys(HEALTH_BADGES) as HealthKind[]).map((k) => <HealthBadge key={k} kind={k} />)}
         </div>
       </div>
 

@@ -21,6 +21,7 @@ export const STAFF_NAV: Record<Exclude<Area, "patient" | "components">, { to: st
     { to: "/staff/clinician/patients", label: "nav.clinician.patients" },
   ],
   admin: [
+    { to: "/staff/admin/operations", label: "nav.admin.operations" },
     { to: "/staff/admin/health", label: "nav.admin.health" },
     { to: "/staff/admin/quality", label: "nav.admin.quality" },
     { to: "/staff/admin/audit", label: "nav.admin.audit" },

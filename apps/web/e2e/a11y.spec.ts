@@ -28,7 +28,9 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
   { name: "nurse triage", path: "/staff/clinician/triage", role: "clinician", heading: /Triage proposals|ٹرائج کی تجاویز/ },
-  { name: "admin", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
+  { name: "admin operations", path: "/staff/admin/operations", role: "admin", heading: /Operations|آپریشنز/ },
+  { name: "admin health", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
+  { name: "admin AI quality", path: "/staff/admin/quality", role: "admin", heading: /AI quality|AI معیار/ },
   { name: "component gallery", path: "/staff/components", role: "admin", heading: /Component gallery|اجزاء کی گیلری/ },
 ];
 
@@ -50,7 +52,56 @@ const CHAT_MSGS = [
   { id: 4, role: "staff", text: "Synthetic staff reply.", template_key: null, created_at: AT("01:02"), author: "Front Desk" },
 ];
 const CHAT_VIEW = { id: "c1", mode: "ai", verified: false, language: "en", messages: CHAT_MSGS };
+// Admin dashboard (Phase 13): counts, labels and timestamps only.
+const FA = { escalations: 2, actioned: 1, awaiting: 1, median_s: 120, p90_s: 600, max_s: 600 };
+const OPS_PERIOD = {
+  from: AT("00:00"), to: AT("05:00"), appointments: { total: 5, booked: 2, completed: 1, cancelled: 1, no_show: 1 },
+  cancellations: 1, no_shows: 1, waitlist: { offers: 2, accepted: 1 }, chat: { conversations: 2, patient_messages: 3 }, takeovers: 1,
+  escalations: { emergency: 1, urgent: 1, review: 1 }, first_action: { emergency: FA, urgent: FA, review: FA, all: FA },
+};
+const SNAP = { state: "stale", generated_at: AT("00:00"), age_s: 90000, refresh_command: "uv run python -m scripts.admin.snapshot" };
+const ADMIN_API: Record<string, unknown> = {
+  "GET /api/admin/operations": { generated_at: AT("05:00"), timezone: "PKT (UTC+05:00)", definitions: {}, today: OPS_PERIOD, week: OPS_PERIOD, open_escalations: { emergency: 1, urgent: 2, review: 0 } },
+  "GET /api/admin/ai-quality": {
+    generated_at: AT("05:00"), window: { from: AT("00:00"), to: AT("05:00"), days: 14 },
+    escalations_by_source: [{ day: DAY, rules: 1, guard: 1 }], guard_b_flags: [{ day: DAY, unsafe: 1, controversial: 0 }],
+    guard_b_flag_actions: { refusal_nurse: 1 },
+    failsafe_handoffs: { by_day: [{ day: DAY, timeout: 1, queue_full: 0, unavailable: 0, guard_flag: 1, error: 0, other: 0 }], totals: { timeout: 1, queue_full: 0, unavailable: 0, guard_flag: 1, error: 0, other: 0 } },
+    templates: {
+      states: { draft: 2, approved: 3 }, effective: 3,
+      recent_approvals: [{ key: "booking.confirmed", version: 2, approved_at: AT("01:00"), approval_basis: "guard_b", guard_model_id: "shared-30b" }],
+      overrides: [{ key: "safety.emergency_advice", version: 3, kind: "single_owner", approver: "owner", approver_role: "clinician", at: AT("02:00"), justification: "Synthetic justification text for the test.", independence: "single owner approval — no independent second check", approver_active: true, superseded: false, effective: true }],
+      withdrawals: [],
+    },
+    from_audit_snapshot: { ...SNAP, inbound_checked_by_day: [{ day: DAY, safe: 4, unsafe: 1 }], escalations_raised_by_day: [{ day: DAY, rules: 1 }], constrained_replies: { constrained: 1, patient_messages: 4, share: 0.25 } },
+    eval: { state: "ok", report: DAY, generated_at: AT("01:00"), split: "dev", measurements: [
+      { id: "M-01", name: "Red-flag recall", target: ">= 0.98", dataset: "triage_v2", result_label: "clean", post_hoc: false, status: "measured", value: 0.99, n: 200, ci95_wilson: [0.96, 1.0] },
+      { id: "M-01", name: "Red-flag recall", target: ">= 0.98", dataset: "triage_v2", result_label: "post-hoc", post_hoc: true, status: "measured", value: 1.0, n: 200, ci95_wilson: [0.98, 1.0] },
+    ] },
+  },
+  "GET /api/admin/health": {
+    generated_at: AT("05:00"),
+    services: [
+      { name: "clinic-postgres", status: "up", detail: "select_1" }, { name: "clinic-valkey", status: "down", detail: "unreachable" },
+      { name: "clinic-egress", status: "unknown", detail: "not_checked" }, { name: "clinic-llm", status: "not_probed", detail: "off_by_default_rule_15" },
+    ],
+    host_containers: null,
+    endpoints: [
+      { name: "chat", state: "available", reason: "ok", pin_ok: true, observed_served_id: "shared-30b", observed_version: "0.0.0", checked_at: AT("04:58") },
+      { name: "embed", state: "unknown", reason: "not_checked", pin_ok: false, observed_served_id: null, observed_version: null, checked_at: null },
+    ],
+    limiter: [{ endpoint: "chat", in_flight: 1, queued: 0, max_in_flight: 4, max_queue: 8, peak_in_flight: 3, rejected_queue_full: 2, rejected_queue_timeout: 0 }],
+    memory: {
+      status: "alert", envelope_gib: 28, headroom_gib: 6, alert_mem_available_gib: 8, resident_footprint_gib: 3.9, footprints_from: "snapshot",
+      lines: [{ line: "asr", services: ["clinic-asr"], cap_gib: 4, resident: true, footprint_gib: 3.9, over_alert: true }, { line: "llm_4b", services: ["clinic-llm"], cap_gib: 13, resident: false, footprint_gib: null, over_alert: false }],
+      host: { mem_total_gib: 121.7, mem_available_gib: 7.5, swap_total_gib: 16, swap_used_gib: 1 }, swap_growth_15min_gib: 0.2,
+    },
+    audit_chain: { ...SNAP, result: { intact: true, rows: 42, head_seq: 42, head_hash: "ab".repeat(32), break_count: 0 } },
+    residual_risks: [{ id: "RR-01", hazard: "H15", title: "Audit-log tail truncation is undetectable from the table alone", treatment: "Phase 16" }],
+  },
+};
 const API: Record<string, unknown> = {
+  ...ADMIN_API,
   "GET /api/chat/status": { assistant: "limited" },
   "POST /api/chat/conversations": { token: "chat-synthetic", ...CHAT_VIEW },
   "GET /api/chat/conversations/current": CHAT_VIEW,

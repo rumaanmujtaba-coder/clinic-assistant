@@ -29,6 +29,7 @@ import os
 import threading
 import time
 import urllib.request
+import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
@@ -132,6 +133,18 @@ def _fetch_json(url: str, timeout_s: float) -> dict:
         return json.loads(r.read())
 
 
+_MONITORS: weakref.WeakSet[EndpointMonitor] = weakref.WeakSet()
+_MONITORS_LOCK = threading.Lock()
+
+
+def existing_monitors() -> list[EndpointMonitor]:
+    """The monitors created so far in this process (read-only view; never creates or checks one).
+
+    The admin health view reads their last results instead of calling DGX-4 itself."""
+    with _MONITORS_LOCK:
+        return list(_MONITORS)
+
+
 class EndpointMonitor:
     def __init__(
         self,
@@ -152,6 +165,8 @@ class EndpointMonitor:
         }
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        with _MONITORS_LOCK:
+            _MONITORS.add(self)
 
     def check(self, name: str) -> EndpointStatus:
         e = self.endpoints[name]

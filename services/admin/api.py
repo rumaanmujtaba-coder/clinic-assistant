@@ -87,7 +87,7 @@ async def ai_quality(user: Admin, session: Session, now: Now) -> dict[str, Any]:
 async def system_health(request: Request, user: Admin, session: Session, now: Now) -> dict:
     await _audit_view(session, user, "health")
     st = request.app.state
-    pins = _state(request, "admin_endpoint_pins", health.EndpointPinCache)
+    pins = _state(request, "admin_endpoint_pins", health.EndpointPins)
     swap = _state(request, "admin_swap_history", health.SwapHistory)
     http_probe = getattr(st, "admin_http_probe", None) or health._http_status
     meminfo_reader = getattr(st, "admin_meminfo", None) or health.read_meminfo

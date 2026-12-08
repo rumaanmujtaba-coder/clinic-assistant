@@ -330,14 +330,42 @@ def test_health_degrades_gracefully_when_services_are_down(admin_client, seeded)
     assert body["audit_chain"]["state"] == "missing"
 
 
-def test_pin_cache_failure_is_unknown_not_error():
-    def factory():
-        raise RuntimeError("no monitor")
+def test_endpoint_pins_failure_is_unknown_not_error():
+    def monitors():
+        raise RuntimeError("no registry")
 
-    out = health.EndpointPinCache(factory).check()
+    out = health.EndpointPins(monitors).check()
     assert out == [{"name": "shared", "state": "unknown", "reason": "check_failed",
                     "pin_ok": False}]  # fmt: skip
     assert health.egress_from_endpoints(out)["status"] == "unknown"
+
+
+def test_endpoint_pins_reuse_monitor_results_without_fetching():
+    """Owner 2026-12-08: the health view reuses the existing 180 s check; no extra DGX-4 call."""
+    from services.models.shared import CHAT, EndpointMonitor, existing_monitors
+
+    fetched: list[str] = []
+
+    def fetch(url: str, timeout: float) -> dict:
+        fetched.append(url)
+        raise OSError("no network in tests")
+
+    old = EndpointMonitor((CHAT,), fetch=fetch)
+    old.check("chat")
+    new = EndpointMonitor((CHAT,), fetch=fetch)
+    new.check("chat")
+    assert new in existing_monitors()
+    n = len(fetched)
+    out = {e["name"]: e for e in health.EndpointPins(lambda: [old, new]).check()}
+    assert len(fetched) == n  # reading the results made no request
+    assert out["chat"]["reason"] == "unreachable" and out["chat"]["source"] == "backend_monitor"
+    assert out["chat"]["checked_at"] == new.status("chat").checked_at.isoformat()
+    for name in ("embed", "rerank"):
+        assert out[name]["reason"] == "not_checked" and out[name]["state"] == "unknown"
+    assert health.egress_from_endpoints(list(out.values()))["status"] == "down"
+    # Not-yet-checked endpoints alone never make egress look "up".
+    none = health.EndpointPins(lambda: []).check()
+    assert health.egress_from_endpoints(none)["status"] == "unknown"
 
 
 def test_postgres_down_probe_reports_down():
