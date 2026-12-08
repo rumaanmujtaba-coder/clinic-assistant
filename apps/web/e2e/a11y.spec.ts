@@ -29,6 +29,7 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
   { name: "nurse triage", path: "/staff/clinician/triage", role: "clinician", heading: /Triage proposals|ٹرائج کی تجاویز/ },
+  { name: "clinician Q&A", path: "/staff/clinician/qa", role: "clinician", heading: /Ask the patient record|مریض کے ریکارڈ سے پوچھیں/ },
   { name: "admin", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
   { name: "component gallery", path: "/staff/components", role: "admin", heading: /Component gallery|اجزاء کی گیلری/ },
 ];
@@ -75,6 +76,17 @@ const API: Record<string, unknown> = {
     { id: "t1", proposed: "urgent", rationale: ["escalation_floor.urgent"], created_at: AT("04:00"), patient: null, conversation_id: "c1",
       open_escalations: ["urgent"], floor: "urgent", answers: { onset: "today", severity: "severe", history: "none" }, complaint: "Synthetic sore throat" },
   ],
+  "GET /api/qa/patients": [
+    { id: "x1", name: "Synthetic Patient A", mrn: "SYN-000001", date_of_birth: "1980-01-31" },
+    { id: "x2", name: "Synthetic Patient B", mrn: "SYN-000002", date_of_birth: "1975-06-15" },
+  ],
+  "POST /api/qa/patients/x1/open": {
+    patient: { id: "x1", name: "Synthetic Patient A", mrn: "SYN-000001" }, records: 12, chunks: 40, cached: false, search: "keyword_only",
+    notices: ["Synthetic notice: 2 records pending approval."],
+  },
+  "GET /api/qa/patients/x1/records/lab_results/lab-1": {
+    id: "lab-1", table: "lab_results", date: "2030-11-02", title: "HbA1c (synthetic)", text: "Synthetic lab note: HbA1c 7.9 %.", fields: { test: "HbA1c", value: "7.9 %" },
+  },
   "GET /api/frontdesk/queue": [
     { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.synthetic"], patient_id: "x1", patient_name: "Synthetic Patient A", created_at: AT("01:00"), actions: [], acknowledged: false, conversation_id: "c1" },
     { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: AT("01:05") },
@@ -271,3 +283,69 @@ test("patient booking touch targets are at least 44 px", async ({ page }) => {
   );
   expect(small).toEqual([]);
 });
+
+// Clinician Q&A (Phase 11): the streamed answer, an unsupported claim, the source panel and the
+// "Not in record" state, in both themes and both languages. SSE over POST is fulfilled whole.
+const QA_FINAL = {
+  answer_id: "ans-1", not_in_record: false, answer: "", removed_citations: 1, flags: ["unsupported_claim"], first_token_ms: 400,
+  claims: [
+    { text: "Last HbA1c was 7.9% on 2030-11-02.", supported: true, citations: [{ record_id: "lab-1", table: "lab_results", label: "Lab 2030-11-02" }] },
+    { text: "Metformin 500 mg twice daily.", supported: false, citations: [{ record_id: "med-1", table: "medications", label: "Medication list" }] },
+  ],
+};
+const sseBody = (events: [string, unknown][]) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const axeSummary = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`);
+
+for (const theme of ["light", "dark"] as const) {
+  for (const lang of ["en", "ur"] as const) {
+    test(`clinician Q&A: answer, unsupported claim, source panel, not-in-record pass axe (${theme}, ${lang})`, async ({ page }) => {
+      const seen = await guard(page);
+      await page.emulateMedia({ colorScheme: theme });
+      await prepare(page, "clinician", lang);
+      let notInRecord = false;
+      await page.route("**/api/qa/ask", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "text/event-stream",
+          body: notInRecord
+            ? sseBody([["final", { ...QA_FINAL, not_in_record: true, claims: [], removed_citations: 0, flags: [] }]])
+            : sseBody([["token", { text: "Last HbA1c " }], ["token", { text: "was 7.9%." }], ["final", QA_FINAL]]),
+        }),
+      );
+      await page.goto("/staff/clinician/qa");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ask the patient record|مریض کے ریکارڈ سے پوچھیں/);
+      await page.getByTestId("qa-hit").first().click();
+      await expect(page.getByTestId("qa-selected")).toContainText("SYN-000001");
+      await page.evaluate(() => document.fonts.ready);
+      expect(await axeSummary(page)).toEqual([]);
+
+      await page.getByRole("textbox").fill("When was the last HbA1c?");
+      await page.getByRole("button", { name: /^(Ask|پوچھیں)$/ }).click();
+      await expect(page.getByTestId("qa-claim")).toHaveCount(2);
+      await expect(page.getByTestId("qa-unsupported")).toHaveCount(1);
+      await expect(page.getByTestId("qa-removed")).toBeVisible();
+      expect(await axeSummary(page)).toEqual([]);
+
+      const chip = page.getByTestId("qa-citation").first();
+      await chip.click();
+      const panel = page.getByTestId("qa-source");
+      await expect(panel).toContainText("HbA1c (synthetic)");
+      await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
+      expect(await axeSummary(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(chip).toBeFocused();
+
+      notInRecord = true;
+      await page.getByRole("button", { name: /^(Ask|پوچھیں)$/ }).click();
+      await expect(page.getByTestId("qa-not-in-record")).toContainText(lang === "en" ? "Not in record" : "ریکارڈ میں موجود نہیں");
+      await expect(page.getByTestId("qa-citation")).toHaveCount(0);
+      expect(await axeSummary(page)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === "ur" ? "rtl" : "ltr");
+      expect(seen.external).toEqual([]);
+      expect(seen.csp).toEqual([]);
+    });
+  }
+}

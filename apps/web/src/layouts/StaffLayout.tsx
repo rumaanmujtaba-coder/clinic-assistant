@@ -17,6 +17,7 @@ export const STAFF_NAV: Record<Exclude<Area, "patient" | "components">, { to: st
   clinician: [
     { to: "/staff/clinician/reviews", label: "nav.clinician.reviews" },
     { to: "/staff/clinician/triage", label: "nav.clinician.triage" },
+    { to: "/staff/clinician/qa", label: "nav.clinician.qa" },
     { to: "/staff/clinician/escalations", label: "nav.clinician.escalations" },
     { to: "/staff/clinician/patients", label: "nav.clinician.patients" },
   ],
