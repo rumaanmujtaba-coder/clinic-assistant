@@ -8,11 +8,14 @@ shared 30B, clinic-egress (exactly like the backend). No outbound call anywhere 
 
 WebSocket `/voice/call` (one call):
 - browser -> server: binary = PCM16 LE mono 16 kHz microphone frames; text JSON
-  `{"type": "key", "digit": "0".."9"}`, `{"type": "hangup"}`, `{"type": "stopped", "ms": x}`
-  (the browser's own time to flush its playback buffer after a `stop`, for the measurement).
+  `{"type": "key", "digit": "0".."9"}`, `{"type": "digits", "value": "..."}` (screen digit entry
+  for an identity step), `{"type": "keypad"}` (the caller chose the keypad menu),
+  `{"type": "hangup"}`, `{"type": "stopped", "ms": x}` (the browser's own time to flush its
+  playback buffer after a `stop`, for the measurement).
 - server -> browser: binary = PCM16 LE mono 24 kHz audio of gate-passed utterances ONLY; text
   JSON control: `state`, `speaking`, `listening`, `stop` (flush playback now), `emergency`,
-  `unavailable` (no AI: show the non-AI front-desk paths), `busy`, `error`.
+  `unavailable` (no AI: show the non-AI front-desk paths), `keypad` (keypad menu mode), `busy`,
+  `error`.
 Nothing is logged except codes and timings (H11-C6); audio is never stored.
 """
 
@@ -204,20 +207,30 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
             if orch is not None:
                 await orch._rules("event", "tts_fallback", template_key=key, reason=why)
 
-        orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain)
         try:
             asr = await websockets.connect(
                 f"ws://{ASR_HOST}:{SPEECH_PORT}/v1/stream?silence_ms={SILENCE_MS}",
                 open_timeout=3, max_size=2**20)  # fmt: skip
-        except Exception:  # noqa: BLE001 - no ASR: keypad only (1/2 consent, 0 staff)
+        except Exception:  # noqa: BLE001 - no ASR: keypad menu (1/2 consent, 0 staff)
             asr = None
             await client.control({"type": "asr_unavailable"})
+        orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain,
+                                keypad=asr is None or models is None)  # fmt: skip
 
         async def asr_reader() -> None:
+            nonlocal asr
             assert asr is not None  # noqa: S101
-            async for msg in asr:
-                if isinstance(msg, str):
-                    await orch.feed(json.loads(msg))
+            try:
+                async for msg in asr:
+                    if isinstance(msg, str):
+                        await orch.feed(json.loads(msg))
+            except Exception as exc:  # noqa: BLE001 - handled below: the call carries on by keypad
+                log_event("voice.asr_stream_lost", reason_code=type(exc).__name__)
+            if orch.listening_to_asr and orch.state.value != "ended":
+                asr = None  # ASR went away mid-call: keypad menu, never a dead end (item 7)
+                await orch._rules("event", "asr_down")
+                await client.control({"type": "asr_unavailable"})
+                await orch.keypad_mode("asr_down")
 
         await orch.start()
         reader = asyncio.create_task(asr_reader()) if asr else None
@@ -236,6 +249,10 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                 ev = json.loads(msg.get("text") or "{}")
                 if ev.get("type") == "key" and str(ev.get("digit", "")) in "0123456789":
                     await orch.on_key(str(ev["digit"])[:1])
+                elif ev.get("type") == "digits":
+                    await orch.on_digits(str(ev.get("value", ""))[:15])
+                elif ev.get("type") == "keypad":
+                    await orch.keypad_mode("caller_choice")
                 elif ev.get("type") == "stopped":
                     app.state.metrics.append({"client_stop_ms": float(ev.get("ms", -1))})
                 elif ev.get("type") == "hangup":
@@ -251,6 +268,7 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                 "barge_in_ms": [round(x, 2) for x in orch.metrics.barge_in_ms],
                 "interrupt_ms": [round(x, 2) for x in orch.metrics.interrupt_ms],
                 "first_audio_ms": [round(x, 2) for x in orch.metrics.first_audio_ms],
+                "stages": orch.metrics.stages,
             })  # fmt: skip
     finally:
         await asyncio.to_thread(conn.close)

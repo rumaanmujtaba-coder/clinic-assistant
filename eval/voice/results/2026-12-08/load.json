@@ -1,0 +1,326 @@
+{
+ "1": {
+  "calls": 2,
+  "served": 2,
+  "busy": 0,
+  "eos_to_first_audio_s": {
+   "p50": 1.257,
+   "p95": 1.781
+  },
+  "server_brain_ms": {
+   "p50": null,
+   "p95": null
+  },
+  "server_speak_ms": {
+   "p50": null,
+   "p95": null
+  },
+  "raw": [
+   {
+    "clip": "clip01.wav",
+    "eot_to_first_audio_s": 1.781,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip02.wav",
+    "eot_to_first_audio_s": 1.257,
+    "reply": [
+     "chat.clinical_question_handoff"
+    ]
+   }
+  ],
+  "no_reply_within_20s": 0,
+  "note": "busy recounted from ConnectionClosedOK (server sends busy and closes); capacity 4 calls"
+ },
+ "4": {
+  "calls": 8,
+  "served": 6,
+  "busy": 0,
+  "eos_to_first_audio_s": {
+   "p50": 2.282,
+   "p95": 3.158
+  },
+  "server_brain_ms": {
+   "p50": 1185.5,
+   "p95": 1963.18
+  },
+  "server_speak_ms": {
+   "p50": 3.29,
+   "p95": 221.96
+  },
+  "raw": [
+   {
+    "clip": "clip01.wav",
+    "eot_to_first_audio_s": 2.756,
+    "reply": [
+     "safety.handoff_offer"
+    ]
+   },
+   {
+    "clip": "clip02.wav",
+    "eot_to_first_audio_s": 2.494,
+    "reply": [
+     "chat.clinical_question_handoff"
+    ]
+   },
+   {
+    "clip": "clip03.wav",
+    "eot_to_first_audio_s": null,
+    "reply": []
+   },
+   {
+    "clip": "clip04.wav",
+    "eot_to_first_audio_s": 1.9,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip05.wav",
+    "eot_to_first_audio_s": 2.282,
+    "reply": [
+     "faq.hours"
+    ]
+   },
+   {
+    "clip": "clip06.wav",
+    "eot_to_first_audio_s": 3.158,
+    "reply": [
+     "intake.onset"
+    ]
+   },
+   {
+    "clip": "clip07.wav",
+    "eot_to_first_audio_s": 1.667,
+    "reply": [
+     "voice.menu"
+    ]
+   },
+   {
+    "clip": "clip08.wav",
+    "eot_to_first_audio_s": null,
+    "reply": []
+   }
+  ],
+  "no_reply_within_20s": 2,
+  "note": "busy recounted from ConnectionClosedOK (server sends busy and closes); capacity 4 calls"
+ },
+ "5": {
+  "calls": 10,
+  "served": 6,
+  "busy": 2,
+  "eos_to_first_audio_s": {
+   "p50": 2.26,
+   "p95": 3.539
+  },
+  "server_brain_ms": {
+   "p50": 1060.63,
+   "p95": 2466.05
+  },
+  "server_speak_ms": {
+   "p50": 3.73,
+   "p95": 174.22
+  },
+  "raw": [
+   {
+    "clip": "clip01.wav",
+    "eot_to_first_audio_s": 3.539,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip02.wav",
+    "eot_to_first_audio_s": 2.065,
+    "reply": [
+     "chat.clinical_question_handoff"
+    ]
+   },
+   {
+    "clip": "clip03.wav",
+    "eot_to_first_audio_s": null,
+    "reply": []
+   },
+   {
+    "clip": "clip04.wav",
+    "eot_to_first_audio_s": 2.26,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip05.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip06.wav",
+    "eot_to_first_audio_s": 2.635,
+    "reply": [
+     "intake.onset"
+    ]
+   },
+   {
+    "clip": "clip07.wav",
+    "eot_to_first_audio_s": 1.574,
+    "reply": [
+     "voice.menu"
+    ]
+   },
+   {
+    "clip": "clip08.wav",
+    "eot_to_first_audio_s": null,
+    "reply": []
+   },
+   {
+    "clip": "clip09.wav",
+    "eot_to_first_audio_s": 2.69,
+    "reply": [
+     "safety.urgent_review_notice"
+    ]
+   },
+   {
+    "clip": "clip10.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   }
+  ],
+  "no_reply_within_20s": 2,
+  "note": "busy recounted from ConnectionClosedOK (server sends busy and closes); capacity 4 calls"
+ },
+ "10": {
+  "calls": 20,
+  "served": 7,
+  "busy": 12,
+  "eos_to_first_audio_s": {
+   "p50": 2.286,
+   "p95": 3.641
+  },
+  "server_brain_ms": {
+   "p50": 1080.96,
+   "p95": 2567.79
+  },
+  "server_speak_ms": {
+   "p50": 3.28,
+   "p95": 146.9
+  },
+  "raw": [
+   {
+    "clip": "clip01.wav",
+    "eot_to_first_audio_s": 3.641,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip02.wav",
+    "eot_to_first_audio_s": 2.092,
+    "reply": [
+     "chat.clinical_question_handoff"
+    ]
+   },
+   {
+    "clip": "clip03.wav",
+    "eot_to_first_audio_s": null,
+    "reply": []
+   },
+   {
+    "clip": "clip04.wav",
+    "eot_to_first_audio_s": 2.286,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip05.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip06.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip07.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip08.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip09.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip10.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip11.wav",
+    "eot_to_first_audio_s": 0.086,
+    "reply": []
+   },
+   {
+    "clip": "clip12.wav",
+    "eot_to_first_audio_s": 2.265,
+    "reply": [
+     "safety.inbound_refusal"
+    ]
+   },
+   {
+    "clip": "clip01.wav",
+    "eot_to_first_audio_s": 3.27,
+    "reply": [
+     "voice.slot_offered"
+    ]
+   },
+   {
+    "clip": "clip02.wav",
+    "eot_to_first_audio_s": 2.499,
+    "reply": [
+     "chat.clinical_question_handoff"
+    ]
+   },
+   {
+    "clip": "clip03.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip04.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip05.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip06.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip07.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   },
+   {
+    "clip": "clip08.wav",
+    "eot_to_first_audio_s": null,
+    "busy": true
+   }
+  ],
+  "no_reply_within_20s": 1,
+  "note": "busy recounted from ConnectionClosedOK (server sends busy and closes); capacity 4 calls"
+ }
+}

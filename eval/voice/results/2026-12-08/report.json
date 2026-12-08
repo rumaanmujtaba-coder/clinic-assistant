@@ -1,0 +1,31 @@
+{
+ "dev_only": "12 spike clips (one speaker) + 1 synthetic TTS red-flag utterance",
+ "barge_in_ms": {
+  "n": 12,
+  "p50": 163.1,
+  "p95": 196.5,
+  "max": 196.5,
+  "missed": 0,
+  "audio_after_stop": 0
+ },
+ "emergency_on_partial": {
+  "runs": 5,
+  "before_end_of_speech": 5,
+  "emergency_at_s": [
+   5.33,
+   5.34,
+   5.33,
+   5.34,
+   5.36
+  ],
+  "speech_s": 9.38,
+  "emergency_to_audio_ms_p50": 3.1,
+  "staff_after_key0": 5
+ },
+ "turn_eot_to_first_audio_s": {
+  "p50": 1.264,
+  "p95": 1.899,
+  "max": 1.899,
+  "missing": 2
+ }
+}

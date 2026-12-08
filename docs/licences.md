@@ -37,6 +37,7 @@ Python/JS dependencies are pinned by `uv.lock` (and the frontend lockfiles). Lib
 
 | Library | Licence | Source | Notes |
 |---|---|---|---|
+| websockets 17.4 | bsd-3-clause | PyPI `websockets`, pinned by uv.lock | clinic-voice only (ADR 0026): WebSocket client to clinic-asr's stream endpoint. Installed at image build; no runtime network beyond clinic-internal. Pipecat is NOT used (ADR 0026 §2). |
 | silero-vad 5.1.2 | mit | PyPI `silero-vad` (VAD weights bundled in the package) | SELECTED VAD (ADR 0004): 400 ms silence. In the clinic-asr image (ADR 0025), copied at 5.1.2 from the spike image (pinned there); packaged TorchScript model on CPU, no download. |
 | kokoro 0.9.4 | apache-2.0 | PyPI `kokoro` | Kokoro-82M inference code. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |
 | misaki 0.9.4 | apache-2.0 | PyPI `misaki[en]` | Kokoro G2P. Non-English G2P calls espeak-ng. clinic-tts image only (ADR 0025, built from clinic-spike:0.1). |

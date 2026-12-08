@@ -1,5 +1,75 @@
 # Progress
 
+## Session handoff (2026-12-08, Phase 7 part 2 complete: items 6-12; ADR 0026)
+
+No 4B model started or called (rule 15). The shared 30B (DGX-4 via clinic-egress) was used by
+live voice turns, the measurement bursts (short) and two live Playwright tests. **No frozen
+split opened.** Audio: the 12 DEV-only spike clips, the synthetic red-flag utterance, and
+**TTS-generated functional test audio** (`eval/voice/make_test_audio.py`, gitignored, labelled;
+never used for accuracy claims).
+
+**Owner decisions recorded (2026-12-08):** protected emergency/urgent/AI-unavailable audio;
+declined consent = no audio to ASR + keypad menu + staff transfer (tested); audio never stored;
+own asyncio orchestrator instead of Pipecat (ADR 0026 §2, amends ADR 0006).
+
+**Done**
+6. Identity by voice: MRN digits or registered phone → date of birth → OTP by SMS (spoken or
+   typed on the screen; DTMF 0 stays "staff"). `services/voice/spoken.py` (closed-world EN /
+   Urdu / Roman Urdu digits + dates, 104 tests). Same `IdentityVerifier` as the web; identifiers
+   and codes never stored as transcript. Verified → booking is self-service (`booked_via=voice`).
+   **Temporary "voice booking → staff" rule lifted.** Own-appointment changes after verification
+   → staff via callback alert with the appointment id (see blocked item below).
+7. Keypad menu (1 book, 2 cancel/change, 0 staff → callback queue / transfer, no AI, no
+   transcript) when ASR is down (start or mid-call), AI down, consent declined, or chosen.
+8. Staff takeover: console shows calls ("Call" badge, live transcript every 2 s); takeover /
+   staff text (staff-message checks + guard B; English only on calls) spoken by TTS; AI silent
+   while staff hold the call; **hand-back 409 `emergency_open` while an emergency is open**,
+   audited `voice.handback_blocked`.
+9. Template audio re-synthesised automatically on approval (`services/speech/resynth.py`;
+   approve.py, owner override, dev seed; `--no-resynth`); TTS down → `pending` + audit. Verified
+   live: 12 new templates seeded → 12 rendered.
+10. Suspect ASR finals are never acted on in any state (consent, staff word, keypad word,
+    identity, intent): rules + `voice.repeat`.
+11. Measured (`eval/voice/results/2026-12-08/`, latency-budget.md): EOS → first audio 1 caller
+    p50 1.26 s / p95 1.90 s (target 1.2 s missed); 4 callers 2.28/3.16 s; 5 → 2 of 10 busy;
+    10 → 12 of 20 busy (capacity 4 = ASR streams). Barge-in 163/197 ms. Red flag on a partial
+    5/5 before end of speech (5.33 s of 9.38 s), emergency audio +3.1 ms.
+12. Playwright `apps/web/e2e-gateway/call.spec.ts` (fake microphone through the gateway): red
+    flag → emergency audio + console escalation; barge-in; declined consent path; keypad by
+    choice; **[asr down]** keypad fallback (run with `docker stop clinic-asr` +
+    `CALL_ASR_DOWN=1`, then `docker start clinic-asr`); **[live 30B]** spoken booking with
+    identity before PHI then booked; **[live 30B]** staff takeover + hand-back block. 7/7 pass.
+Also: migration **0014** (new call-event kinds; dev DB migrated), 12 new `voice.*` templates
+(dev seed-approved + rendered), ADR 0026, hazard log (H01-C11, H03-C13, H12-C4, H13-C5/C6),
+licences (websockets 17.4 BSD-3-Clause).
+
+**STOPPED on rule 7 (needs the owner):** reading / cancelling / changing the next appointment
+by voice needs a PHI template (`voice.appointment_next`, slots provider/date/time). The safety
+test `test_h03_c3_runtime_deterministic_checks` failed with it because the shared fixture
+`tests/safety_kit.py::slots_for` assumes every `voice.*` template has no slots
+(`slot.set_mismatch`). I did NOT edit the fixture. The template was removed from the catalog and
+the code path is off (`APPOINTMENT_SELF_SERVICE = False` in `services/voice/brain.py`). With
+your OK the change is one line in `slots_for` (`if key == "voice.appointment_next": return
+appt`, like `booking.appointment_confirmed`), then restore the template and flip the flag.
+
+**Findings (open)**
+- 2/12 single-caller turns (two-utterance clips 03/08) and 2/8 at 4 callers got no reply within
+  20 s: the second utterance's patient row is stored but no reply; a rerun of clip03 replied in
+  1.0 s. Suspect a slow brain turn on the shared 30B (no error logged). Needs a per-turn timeout
+  → hand-off so a call never goes silent.
+- One-word spoken answers from TTS audio ("No.", "Yes.") were not taken as consent → the
+  disclosure is repeated (fails safe; then declined → keypad). "No thanks" works.
+- Capacity 4 calls; raising it is a GPU-budget decision (ADR 0026 §10).
+- Urdu / Roman Urdu number tables need the native-speaker check; Roman Urdu "saath" = 60.
+- clinic-voice keeps its own verifier (lockouts per process, like ADR 0021's residual).
+
+**Owner action — guard B approval (B only), 16 + 12 voice/FAQ/chat templates:**
+`export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver rumaan --keys voice.disclosure voice.consent_declined voice.menu voice.repeat voice.slot_offered voice.no_slots voice.booking_handoff voice.verify_handoff voice.transfer faq.hours faq.location faq.fees faq.preparation faq.services chat.goodbye chat.clinical_question_handoff voice.keypad_menu voice.keypad_callback voice.identity_ask_id voice.identity_ask_dob voice.identity_ask_code voice.identity_code_wrong voice.identity_verified voice.appointment_handoff voice.no_appointment voice.appointment_cancelled voice.staff_joined voice.ai_resumed`
+(audio is re-synthesised automatically after approval.)
+
+**Exact next action:** owner decisions on the fixture change (rule 7) and the approval run; then
+a per-turn timeout with hand-off for the no-reply finding.
+
 ## Session handoff (2026-12-07, Phase 7 part 2: the voice call — WIP, interrupted by the owner)
 
 No 4B model started or called (rule 15). The shared 30B (DGX-4 via clinic-egress) was used only

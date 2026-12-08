@@ -38,9 +38,10 @@ export function ConversationsPage() {
 
   useEffect(() => {
     void load();
-    const h = window.setInterval(() => void load(), 5000);
+    // A call's transcript is live: poll faster while a call is open (ADR 0026 §8).
+    const h = window.setInterval(() => void load(), view?.channel === "voice" ? 2000 : 5000);
     return () => window.clearInterval(h);
-  }, [load]);
+  }, [load, view?.channel]);
 
   async function run(fn: () => Promise<StaffChatView>) {
     setBusy(true);
@@ -77,6 +78,8 @@ export function ConversationsPage() {
 
   const who = (c: { patient_name: string | null; mrn?: string | null }) => (c.patient_name ? `${c.patient_name}${c.mrn ? ` (${c.mrn})` : ""}` : t("fd.redflag.unverified"));
   const pending = view?.escalations.filter((e) => e.open && e.actions.length === 0) ?? [];
+  // A call with an open emergency stays with staff: the server refuses the hand-back too.
+  const handBackBlocked = view?.channel === "voice" && view.escalations.some((e) => e.open && e.severity === "emergency");
 
   return (
     <div className="stack fd-page">
@@ -114,6 +117,7 @@ export function ConversationsPage() {
                     <UrgencyBadge level={c.urgency === "routine" ? "info" : c.urgency} />{" "}
                     <span dir="auto">{who(c)}</span>
                     <span className="muted">
+                      {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}
                       {" · "}
                       {t(c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}
                       {c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
@@ -153,11 +157,16 @@ export function ConversationsPage() {
                     {t("fd.chat.takeOver")}
                   </Button>
                 ) : (
-                  <Button variant="secondary" loading={busy} onClick={() => void run(() => handBack(token, view.id))}>
+                  <Button variant="secondary" loading={busy} disabled={handBackBlocked} onClick={() => void run(() => handBack(token, view.id))} data-testid="conv-handback">
                     {t("fd.chat.handBack")}
                   </Button>
                 )}
               </div>
+              {handBackBlocked && view.mode === "human" && (
+                <p className="muted" data-testid="handback-blocked">
+                  {t("fd.call.handbackBlocked")}
+                </p>
+              )}
               <ChatLog label={t("fd.chat.transcript")}>
                 {view.messages.map((m) => (
                   <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
@@ -165,7 +174,7 @@ export function ConversationsPage() {
               </ChatLog>
               {view.mode === "human" && (
                 <form className="stack" onSubmit={send} noValidate>
-                  <TextArea label={t("fd.chat.message")} hint={t("fd.chat.messageHint")} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} rows={3} />
+                  <TextArea label={t("fd.chat.message")} hint={t(view.channel === "voice" ? "fd.call.messageHint" : "fd.chat.messageHint")} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} rows={3} />
                   {blocked && (
                     <div data-testid="staff-blocked">
                       <AlertBanner kind="warning" title={t("fd.chat.blocked")}>

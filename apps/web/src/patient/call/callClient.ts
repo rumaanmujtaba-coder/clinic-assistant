@@ -14,6 +14,8 @@ export type CallStatus =
   | "active"
   | "transferred"
   | "declined"
+  | "keypad"
+  | "staff"
   | "ended"
   | "unavailable"
   | "busy"
@@ -44,6 +46,8 @@ const STATE_MAP: Record<string, CallStatus> = {
   active: "active",
   transferred: "transferred",
   declined: "declined",
+  keypad: "keypad",
+  staff: "staff",
   ended: "ended",
 };
 
@@ -159,6 +163,16 @@ export class CallSession {
         this.ev.onStatus("busy");
         break;
     }
+  }
+
+  /** Typed digits for an identity step (DTMF 0 stays "staff"). */
+  digits(value: string): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "digits", value }));
+  }
+
+  /** The caller chooses the keypad menu (no speech used). */
+  keypadMenu(): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "keypad" }));
   }
 
   key(digit: string): void {

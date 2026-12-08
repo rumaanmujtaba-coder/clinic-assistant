@@ -8,6 +8,10 @@ falls back to full runtime TTS of the gate-rendered text):
 
     uv run python -m scripts.speech.prerender_templates            # DB (default)
     uv run python -m scripts.speech.prerender_templates --catalog  # dev: seed-approved catalog
+    uv run python -m scripts.speech.prerender_templates --keys K ...  # only these keys
+
+The approval tools call services.speech.resynth.resynthesise automatically for the keys they
+approve; this command is the manual re-run when that reported `pending` (clinic-tts down).
 
 clinic-tts has no published port (H11-C1): the request is made from inside the container.
 """
@@ -16,17 +20,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 
+from services.speech.resynth import TtsUnavailable, post_prerender
 from services.speech.template_audio import voice_templates
-
-_POST = (
-    "import sys,urllib.request as u;"
-    "r=u.Request('http://127.0.0.1:8000/v1/prerender',data=sys.stdin.buffer.read(),"
-    "headers={'Content-Type':'application/json'});"
-    "print(u.urlopen(r,timeout=900).read().decode())"
-)
 
 
 def from_catalog() -> list:
@@ -37,7 +34,7 @@ def from_catalog() -> list:
     return [reg.current(k) for k in load_catalog()]
 
 
-def from_db() -> list:
+def from_db(only: list[str] | None = None) -> list:
     import psycopg
 
     from services.api.settings import get_settings
@@ -49,7 +46,7 @@ def from_db() -> list:
     with psycopg.connect(**settings.conn_kwargs("superuser", settings.clinic_db_name)) as conn:
         store = PgTemplateStore(conn, deploy_profile=settings.clinic_deploy_profile)
         keys = [r[0] for r in conn.execute("SELECT key FROM clinic.templates ORDER BY key")]
-        for key in keys or list(load_catalog()):
+        for key in only or keys or list(load_catalog()):
             try:
                 out.append(store.current(key))
             except TemplateError:
@@ -60,19 +57,17 @@ def from_db() -> list:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--catalog", action="store_true", help="dev: seed-approved catalog")
+    ap.add_argument("--keys", nargs="+", default=None, help="DB: only these template keys")
     args = ap.parse_args(argv)
-    pairs = from_catalog() if args.catalog else from_db()
+    pairs = from_catalog() if args.catalog else from_db(args.keys)
     templates = voice_templates(pairs)
-    body = json.dumps({"templates": templates}, ensure_ascii=False).encode("utf-8")
-    r = subprocess.run(  # noqa: S603
-        ["docker", "exec", "-i", "clinic-tts", "python3", "-c", _POST],  # noqa: S607
-        input=body,
-        capture_output=True,
-        check=False,
-    )
-    sys.stdout.write(r.stdout.decode())
-    sys.stderr.write(r.stderr.decode()[-2000:])
-    return r.returncode
+    try:
+        res = post_prerender(templates)
+    except TtsUnavailable as exc:
+        sys.stderr.write(f"clinic-tts unavailable ({exc}): nothing re-rendered\n")
+        return 1
+    sys.stdout.write(json.dumps(res, ensure_ascii=False) + "\n")
+    return 0
 
 
 if __name__ == "__main__":

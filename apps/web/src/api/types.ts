@@ -205,6 +205,7 @@ export interface ChatSummary {
   id: string;
   created_at: string;
   mode: "ai" | "human";
+  channel?: "chat" | "voice";
   patient_id: string | null;
   patient_name: string | null;
   mrn: string | null;
@@ -225,6 +226,7 @@ export interface ChatEscalation {
 export interface StaffChatView {
   id: string;
   mode: "ai" | "human";
+  channel?: "chat" | "voice";
   language: string;
   patient: { id: string; name: string; mrn: string } | null;
   escalations: ChatEscalation[];

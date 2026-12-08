@@ -18,6 +18,12 @@ Measured (client clock, wall time):
   vs the utterance length (an interrupt before the speech ends = acted on a partial).
 - turn: after consent, a clip; `eot_to_first_audio_s` = from the last voiced frame sent to the
   first audio chunk of the reply (end-of-turn 400 ms + ASR final + brain + TTS + transport).
+- load (item 11): `--concurrency 1 4 5 10` runs short bursts of N simultaneous callers (each one
+  turn, round-robin over the clips; `--rounds` bursts per level). Per level: end of speech ->
+  first audio byte p50/p95, calls refused `busy` (capacity = clinic-voice MAX_CALLS = clinic-asr
+  streams = 4, ADR 0025; a busy caller gets the front-desk fallbacks), and the server's
+  per-stage breakdown from /voice/metrics (brain = rules + classifier + guard B + intent + gate
+  on the shared 30B; speak = TTS first byte + transport); ASR + VAD end-of-turn = the rest.
 """
 
 from __future__ import annotations
@@ -192,6 +198,9 @@ async def turn(clip: Path) -> dict:
         c = Call(ws)
         r = asyncio.create_task(c.reader())
         await c.silence(0.3)
+        if c.first("busy") is not None:
+            r.cancel()
+            return {"clip": clip.name, "busy": True, "eot_to_first_audio_s": None}
         await ws.send(json.dumps({"type": "key", "digit": "1" if clip.name < "clip04" else "2"}))
         # let the menu finish so the reply is not a barge-in
         t_end = time.perf_counter() + 20
@@ -214,6 +223,53 @@ async def turn(clip: Path) -> dict:
     }
 
 
+async def load_turn(clip: Path) -> dict:
+    try:
+        return await turn(clip)
+    except websockets.ConnectionClosedOK:
+        # the server sends `busy` and closes at once when all lines are in use
+        return {"clip": clip.name, "eot_to_first_audio_s": None, "busy": True}
+    except Exception as exc:  # noqa: BLE001 - recorded, never hidden
+        return {"clip": clip.name, "eot_to_first_audio_s": None, "error": type(exc).__name__}
+
+
+def server_stages() -> list[dict]:
+    import urllib.request  # noqa: PLC0415
+
+    with urllib.request.urlopen("http://127.0.0.1:28000/voice/metrics", timeout=5) as r:  # noqa: S310
+        calls = json.loads(r.read())["calls"]
+    return [st for c in calls for st in c.get("stages", [])]
+
+
+async def burst_levels(levels: list[int], rounds: int) -> dict:
+    clips = sorted(CLIPS.glob("clip*.wav"))
+    out: dict = {}
+    for n in levels:
+        res: list[dict] = []
+        stages: list[dict] = []
+        for r in range(rounds):
+            before = len(server_stages())
+            picked = [clips[(r * n + i) % len(clips)] for i in range(n)]
+            res += await asyncio.gather(*(load_turn(c) for c in picked))
+            stages += server_stages()[before:]
+            await asyncio.sleep(2)  # short bursts: the 30B is shared
+        lat = [x["eot_to_first_audio_s"] for x in res if x.get("eot_to_first_audio_s")]
+        out[str(n)] = {
+            "calls": len(res),
+            "served": len(lat),
+            "busy": sum(1 for x in res if x.get("busy")),
+            "failed": sum(1 for x in res
+                          if not x.get("busy") and not x.get("eot_to_first_audio_s")),
+            "eos_to_first_audio_s": {"p50": pct(lat, 0.5), "p95": pct(lat, 0.95)},
+            "server_brain_ms": {"p50": pct([s["brain_ms"] for s in stages], 0.5),
+                                "p95": pct([s["brain_ms"] for s in stages], 0.95)},
+            "server_speak_ms": {"p50": pct([s["speak_ms"] for s in stages], 0.5),
+                                "p95": pct([s["speak_ms"] for s in stages], 0.95)},
+            "raw": res,
+        }  # fmt: skip
+    return out
+
+
 def pct(xs: list[float], p: float) -> float | None:
     xs = sorted(x for x in xs if x is not None)
     if not xs:
@@ -221,7 +277,15 @@ def pct(xs: list[float], p: float) -> float | None:
     return round(xs[min(len(xs) - 1, math.ceil(p * len(xs)) - 1)], 3)
 
 
-async def main(out: Path, n_emergency: int) -> None:
+async def main(out: Path, n_emergency: int, levels: list[int] | None = None,
+               rounds: int = 2) -> None:  # fmt: skip
+    if levels:
+        rep = await burst_levels(levels, rounds)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "load.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+        print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "raw"}
+                          for k, v in rep.items()}, indent=1))  # fmt: skip
+        return
     clips = sorted(CLIPS.glob("clip*.wav"))
     raw: dict = {"barge_in": [], "emergency": [], "turn": []}
     for clip in clips:
@@ -270,5 +334,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--emergency-runs", type=int, default=5)
+    ap.add_argument("--concurrency", type=int, nargs="*", help="load bursts, e.g. 1 4 5 10")
+    ap.add_argument("--rounds", type=int, default=2)
     a = ap.parse_args()
-    asyncio.run(main(a.out, a.emergency_runs))
+    asyncio.run(main(a.out, a.emergency_runs, a.concurrency, a.rounds))

@@ -488,5 +488,14 @@
   "call.fallback.busy": "All lines are busy",
   "call.fallback.mic": "Microphone not available",
   "call.fallback.body": "You can still book on the web pages, or phone the front desk.",
-  "call.other.title": "Other ways to reach us"
+  "call.other.title": "Other ways to reach us",
+  "fd.call.badge": "Call",
+  "fd.call.handbackBlocked": "An emergency is open on this call, so it stays with staff. It cannot be handed back to the assistant until a clinician resolves the emergency.",
+  "fd.call.messageHint": "Your message is checked, then spoken to the caller. On a call, type in English.",
+  "call.keypadMenu": "Use the keypad menu",
+  "call.keypadMenu.help": "1 book, 2 cancel or change, 0 a member of staff. No speech is used.",
+  "call.digits.label": "Type digits (MRN, phone number, date of birth as DDMMYYYY, or the code)",
+  "call.digits.send": "Send digits",
+  "call.status.keypad": "Keypad menu",
+  "call.status.staff": "Talking with a member of staff"
 }

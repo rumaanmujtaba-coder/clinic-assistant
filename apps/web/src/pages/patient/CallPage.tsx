@@ -14,6 +14,8 @@ const STATUS_KEY: Record<CallStatus, MessageKey> = {
   active: "call.status.active",
   transferred: "call.status.transferred",
   declined: "call.status.declined",
+  keypad: "call.status.keypad",
+  staff: "call.status.staff",
   ended: "call.status.ended",
   unavailable: "call.status.unavailable",
   busy: "call.status.busy",
@@ -29,6 +31,7 @@ export function CallPage() {
   const [speaking, setSpeaking] = useState(false);
   const [emergency, setEmergency] = useState(false);
   const [aiDown, setAiDown] = useState(false);
+  const [digits, setDigits] = useState("");
   const session = useRef<CallSession | null>(null);
 
   useEffect(() => () => session.current?.hangup(), []);
@@ -116,6 +119,36 @@ export function CallPage() {
             </Button>
           ))}
         </div>
+        <div className="row">
+          <Button patient variant="secondary" disabled={!inCall} onClick={() => session.current?.keypadMenu()} data-testid="call-keypad-menu">
+            {t("call.keypadMenu")}
+          </Button>
+        </div>
+        <p className="muted">{t("call.keypadMenu.help")}</p>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (digits) session.current?.digits(digits);
+            setDigits("");
+          }}
+        >
+          <label htmlFor="call-digits">{t("call.digits.label")}</label>
+          <input
+            id="call-digits"
+            data-testid="call-digits"
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="[0-9]*"
+            maxLength={15}
+            disabled={!inCall}
+            value={digits}
+            onChange={(e) => setDigits(e.target.value.replace(/[^0-9]/g, ""))}
+          />
+          <Button patient type="submit" variant="secondary" disabled={!inCall || !digits} data-testid="call-digits-send">
+            {t("call.digits.send")}
+          </Button>
+        </form>
       </section>
 
       <section className="stack" aria-labelledby="call-other-h">

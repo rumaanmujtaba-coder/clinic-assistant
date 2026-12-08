@@ -23,6 +23,9 @@ For every catalog template (services/safety/templates/catalog.yaml):
 5. Only if B is safe (and A, when it ran, is safe) does a clinician approve the version through
    clinic_transition; Postgres re-checks the B verdict, the content hash, the two-person rule and
    the A verdict (migration 0006). Otherwise the version stays a draft and is reported.
+6. For every key approved in this run whose channels include `voice`, the template audio is
+   re-synthesised through clinic-tts (services.speech.resynth; ADR 0025 §4). Never blocks the
+   approval: clinic-tts down = `pending` + warning + audit entry. `--no-resynth` skips it.
 
 The approver is a clinician session: in dev/test the tool opens a 15-minute session for a named
 active clinician and revokes it afterwards (refused in production); in production the operator
@@ -37,7 +40,7 @@ import datetime as dt
 import json
 import subprocess
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -161,6 +164,10 @@ class ItemResult:
     status: str  # approved | already approved (guard B) | not approved: ...
 
 
+# (conn, newly approved keys) -> outcomes; services.speech.resynth.resynthesise in the CLI.
+Resynth = Callable[[psycopg.Connection, Iterable[str]], list]
+
+
 @dataclass
 class GuardA:
     """Injected pieces of the A path (tests pass fakes; the CLI passes Docker + GuardClient)."""
@@ -193,9 +200,11 @@ def approve_catalog(
     guard_a: GuardA,
     templates: dict[str, TemplateVersion] | None = None,
     keys: Sequence[str] | None = None,
+    resynth: Resynth | None = None,
 ) -> list[ItemResult]:
     """Approve catalog templates through guard B (+ optional, owner-gated A). `conn` is an
-    operator connection (autocommit). Returns one result per key."""
+    operator connection (autocommit). Returns one result per key. `resynth`, if given, is
+    called once with the keys approved in this run (after every approval is committed)."""
     templates = templates if templates is not None else load_catalog()
     chosen = sorted(keys or templates)
     results: dict[str, ItemResult] = {}
@@ -292,6 +301,10 @@ def approve_catalog(
                 (tv_id, approver_token),
             )
             r.status = "approved"
+    if resynth is not None:
+        newly = [k for k in chosen if results[k].status == "approved"]
+        if newly:
+            resynth(conn, newly)
     return [results[k] for k in chosen]
 
 
@@ -359,6 +372,18 @@ def _real_guard_a(with_flag: bool) -> GuardA:
     )
 
 
+def cli_resynth(settings) -> Resynth:  # noqa: ANN001 - Settings
+    from services.speech.resynth import resynthesise
+
+    def run(conn: psycopg.Connection, keys: Iterable[str]) -> list:
+        out = resynthesise(conn, keys, deploy_profile=settings.clinic_deploy_profile)
+        for o in out:
+            print(f"{o.key} v{o.version}: template audio {o.status} ({o.code})")
+        return out
+
+    return run
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     from services.api.settings import get_settings
     from services.models.client import InMemoryRecorder
@@ -375,6 +400,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--register-guard-b",
         action="store_true",
         help="owner action: register guard B in clinic.guard_models first (audited)",
+    )
+    ap.add_argument(
+        "--no-resynth",
+        action="store_true",
+        help="do not re-synthesise template audio for the voice templates approved now",
     )
     args = ap.parse_args(argv)
 
@@ -398,7 +428,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             token = args.approver_token_file.read_text("utf-8").strip()
         try:
             res = approve_catalog(
-                conn, token, guard_b, _real_guard_a(args.with_guard_a), keys=args.keys
+                conn,
+                token,
+                guard_b,
+                _real_guard_a(args.with_guard_a),
+                keys=args.keys,
+                resynth=None if args.no_resynth else cli_resynth(settings),
             )
         finally:
             if sid is not None:

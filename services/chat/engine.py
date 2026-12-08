@@ -362,7 +362,7 @@ class ChatEngine:
             self._request_human(language, res)
             return
         offer = self._current_offer()
-        constrained = _match_constrained(text, offer)
+        constrained = self._match(text, offer)
         if constrained is not None:
             # Decision B: a button-equivalent reply. Rules only (with session context); no
             # guard B, no intent model. The latch still only rises.
@@ -724,6 +724,10 @@ class ChatEngine:
         else:
             self._reply("chat.menu", language, res)
             res.ui = {"kind": "menu"}
+
+    def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
+        """Decision B matcher (the voice brain adds its spoken offers)."""
+        return _match_constrained(text, offer)
 
     def _reply(self, key: str, language: str, res: TurnResult) -> None:
         if not self.send(key, language).allowed:

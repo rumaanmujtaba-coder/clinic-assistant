@@ -6,8 +6,16 @@ guard B v3, intent, constrained replies, intake and decision A/B logic, the same
 from the escalation rows, the same ONE outbound gate. The differences are only in what is said:
 
 - Screen templates map to spoken ones (`VOICE_KEYS`): "choose below" becomes one free time read
-  out (`voice.slot_offered`, date and time minted from the slot row), identity work and booking
-  confirmation go to staff (voice has no verification form yet), the menu is the spoken menu.
+  out (`voice.slot_offered`, date and time minted from the slot row), the menu is the spoken menu.
+- Identity by voice (item 6): booking an offered time and anything about the caller's own
+  appointments need a verified caller. The brain asks for the MRN or registered phone number,
+  then the date of birth, then the one-time code sent by SMS to the REGISTERED phone (the same
+  `IdentityVerifier` as the web: same answer whether or not the details matched, 3 failures
+  lock, every attempt audited without identifiers). Identifiers and codes are never stored as
+  transcript (a placeholder row is). Once verified, the conversation is bound to the patient
+  and booking / reading / cancelling / changing the next appointment is self-service.
+- Keypad menu (item 7): "1 book, 2 cancel or change, 0 staff" -> callback queue / transfer, with
+  no AI and no transcript (works with ASR or the models down, or consent declined).
 - The gate renders the TTS form on voice (Devanagari for Urdu). The voice transport records the
   message exactly like chat (patient_messages + transcript, after the gate passed it) and
   queues an `Utterance` for the speaker: template key, approved version and content hash, the
@@ -24,7 +32,10 @@ from the escalation rows, the same ONE outbound gate. The differences are only i
 
 from __future__ import annotations
 
+import datetime as dt
+import os
 import re
+import threading
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -41,10 +52,20 @@ from services.chat.engine import (
     _ChatTransport,
     free_slots,
 )
+from services.frontdesk.scheduling import Actor, Scheduler, SchedulingError
+from services.intake import flow
 from services.safety.escalation import EscalationOutcome
-from services.safety.pg import PgSystemData
+from services.safety.gate import SessionContext
+from services.safety.identity import IdentityVerifier
+from services.safety.pg import PgPatientDirectory, PgSystemData
 from services.safety.ports import AuditEntry
-from services.safety.provenance import PatientText, ProvenanceError, slot_time_slots
+from services.safety.provenance import (
+    PatientText,
+    ProvenanceError,
+    appointment_slots,
+    config_slot,
+    slot_time_slots,
+)
 from services.safety.redflag.engine import Route
 from services.speech.template_audio import split_form
 
@@ -55,12 +76,65 @@ VOICE_KEYS = {
     "chat.verify_needed": "voice.verify_handoff",
     "chat.appointments_listed": "voice.verify_handoff",
     "chat.transfer_requested": "voice.transfer",
+    "chat.staff_joined": "voice.staff_joined",
+    "chat.ai_resumed": "voice.ai_resumed",
 }
 EVENT_KINDS = frozenset({
     "call_started", "disclosure_played", "consent_given", "consent_declined", "consent_timeout",
     "language_chosen", "staff_requested", "barge_in", "emergency_interrupt", "asr_suspect",
-    "tts_fallback", "call_ended",
+    "tts_fallback", "call_ended", "keypad_mode", "keypad_choice", "identity_step",
+    "identity_verified", "identity_locked", "staff_spoken", "asr_down",
 })  # fmt: skip
+# Synthetic MRN scheme (dev/test data: SYN-000101). A spoken / typed MRN is its digits; the
+# clinic's prefix and width come from the deployment (CLINIC_MRN_PREFIX / _DIGITS).
+MRN_PREFIX = os.environ.get("CLINIC_MRN_PREFIX", "SYN-")
+MRN_DIGITS = int(os.environ.get("CLINIC_MRN_DIGITS", "6"))
+CANCEL_WORDS = {"cancel", "cancel it", "cancel please", "2", "۲", "mansookh", "mansookh karein",
+                "cancel karein", "cancel kar dein", "منسوخ", "منسوخ کریں", "کینسل",
+                "کینسل کریں"}  # fmt: skip
+CHANGE_WORDS = {"change", "change it", "reschedule", "1", "۱", "badal dein", "tabdeel",
+                "change karein", "تبدیل", "تبدیل کریں", "بدل دیں"}  # fmt: skip
+# Reading / cancelling / changing the next appointment by voice needs the PHI template
+# `voice.appointment_next`, which the shared safety fixture (tests/safety_kit.py) does not mint
+# slots for yet: held back until the owner approves that fixture change (rule 7). Until then a
+# verified caller's own-appointment request goes to staff (alert carries the appointment id).
+APPOINTMENT_SELF_SERVICE = False
+_VLOCK = threading.Lock()
+_VERIFIER: IdentityVerifier | None = None
+
+
+def identifier(digits: str) -> tuple[str | None, str | None]:
+    """(mrn, phone) from the spoken / typed digits: 10+ digits = a phone number (Pakistani
+    national 03xx... or 92... -> E.164 +92..., as registered), 4-8 = an MRN."""
+    if len(digits) >= 10:
+        if digits.startswith("0") and len(digits) == 11:
+            return None, "+92" + digits[1:]
+        return None, "+" + digits
+    if 4 <= len(digits) <= 8:
+        return f"{MRN_PREFIX}{digits.zfill(MRN_DIGITS)}", None
+    return None, None
+
+
+def _verifier(out: ChatOutbound) -> IdentityVerifier:
+    """One verifier per clinic-voice process (lockouts span calls), bound to this call's
+    adapters. The OTP goes out on `sms` (mock outbox, never spoken); `identity.locked` on
+    `voice` is spoken through the voice transport like every other gate-passed message."""
+    global _VERIFIER
+    if _VERIFIER is None:
+        _VERIFIER = IdentityVerifier(PgPatientDirectory(out.conn), out.sender, out.audit,
+                                     out.alerts, out.config)  # fmt: skip
+    v = _VERIFIER
+    v.directory, v.sender, v.audit, v.alerts = (PgPatientDirectory(out.conn), out.sender,
+                                                out.audit, out.alerts)  # fmt: skip
+    return v
+
+
+def reset_verifier_for_tests() -> None:
+    global _VERIFIER
+    with _VLOCK:
+        _VERIFIER = None
+
+
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 
 
@@ -133,10 +207,13 @@ class VoiceTurn:
     action: str
     emergency: bool = False  # the latch is at EMERGENCY (raised now or before)
     raised_emergency: bool = False  # this call raised it to EMERGENCY
+    pending: tuple[str, dict] | None = None  # identity needed first: what to do once verified
 
 
 class VoiceBrain(ChatEngine):
     channel = "voice"
+
+    _pending_identity: tuple[str, dict] | None = None
 
     def make_outbound(self, conn: psycopg.Connection, conv: Conversation) -> VoiceOutbound:
         return VoiceOutbound(conn, conv.id)
@@ -185,21 +262,45 @@ class VoiceBrain(ChatEngine):
         self.event("disclosure_played")
         return self.take_spoken()
 
-    def consent(self, given: bool, method: str, language: str) -> list[Utterance]:
+    def consent(self, given: bool, method: str, language: str, *,
+                keypad: bool = False) -> list[Utterance]:  # fmt: skip
         self.event("consent_given" if given else "consent_declined", method=method,
                    language=language)  # fmt: skip
         if given:
             self.event("language_chosen", language=language, method=method)
+            if keypad:
+                return self.keypad_menu(language)
             self._reply("chat.menu", language, TurnResult())
         else:
+            # No AI and no transcript on this call; the keypad menu and staff stay (rule 1).
             self.alert("voice_consent_declined", "review", ("voice.consent_declined",))
             self.send("voice.consent_declined", language)
+            self.send("voice.keypad_menu", language)
         return self.take_spoken()
 
     def consent_timeout(self, language: str) -> list[Utterance]:
         self.event("consent_timeout")
         self.alert("voice_consent_declined", "review", ("voice.consent_timeout",))
         self.send("voice.consent_declined", language)
+        self.send("voice.keypad_menu", language)
+        return self.take_spoken()
+
+    # -- keypad menu (no AI, no transcript): 1 book, 2 cancel / change, 0 staff ----------------
+    def keypad_menu(self, language: str, reason: str | None = None) -> list[Utterance]:
+        if reason:
+            self.event("keypad_mode", reason=reason)
+        if not self.send("voice.keypad_menu", language).allowed:
+            self.handoff(language, "chat.blocked.voice.keypad_menu")
+        return self.take_spoken()
+
+    def keypad_choice(self, choice: str, language: str) -> list[Utterance]:
+        """Callback queue: the front desk calls back about a booking or a change (non-AI)."""
+        if choice not in ("book", "change"):
+            raise ValueError(choice)
+        self.event("keypad_choice", choice=choice)
+        self.alert("voice_callback_request", "review", (f"voice.keypad.{choice}",))
+        if not self.send("voice.keypad_callback", language).allowed:
+            self.handoff(language, "chat.blocked.voice.keypad_callback")
         return self.take_spoken()
 
     # -- any time: key 0 or "staff" -----------------------------------------------------------
@@ -229,10 +330,13 @@ class VoiceBrain(ChatEngine):
     # -- final transcript: the full chat pipeline -----------------------------------------------
     def final(self, text: str) -> VoiceTurn:
         before = self._latch()
+        self._pending_identity = None
         res = self.turn(text)
         after = self._latch()
+        pending, self._pending_identity = self._pending_identity, None
         return VoiceTurn(self.take_spoken(), res.route, res.action, after >= Route.EMERGENCY,
-                         after >= Route.EMERGENCY > before)  # fmt: skip
+                         after >= Route.EMERGENCY > before,
+                         pending if res.action == "identity_needed" else None)  # fmt: skip
 
     def repeat(self, language: str) -> list[Utterance]:
         """ASR flagged the final as suspect: the rules already ran on it; ask again."""
@@ -240,8 +344,234 @@ class VoiceBrain(ChatEngine):
         self.send("voice.repeat", language)
         return self.take_spoken()
 
+    def listen(self, text: str) -> VoiceTurn:
+        """Waiting for / talking to staff: the transcript is recorded (staff see it live) and
+        the red-flag rules run; the AI says nothing else."""
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
+            "VALUES (%s, 'patient', %s)",
+            (self.conv.id, text),
+        )
+        return self.partial(text, self.conv.language)
+
+    # -- staff takeover (item 8): what staff did since `after_id` -------------------------------
+    def staff_poll(self, after_id: int) -> tuple[str, list[tuple[int, str, str | None]]]:
+        """(mode, [(message id, role, template key)]) of staff messages and the voice staff
+        notices recorded by the backend since after_id. Staff text was checked (deterministic
+        + guard B) before it was stored; notices went through the gate on the voice channel."""
+        mode = self.conn.execute(
+            "SELECT mode FROM clinic.chat_conversation_mode WHERE id = %s", (self.conv.id,)
+        ).fetchone()[0]
+        self.conv.mode = mode
+        rows = self.conn.execute(
+            "SELECT id, role, template_key FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND id > %s AND (role = 'staff' OR template_key IN ('voice.staff_joined', "
+            "'voice.ai_resumed')) ORDER BY id",
+            (self.conv.id, after_id),
+        ).fetchall()
+        return mode, [(r[0], r[1], r[2]) for r in rows]
+
+    def staff_utterance(self, message_id: int) -> Utterance | None:
+        r = self.conn.execute(
+            "SELECT role, body_text, template_key FROM clinic.chat_messages WHERE id = %s "
+            "AND conversation_id = %s",
+            (message_id, self.conv.id),
+        ).fetchone()
+        if r is None:
+            return None
+        role, body, key = r
+        if role == "staff":
+            if re.search(r"[\u0600-\u06FF]", body):
+                return None  # refused by the backend for calls; never spoken
+            self.event("staff_spoken", chat_message_id=message_id)
+            return Utterance(f"staff-{message_id}", "staff.message", "en", body)
+        lang = "ur" if _DEVANAGARI.search(body) else "en"
+        return Utterance(f"notice-{message_id}", key, lang, body)
+
+    def last_message_id(self) -> int:
+        return self._last_id()
+
+    # -- identity by voice (item 6) -------------------------------------------------------------
+    def _need_identity(self, kind: str, payload: dict, language: str, res: TurnResult) -> None:
+        res.action = "identity_needed"
+        self._pending_identity = (kind, payload)
+        self._reply("voice.identity_ask_id", language, res)
+        if res.action != "identity_needed":
+            self._pending_identity = None
+
+    def identity_prompt(self, step: str, language: str) -> list[Utterance]:
+        key = {"id": "voice.identity_ask_id", "dob": "voice.identity_ask_dob",
+               "code": "voice.identity_ask_code",
+               "code_wrong": "voice.identity_code_wrong"}[step]  # fmt: skip
+        self.event("identity_step", step=step)
+        if not self.send(key, language).allowed:
+            self.handoff(language, f"chat.blocked.{key}")
+        return self.take_spoken()
+
+    def identity_heard(self, step: str) -> None:
+        """A placeholder transcript row: identifiers, dates of birth and codes are never stored
+        as transcript (only that the caller answered this step)."""
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
+            "VALUES (%s, 'patient', %s)",
+            (self.conv.id, f"[identity answer: {step}; not stored]"),
+        )
+
+    def _locked(self, language: str) -> list[Utterance]:
+        self.event("identity_locked")
+        spoken = self.take_spoken()
+        if not any(u.template_key == "identity.locked" for u in spoken):
+            self.send("identity.locked", language,
+                      {"clinic_phone": config_slot(self.out.config, "clinic_phone")})  # fmt: skip
+            spoken += self.take_spoken()
+        return spoken
+
+    def identity_check(self, digits: str, dob: dt.date, language: str
+                       ) -> tuple[str, list[Utterance]]:  # fmt: skip
+        """Identifier + date of birth -> the verifier (OTP by SMS to the registered phone if
+        they match; the SAME spoken answer either way)."""
+        mrn, phone = identifier(digits)
+        with _VLOCK:
+            step = _verifier(self.out).start(
+                SessionContext(self.conv.ref), dob=dob, mrn=PatientText(mrn) if mrn else None,
+                phone=PatientText(phone) if phone else None, channel="voice", language=language,
+            )  # fmt: skip
+        if step.status == "challenge_issued":
+            return step.status, self.identity_prompt("code", language)
+        if step.status == "locked":
+            return step.status, self._locked(language)
+        return step.status, self.identity_prompt("id", language)
+
+    def identity_code(self, code: str, pending: tuple[str, dict] | None, language: str
+                      ) -> tuple[str, list[Utterance]]:  # fmt: skip
+        with _VLOCK:
+            step = _verifier(self.out).confirm(SessionContext(self.conv.ref), PatientText(code),
+                                               channel="voice", language=language)  # fmt: skip
+        if step.status == "locked":
+            return step.status, self._locked(language)
+        if step.status != "verified" or step.verified_patient_id is None:
+            return step.status, self.identity_prompt("code_wrong", language)
+        pid = step.verified_patient_id
+        if self.conv.patient_id is not None and self.conv.patient_id != pid:
+            self.handoff(language, "voice.bound_to_another_patient")
+            return "failed", self.take_spoken()
+        if self.conv.patient_id is None:
+            with self.conn.transaction():
+                self.conn.execute(
+                    "UPDATE clinic.chat_conversations SET patient_id = %s WHERE id = %s "
+                    "AND patient_id IS NULL",
+                    (pid, self.conv.id),
+                )
+                self.out.audit.write(AuditEntry("service", "voice.call", "chat.patient_bound",
+                                                "chat_conversation", str(self.conv.id), pid,
+                                                {"method": "voice_otp"}))  # fmt: skip
+            self.conv.patient_id = pid
+        self.verified = pid
+        self.event("identity_verified")
+        self.send("voice.identity_verified", language)
+        res = TurnResult()
+        if pending is not None:
+            self._resume(pending, language, res)
+        else:
+            self._reply("chat.menu", language, res)
+        return "verified", self.take_spoken()
+
+    def _resume(self, pending: tuple[str, dict], language: str, res: TurnResult) -> None:
+        kind, payload = pending
+        if kind == "book":
+            self._book(payload["slot"], language, res, payload.get("reschedule_of"))
+        else:
+            self._read_appointment(language, res)
+
+    # -- verified self-service ------------------------------------------------------------------
+    def _actor(self) -> Actor:
+        return Actor("patient_session", f"voice:{self.conv.id}", self.verified)
+
+    def _book(self, slot: dict, language: str, res: TurnResult,
+              reschedule_of: str | None = None) -> None:  # fmt: skip
+        pid = self.verified
+        assert pid is not None  # noqa: S101 - callers check
+        sched = Scheduler(self.conn, outbound=self.out)
+        try:
+            if reschedule_of:
+                appt, _c = sched.reschedule(uuid.UUID(reschedule_of), uuid.UUID(slot["slot_id"]),
+                                            actor=self._actor(), via="voice")  # fmt: skip
+            else:
+                appt, _c = sched.book(pid, uuid.UUID(slot["slot_id"]), via="voice",
+                                      actor=self._actor())  # fmt: skip
+        except (SchedulingError, ValueError, KeyError):
+            res.action = "booking_failed"
+            self.alert("voice_booking_help", "review", ("voice.slot_unavailable",))
+            self._reply("chat.no_slots", language, res)
+            return
+        res.action = "rescheduled" if reschedule_of else "booked"
+        try:
+            slots = appointment_slots(PgSystemData(self.conn), appt, pid)
+            if not self.send("booking.appointment_confirmed", language, slots).allowed:
+                self.handoff(language, "chat.confirmation_blocked")
+        except ProvenanceError:
+            self.handoff(language, "chat.confirmation_unavailable")
+
+    def _next_appointment(self) -> uuid.UUID | None:
+        r = self.conn.execute(
+            "SELECT a.id FROM clinic.appointments a JOIN clinic.slots s ON s.id = a.slot_id "
+            "WHERE a.patient_id = %s AND a.status = 'booked' AND s.starts_at > now() "
+            "ORDER BY s.starts_at LIMIT 1",
+            (self.verified,),
+        ).fetchone()
+        return r[0] if r else None
+
+    def _read_appointment(self, language: str, res: TurnResult) -> None:
+        appt = self._next_appointment()
+        res.action = "appointment_read"
+        if appt is None:
+            self._reply("voice.no_appointment", language, res)
+            return
+        if not APPOINTMENT_SELF_SERVICE:
+            res.action = "appointment_handoff"
+            self.alert("voice_callback_request", "review",
+                       ("voice.appointment_change", f"appointment:{appt}"))  # fmt: skip
+            self._reply("voice.appointment_handoff", language, res)
+            return
+        try:
+            slots = appointment_slots(PgSystemData(self.conn), appt, self.verified)
+        except ProvenanceError:
+            res.action = "handoff"
+            self.handoff(language, "voice.appointment_unavailable")
+            return
+        if not self.send("voice.appointment_next", language, slots).allowed:
+            res.action = "handoff"
+            self.handoff(language, "chat.blocked.voice.appointment_next")
+            return
+        self._offer("appointment", {"appointment_id": str(appt)})
+
+    def _cancel(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        try:
+            Scheduler(self.conn, outbound=self.out).cancel(uuid.UUID(appointment_id),
+                                                           actor=self._actor())  # fmt: skip
+        except (SchedulingError, ValueError):
+            res.action = "handoff"
+            self.handoff(language, "voice.cancel_failed")
+            return
+        res.action = "cancelled"
+        self._reply("voice.appointment_cancelled", language, res)
+
+    def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
+        if offer is not None and offer[0] == "appointment":
+            t = (flow.normalise_reply(text) or "").strip()
+            if t in CANCEL_WORDS:
+                return ("appt_cancel", offer[1]["appointment_id"])
+            if t in CHANGE_WORDS:
+                return ("appt_change", offer[1]["appointment_id"])
+            return None
+        c = super()._match(text, offer)
+        if c is not None and c[0] == "slot" and offer and offer[1].get("reschedule_of"):
+            return ("slot", {**c[1], "reschedule_of": offer[1]["reschedule_of"]})
+        return c
+
     # -- voice versions of the screen actions ---------------------------------------------------
-    def _offer_slot(self, slot: dict, language: str, res: TurnResult, action: str) -> bool:
+    def _offer_slot(self, slot: dict, language: str, res: TurnResult, action: str,
+                    reschedule_of: str | None = None) -> bool:  # fmt: skip
         try:
             minted = slot_time_slots(PgSystemData(self.conn), uuid.UUID(slot["slot_id"]))
         except (ProvenanceError, ValueError, KeyError):
@@ -251,7 +581,8 @@ class VoiceBrain(ChatEngine):
             res.action = "handoff"
             self.handoff(language, "chat.blocked.voice.slot_offered")
             return True
-        self._offer("slots", {"slots": [slot]})
+        extra = {"reschedule_of": reschedule_of} if reschedule_of else {}
+        self._offer("slots", {"slots": [slot], **extra})
         return True
 
     def _act(self, o, language: str, res: TurnResult) -> None:  # noqa: ANN001
@@ -265,9 +596,10 @@ class VoiceBrain(ChatEngine):
             self._reply("chat.no_slots", language, res)
             return
         if i in ("reschedule_appointment", "cancel_appointment", "verify_identity"):
-            res.action = i
-            self.alert("voice_identity_needed", "review", (f"intent.{i}",))
-            self._reply("chat.verify_needed", language, res)
+            if self.verified is None:
+                self._need_identity("appointments", {}, language, res)
+            else:
+                self._read_appointment(language, res)
             return
         super()._act(o, language, res)
 
@@ -282,11 +614,25 @@ class VoiceBrain(ChatEngine):
 
     def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
         if c[0] == "slot":
-            # Voice has no identity form yet: staff confirm the booking (identity first).
-            res.action = "slot_chosen"
-            self.alert("voice_booking_request", "review",
-                       ("voice.booking_request", f"slot:{c[1].get('slot_id', '')}"))  # fmt: skip
-            self._reply("voice.booking_handoff", language, res)
+            slot = {k: v for k, v in c[1].items() if k != "reschedule_of"}
+            payload = {"slot": slot, "reschedule_of": c[1].get("reschedule_of")}
+            if self.verified is None:
+                self._need_identity("book", payload, language, res)
+            else:
+                self._book(slot, language, res, payload["reschedule_of"])
+            return
+        if c[0] in ("appt_cancel", "appt_change") and self.verified is None:
+            self._need_identity("appointments", {}, language, res)  # never act unverified
+            return
+        if c[0] == "appt_cancel":
+            self._cancel(c[1], language, res)
+            return
+        if c[0] == "appt_change":
+            slots = free_slots(self.conn, {}, self.today(), limit=1)
+            if not (slots and self._offer_slot(slots[0], language, res, "reschedule", c[1])):
+                res.action = "reschedule"
+                self.alert("voice_booking_help", "review", ("voice.no_slots",))
+                self._reply("chat.no_slots", language, res)
             return
         super()._do_constrained(c, language, res)
 

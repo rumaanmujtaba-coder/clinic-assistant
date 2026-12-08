@@ -86,3 +86,6 @@ eval/results/*/union-outcomes-*.json
 
 # Front-desk Playwright fixture (generated password; scripts/db/seed_frontdesk_e2e.py)
 apps/web/.e2e-fixture.json
+
+# TTS-generated functional test audio for the call Playwright spec (eval/voice/make_test_audio.py)
+apps/web/e2e-gateway/audio/

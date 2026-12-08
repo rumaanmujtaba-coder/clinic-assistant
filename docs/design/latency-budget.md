@@ -163,6 +163,30 @@ red-flag rules can run on partial speech once the orchestrator exists (Phase 7 p
 Stages 4/5 (two safety calls on the shared 30B, 1.23–1.29 s p95 at 1 concurrent, v5) still
 dominate the turn; with stages 1+2 at 0.89 s p95 the 1.2 s p95 target is **missed** today.
 
+### Update 2026-12-08: the whole voice call, end to end (Phase 7 part 2, ADR 0026)
+
+Real calls through the gateway (`eval/voice/call_client.py`, results in
+`eval/voice/results/2026-12-08/`): browser-equivalent client → clinic-voice → clinic-asr /
+clinic-tts / Postgres / shared 30B (DGX-4). **DEV-ONLY: 12 spike clips (one speaker) + one
+synthetic TTS red-flag utterance; never accuracy claims.** End of speech = last voiced frame sent.
+
+| Measure | p50 | p95 | Notes |
+|---|---|---|---|
+| End of speech → first audio byte, 1 caller (12 turns) | **1.26 s** | **1.90 s** | target p95 1.2 s **missed**; 2/12 turns no reply within 20 s (two-utterance clips; see PROGRESS) |
+| … 1 caller, burst (2 turns) | 1.26 s | 1.78 s | |
+| … 4 callers (capacity; 8 calls) | 2.28 s | 3.16 s | 2/8 no reply within 20 s |
+| … 5 callers (10 calls: 2 busy) | 2.26 s | 3.54 s | 5th caller gets `busy` + front-desk fallbacks |
+| … 10 callers (20 calls: 12 busy) | 2.29 s | 3.64 s | capacity 4 (ADR 0025 ASR streams) |
+| Server stage: brain (rules + classifier v5 + guard B v3 + intent + gate), 4-10 callers | 1.06-1.19 s | 1.96-2.57 s | dominated by the shared 30B; approx. (metrics window) |
+| Server stage: speak (cached template / TTS first byte + transport), 4-10 callers | 3.3-3.7 ms | 147-222 ms | p95 = runtime TTS (dynamic slots / fallback) |
+| Barge-in: speech onset → `stop` at the client (12 clips) | **163 ms** | **197 ms** | VAD minimum speech 200 ms dominates; 0 audio after stop |
+| Red flag on a PARTIAL: emergency raised at | 5.33 s into 9.38 s of speech (5/5 runs) | | **before end of speech**; emergency audio 3.1 ms later (p50) |
+
+End-of-turn + ASR final ≈ 0.4-0.9 s and the brain ≈ 1.1 s p50 add up to the single-caller p50;
+the 1.2 s p95 target needs the levers below (parallel safety calls, a closer/larger-capacity
+classifier). Server-stage slices are approximate (`/voice/metrics` keeps the last 50 calls; the
+1-caller slice was not captured).
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

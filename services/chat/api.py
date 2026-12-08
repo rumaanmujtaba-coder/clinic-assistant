@@ -22,6 +22,7 @@ Front desk (role front_desk; admin may read):
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -203,7 +204,7 @@ def book(
 _SEV = {"emergency": 0, "urgent": 1, "review": 2}
 
 _LIST_SQL = """
-SELECT c.id, c.created_at, m.mode, c.patient_id,
+SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
        pa.given_name || ' ' || pa.family_name, pa.mrn,
        (SELECT max(x.created_at) FROM clinic.chat_messages x WHERE x.conversation_id = c.id),
        (SELECT array_agg(e.severity) FROM clinic.escalation_status e
@@ -211,7 +212,9 @@ SELECT c.id, c.created_at, m.mode, c.patient_id,
        EXISTS (SELECT 1 FROM clinic.staff_alerts a
                 WHERE a.session_ref_sha256 = encode(sha256(convert_to(c.ref, 'UTF8')), 'hex')
                   AND a.kind IN ('chat_human_requested', 'chat_ai_unavailable',
-                                 'chat_clinical_question', 'inbound_blocked')),
+                                 'chat_clinical_question', 'inbound_blocked',
+                                 'voice_staff_requested', 'voice_callback_request',
+                                 'voice_consent_declined')),
        (SELECT t.urgency FROM clinic.triage_results t
          WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
          ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
@@ -229,23 +232,24 @@ SELECT c.id, c.created_at, m.mode, c.patient_id,
 def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     out = []
     for r in conn.execute(_LIST_SQL).fetchall():
-        sev = sorted(r[7] or [], key=lambda s: _SEV.get(s, 9))
-        urgency = sev[0] if sev else ("review" if r[8] else "none")
+        sev = sorted(r[8] or [], key=lambda s: _SEV.get(s, 9))
+        urgency = sev[0] if sev else ("review" if r[9] else "none")
         out.append(
             {
                 "id": str(r[0]),
                 "created_at": r[1].isoformat(),
                 "mode": r[2],
+                "channel": r[4],
                 "patient_id": str(r[3]) if r[3] else None,
-                "patient_name": r[4],
-                "mrn": r[5],
-                "last_activity": (r[6] or r[1]).isoformat(),
+                "patient_name": r[5],
+                "mrn": r[6],
+                "last_activity": (r[7] or r[1]).isoformat(),
                 "urgency": urgency,
                 "escalated": bool(sev),
-                "needs_staff": bool(r[8]),
+                "needs_staff": bool(r[9]),
                 # Phase 8: the nurse-confirmed triage level, else the proposed draft (staff only)
-                "triage": r[9],
-                "triage_confirmed": bool(r[10]),
+                "triage": r[10],
+                "triage_confirmed": bool(r[11]),
             }
         )
     # Escalations stay pinned on top by severity (H17-C3); then by triage level (confirmed, else
@@ -284,6 +288,7 @@ def conversation(conversation_id: uuid.UUID, conn: Conn, _: FrontDeskRead) -> di
     return {
         "id": str(conv.id),
         "mode": conv.mode,
+        "channel": conv.channel,
         "language": conv.language,
         "patient": who,
         "escalations": [
@@ -322,12 +327,31 @@ def _mode(conn, conv: Conversation, mode: str, user_id: uuid.UUID) -> None:  # n
     conv.mode = mode
 
 
+def _engine(conn, conv: Conversation) -> ChatEngine:  # noqa: ANN001
+    """A call's notices go out on the voice channel (spoken by clinic-voice, ADR 0026)."""
+    if conv.channel == "voice":
+        from services.voice.brain import VoiceBrain  # noqa: PLC0415
+
+        return VoiceBrain(conn, conv, None)
+    return ChatEngine(conn, conv, None)
+
+
+def _emergency_open(conn, conv: Conversation) -> bool:  # noqa: ANN001
+    return bool(
+        conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM clinic.escalation_status WHERE conversation_ref = %s "
+            "AND is_open AND severity = 'emergency')",
+            (conv.ref,),
+        ).fetchone()[0]
+    )
+
+
 @staff.post("/conversations/{conversation_id}/takeover")
 def takeover(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
     if conv.mode != "human":
         # The notice goes out while the AI still holds the chat; then the gate refuses AI sends.
-        ChatEngine(conn, conv, None).send("chat.staff_joined", conv.language)
+        _engine(conn, conv).send("chat.staff_joined", conv.language)
         _mode(conn, conv, "human", user.id)
     return conversation(conversation_id, conn, user)
 
@@ -335,9 +359,24 @@ def takeover(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[st
 @staff.post("/conversations/{conversation_id}/handback")
 def handback(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
+    if conv.mode == "human" and conv.channel == "voice" and _emergency_open(conn, conv):
+        # A call with an open emergency stays with staff (Phase 7 item 8, ADR 0026 §8): no
+        # automated component takes it back while the escalation is open (rule 2).
+        PgAuditSink(conn).write(
+            AuditEntry(
+                "user",
+                str(user.id),
+                "voice.handback_blocked",
+                "chat_conversation",
+                str(conv.id),
+                conv.patient_id,
+                {"reason": "emergency_open"},
+            )  # fmt: skip
+        )
+        raise HTTPException(status.HTTP_409_CONFLICT, "emergency_open")
     if conv.mode == "human":
         _mode(conn, conv, "ai", user.id)
-        ChatEngine(conn, conv, None).send("chat.ai_resumed", conv.language)
+        _engine(conn, conv).send("chat.ai_resumed", conv.language)
     return conversation(conversation_id, conn, user)
 
 
@@ -352,6 +391,9 @@ def staff_message(
     conv = _staff_conv(conn, conversation_id)
     if conv.mode != "human":
         raise HTTPException(status.HTTP_409_CONFLICT, "take_over_first")
+    if conv.channel == "voice" and re.search(r"[\u0600-\u06FF]", body.body):
+        # Spoken by TTS: Urdu needs the Devanagari TTS form, which staff text does not have.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "voice_english_only")
     chk = check_staff_text(body.body, guard)
     with conn.transaction():
         mid = None

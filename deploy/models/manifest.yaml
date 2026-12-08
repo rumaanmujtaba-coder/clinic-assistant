@@ -340,6 +340,11 @@ models:
   - README.md
   notes: 'REJECTED on safety (ADR 0004): detected 4/10 unsafe replies, 0/3 in Roman Urdu.'
 libraries:
+- name: websockets 17.4
+  licence: bsd-3-clause
+  source: PyPI `websockets`, pinned by uv.lock
+  notes: 'clinic-voice only (ADR 0026): WebSocket client to clinic-asr''s stream endpoint. Installed
+    at image build; no runtime network beyond clinic-internal. Pipecat is NOT used (ADR 0026 §2).'
 - name: silero-vad 5.1.2
   licence: mit
   source: PyPI `silero-vad` (VAD weights bundled in the package)

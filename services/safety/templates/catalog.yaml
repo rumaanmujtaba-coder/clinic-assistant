@@ -753,3 +753,188 @@ templates:
       ur:
         display: میں آپ کو عملے کے ایک فرد سے ملا رہا ہوں۔ اگر کوئی فارغ نہ ہو تو کلینک آپ کو واپس کال کرے گا۔
         tts: मैं आप को अमले के एक फ़र्द से मिला रहा हूँ। अगर कोई फ़ारिग़ न हो तो क्लिनिक आप को वापस कॉल करेगा।
+
+  # -- Voice call, Phase 7 part 2 items 6-8 (ADR 0026): keypad menu, identity by voice, verified
+  # self-service, staff takeover notices. Seeded in dev/test; production needs the owner's guard
+  # B approval run. Urdu forms need the native-speaker check.
+  - key: voice.keypad_menu
+    purpose: Voice - keypad menu (no AI, no transcript); ASR/AI down, caller's choice, or declined consent
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          You can use the keypad. To book an appointment, press 1. To cancel or change an
+          appointment, press 2. To speak to a person, press 0.
+      ur:
+        display: >-
+          آپ کی پیڈ استعمال کر سکتے ہیں۔ اپائنٹمنٹ بک کرنے کے لیے 1 دبائیں۔ اپائنٹمنٹ منسوخ یا تبدیل
+          کرنے کے لیے 2 دبائیں۔ کسی فرد سے بات کرنے کے لیے 0 دبائیں۔
+        tts: >-
+          आप की-पैड इस्तेमाल कर सकते हैं। अपॉइंटमेंट बुक करने के लिए एक दबाएँ। अपॉइंटमेंट मंसूख़ या
+          तब्दील करने के लिए दो दबाएँ। किसी फ़र्द से बात करने के लिए सिफ़र दबाएँ।
+  - key: voice.keypad_callback
+    purpose: Voice - keypad choice 1 or 2 queued for a call back from the front desk
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. A member of staff will call you back about your appointment. To speak to a
+          person now, press 0.
+      ur:
+        display: >-
+          شکریہ۔ عملے کا ایک فرد آپ کی اپائنٹمنٹ کے بارے میں آپ کو واپس کال کرے گا۔ ابھی کسی فرد
+          سے بات کرنے کے لیے 0 دبائیں۔
+        tts: >-
+          शुक्रिया। अमले का एक फ़र्द आप की अपॉइंटमेंट के बारे में आप को वापस कॉल करेगा। अभी किसी
+          फ़र्द से बात करने के लिए सिफ़र दबाएँ।
+  - key: voice.identity_ask_id
+    purpose: Voice identity step 1 - ask for the MRN or the registered phone number
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          First I need to check who you are. Please say your MRN number or your registered phone
+          number, one digit at a time. You can also type it on the screen.
+      ur:
+        display: >-
+          پہلے مجھے آپ کی شناخت کی تصدیق کرنی ہے۔ براہ کرم اپنا ایم آر این نمبر یا رجسٹرڈ فون نمبر
+          ایک ایک ہندسہ کر کے بتائیں۔ آپ اسے سکرین پر بھی لکھ سکتے ہیں۔
+        tts: >-
+          पहले मुझे आप की शनाख़्त की तसदीक़ करनी है। बराहे करम अपना एम आर एन नंबर या रजिस्टर्ड फ़ोन
+          नंबर एक एक हिंदसा कर के बताएँ। आप इसे स्क्रीन पर भी लिख सकते हैं।
+  - key: voice.identity_ask_dob
+    purpose: Voice identity step 2 - ask for the date of birth
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. Now please say your date of birth, for example the fourteenth of March,
+          nineteen eighty-five.
+      ur:
+        display: >-
+          شکریہ۔ اب براہ کرم اپنی تاریخ پیدائش بتائیں، مثلاً چودہ مارچ، انیس سو پچاسی۔
+        tts: >-
+          शुक्रिया। अब बराहे करम अपनी तारीख़-ए-पैदाइश बताएँ, मसलन चौदह मार्च, उन्नीस सौ पचासी।
+  - key: voice.identity_ask_code
+    purpose: Voice identity step 3 - ask for the one-time code (same answer whether or not the details matched)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          If these details match our records, we have sent a six-digit code by text message to
+          your registered phone. Please say the code, or type it on the screen.
+      ur:
+        display: >-
+          اگر یہ تفصیلات ہمارے ریکارڈ سے ملتی ہیں تو ہم نے آپ کے رجسٹرڈ فون پر چھ ہندسوں کا کوڈ
+          بھیجا ہے۔ براہ کرم کوڈ بتائیں، یا سکرین پر لکھیں۔
+        tts: >-
+          अगर ये तफ़सीलात हमारे रिकॉर्ड से मिलती हैं तो हम ने आप के रजिस्टर्ड फ़ोन पर छह हिंदसों का
+          कोड भेजा है। बराहे करम कोड बताएँ, या स्क्रीन पर लिखें।
+  - key: voice.identity_code_wrong
+    purpose: Voice identity - the code did not match; ask again or reach a person
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, that code did not match. Please say it again, or press 0 to speak to a person.
+      ur:
+        display: >-
+          معاف کیجیے، یہ کوڈ درست نہیں۔ براہ کرم دوبارہ بتائیں، یا کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          माफ़ कीजिए, ये कोड दुरुस्त नहीं। बराहे करम दोबारा बताएँ, या किसी फ़र्द से बात के लिए सिफ़र
+          दबाएँ।
+  - key: voice.identity_verified
+    purpose: Voice identity - the caller is verified
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Thank you, your identity is confirmed.
+      ur:
+        display: شکریہ، آپ کی شناخت کی تصدیق ہو گئی ہے۔
+        tts: शुक्रिया, आप की शनाख़्त की तसदीक़ हो गई है।
+  - key: voice.appointment_handoff
+    purpose: Voice - a verified caller asked about their own appointment; staff make the change
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          A member of staff will help you change or cancel your appointment. If nobody is free,
+          the clinic will call you back.
+      ur:
+        display: >-
+          عملے کا ایک فرد آپ کی اپائنٹمنٹ تبدیل یا منسوخ کرنے میں آپ کی مدد کرے گا۔ اگر کوئی فارغ نہ
+          ہو تو کلینک آپ کو واپس کال کرے گا۔
+        tts: >-
+          अमले का एक फ़र्द आप की अपॉइंटमेंट तब्दील या मंसूख़ करने में आप की मदद करेगा। अगर कोई फ़ारिग़
+          न हो तो क्लिनिक आप को वापस कॉल करेगा।
+  - key: voice.no_appointment
+    purpose: Voice - the verified caller has no upcoming appointment
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I could not find an upcoming appointment for you. To book one, say book an
+          appointment. To speak to a person, press 0.
+      ur:
+        display: >-
+          مجھے آپ کی کوئی آنے والی اپائنٹمنٹ نہیں ملی۔ بک کرنے کے لیے اپائنٹمنٹ بک کریں کہیں۔ کسی
+          فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          मुझे आप की कोई आने वाली अपॉइंटमेंट नहीं मिली। बुक करने के लिए अपॉइंटमेंट बुक करें कहें।
+          किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  - key: voice.appointment_cancelled
+    purpose: Voice - the verified caller's appointment was cancelled (SMS confirmation follows)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Your appointment has been cancelled. You will also get a text message.
+      ur:
+        display: آپ کی اپائنٹمنٹ منسوخ کر دی گئی ہے۔ آپ کو ایک ٹیکسٹ میسج بھی ملے گا۔
+        tts: आप की अपॉइंटमेंट मंसूख़ कर दी गई है। आप को एक टेक्स्ट मैसेज भी मिलेगा।
+  - key: voice.staff_joined
+    purpose: Voice - a member of staff has taken over the call
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: A member of staff has joined the call. Please go ahead.
+      ur:
+        display: عملے کا ایک فرد کال میں شامل ہو گیا ہے۔ براہ کرم بات جاری رکھیں۔
+        tts: अमले का एक फ़र्द कॉल में शामिल हो गया है। बराहे करम बात जारी रखें।
+  - key: voice.ai_resumed
+    purpose: Voice - staff handed the call back to the automated assistant
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          You are back with the automated assistant. To speak to a person again, press 0 or say
+          staff.
+      ur:
+        display: >-
+          آپ دوبارہ خودکار معاون سے بات کر رہے ہیں۔ دوبارہ کسی فرد سے بات کے لیے 0 دبائیں یا اسٹاف کہیں۔
+        tts: >-
+          आप दोबारा ख़ुदकार मुआविन से बात कर रहे हैं। दोबारा किसी फ़र्द से बात के लिए सिफ़र दबाएँ या
+          स्टाफ़ कहें।

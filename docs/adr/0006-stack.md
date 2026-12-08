@@ -3,6 +3,9 @@
 - **Status:** Accepted (amended 2026-12-01: Valkey replaces Redis. ADR 0010: Valkey 9.0.8
   pulled and pinned by digest; **psycopg 3 replaces asyncpg**, owner-confirmed 2026-12-01)
 - **Amended by ADR 0016 (2026-12-03):** model serving: chat, embeddings and reranking come from the shared services on spark-214e; we serve ASR/TTS/VAD only. Own vLLM instances remain for the `standalone` and `standalone-4b` profiles.
+- **Amended by ADR 0026 (2026-12-08):** voice: Pipecat is NOT used; the call pipeline is our
+  own small asyncio orchestrator (`services/voice/orchestrator.py`) over a WebSocket transport
+  (owner-approved 2026-12-08). Reason in ADR 0026 §2.
 - **Date:** 2026-12-01
 - **Deciders:** Rumaan Mujtaba
 

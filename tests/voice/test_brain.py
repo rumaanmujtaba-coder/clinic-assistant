@@ -65,7 +65,10 @@ def test_consent_given_and_declined(conn, su) -> None:
                         "kind = 'consent_given'", (b.conv.id,)).fetchone()[0]  # fmt: skip
     assert detail == {"method": "key", "language": "ur"}
     b2 = _brain(conn)
-    assert _keys(b2.consent(False, "speech", "en")) == ["voice.consent_declined"]
+    assert _keys(b2.consent(False, "speech", "en")) == [
+        "voice.consent_declined",
+        "voice.keypad_menu",
+    ]
     assert su.execute("SELECT count(*) FROM audit_log WHERE action = 'voice.consent_declined' AND "
                       "entity_id = %s", (str(b2.conv.id),)).fetchone()[0] == 1  # fmt: skip
 
@@ -120,17 +123,18 @@ def test_final_faq_and_voice_booking(conn, su, world) -> None:
     u = turn.utterances[0]
     assert set(u.slots) == {"appt_date", "appt_time"} and u.version and u.content_sha256
     assert u.slots["appt_time"] in u.text
-    # "1" (key or speech) = the one offered time: a constrained reply -> staff confirm the booking
+    # "1" (key or speech) = the one offered time: a constrained reply -> identity first (item 6)
     calls = models.intent.calls
     turn = b.final("1")
-    assert _keys(turn.utterances) == ["voice.booking_handoff"] and models.intent.calls == calls
-    assert su.execute("SELECT count(*) FROM staff_alerts WHERE kind = 'voice_booking_request'"
-                      ).fetchone()[0] >= 1  # fmt: skip
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"] and models.intent.calls == calls
+    assert turn.action == "identity_needed" and turn.pending[0] == "book"
 
 
-def test_identity_work_goes_to_staff(conn) -> None:
+def test_own_appointments_need_identity_first(conn) -> None:
     b = _brain(conn, fake_models(intent=FakeIntent("cancel_appointment")))
-    assert _keys(b.final("cancel my appointment").utterances) == ["voice.verify_handoff"]
+    turn = b.final("cancel my appointment")
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"]
+    assert turn.pending == ("appointments", {})
 
 
 def test_menu_when_not_understood(conn) -> None:

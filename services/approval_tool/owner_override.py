@@ -18,6 +18,8 @@ For a catalog template whose current draft carries guard B's recorded verdict of
    password (never on the command line or in chat; rule 12).
 3. `clinic.approve_template_single_owner` re-checks everything in Postgres (migration 0008) and
    approves; B's `unsafe` stays on the version.
+4. If the template has the `voice` channel its audio is re-synthesised through clinic-tts
+   (services.speech.resynth; never blocks: clinic-tts down = `pending` + warning + audit).
 
 Interactive only. Templates only; runtime patient messages have no override path. No model is
 called (no 30B, no 4B; rule 15). Listing: scripts.audit.list_template_overrides.
@@ -28,7 +30,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 import psycopg
@@ -68,6 +70,7 @@ def run_single_owner(
     justification: str,
     templates: dict[str, TemplateVersion] | None = None,
     scan: Scan = detectors.scan,
+    resynth: Callable[[psycopg.Connection, Iterable[str]], list] | None = None,
 ) -> OwnerOverrideResult:
     """Core of the owner's run (the CLI adds the interactive parts). `conn`: operator connection,
     autocommit. Database errors propagate. `scan` may be a stand-in in tests."""
@@ -90,6 +93,8 @@ def run_single_owner(
     conn.execute(
         "SELECT clinic.approve_template_single_owner(%s, %s, %s)", (d.id, token, justification)
     )
+    if resynth is not None:
+        resynth(conn, [key])
     return OwnerOverrideResult(
         key, d.version, d.guard_verdict, result, [],
         f"approved (single owner override; {INDEPENDENCE_STATEMENT})",
@@ -98,6 +103,7 @@ def run_single_owner(
 
 def main(argv: Sequence[str] | None = None) -> int:
     from services.api.settings import get_settings
+    from services.approval_tool.approve import cli_resynth
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--key", required=True, help="one catalog template key")
@@ -129,7 +135,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise SystemExit("not confirmed: nothing recorded")
         token, sid = password_session(conn, args.approver, getpass.getpass)
         try:
-            res = run_single_owner(conn, args.key, token, justification, templates)
+            res = run_single_owner(
+                conn, args.key, token, justification, templates, resynth=cli_resynth(settings)
+            )
         finally:
             conn.execute("UPDATE clinic.auth_sessions SET revoked_at = now() WHERE id = %s", (sid,))
     print(
