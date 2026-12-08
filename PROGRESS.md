@@ -57,8 +57,17 @@ installs `--no-dev`. Fixed by moving `httpx` (same locked 0.29.0) to the runtime
 cited answer, "Not in record", admin refused 403; admin `/operations`, `/ai-quality`, `/health`
 200, clinician refused 403.
 
-**Next for the owner:** the `voice.drug_readback` approval run (B only); OK on the re-wordings of
-the four refused voice templates; the native-speaker check of the new Urdu strings (`fd.drug.*`,
+**Re-wordings (owner OK, 2026-12-08; ONE attempt):** in `catalog.yaml`: `voice.identity_ask_id`
+EN ("First I need to confirm your identity ... MRN or the phone number registered with the
+clinic ..."); `voice.identity_ask_dob` EN + UR ("Now please say your date of birth: the day, the
+month and the year."); `voice.staff_joined` UR ("... اب کال پر ہے۔ آپ اپنی بات بتا سکتے ہیں۔");
+`voice.one_moment` EN + UR, gender-neutral "we"/"ہم" (the UR voice hf_alpha is female). Full
+pytest 1584 passed; pre-commit passed. **If guard B still refuses any of the four: stop and
+report, no further re-wording.** Urdu first-person gender scan: 11 templates use masculine
+first-person forms (سکتا/سکا/رہا/گا); neutral fixes proposed to the owner, **not applied**.
+
+**Next for the owner:** the approval run for the four re-worded templates and `voice.drug_readback`
+(B only); a decision on the masculine-form fixes; the native-speaker check of the new Urdu strings (`fd.drug.*`,
 Phase 11/13 strings) and a listening check of the Latin drug name in the UR TTS read-back.
 
 ## Session handoff (2026-12-08, Phase 13 admin dashboard; merged from branch `phase13-admin`; ADR 0028)

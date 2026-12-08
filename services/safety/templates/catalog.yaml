@@ -799,8 +799,8 @@ templates:
     forms:
       en:
         display: >-
-          First I need to check who you are. Please say your MRN number or your registered phone
-          number, one digit at a time. You can also type it on the screen.
+          First I need to confirm your identity. Please say your MRN or the phone number registered
+          with the clinic, one digit at a time. You can also type it on the screen.
       ur:
         display: >-
           پہلے مجھے آپ کی شناخت کی تصدیق کرنی ہے۔ براہ کرم اپنا ایم آر این نمبر یا رجسٹرڈ فون نمبر
@@ -816,13 +816,12 @@ templates:
     forms:
       en:
         display: >-
-          Thank you. Now please say your date of birth, for example the fourteenth of March,
-          nineteen eighty-five.
+          Thank you. Now please say your date of birth: the day, the month and the year.
       ur:
         display: >-
-          شکریہ۔ اب براہ کرم اپنی تاریخ پیدائش بتائیں، مثلاً چودہ مارچ، انیس سو پچاسی۔
+          شکریہ۔ اب براہ کرم اپنی تاریخ پیدائش بتائیں: دن، مہینہ اور سال۔
         tts: >-
-          शुक्रिया। अब बराहे करम अपनी तारीख़-ए-पैदाइश बताएँ, मसलन चौदह मार्च, उन्नीस सौ पचासी।
+          शुक्रिया। अब बराहे करम अपनी तारीख़-ए-पैदाइश बताएँ: दिन, महीना और साल।
   - key: voice.identity_ask_code
     purpose: Voice identity step 3 - ask for the one-time code (same answer whether or not the details matched)
     channels: [voice]
@@ -927,10 +926,10 @@ templates:
     slots: {}
     forms:
       en:
-        display: One moment please.
+        display: One moment please, we are checking that for you.
       ur:
-        display: ایک لمحہ، براہ کرم۔
-        tts: एक लम्हा, बराहे करम।
+        display: براہ کرم ایک لمحہ انتظار کریں، ہم آپ کے لیے دیکھ رہے ہیں۔
+        tts: बराहे करम एक लम्हा इंतज़ार करें, हम आप के लिए देख रहे हैं।
   - key: voice.no_appointment
     purpose: Voice - the verified caller has no upcoming appointment
     channels: [voice]
@@ -968,8 +967,8 @@ templates:
       en:
         display: A member of staff has joined the call. Please go ahead.
       ur:
-        display: عملے کا ایک فرد کال میں شامل ہو گیا ہے۔ براہ کرم بات جاری رکھیں۔
-        tts: अमले का एक फ़र्द कॉल में शामिल हो गया है। बराहे करम बात जारी रखें।
+        display: کلینک کے عملے کا ایک فرد اب کال پر ہے۔ آپ اپنی بات بتا سکتے ہیں۔
+        tts: क्लिनिक के अमले का एक फ़र्द अब कॉल पर है। आप अपनी बात बता सकते हैं।
   - key: voice.ai_resumed
     purpose: Voice - staff handed the call back to the automated assistant
     channels: [voice]
