@@ -883,6 +883,40 @@ templates:
         tts: >-
           अमले का एक फ़र्द आप की अपॉइंटमेंट तब्दील या मंसूख़ करने में आप की मदद करेगा। अगर कोई फ़ारिग़
           न हो तो क्लिनिक आप को वापस कॉल करेगा।
+  - key: voice.appointment_next
+    purpose: Voice - the VERIFIED caller's next appointment read out (H12-C3 administrative slots only); change (1) or cancel (2)
+    channels: [voice]
+    phi_level: phi
+    slots:
+      provider: provider_name
+      appt_date: date
+      appt_time: time
+    forms:
+      en:
+        display: >-
+          Your next appointment is on {appt_date} at {appt_time} with {provider}. To change it,
+          press 1 or say change. To cancel it, press 2 or say cancel. To speak to a person,
+          press 0.
+      ur:
+        display: >-
+          آپ کی اگلی اپائنٹمنٹ {appt_date} کو {appt_time} بجے {provider} کے ساتھ ہے۔ تبدیل کرنے
+          کے لیے 1 دبائیں یا تبدیل کہیں۔ منسوخ کرنے کے لیے 2 دبائیں یا منسوخ کہیں۔ کسی فرد سے بات
+          کے لیے 0 دبائیں۔
+        tts: >-
+          आप की अगली अपॉइंटमेंट {appt_date} को {appt_time} बजे {provider} के साथ है। तब्दील करने
+          के लिए एक दबाएँ या तब्दील कहें। मंसूख़ करने के लिए दो दबाएँ या मंसूख़ कहें। किसी फ़र्द से
+          बात के लिए सिफ़र दबाएँ।
+  - key: voice.one_moment
+    purpose: Voice - the reply is taking longer than 1.5 s; tell the caller to hold (no silence)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: One moment please.
+      ur:
+        display: ایک لمحہ، براہ کرم۔
+        tts: एक लम्हा, बराहे करम।
   - key: voice.no_appointment
     purpose: Voice - the verified caller has no upcoming appointment
     channels: [voice]

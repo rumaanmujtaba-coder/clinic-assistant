@@ -1,5 +1,39 @@
 # Progress
 
+## Session handoff (2026-12-08 follow-up: owner decisions 1-4; ADR 0026 §6, §11, §12)
+
+No 4B model (rule 15); shared 30B only for live turns, the re-measurement and 2 live Playwright
+tests. No frozen split opened. TTS-generated functional audio only for functional tests.
+
+1. **Safety fixture, NARROW (owner-approved):** `tests/safety_kit.py::slots_for` lets only
+   voice templates marked `phi_level: phi` (gate requires a verified session) carry slots, and
+   only H12-C3 administrative types (provider, date, time; asserted). Every other `voice.*` keeps
+   no slots. `voice.appointment_next` restored; read / change / cancel by voice ON
+   (`APPOINTMENT_SELF_SERVICE = True`). Safety tests `tests/safety/
+   test_h12_c4_voice_appointment.py` (catalog rule; gate refuses unverified; an unverified caller
+   never reaches read/cancel/change even with a forced offer; verified read → change → cancel).
+   Migration **0015** (chat_offers kind `appointment`; call events `turn_hold`, `turn_timeout`).
+2. **No silence:** watchdog per caller turn (keys, typed digits, speech): no reply at 1.5 s →
+   `voice.one_moment`; none at 6 s → staff (`voice.transfer` + `voice_turn_timeout` alert,
+   audited), late reply dropped; nobody takes the call in 30 s → keypad menu. Runs on the rules
+   brain (never waits on a stuck model turn). Tests in `tests/voice/test_call_flows.py`.
+3. **One-word consent:** yes/no/haan/nahi/ji + Urdu script, trailing punctuation, consent prompt
+   only (19 parametrized cases + "only at that prompt"). ASR probe: TTS "No." → "Now,", "Haan" →
+   "خان": NOT added (never guessed; asked again, then keypad/staff).
+4. **Re-measured (single caller,** `eval/voice/results/2026-12-08-rerun/`): EOS → first audio
+   p50 1.24 s / p95 1.82 s, 12/12 answered (1 hold, 0 to staff); → real reply p50 1.43 / p95
+   2.59 s; barge-in 164/198 ms; red flag on a partial 5/5, +3.0 ms. **Correction:** the earlier
+   "2/12 no reply" was mostly an eval-client artifact (it stopped streaming audio after a clip, so
+   no end-of-turn); fixed. Target p95 1.2 s still missed.
+Dev DB at 0015, 2 new templates seed-approved + audio rendered; image rebuilt; Playwright call
+spec 6/6 (+ ASR-down test passed earlier in the session).
+
+**Owner action — guard B approval for the 2 new templates (B only):**
+`export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver rumaan --keys voice.appointment_next voice.one_moment`
+(the 28-template command in the handoff below is still pending; audio re-renders automatically.)
+
+**Exact next action:** owner runs the approval commands; then the p95 levers (latency-budget.md).
+
 ## Session handoff (2026-12-08, Phase 7 part 2 complete: items 6-12; ADR 0026)
 
 No 4B model started or called (rule 15). The shared 30B (DGX-4 via clinic-egress) was used by
@@ -43,7 +77,7 @@ Also: migration **0014** (new call-event kinds; dev DB migrated), 12 new `voice.
 (dev seed-approved + rendered), ADR 0026, hazard log (H01-C11, H03-C13, H12-C4, H13-C5/C6),
 licences (websockets 17.4 BSD-3-Clause).
 
-**STOPPED on rule 7 (needs the owner):** reading / cancelling / changing the next appointment
+**(Resolved 2026-12-08, see above.) STOPPED on rule 7 (needs the owner):** reading / cancelling / changing the next appointment
 by voice needs a PHI template (`voice.appointment_next`, slots provider/date/time). The safety
 test `test_h03_c3_runtime_deterministic_checks` failed with it because the shared fixture
 `tests/safety_kit.py::slots_for` assumes every `voice.*` template has no slots

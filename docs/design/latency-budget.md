@@ -182,6 +182,14 @@ synthetic TTS red-flag utterance; never accuracy claims.** End of speech = last 
 | Barge-in: speech onset → `stop` at the client (12 clips) | **163 ms** | **197 ms** | VAD minimum speech 200 ms dominates; 0 audio after stop |
 | Red flag on a PARTIAL: emergency raised at | 5.33 s into 9.38 s of speech (5/5 runs) | | **before end of speech**; emergency audio 3.1 ms later (p50) |
 
+**Re-run 2026-12-08 after the no-silence watchdog** (`eval/voice/results/2026-12-08-rerun/`,
+single caller, same DEV clips): end of speech → first audio **p50 1.24 s / p95 1.82 s**, 12/12
+turns answered; → first real reply (not the hold) p50 1.43 s / p95 2.59 s; 1/12 turns played
+"one moment please" first, 0 went to staff. Barge-in 164 / 198 ms; red flag on a partial 5/5
+before end of speech, emergency audio +3.0 ms. The earlier "2/12 no reply" was mostly a
+measurement-client artifact (it stopped streaming audio 0.2 s after the clip, so clips with
+< 400 ms trailing silence got no end-of-turn); the client now streams silence like a microphone.
+
 End-of-turn + ASR final ≈ 0.4-0.9 s and the brain ≈ 1.1 s p50 add up to the single-caller p50;
 the 1.2 s p95 target needs the levers below (parallel safety calls, a closer/larger-capacity
 classifier). Server-stage slices are approximate (`/voice/metrics` keeps the last 50 calls; the

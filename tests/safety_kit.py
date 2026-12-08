@@ -149,9 +149,19 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
     # Phase 6 part 2b chat and FAQ templates (ADR 0023), Phase 8 intake (ADR 0024): no slots.
     if key.startswith(("chat.", "faq.", "intake.")):
         return {}
-    # Phase 7 part 2 voice templates (ADR 0026): no slots, except the offered time.
+    # Phase 7 part 2 voice templates (ADR 0026): no slots, except the offered time ...
     if key == "voice.slot_offered":
         return {"appt_date": appt["appt_date"], "appt_time": appt["appt_time"]}
+    # ... and (owner decision 2026-12-08, narrow) templates explicitly marked as requiring
+    # identity verification (`phi_level: phi`, which the gate refuses without a verified
+    # session), whose slots are ONLY the H12-C3 administrative types. Every other voice.*
+    # template keeps the no-slots assumption.
     if key.startswith("voice."):
-        return {}
+        t = kit.registry.templates[key]
+        if t.phi_level != "phi":
+            return {}
+        by_type = {"provider_name": appt["provider"], "date": appt["appt_date"],
+                   "time": appt["appt_time"]}  # fmt: skip
+        assert set(t.slots.values()) <= set(by_type), (key, t.slots)  # H12-C3 types only
+        return {name: by_type[typ] for name, typ in t.slots.items()}
     return builders[key]()

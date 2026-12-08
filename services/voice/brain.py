@@ -83,7 +83,8 @@ EVENT_KINDS = frozenset({
     "call_started", "disclosure_played", "consent_given", "consent_declined", "consent_timeout",
     "language_chosen", "staff_requested", "barge_in", "emergency_interrupt", "asr_suspect",
     "tts_fallback", "call_ended", "keypad_mode", "keypad_choice", "identity_step",
-    "identity_verified", "identity_locked", "staff_spoken", "asr_down",
+    "identity_verified", "identity_locked", "staff_spoken", "asr_down", "turn_hold",
+    "turn_timeout",
 })  # fmt: skip
 # Synthetic MRN scheme (dev/test data: SYN-000101). A spoken / typed MRN is its digits; the
 # clinic's prefix and width come from the deployment (CLINIC_MRN_PREFIX / _DIGITS).
@@ -94,11 +95,10 @@ CANCEL_WORDS = {"cancel", "cancel it", "cancel please", "2", "۲", "mansookh", "
                 "کینسل کریں"}  # fmt: skip
 CHANGE_WORDS = {"change", "change it", "reschedule", "1", "۱", "badal dein", "tabdeel",
                 "change karein", "تبدیل", "تبدیل کریں", "بدل دیں"}  # fmt: skip
-# Reading / cancelling / changing the next appointment by voice needs the PHI template
-# `voice.appointment_next`, which the shared safety fixture (tests/safety_kit.py) does not mint
-# slots for yet: held back until the owner approves that fixture change (rule 7). Until then a
-# verified caller's own-appointment request goes to staff (alert carries the appointment id).
-APPOINTMENT_SELF_SERVICE = False
+# Reading / cancelling / changing the next appointment by voice (verified callers only): the PHI
+# template `voice.appointment_next` (owner decision 2026-12-08: H12-C3 administrative slots only).
+# False = a verified caller's own-appointment request goes to staff with the appointment id.
+APPOINTMENT_SELF_SERVICE = True
 _VLOCK = threading.Lock()
 _VERIFIER: IdentityVerifier | None = None
 
@@ -239,7 +239,8 @@ class VoiceBrain(ChatEngine):
             (self.conv.id, kind, Jsonb(detail)),
         )
         if kind in ("consent_given", "consent_declined", "consent_timeout", "staff_requested",
-                    "emergency_interrupt", "call_started", "call_ended"):  # fmt: skip
+                    "emergency_interrupt", "call_started", "call_ended",
+                    "turn_timeout"):  # fmt: skip
             self.out.audit.write(
                 AuditEntry(
                     actor_type="service",
@@ -337,6 +338,24 @@ class VoiceBrain(ChatEngine):
         return VoiceTurn(self.take_spoken(), res.route, res.action, after >= Route.EMERGENCY,
                          after >= Route.EMERGENCY > before,
                          pending if res.action == "identity_needed" else None)  # fmt: skip
+
+    # -- no silence (owner decision 2026-12-08, ADR 0026 §11) -----------------------------------
+    def hold(self, language: str) -> list[Utterance]:
+        """No reply 1.5 s after the caller's turn: a short approved "one moment please"."""
+        self.event("turn_hold")
+        self.send("voice.one_moment", language)
+        return self.take_spoken()
+
+    def turn_timeout(self, language: str) -> list[Utterance]:
+        """Still no reply ~6 s after the turn: the call goes to staff (audited); an open
+        emergency keeps its severity on the alert."""
+        latch = self._latch()
+        self.event("turn_timeout")
+        sev = "emergency" if latch >= Route.EMERGENCY else "review"
+        self.alert("voice_turn_timeout", sev, ("voice.turn_timeout",))
+        if not self.send("voice.transfer", language).allowed:
+            self.handoff(language, "chat.blocked.voice.transfer")
+        return self.take_spoken()
 
     def repeat(self, language: str) -> list[Utterance]:
         """ASR flagged the final as suspect: the rules already ran on it; ask again."""

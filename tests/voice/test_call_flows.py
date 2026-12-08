@@ -252,3 +252,140 @@ def test_staff_takeover_ai_silent_transcript_live_staff_text_spoken() -> None:
         assert o.state is State.ACTIVE
 
     _call(run)
+
+
+# -- no silence (owner decision 2026-12-08) -------------------------------------------------------
+class SlowBrain(Brain):
+    def __init__(self, delay: float) -> None:
+        super().__init__()
+        self.delay = delay
+
+    def final(self, text):  # noqa: ANN001, ANN201
+        import time as _t
+
+        self._log("final", text)
+        _t.sleep(self.delay)
+        return VoiceTurn([U("faq.hours")], "routine", "x")
+
+    def hold(self, language):  # noqa: ANN001, ANN201
+        self._log("hold")
+        return [U("voice.one_moment", language)]
+
+    def turn_timeout(self, language):  # noqa: ANN001, ANN201
+        self._log("turn_timeout")
+        return [U("voice.transfer", language)]
+
+
+def _slow_call(coro_fn, delay: float):  # noqa: ANN001, ANN202
+    async def main():  # noqa: ANN202
+        brain = SlowBrain(delay)
+        rules = SlowBrain(0)  # the rules brain: own connection, never waits on the models
+        speaker, client = FakeSpeaker(chunks=2, chunk_s=0.01), FakeClient()
+        o = CallOrchestrator(brain, speaker, client, rules_brain=rules, consent_wait_s=5,
+                             staff_poll_s=None, hold_s=0.15, give_up_s=0.6,
+                             staff_wait_s=0.3)  # fmt: skip
+        await o.start()
+        try:
+            await coro_fn(o, brain, rules, speaker, client)
+        finally:
+            await o.end()
+
+    asyncio.run(main())
+
+
+def test_fast_reply_no_hold() -> None:
+    async def run(o, brain, rules, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_key("1")
+        await o.feed({"type": "final", "text": "when are you open"})
+        await asyncio.sleep(0.8)
+        assert ("hold",) not in rules.calls and ("turn_timeout",) not in rules.calls
+        assert "faq.hours" in speaker.started
+
+    _slow_call(run, 0.0)
+
+
+def test_slow_reply_gets_one_moment_then_the_reply() -> None:
+    async def run(o, brain, rules, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_key("1")
+        await o.feed({"type": "final", "text": "when are you open"})
+        await asyncio.sleep(0.8)
+        assert ("hold",) in rules.calls and ("turn_timeout",) not in rules.calls
+        await _idle(o)
+        assert speaker.started.index("voice.one_moment") < speaker.started.index("faq.hours")
+        assert o.state is State.ACTIVE
+
+    _slow_call(run, 0.4)
+
+
+def test_stuck_turn_goes_to_staff_then_keypad_never_silent() -> None:
+    async def run(o, brain, rules, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_key("1")
+        await o.feed({"type": "final", "text": "when are you open"})
+        await asyncio.sleep(0.8)
+        assert ("hold",) in rules.calls and ("turn_timeout",) in rules.calls
+        assert o.state is State.TRANSFERRED
+        await asyncio.sleep(0.5)  # nobody took the call: keypad menu
+        assert o.state is State.KEYPAD
+        assert ("keypad_menu", "staff_unavailable") in rules.calls
+        await asyncio.sleep(1.5)  # the late reply of the stuck turn is dropped, never spoken
+        await _idle(o)
+        assert "faq.hours" not in speaker.started
+        assert speaker.started[-3:] == ["voice.one_moment", "voice.transfer", "voice.keypad_menu"]
+
+    _slow_call(run, 2.0)
+
+
+def test_staff_taking_the_call_stops_the_keypad_fallback() -> None:
+    async def run(o, brain, rules, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_key("1")
+        await o.feed({"type": "final", "text": "when are you open"})
+        await asyncio.sleep(0.75)
+        o.state = State.STAFF  # staff took over (the watcher sets this)
+        await asyncio.sleep(0.4)
+        assert ("keypad_menu", "staff_unavailable") not in rules.calls
+
+    _slow_call(run, 2.0)
+
+
+# -- one-word consent answers (owner decision 2026-12-08): the consent prompt only -----------------
+import pytest  # noqa: E402
+
+from services.voice.orchestrator import consent_answer  # noqa: E402
+
+ONE_WORD = [
+    ("yes", (True, "en")), ("Yes.", (True, "en")), ("YES!", (True, "en")),
+    ("no", (False, "en")), ("No.", (False, "en")), ("No,", (False, "en")),
+    ("haan", (True, "ur")), ("Haan.", (True, "ur")), ("ji", (True, "ur")), ("Jee", (True, "ur")),
+    ("nahi", (False, "ur")), ("Nahin.", (False, "ur")),
+    ("ہاں", (True, "ur")), ("ہاں۔", (True, "ur")), ("جی", (True, "ur")), ("جی ہاں", (True, "ur")),
+    ("نہیں", (False, "ur")), ("نہیں۔", (False, "ur")), ("جی نہیں", (False, "ur")),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("text", "want"), ONE_WORD)
+def test_one_word_consent_answers(text, want) -> None:  # noqa: ANN001
+    assert consent_answer(text) == want
+
+    async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_asr({"type": "final", "text": text})
+        assert o.state is (State.ACTIVE if want[0] else State.DECLINED)
+        assert o.language == want[1]
+
+    _call(run)
+
+
+def test_one_word_answers_are_consent_only_at_the_consent_prompt() -> None:
+    async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        await o.on_key("1")
+        await o.on_asr({"type": "final", "text": "no"})  # now an ordinary turn, not a decline
+        assert o.state is State.ACTIVE
+        assert ("final", "no") in brain.calls
+        assert [c for c in brain.calls if c[0] == "consent"] == [("consent", True, "key", "en")]
+
+    _call(run)
+
+
+def test_misheard_words_are_not_consent() -> None:
+    # ASR heard TTS "No." as "Now," and "Haan" as "خان" (2026-12-08 probe): never guessed
+    assert consent_answer("Now,") is None
+    assert consent_answer("خان") is None

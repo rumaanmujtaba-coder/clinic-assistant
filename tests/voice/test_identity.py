@@ -85,18 +85,11 @@ def test_wrong_details_same_answer_and_lock_after_three(conn, su, world) -> None
                       "WHERE p.phone = %s", (phone,)).fetchone()[0] == 0  # fmt: skip
 
 
-def test_verified_own_appointment_goes_to_staff_with_the_appointment(conn, su, world) -> None:
+def test_verified_caller_hears_own_appointment_after_booking(conn, su, world) -> None:
     b, pending = _offered(conn, world)
     _pid, _mrn, phone, dob = world.patients[2]
     b.identity_check(phone.lstrip("+"), dob, "en")
-    b.identity_code(otp_for(su, phone), pending, "en")
+    b.identity_code(otp_for(su, phone), pending, "en")  # books the offered time
     b.models.intent.intent = "cancel_appointment"
     turn = b.final("cancel my appointment")
-    assert _keys(turn.utterances) == ["voice.appointment_handoff"]
-    assert (
-        su.execute(
-            "SELECT count(*) FROM staff_alerts WHERE kind = 'voice_callback_request' "
-            "AND 'voice.appointment_change' = ANY(reason_codes)"
-        ).fetchone()[0]
-        >= 1
-    )
+    assert _keys(turn.utterances) == ["voice.appointment_next"]  # verified: self-service

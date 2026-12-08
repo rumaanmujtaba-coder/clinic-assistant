@@ -64,10 +64,14 @@ codes are never stored as transcript** (a placeholder row is). DTMF 0 stays "sta
 are typed in a separate on-screen entry field (a SIP/DTMF design is needed when PSTN lands).
 Once verified the call is bound to the patient and **booking is self-service** (Scheduler,
 `booked_via = voice`, `booking.appointment_confirmed` spoken). The temporary "voice booking →
-staff" rule is lifted. **Own-appointment changes**: the verified caller's request goes to staff
-with the appointment id (callback queue); reading/cancelling/changing by voice is implemented but
-off (`APPOINTMENT_SELF_SERVICE = False`) *pending* the owner's OK for the safety-fixture change
-that its PHI template `voice.appointment_next` needs (rule 7; see PROGRESS.md).
+staff" rule is lifted. **Own appointment (owner decision 2026-12-08):** a verified caller hears
+the next appointment (`voice.appointment_next`, `phi_level: phi`, slots provider / date / time
+only: H12-C3) and can change it (one free time offered, key 1 / "yes" → rescheduled) or cancel it
+(key 2 / "cancel"). The gate refuses the PHI template without a verified session, and the
+cancel/change replies are refused for an unverified caller (→ identity first): safety tests
+`tests/safety/test_h12_c4_voice_appointment.py`. Safety fixture (narrow, owner-approved): only
+voice templates marked `phi_level: phi` may carry slots, and only H12-C3 administrative types;
+every other `voice.*` template keeps the no-slots assumption (asserted by the same tests).
 
 §7 **Keypad menu (item 7).** When ASR is unavailable (at start or mid-call), the AI is
 unavailable, consent was declined, or the caller chooses it ("keypad" or the on-screen button):
@@ -87,6 +91,19 @@ to calls only; chat hand-back is unchanged.
 re-renders the audio of exactly the newly approved voice-channel versions
 (`services/speech/resynth.py`); TTS down → approval stands, outcome `pending` + audited, runtime
 TTS of the same gate text is used meanwhile (stale audio is never spoken: H03-C12).
+
+§11 **No silence (owner decision 2026-12-08).** Every answered caller turn arms a watchdog: no
+reply queued 1.5 s after the turn → the approved `voice.one_moment` ("one moment please"); still
+none at 6 s → the call goes to staff (`voice.transfer` + `voice_turn_timeout` alert, emergency
+severity if the latch is at emergency; audited `voice.turn_timeout`), the late reply is dropped;
+nobody takes the call within 30 s → keypad menu. Hold and hand-off run on the rules brain (own DB
+connection), so a stuck model turn cannot delay them.
+
+§12 **One-word consent answers (owner decision 2026-12-08).** "yes / no / haan / nahi / ji" and
+their Urdu-script forms (ہاں، جی، نہیں، جی ہاں، جی نہیں), with trailing punctuation, answer the
+consent prompt, and only that prompt (elsewhere they are ordinary turns). ASR mishearings
+("No." → "Now,", "Haan" → "خان" in the 2026-12-08 probe) are NOT added: never guessed; the
+caller is asked again, then the keypad menu and staff are offered.
 
 §10 **Capacity.** 4 concurrent calls (= clinic-asr streams, ADR 0025 GPU line). A 5th caller gets
 `busy` and the page's front-desk fallbacks (phone, web booking). Raising it is a GPU-budget

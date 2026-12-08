@@ -17,7 +17,10 @@ Measured (client clock, wall time):
   `emergency_at_s` = when the `emergency` control arrived, relative to the start of the speech,
   vs the utterance length (an interrupt before the speech ends = acted on a partial).
 - turn: after consent, a clip; `eot_to_first_audio_s` = from the last voiced frame sent to the
-  first audio chunk of the reply (end-of-turn 400 ms + ASR final + brain + TTS + transport).
+  first audio chunk of the reply (end-of-turn 400 ms + ASR final + brain + TTS + transport);
+  `eot_to_reply_s` = to the first audio that is not "one moment please". Silence is streamed
+  continuously after the clip, like a real microphone (before 2026-12-08 the client stopped
+  sending after 0.2 s, so a clip with < 400 ms trailing silence got no end-of-turn: an artifact).
 - load (item 11): `--concurrency 1 4 5 10` runs short bursts of N simultaneous callers (each one
   turn, round-robin over the clips; `--rounds` bursts per level). Per level: end of speech ->
   first audio byte p50/p95, calls refused `busy` (capacity = clinic-voice MAX_CALLS = clinic-asr
@@ -210,15 +213,28 @@ async def turn(clip: Path) -> dict:
                 break
         t0 = await c.stream(pcm)
         t_last = t0 + (off + 1) * FRAME_S
-        await c.silence(0.2)
-        t_reply = await c.wait_audio(t_last, 20)
+        # keep streaming silence like a real microphone (end-of-turn needs 400 ms of it)
+        t_reply = None
+        t_wait = time.perf_counter() + 20
+        while t_reply is None and time.perf_counter() < t_wait:
+            await c.silence(0.1)
+            t_reply = next((t for t, _ in c.audio if t >= t_last), None)
+        t_wait = time.perf_counter() + 10  # the real reply may follow "one moment please"
+        while time.perf_counter() < t_wait and not any(
+                e.get("type") == "speaking" and e.get("template_key") != "voice.one_moment"
+                and t >= t_last for t, e in c.events):  # fmt: skip
+            await c.silence(0.2)
         keys = [e.get("template_key") for t, e in c.events if e.get("type") == "speaking"
                 and t >= t_last]  # fmt: skip
+        t_real = next((t for t, e in c.events if e.get("type") == "speaking" and t >= t_last
+                       and e.get("template_key") != "voice.one_moment"), None)  # fmt: skip
         await ws.send(json.dumps({"type": "hangup"}))
         r.cancel()
     return {
         "clip": clip.name,
         "eot_to_first_audio_s": round(t_reply - t_last, 3) if t_reply else None,
+        "eot_to_reply_s": round(t_real - t_last, 3) if t_real else None,
+        "hold_played": "voice.one_moment" in keys,
         "reply": keys[:3],
     }
 
@@ -298,6 +314,7 @@ async def main(out: Path, n_emergency: int, levels: list[int] | None = None,
     bi = [r["barge_in_ms"] for r in raw["barge_in"]]
     em = raw["emergency"]
     tu = [r["eot_to_first_audio_s"] for r in raw["turn"]]
+    tr = [r.get("eot_to_reply_s") for r in raw["turn"]]
     report = {
         "dev_only": "12 spike clips (one speaker) + 1 synthetic TTS red-flag utterance",
         "barge_in_ms": {
@@ -321,6 +338,13 @@ async def main(out: Path, n_emergency: int, levels: list[int] | None = None,
             "p95": pct(tu, 0.95),
             "max": max((x for x in tu if x), default=None),
             "missing": tu.count(None),
+        },  # fmt: skip
+        "turn_eot_to_reply_s": {  # first audio that is not "one moment please"
+            "p50": pct(tr, 0.5),
+            "p95": pct(tr, 0.95),
+            "max": max((x for x in tr if x), default=None),
+            "holds": sum(1 for r in raw["turn"] if r.get("hold_played")),
+            "transferred": sum(1 for r in raw["turn"] if "voice.transfer" in r["reply"]),
         },  # fmt: skip
     }
     out.mkdir(parents=True, exist_ok=True)
