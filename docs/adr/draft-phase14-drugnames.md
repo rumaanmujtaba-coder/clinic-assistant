@@ -112,15 +112,19 @@ text alone and must stay "unrecognised" (H08-C2).
 - Formulary Urdu spellings are unreviewed (formulary README); better spellings improve exact
   matches directly.
 
-## Open (owner)
+## Owner decisions (2026-12-08)
 
-1. **Failing new safety test, not edited (rule 7):**
-   `test_low_confidence_or_short_matches_are_flagged_not_replaced[I need my Cefixem tablets]`.
-   The test expected a flag; the matcher **replaces** "Cefixem" → cefixime because the skeletons are
-   identical (`sfksm`) and "tablets" is a cue. The test's premise ("1 sound edit") was wrong.
-   Options: (a) change that example to a true one-edit case such as "Cefikem"; this is
-   the author's own mistake and the rules are unchanged. (b) Treat it as a requirement: never
-   replace from a Latin misspelling with ≤ 5-letter skeleton, even when identical. This would be
-   stricter and lower accuracy.
-2. Whether a no-context replacement for 4-letter skeletons is ever acceptable (§3 evidence says
-   no on DEV).
+1. **Safety test example corrected (owner-approved; the drafting error was the author's).**
+   "Cefixem" has the same skeleton as cefixime and a dose cue, so replacing it is correct. The
+   example is now "Cefikem" (one sound edit, 5-letter skeleton). The test's purpose is unchanged:
+   low-confidence cases are flagged, not replaced. Thresholds are unchanged.
+2. **Hazard H08** (not H07) confirmed.
+3. **Routes to M-07, built at the merge** (docs/notes/phase14-merge-notes.md):
+   - match against the verified patient's own medication list first;
+   - confirm a recognised drug back to the voice caller before acting on it;
+   - ASR prompt biasing with formulary terms, combined with correction.
+
+## Open
+
+- Whether a no-context replacement for 4-letter skeletons is ever acceptable (§3 evidence says
+  no on DEV).

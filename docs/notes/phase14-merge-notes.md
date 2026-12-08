@@ -22,6 +22,37 @@ services. The decision record is `docs/adr/draft-phase14-drugnames.md` (number i
 5. **Eval:** `eval/baselines/compare.py` (Phase 17) imports `correct` for the speech component.
    It reads the held-out recordings from `datasets/speech_recordings` (TEST, once).
 
+## Routes to M-07 (> 90 %), to build at the merge (owner, 2026-12-08)
+
+Text correction alone gives 2/7 on the spike clips. Three additions, each needing an ADR:
+
+a. **Patient's own medication list first.** After identity verification, match against the
+   patient's current medications (database), then the full formulary.
+   - Build: `DrugNameCorrector(lexicon=patient_lexicon)` first, falling back to the full
+     lexicon. This restricts the formulary rows; the rules don't change.
+   - Gate: before verification, use the formulary only (no PHI-derived matching for unverified
+     callers).
+   - Mark the source on the mention ("patient list" / "formulary") for staff and audit.
+   - Still a suggestion, still marked.
+b. **Voice read-back.** Confirm a recognised drug name back to the caller ("Did you say
+   Augmentin? 1 yes, 2 no") before acting on it.
+   - Must be an **approved template** with a `drug_name` slot, and both template forms need
+     approving: the display form and the Devanagari TTS form.
+   - The slot value is the **formulary name**, type-validated against the formulary (system
+     data), never the heard text. The output gate runs as for every message.
+   - "No" or no answer → treat as unrecognised (staff review or callback); never retry with the
+     next suggestion.
+   - Owner/ADR check (rule 1): a name *selected* from patient speech counts as system data, not
+     echoed free text.
+   - Never for dose or instruction content.
+c. **ASR prompt biasing.** Whisper `prompt_ids` with formulary terms, combined with correction.
+   - Option to measure; ideally the patient's list after verification, otherwise a fixed short
+     list.
+   - Spike: 0/7 → 3/7 (turbo + adapter), but that prompt contained the test drugs, and it
+     pushed Urdu output into Latin.
+   - Measure WER (M-05/M-06) and the script effect alongside. The held-out eval prompt must not
+     contain the test drug list (M-07 rule).
+
 If `correct()` raises (e.g. formulary missing), fall back to the uncorrected transcript plus a
 "drug-name check unavailable" note for staff. Never block the call or the front desk on this
 (rule 1, front desk never unreachable).
@@ -38,9 +69,9 @@ If `correct()` raises (e.g. formulary missing), fall back to the uncorrected tra
 >   corrections; 2.3 flags per 100 plain turns.
 >
 > Recording kit for held-out evidence in `datasets/speech_recordings` (60 utterances, TEST sheet
-> frozen; not recorded yet). Safety tests in `tests/speech/test_drugnames_safety.py`. **Open:**
-> one new safety test fails on a wrong test premise ("Cefixem"); reported to the owner, not
-> edited (rule 7).
+> frozen; not recorded yet). Safety tests in `tests/speech/test_drugnames_safety.py`. Routes to
+> M-07 (patient medication list first, voice read-back, ASR prompt biasing) are to be built at
+> the merge.
 
 ## Text for the hazard log (H08 row)
 

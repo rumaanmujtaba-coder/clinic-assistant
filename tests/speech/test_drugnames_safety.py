@@ -87,7 +87,7 @@ def test_mention_with_non_formulary_name_is_refused(c: DrugNameCorrector) -> Non
     "text",
     [
         "کیا آپ کی پاس اپراکس اینس 500 ایم جی اویلیبل ہے",  # spike clip12: Ciproxin heard badly
-        "I need my Cefixem tablets",  # 1 sound edit from a short-ish name
+        "I need my Cefikem tablets",  # 1 sound edit from a 5-letter skeleton (cefixime)
         "rysek capsule before breakfast",  # identical skeleton to Risek, but a short name
     ],
 )
