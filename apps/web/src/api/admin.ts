@@ -123,6 +123,8 @@ export interface EndpointRow {
   observed_served_id?: string | null;
   observed_version?: string | null;
   checked_at?: string | null;
+  age_s?: number | null;
+  stale?: boolean;
 }
 export interface LimiterRow {
   endpoint: string;

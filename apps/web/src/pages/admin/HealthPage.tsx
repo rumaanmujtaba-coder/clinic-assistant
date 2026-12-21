@@ -8,7 +8,9 @@ import { AdminPage, Kv, Section, SnapshotNotice, num, useAdminView } from "./sha
 // System health (Phase 13). Our services, the DGX-4 version pins (the backend's last 180 s check;
 // this page makes no call to DGX-4), the request limiter, memory against ADR 0002, the audit
 // chain (operator snapshot) and the known residual risks. The 4B pair is never probed (rule 15).
-const pinKind = (e: EndpointRow): HealthKind => (e.pin_ok ? "up" : e.reason === "not_checked" || e.state === "unknown" ? "unknown" : "down");
+// H-1: a check older than 10 min is "stale" (icon + text), never a stale "up".
+export const pinKind = (e: EndpointRow): HealthKind =>
+  e.stale || e.state === "stale" ? "stale" : e.pin_ok ? "up" : e.reason === "not_checked" || e.state === "unknown" ? "unknown" : "down";
 
 export function HealthPage() {
   const { t, lang } = useI18n();

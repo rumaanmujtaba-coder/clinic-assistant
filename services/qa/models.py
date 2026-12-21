@@ -232,10 +232,10 @@ class QAModels:
 
 def build_shared(recorder: CallRecorder) -> tuple[QAModels, Callable[[], object]]:
     """Shared models behind ONE identity monitor (started here; re-checked by the monitor)."""
-    from services.models.shared import EndpointMonitor
+    from services.models.shared import process_monitor
 
-    monitor = EndpointMonitor((CHAT, EMBED, RERANK))
-    monitor.start()
+    monitor = process_monitor()  # the process-wide monitor (H-1), checked every 180 s
+    monitor.start()  # idempotent
 
     def up(name: str) -> Callable[[], bool]:
         return lambda: monitor.status(name).state == AVAILABLE

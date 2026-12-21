@@ -6,7 +6,9 @@ their image or revision, so we pin what they REPORT and refuse to use them when 
 
 - `EndpointMonitor.check()` reads `/v1/models` (served id + root) and `/version` (vLLM version)
   with a short timeout. Any difference from the expected identity, or any fetch failure, marks
-  the endpoint UNAVAILABLE. Checked at startup and every `interval_s` (default 180 s).
+  the endpoint UNAVAILABLE. Checked at startup and every `interval_s` (default 180 s) by ONE
+  process-wide monitor (`process_monitor()`), started in the app lifespan; a fault in a round is
+  logged and the loop keeps running (H-1).
 - `SharedModelClient` wraps `ModelClient`: while its endpoint is UNAVAILABLE a call fails at once
   (outcome `endpoint_unavailable`), and every call's record carries the endpoint URL, the served
   model id and the vLLM version observed at the last check (CLAUDE.md rule 4).
@@ -145,6 +147,55 @@ def existing_monitors() -> list[EndpointMonitor]:
         return list(_MONITORS)
 
 
+def _log(event: str, **fields: object) -> None:
+    """State changes and loop faults, at WARNING so they reach the container log. Names and
+    reason codes only, never request text (H11-C6). Logging must never break the monitor."""
+    try:
+        import logging
+
+        from services.api.log import log_event
+
+        log_event(event, logging.WARNING, **fields)
+    except Exception:  # noqa: BLE001, S110 - a logging fault must never stop the monitor
+        pass
+
+
+# A check older than this is shown as `stale` on the admin health page, never as `up` (H-1).
+STALE_AFTER_S = 600.0
+AUTOSTART_ENV = "CLINIC_ENDPOINT_MONITOR_AUTOSTART"
+
+_PROCESS_MONITOR: EndpointMonitor | None = None
+_PROCESS_MONITOR_LOCK = threading.Lock()
+
+
+def process_monitor() -> EndpointMonitor:
+    """The ONE monitor of this process, for all three shared endpoints (H-1, 2026-12-21).
+
+    Every consumer (patient chat, voice, staff-message guard, clinician Q&A) reads this monitor,
+    so the admin health page shows the same check that gates the calls. Created on first use; the
+    periodic check starts at app startup (`autostart_process_monitor`) or on first use."""
+    global _PROCESS_MONITOR
+    with _PROCESS_MONITOR_LOCK:
+        if _PROCESS_MONITOR is None:
+            _PROCESS_MONITOR = EndpointMonitor((CHAT, EMBED, RERANK))
+        return _PROCESS_MONITOR
+
+
+def autostart_enabled() -> bool:
+    """On only where the deployment sets it (deploy/compose.yaml: backend and voice). Unit tests
+    leave it unset, so they never start a thread that would contact the endpoints."""
+    return os.environ.get(AUTOSTART_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def autostart_process_monitor() -> EndpointMonitor | None:
+    """Called from the app lifespan: start the periodic check now, without blocking startup."""
+    if not autostart_enabled():
+        return None
+    mon = process_monitor()
+    mon.start(wait=False)
+    return mon
+
+
 class EndpointMonitor:
     def __init__(
         self,
@@ -165,14 +216,16 @@ class EndpointMonitor:
         }
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self.loop_errors = 0  # rounds that raised (logged; the loop kept running)
         with _MONITORS_LOCK:
             _MONITORS.add(self)
 
     def check(self, name: str) -> EndpointStatus:
         e = self.endpoints[name]
-        base = e.base_url()
+        base = e.default_url
         served = root = version = None
         try:
+            base = e.base_url()
             data = self._fetch(base + "/v1/models", self.timeout_s)["data"]
             served = data[0].get("id") if len(data) == 1 else None
             root = data[0].get("root") if len(data) == 1 else None
@@ -200,7 +253,15 @@ class EndpointMonitor:
             dt.datetime.now(dt.UTC),
         )
         with self._lock:
+            prev = self._status.get(name)
             self._status[name] = st
+        if prev is None or prev.state != st.state or prev.reason != st.reason:
+            _log(
+                "model.endpoint.state",
+                endpoint_code=name,
+                state_code=st.state,
+                reason_code=st.reason,
+            )
         return st
 
     def check_all(self) -> dict[str, EndpointStatus]:
@@ -213,19 +274,42 @@ class EndpointMonitor:
     def available(self, name: str) -> bool:
         return self.status(name).state == AVAILABLE
 
-    # Background re-check (startup check first, then every interval_s).
-    def start(self) -> None:
-        self.check_all()
-        if self._thread is None:
-            self._thread = threading.Thread(target=self._loop, name="endpoint-monitor", daemon=True)
+    # Background re-check: a check at once, then every interval_s, for the life of the process.
+    def start(self, *, wait: bool = True) -> None:
+        """Start the periodic check (idempotent). `wait=True` (default) runs the first check in
+        the caller's thread; `wait=False` runs it on the monitor thread, so startup never blocks
+        on DGX-4 (the status stays `unknown` = unavailable until that first check finishes)."""
+        if wait:
+            self._safe_check_all()
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._thread = threading.Thread(
+                target=self._loop, args=(not wait,), name="endpoint-monitor", daemon=True
+            )
             self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
 
-    def _loop(self) -> None:
-        while not self._stop.wait(self.interval_s):
+    def running(self) -> bool:
+        t = self._thread
+        return t is not None and t.is_alive() and not self._stop.is_set()
+
+    def _safe_check_all(self) -> None:
+        """One round of checks that never raises: a fault is logged and the loop goes on (H-1).
+        `check()` already turns fetch faults into `unreachable`; this also covers anything else."""
+        try:
             self.check_all()
+        except Exception as exc:  # noqa: BLE001 - the periodic check must survive any fault
+            self.loop_errors += 1
+            _log("model.monitor.error", error_code=type(exc).__name__)
+
+    def _loop(self, check_first: bool = False) -> None:
+        if check_first:
+            self._safe_check_all()
+        while not self._stop.wait(self.interval_s):
+            self._safe_check_all()
 
 
 @dataclass

@@ -680,7 +680,7 @@
   "admin.h.services": "Our services",
   "admin.h.notProbedNote": "The 4B models and the standalone services are off by default and are never probed from this page.",
   "admin.h.models": "Shared model versions (DGX-4)",
-  "admin.h.modelsNote": "The last result of the backend's own version check, which runs every 3 minutes. This page makes no call to DGX-4.",
+  "admin.h.modelsNote": "The last result of the backend's own version check, which runs every 3 minutes. This page makes no call to DGX-4. A result older than 10 minutes is shown as out of date, never as up.",
   "admin.h.limiter": "Request limiter",
   "admin.h.limiterNone": "No shared model has been called since the backend started.",
   "admin.h.memory": "Memory against the GPU budget",

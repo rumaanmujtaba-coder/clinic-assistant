@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import http.client
 import json
 import time
 import urllib.error
@@ -60,6 +61,8 @@ class UrllibTransport:
             retry = exc.code >= 500 or exc.code == 429
             raise TransportError(f"http {exc.code}", retryable=retry) from None
         except (TimeoutError, urllib.error.URLError, ConnectionError, OSError) as exc:
+            raise TransportError(type(exc).__name__, retryable=True) from None
+        except http.client.HTTPException as exc:  # e.g. IncompleteRead: upstream cut mid-reply
             raise TransportError(type(exc).__name__, retryable=True) from None
         except ValueError:
             raise TransportError("invalid json", retryable=False) from None
@@ -201,6 +204,12 @@ class ModelClient:
                     self._sleep(self.backoff_s * attempts)
                 except ModelUnavailable as exc:
                     outcome, reason = "bad_reply", str(exc)
+                    break
+                except Exception as exc:  # noqa: BLE001 - H-1: any other fault is a failure
+                    # Without this, an unexpected exception skipped breaker.success()/failure():
+                    # a half-open breaker kept its trial "in flight" forever and never closed
+                    # again (every call `breaker_open` until a restart), and no record was kept.
+                    outcome, reason = "error", type(exc).__name__
                     break
             if outcome == "ok":
                 self.breaker.success()

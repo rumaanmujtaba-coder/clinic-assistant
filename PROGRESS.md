@@ -1,5 +1,43 @@
 # Progress
 
+## Session handoff (2026-12-21, bug H-1 / C-4: DGX-4 version check and outage recovery)
+
+No model called, no 4B started (rule 15); no live, Playwright, gateway or load tests (owner's
+session rule). Root cause found by reading the code and the backend logs (read-only).
+
+**Root causes**
+1. **No check from startup:** chat, staff guard and Q&A each built their own `EndpointMonitor`
+   lazily on first use; after a restart nothing ran until the first chat turn, and the backend
+   log showed no check at all (the monitor never logged).
+2. **Loop unguarded, silent:** `_loop` had no try/except around a round and logged nothing.
+3. **Breaker never closed after the outage:** an exception outside `TransportError` /
+   `ModelUnavailable` (e.g. `http.client.IncompleteRead` when the upstream cuts a reply, or a
+   non-dict reply) skipped `breaker.success()`/`failure()`; in half-open the trial stayed "in
+   flight" for ever → every call `breaker_open` → classifier uncertainty → hand-off to staff,
+   until a restart. Reproduced offline. The monitor still said "available" (it checks identity,
+   not the breaker).
+4. **No staleness on the health page:** it showed the last `checked_at` as is. The Dec 8 time
+   cannot come from today's process (started 06:17 UTC; no caching in the gateway or the app):
+   most likely a page loaded earlier and not refreshed. Not proven.
+
+**Fix:** `process_monitor()` (one monitor per process, chat + embed + rerank) used by every
+consumer; started non-blocking from the backend lifespan and the voice app when
+`CLINIC_ENDPOINT_MONITOR_AUTOSTART=1` (set in `deploy/compose.yaml` for backend and voice; unset
+in unit tests, so tests never contact DGX-4); each round guarded, state changes and faults logged
+at WARNING (codes only). `ModelClient` counts any other exception as an `error` (breaker failure
++ record); `UrllibTransport` maps `http.client.HTTPException` to a retryable transport error.
+Admin health: `stale`/`age_s` per endpoint, state `stale` and `pin_ok` false after 10 min; the
+page shows the existing "Out of date" badge (◔ + text); egress is never derived "up" from stale
+results. EN/UR models note extended (UR string needs the native-speaker check).
+
+**Results:** new `tests/serving/test_h1_endpoint_monitor_recovery.py` 17 passed
+(mutation-checked: loop guard, catch-all, HTTPException mapping each removed → 4 fail); full
+`pytest -m "not live"` **1587 passed**, 0 failed, 28 skipped; pre-commit passed; web build +
+173 vitest passed (Playwright a11y not run, session rule). Hazard log: H18-C1/C3 notes.
+
+**For the owner to check manually:** see the session report (backend log `model.endpoint.state`
+within seconds of start; health page fresh within 3 min; stale after 10 min without checks).
+
 ## Session handoff (2026-12-08, merge session: Phases 11, 13, 14 into main; ADR 0027, 0028, 0029)
 
 No 4B model started or called (rule 15). The shared 30B was called only for the owner-approved

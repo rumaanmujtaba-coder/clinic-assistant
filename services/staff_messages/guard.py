@@ -107,10 +107,10 @@ class StaffGuardProvider:
 
 
 def _default_build() -> tuple[object, Callable[[], bool], Callable[[], object]]:
-    from services.models.shared import CHAT, EndpointMonitor, SharedModelClient
+    from services.models.shared import CHAT, SharedModelClient, process_monitor
 
-    monitor = EndpointMonitor((CHAT,))
-    monitor.start()  # identity check now, then every 180 s (daemon thread)
+    monitor = process_monitor()  # the process-wide monitor (H-1), checked every 180 s
+    monitor.start()  # idempotent
     client = SharedModelClient(CHAT, monitor, _BoundedRecorder())
     return (
         OutboundGuardB(client, channel="web"),

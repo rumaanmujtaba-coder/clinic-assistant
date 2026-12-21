@@ -25,6 +25,7 @@ from services.api.settings import Settings, get_settings
 from services.chat import api as chat_api
 from services.chat.models import ChatModelProvider
 from services.frontdesk import api as frontdesk_api
+from services.models.shared import autostart_process_monitor
 from services.qa import api as qa_api
 from services.staff_messages import api as staff_messages_api
 from services.staff_messages.guard import StaffGuardProvider
@@ -47,6 +48,9 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
         app.state.chat_model_provider = ChatModelProvider()
         # Clinician Q&A (Phase 11): shared models + Valkey built lazily on first use.
         app.state.qa_provider = qa_api.QAProvider()
+        # H-1: the shared-endpoint identity check runs from startup and every 180 s, not only
+        # after the first chat turn. Non-blocking; on only where compose sets the env flag.
+        app.state.endpoint_monitor = autostart_process_monitor()
         app.state.engine = engine
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         app.state.valkey = redis_async.Redis(

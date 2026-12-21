@@ -34,6 +34,7 @@ from services.api.log import configure_logging, log_event
 from services.api.settings import get_settings
 from services.chat.engine import create_conversation
 from services.chat.models import ChatModelProvider
+from services.models.shared import autostart_process_monitor
 from services.voice.brain import Utterance, VoiceBrain
 from services.voice.orchestrator import CallOrchestrator
 
@@ -140,6 +141,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title="clinic-voice", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.calls = 0
     app.state.models = ChatModelProvider(channel="voice")
+    # H-1: identity check from startup and every 180 s (env flag set in compose only; never in
+    # unit tests). Non-blocking: the first check runs on the monitor thread.
+    app.state.endpoint_monitor = autostart_process_monitor()
     app.state.metrics = []  # recent call metrics (codes and timings only)
 
     @app.get("/voice/health")

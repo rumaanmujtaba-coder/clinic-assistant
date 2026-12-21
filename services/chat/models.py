@@ -53,13 +53,13 @@ def _default_build(
 ) -> tuple[ChatModels, Callable[[], bool], Callable[[], object]]:
     """`channel` selects the per-channel timeouts (voice: 2 s safety calls, 1 s queue wait)."""
     from services.chat.intent import IntentClassifier
-    from services.models.shared import CHAT, EndpointMonitor, SharedModelClient
+    from services.models.shared import CHAT, SharedModelClient, process_monitor
     from services.safety.classifier import RedFlagClassifier
     from services.safety.inbound import InboundSafetyCheck
     from services.staff_messages.guard import _BoundedRecorder
 
-    monitor = EndpointMonitor((CHAT,))
-    monitor.start()
+    monitor = process_monitor()  # ONE monitor per process, started at app startup (H-1)
+    monitor.start()  # idempotent: no second thread if the lifespan already started it
     client = SharedModelClient(CHAT, monitor, _BoundedRecorder())
     models = ChatModels(
         RedFlagClassifier(client, channel=channel),

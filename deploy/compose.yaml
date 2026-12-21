@@ -112,6 +112,8 @@ services:
       # Admin dashboard inputs (Phase 13, owner 2026-12-08): read-only, no secrets in either.
       CLINIC_EVAL_RESULTS_DIR: /data/eval-results
       CLINIC_ADMIN_SNAPSHOT: /data/admin/snapshot.json
+      # H-1: start the shared-endpoint identity check at startup (every 180 s after).
+      CLINIC_ENDPOINT_MONITOR_AUTOSTART: "1"
     # Read-only bind mounts, owner-approved 2026-12-08 (ADR 0028 §4): the eval
     # reports and the operator snapshot folder only (counts, ids, hashes; no PHI, no secrets).
     # Create deploy/admin first (`uv run python -m scripts.admin.snapshot` does).
@@ -145,6 +147,8 @@ services:
       CLINIC_ASR_HOST: clinic-asr
       CLINIC_TTS_HOST: clinic-tts
       CLINIC_VOICE_MAX_CALLS: "4"
+      # H-1: start the shared-endpoint identity check at startup (every 180 s after).
+      CLINIC_ENDPOINT_MONITOR_AUTOSTART: "1"
       HF_HUB_OFFLINE: "1"
     command: ["/app/.venv/bin/uvicorn", "services.voice.app:app", "--host", "0.0.0.0",
               "--port", "8000", "--no-access-log", "--ws", "websockets"]

@@ -7,6 +7,7 @@
   (ADR 0016, standalone profiles) and are NEVER probed from here (CLAUDE.md rule 15).
 - DGX-4 shared endpoints: the LAST RESULT of the backend's existing identity/version-pin checks
   (`EndpointMonitor`, ADR 0016 §3 / ADR 0020 §3, every 180 s). This view makes no call to DGX-4.
+  A result older than `STALE_AFTER_S` (10 min) is shown as `stale`, never `up` (H-1).
 - The client-side limiter (ADR 0020 §8): queue depth, in flight, rejections since start.
 - Memory: /proc/meminfo against the ADR 0002 envelope; per-service footprints come from the
   operator snapshot (the backend cannot see other containers).
@@ -27,8 +28,9 @@ from pathlib import Path
 from typing import Any
 
 from services.admin import reference
+from services.models.shared import STALE_AFTER_S
 
-UP, DOWN, NOT_PROBED, UNKNOWN = "up", "down", "not_probed", "unknown"
+UP, DOWN, NOT_PROBED, UNKNOWN, STALE = "up", "down", "not_probed", "unknown", "stale"
 
 # Our HTTP-probed services: name -> (env override, default URL inside clinic-internal).
 HTTP_PROBES: dict[str, tuple[str, str]] = {
@@ -73,8 +75,13 @@ class EndpointPins:
 
     ENDPOINTS = ("chat", "embed", "rerank")
 
-    def __init__(self, monitors: Callable[[], list[Any]] | None = None) -> None:
+    def __init__(
+        self,
+        monitors: Callable[[], list[Any]] | None = None,
+        now: Callable[[], dt.datetime] | None = None,
+    ) -> None:
         self._monitors = monitors
+        self._now = now or now_utc
 
     def _list(self) -> list[Any]:
         if self._monitors is not None:
@@ -107,7 +114,13 @@ class EndpointPins:
                     continue
                 d = asdict(st)
                 d["checked_at"] = st.checked_at.isoformat() if st.checked_at else None
-                d["pin_ok"] = st.reason == "ok"
+                age = (self._now() - st.checked_at).total_seconds() if st.checked_at else None
+                d["age_s"] = round(age) if age is not None else None
+                # H-1: a result older than 10 min is `stale`, never a stale "up".
+                d["stale"] = age is not None and age > STALE_AFTER_S
+                d["pin_ok"] = st.reason == "ok" and not d["stale"]
+                if d["stale"]:
+                    d["state"] = STALE
                 d["source"] = "backend_monitor"
                 result.append(d)
             return result
@@ -223,10 +236,13 @@ async def services(app_state: Any, http_probe: HttpProbe = _http_status) -> list
 
 def egress_from_endpoints(endpoints: list[dict[str, Any]]) -> dict[str, Any]:
     """clinic-egress is the only path to DGX-4: reachable if any endpoint answered at all."""
-    if not endpoints or all(e.get("state") == UNKNOWN for e in endpoints):
+    fresh = [e for e in endpoints if e.get("state") not in (UNKNOWN, STALE)]
+    if not fresh:
+        if any(e.get("state") == STALE for e in endpoints):  # H-1: no "up" from old results
+            return {"name": "clinic-egress", "status": STALE, "detail": "dgx4_checks_stale"}
         return {"name": "clinic-egress", "status": UNKNOWN, "detail": "not_checked"}
     answered = any(
-        e.get("reason") not in ("unreachable", "check_failed", "not_checked") for e in endpoints
+        e.get("reason") not in ("unreachable", "check_failed", "not_checked") for e in fresh
     )
     return {
         "name": "clinic-egress",

@@ -33,5 +33,5 @@ export function HealthBadge({ kind }: { kind: HealthKind }) {
   );
 }
 
-const SERVICE: Record<string, HealthKind> = { up: "up", down: "down", not_probed: "notProbed", unknown: "unknown" };
+const SERVICE: Record<string, HealthKind> = { up: "up", down: "down", not_probed: "notProbed", unknown: "unknown", stale: "stale" };
 export const serviceKind = (s: string): HealthKind => SERVICE[s] ?? "unknown";
