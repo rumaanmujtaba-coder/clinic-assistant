@@ -12,6 +12,7 @@ export const STAFF_NAV: Record<Exclude<Area, "patient" | "components">, { to: st
     { to: "/staff/frontdesk/waitlist", label: "nav.frontdesk.waitlist" },
     { to: "/staff/frontdesk/messages", label: "nav.frontdesk.messages" },
     { to: "/staff/frontdesk/callbacks", label: "nav.frontdesk.callbacks" },
+    { to: "/staff/frontdesk/patients", label: "nav.frontdesk.patients" },
     { to: "/staff/frontdesk/outbox", label: "nav.frontdesk.outbox" },
   ],
   clinician: [

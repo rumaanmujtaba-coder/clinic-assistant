@@ -240,6 +240,29 @@ chat in its own ADR.
   - **(d)** Key 0 / "staff" are acknowledged on calls (`voice.transfer`). During a protected
     message that acknowledgement is spoken after the message, not instead of it.
 
+### §8 Front-desk patient lookup (item 9, added 2026-12-22 by the owner)
+
+A small, read-only page at `/staff/frontdesk/patients`, so the front desk can see who a caller is
+before calling back.
+
+- **Search** (`GET /frontdesk/lookup?q=`): by MRN (`SYN-…`, or its digits), phone (the last 9
+  digits, so `03xx…` finds `+923xx…`) or name (case-insensitive). At most 20 results. A fixed SQL
+  statement is used for each kind of search.
+- **View** (`GET /frontdesk/lookup/{id}`): name, MRN, phone, preferred language, upcoming booked
+  appointments (time and provider only, no reason code) and open waitlist entries (`waiting` or
+  `offered`). There is no clinical data: no date of birth, encounters, notes, results or triage.
+- **Front-desk role only.** Admin, clinicians and nurses get 403. The booking patient search that
+  already existed (`GET /frontdesk/patients`, which also returns DOB, for front desk and admin) is
+  unchanged.
+- **Every search and every view is audited.** The actions are `frontdesk.patient_lookup` and
+  `frontdesk.patient_viewed`. Search entries record the kind of search, the result count and the
+  ids of the patients found. They never record the search text, so a typed phone number or name
+  is not copied into the log.
+- **Links into the page:**
+  - from the Callback queue: "Look up patient" when the alert has a patient (callback items now
+    carry `patient_id`), otherwise "Find by phone";
+  - from the Live queue: the patient's name.
+
 ## Consequences
 
 - No call state can go silent without a test failing (`tests/voice/test_call_fixes.py`, the

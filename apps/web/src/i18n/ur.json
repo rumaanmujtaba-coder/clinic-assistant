@@ -739,5 +739,21 @@
   "fd.cb.actions": "درج کریں",
   "fd.cb.mark.called_back": "واپس کال کی",
   "fd.cb.mark.no_answer": "جواب نہیں ملا",
-  "fd.cb.mark.done": "مکمل"
+  "fd.cb.mark.done": "مکمل",
+  "nav.frontdesk.patients": "مریض تلاش",
+  "page.frontdesk.lookup.title": "مریض تلاش",
+  "page.frontdesk.lookup.body": "ایم آر این، فون نمبر یا نام سے مریض تلاش کریں۔ صرف رابطے کی تفصیل اور بکنگ؛ کوئی طبی معلومات نہیں۔ ہر تلاش ریکارڈ ہوتی ہے۔",
+  "fd.lookup.q": "ایم آر این، فون یا نام",
+  "fd.lookup.hint": "کم از کم 2 حروف۔",
+  "fd.lookup.search": "تلاش کریں",
+  "fd.lookup.none": "کوئی مریض نہیں ملا۔",
+  "fd.lookup.results": "ملنے والے مریض",
+  "fd.lookup.mrn": "ایم آر این",
+  "fd.lookup.language": "پسندیدہ زبان",
+  "fd.lookup.appointments": "آنے والی اپائنٹمنٹس",
+  "fd.lookup.noAppointments": "کوئی آنے والی اپائنٹمنٹ نہیں۔",
+  "fd.lookup.waitlist": "ویٹ لسٹ",
+  "fd.lookup.noWaitlist": "ویٹ لسٹ پر نہیں۔",
+  "fd.lookup.open": "مریض دیکھیں",
+  "fd.lookup.find": "فون سے تلاش کریں"
 }

@@ -110,7 +110,22 @@ export function QueuePage() {
                 </span>
               ),
             },
-            { key: "patient", header: t("fd.col.patient"), render: (i) => (i.patient_name ? <span dir="auto">{i.patient_name}</span> : <span className="muted">{t("fd.none")}</span>) },
+            {
+              key: "patient",
+              header: t("fd.col.patient"),
+              render: (i) =>
+                i.patient_name ? (
+                  i.patient_id ? (
+                    <Link to={`/staff/frontdesk/patients?id=${encodeURIComponent(i.patient_id)}`}>
+                      <span dir="auto">{i.patient_name}</span>
+                    </Link>
+                  ) : (
+                    <span dir="auto">{i.patient_name}</span>
+                  )
+                ) : (
+                  <span className="muted">{t("fd.none")}</span>
+                ),
+            },
             { key: "time", header: t("fd.col.time"), render: (i) => <bdi>{fmtDateTime(i.created_at, lang)}</bdi> },
           ]}
         />

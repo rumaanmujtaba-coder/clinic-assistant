@@ -3,6 +3,8 @@ import type {
   BookingResult,
   CallbackItem,
   CallbackStatus,
+  LookupHit,
+  LookupView,
   InboundOutcome,
   OutboxItem,
   PatientHit,
@@ -19,6 +21,8 @@ type Tok = string | null;
 const id = encodeURIComponent;
 
 export const getQueue = (tok: Tok) => apiJson<QueueItem[]>("/frontdesk/queue", { staffToken: tok });
+export const lookupPatients = (tok: Tok, q: string) => apiJson<LookupHit[]>("/frontdesk/lookup", { staffToken: tok, query: { q } });
+export const getPatientLookup = (tok: Tok, patientId: string) => apiJson<LookupView>(`/frontdesk/lookup/${id(patientId)}`, { staffToken: tok });
 export const getCallbacks = (tok: Tok, includeDone = false) =>
   apiJson<CallbackItem[]>("/frontdesk/callbacks", { staffToken: tok, query: includeDone ? { include_done: "true" } : {} });
 export const setCallbackOutcome = (tok: Tok, alertId: string, outcome: Exclude<CallbackStatus, "open">) =>

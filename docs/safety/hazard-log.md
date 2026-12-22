@@ -231,6 +231,10 @@
   still alerted). Call variants of the chat emergency bugs are listed in ADR 0030 §7 for the next
   session. Tests: `tests/voice/test_call_fixes.py`, `test_brain.py`, `test_callbacks_api.py`,
   `tests/speech/test_audio_config.py`, `apps/web/tests/callfixes.test.tsx`.
+  Same day, item 9: a read-only front-desk **patient lookup** (ADR 0030 §8). It shows contact
+  details and bookings only, never clinical data, to the front-desk role only, and every search
+  and view is audited without the search text. Tests: `tests/frontdesk/test_patient_lookup.py`,
+  `apps/web/tests/patientlookup.test.tsx`.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

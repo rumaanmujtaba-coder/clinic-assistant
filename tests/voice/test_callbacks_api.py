@@ -89,6 +89,7 @@ def test_item6_callback_queue_order_fields_outcomes_and_audit(
         "language",
         "phone",
         "conversation_id",
+        "patient_id",  # an id only (for the lookup link, ADR 0030 §8)
         "status",
         "status_at",
     }  # minimal: no name/text

@@ -24,6 +24,7 @@ import { FdWaitlistPage } from "./pages/frontdesk/FdWaitlistPage";
 import { OutboxPage } from "./pages/frontdesk/OutboxPage";
 import { MessagesPage } from "./pages/frontdesk/MessagesPage";
 import { CallbacksPage } from "./pages/frontdesk/CallbacksPage";
+import { PatientLookupPage } from "./pages/frontdesk/PatientLookupPage";
 import { OperationsPage } from "./pages/admin/OperationsPage";
 import { QualityPage } from "./pages/admin/QualityPage";
 import { HealthPage } from "./pages/admin/HealthPage";
@@ -69,6 +70,7 @@ export function AppRoutes() {
           <Route path="outbox" element={<OutboxPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="callbacks" element={<CallbacksPage />} />
+          <Route path="patients" element={<PatientLookupPage />} />
         </Route>
       </Route>
 

@@ -878,7 +878,8 @@ SELECT a.id, a.kind, a.severity, a.reason_codes, a.created_at, c.id,
        (SELECT o.created_at FROM clinic.callback_outcomes o WHERE o.alert_id = a.id
          ORDER BY o.created_at DESC LIMIT 1),
        EXISTS (SELECT 1 FROM clinic.escalation_status s
-                WHERE s.conversation_ref = c.ref AND s.is_open AND s.severity = 'emergency')
+                WHERE s.conversation_ref = c.ref AND s.is_open AND s.severity = 'emergency'),
+       COALESCE(a.patient_id, c.patient_id)
   FROM clinic.staff_alerts a
   LEFT JOIN clinic.chat_conversations c
     ON encode(sha256(convert_to(c.ref, 'UTF8')), 'hex') = a.session_ref_sha256
@@ -904,6 +905,7 @@ def callbacks(conn: Conn, _: FrontDesk, include_done: bool = False) -> list[dict
                 "language": r[6] if r[6] in ("en", "ur") else None,
                 "phone": r[7],
                 "conversation_id": r[5],
+                "patient_id": r[11],
                 "status": r[8] or "open",
                 "status_at": r[9],
             }
@@ -941,3 +943,114 @@ def callback_outcome(
              Jsonb({"outcome": body.outcome, "callback_outcome_id": str(oid)})),
         )  # fmt: skip
     return {"id": alert_id, "status": body.outcome}
+
+
+# -- patient lookup (owner item 9, 2026-12-22, ADR 0030 §8) -------------------------------------
+# Small and read-only: search by MRN, phone or name; a patient's contact details, upcoming
+# appointments and waitlist entries. No clinical data (no notes, results, diagnoses, reason
+# codes, encounters). Front-desk role only (not admin). Every search and every view is audited
+# without the search text (kind of search, result count, patient ids).
+_LOOKUP_COLS = (
+    "SELECT p.id, p.given_name || ' ' || p.family_name, p.mrn, p.phone, p.preferred_language "
+    "FROM clinic.patients p WHERE "
+)
+_LOOKUP_ORDER = " ORDER BY p.family_name, p.given_name LIMIT 20"
+_LOOKUP_SQL = {
+    "phone": _LOOKUP_COLS
+    + "regexp_replace(COALESCE(p.phone, ''), '[^0-9]', '', 'g') LIKE %s"
+    + _LOOKUP_ORDER,
+    "mrn": _LOOKUP_COLS + "p.mrn ILIKE %s" + _LOOKUP_ORDER,
+    # digits only (spoken / typed MRN digits): compared with the MRN's digits
+    "mrn_digits": _LOOKUP_COLS + "regexp_replace(p.mrn, '[^0-9]', '', 'g') LIKE %s" + _LOOKUP_ORDER,
+    "name": _LOOKUP_COLS + "(p.given_name || ' ' || p.family_name) ILIKE %s" + _LOOKUP_ORDER,
+}
+
+
+def _lookup_kind(q: str) -> str:
+    digits = q.replace(" ", "").replace("-", "").lstrip("+")
+    if q.upper().startswith("SYN-"):
+        return "mrn"
+    if digits.isdigit():
+        return "phone" if len(digits) >= 7 else "mrn"
+    return "name"
+
+
+def _audit_lookup(conn, user: CurrentUser, action: str, entity_id: str, patient_id,  # noqa: ANN001
+                  details: dict) -> None:  # fmt: skip
+    conn.execute(
+        "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+        "patient_id, details) VALUES ('user', %s, %s, 'patient', %s, %s, %s)",
+        (str(user.id), action, entity_id, patient_id, Jsonb(details)),
+    )
+
+
+@frontdesk.get("/lookup")
+def patient_lookup(
+    conn: Conn, user: FrontDesk, q: Annotated[str, Query(min_length=2, max_length=60)]
+) -> list[dict[str, Any]]:
+    q = q.strip()
+    kind = _lookup_kind(q)
+    if kind == "phone":
+        digits = "".join(ch for ch in q if ch.isdigit())
+        arg = "%" + digits[-9:]  # national 03xx… and E.164 +923xx… share the last 9 digits
+    else:
+        arg = "%" + q.replace("%", "").replace("_", "") + "%"
+    sql_key = kind
+    if kind == "mrn" and q.replace(" ", "").isdigit():
+        sql_key = "mrn_digits"
+    rows = conn.execute(_LOOKUP_SQL[sql_key], (arg,)).fetchall()
+    out = [{"id": r[0], "name": r[1], "mrn": r[2], "phone": r[3], "preferred_language": r[4]}
+           for r in rows]  # fmt: skip
+    with conn.transaction():
+        _audit_lookup(conn, user, "frontdesk.patient_lookup", "search", None,
+                      {"kind": kind, "results": len(out),
+                       "patient_ids": [str(r["id"]) for r in out]})  # fmt: skip
+    return out
+
+
+@frontdesk.get("/lookup/{patient_id}")
+def patient_lookup_view(patient_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[str, Any]:
+    p = conn.execute(
+        "SELECT id, given_name || ' ' || family_name, mrn, phone, preferred_language "
+        "FROM clinic.patients WHERE id = %s",
+        (patient_id,),
+    ).fetchone()
+    if p is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    appts = conn.execute(
+        "SELECT a.id, s.starts_at, pr.display_name, a.status FROM clinic.appointments a "
+        "JOIN clinic.slots s ON s.id = a.slot_id JOIN clinic.providers pr ON pr.id = a.provider_id "
+        "WHERE a.patient_id = %s AND a.status = 'booked' AND s.starts_at >= now() "
+        "ORDER BY s.starts_at LIMIT 20",
+        (patient_id,),
+    ).fetchall()
+    wl = conn.execute(
+        "SELECT w.id, w.specialty, pr.display_name, w.earliest, w.latest, w.status "
+        "FROM clinic.waitlist w LEFT JOIN clinic.providers pr ON pr.id = w.provider_id "
+        "WHERE w.patient_id = %s AND w.status IN ('waiting', 'offered') ORDER BY w.created_at",
+        (patient_id,),
+    ).fetchall()
+    with conn.transaction():
+        _audit_lookup(conn, user, "frontdesk.patient_viewed", str(patient_id), patient_id,
+                      {"appointments": len(appts), "waitlist": len(wl)})  # fmt: skip
+    return {
+        "id": p[0],
+        "name": p[1],
+        "mrn": p[2],
+        "phone": p[3],
+        "preferred_language": p[4],
+        "appointments": [
+            {"id": a[0], "starts_at": a[1], "provider_name": a[2], "status": a[3]} for a in appts
+        ],
+        "waitlist": [
+            {
+                "id": w[0],
+                "specialty": w[1],
+                "provider_name": w[2],
+                "earliest": w[3],
+                "latest": w[4],
+                "status": w[5],
+            }
+            for w in wl
+        ],  # fmt: skip
+    }

@@ -146,6 +146,19 @@ export interface QueueItem {
   waiting_staff?: boolean;
 }
 
+/** Patient lookup (ADR 0030 §8): contact details and bookings only, no clinical data. */
+export interface LookupHit {
+  id: string;
+  name: string;
+  mrn: string;
+  phone: string | null;
+  preferred_language: "en" | "ur";
+}
+export interface LookupView extends LookupHit {
+  appointments: { id: string; starts_at: string; provider_name: string; status: string }[];
+  waitlist: { id: string; specialty: string | null; provider_name: string | null; earliest: string; latest: string; status: string }[];
+}
+
 /** Callback queue (ADR 0030 §5): minimal data, no name or clinical text. */
 export type CallbackStatus = "open" | "called_back" | "no_answer" | "done";
 export interface CallbackItem {
@@ -156,6 +169,7 @@ export interface CallbackItem {
   language: "en" | "ur" | null;
   phone: string | null;
   conversation_id: string | null;
+  patient_id: string | null;
   status: CallbackStatus;
   status_at: string | null;
 }

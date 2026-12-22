@@ -89,6 +89,18 @@ export function CallbacksPage() {
               header: t("fd.cb.transcript"),
               render: (i) => (i.conversation_id ? <Link to={`/staff/frontdesk/conversations?c=${encodeURIComponent(i.conversation_id)}`}>{t("fd.cb.open")}</Link> : <span className="muted">{t("fd.none")}</span>),
             },
+            {
+              key: "patient",
+              header: t("fd.col.patient"),
+              render: (i) =>
+                i.patient_id ? (
+                  <Link to={`/staff/frontdesk/patients?id=${encodeURIComponent(i.patient_id)}`}>{t("fd.lookup.open")}</Link>
+                ) : i.phone ? (
+                  <Link to={`/staff/frontdesk/patients?q=${encodeURIComponent(i.phone)}`}>{t("fd.lookup.find")}</Link>
+                ) : (
+                  <span className="muted">{t("fd.none")}</span>
+                ),
+            },
             { key: "status", header: t("fd.cb.status"), render: (i) => <span data-testid="cb-status">{t(`fd.cb.status.${i.status}` as MessageKey)}</span> },
             {
               key: "actions",

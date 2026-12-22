@@ -739,5 +739,21 @@
   "fd.cb.actions": "Record",
   "fd.cb.mark.called_back": "Called back",
   "fd.cb.mark.no_answer": "No answer",
-  "fd.cb.mark.done": "Done"
+  "fd.cb.mark.done": "Done",
+  "nav.frontdesk.patients": "Patient lookup",
+  "page.frontdesk.lookup.title": "Patient lookup",
+  "page.frontdesk.lookup.body": "Find a patient by MRN, phone number or name. Contact details and bookings only; no clinical information. Every search is recorded.",
+  "fd.lookup.q": "MRN, phone or name",
+  "fd.lookup.hint": "At least 2 characters.",
+  "fd.lookup.search": "Search",
+  "fd.lookup.none": "No patient found.",
+  "fd.lookup.results": "Patients found",
+  "fd.lookup.mrn": "MRN",
+  "fd.lookup.language": "Preferred language",
+  "fd.lookup.appointments": "Upcoming appointments",
+  "fd.lookup.noAppointments": "No upcoming appointments.",
+  "fd.lookup.waitlist": "Waitlist",
+  "fd.lookup.noWaitlist": "Not on the waitlist.",
+  "fd.lookup.open": "Look up patient",
+  "fd.lookup.find": "Find by phone"
 }

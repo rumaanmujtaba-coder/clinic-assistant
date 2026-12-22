@@ -40,6 +40,12 @@ followed and nothing re-prompted a silent caller → dead air until hang-up.
    identifiers, before consent / after decline, or in keypad mode without AI. Chat unchanged
    (`ChatEngine._constrained_safety` default = rules only).
 
+9. Front-desk patient lookup (ADR 0030 §8, added by the owner): `/staff/frontdesk/patients`,
+   `GET /frontdesk/lookup?q=` (MRN / phone / name) and `GET /frontdesk/lookup/{id}` (name, MRN,
+   phone, language, upcoming appointments, open waitlist; no clinical data). Front desk only.
+   Every search and view audited (`frontdesk.patient_lookup` / `frontdesk.patient_viewed`, no
+   search text). Linked from Callback queue rows and Live queue patient names.
+
 **Results:** see the commit message (full `pytest -m "not live"`, pre-commit, web build + vitest).
 
 **For the owner (manual testing):**
