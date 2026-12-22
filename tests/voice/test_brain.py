@@ -118,16 +118,23 @@ def test_final_faq_and_voice_booking(conn, su, world) -> None:
     b.consent(True, "key", "en")
     assert _keys(b.final("when are you open?").utterances) == ["faq.hours"]
     models.intent.intent, models.intent.slots = "book_appointment", {"specialty": world.specialty}
+    # ADR 0032 (owner 2026-12-22): identity FIRST, then up to 3 free times with their doctor
     turn = b.final("I want to book an appointment")
-    assert _keys(turn.utterances) == ["voice.slot_offered"]
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"]
+    assert turn.pending == ("slots", {"query": {"specialty": world.specialty}})
+    b.verified = b.conv.patient_id = world.patients[0][0]  # as after identity
+    turn = b.final("I want to book an appointment")
+    assert _keys(turn.utterances) == [
+        "voice.slot_choice_1", "voice.slot_choice_2", "voice.slot_choice_3", "voice.slots_choose"
+    ]  # fmt: skip
     u = turn.utterances[0]
-    assert set(u.slots) == {"appt_date", "appt_time"} and u.version and u.content_sha256
-    assert u.slots["appt_time"] in u.text
-    # "1" (key or speech) = the one offered time: a constrained reply -> identity first (item 6)
+    assert set(u.slots) == {"provider", "appt_date", "appt_time"} and u.version
+    assert u.content_sha256 and u.slots["appt_time"] in u.text and "Dr Test Provider" in u.text
+    # "1" (key or speech) = option 1: a constrained reply -> the read-back before booking
     calls = models.intent.calls
     turn = b.final("1")
-    assert _keys(turn.utterances) == ["voice.identity_ask_id"] and models.intent.calls == calls
-    assert turn.action == "identity_needed" and turn.pending[0] == "book"
+    assert _keys(turn.utterances) == ["voice.booking_confirm"] and models.intent.calls == calls
+    assert turn.action == "confirm_asked"
 
 
 def test_own_appointments_need_identity_first(conn) -> None:
@@ -233,10 +240,11 @@ def test_item8_constrained_reply_runs_classifier_and_guard_b_on_option_text(
     )
     b = _brain(conn, models)
     b.consent(True, "key", "en")
-    assert _keys(b.final("I want to book an appointment").utterances) == ["voice.slot_offered"]
+    b.verified = b.conv.patient_id = world.patients[0][0]  # as after identity
+    assert _keys(b.final("I want to book an appointment").utterances)[0] == "voice.slot_choice_1"
     n_guard, n_clf = models.inbound.calls, models.classifier.calls
-    turn = b.final("1")  # keypad 1 = the offered time
-    assert _keys(turn.utterances) == ["voice.identity_ask_id"]  # still the approved reply
+    turn = b.final("1")  # keypad 1 = option 1
+    assert _keys(turn.utterances) == ["voice.booking_confirm"]  # still the approved reply
     assert models.inbound.calls == n_guard + 1 and models.classifier.calls == n_clf + 1
     row = su.execute(
         "SELECT details FROM audit_log WHERE action = 'chat.constrained_reply' AND "

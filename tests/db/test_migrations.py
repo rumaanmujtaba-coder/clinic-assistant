@@ -92,7 +92,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0020"
+    assert _version(settings, db) == "0021"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
     assert _tables(settings, db) == EXPECTED_TABLES - {

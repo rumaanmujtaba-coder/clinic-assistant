@@ -815,5 +815,6 @@
   "esc.resolvedBy": "{name} نے بند کیا:",
   "esc.error.reason": "وجہ لکھیں (کم از کم 3 حروف)۔",
   "esc.error.closed": "یہ ایسکلیشن پہلے ہی بند ہے۔",
-  "esc.nav.assigned": "{n} آپ کے سپرد"
+  "esc.nav.assigned": "{n} آپ کے سپرد",
+  "fd.cb.reason.no_slots": "کوئی وقت بک نہیں ہو سکا"
 }

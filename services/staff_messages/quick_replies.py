@@ -13,7 +13,11 @@ then fails closed, ADR 0022).
   be `human`, front-desk role), so it is offered to the gate as a staff send.
 - Recorded in the transcript as a `staff` line (author = the staff user) linked to its gated
   patient_messages row, and audited as `staff.quick_reply` (template key, staff user id, gate
-  result). Chat only for now: calls need the spoken path to pick these keys up (see the report).
+  result).
+- Calls (owner 2026-12-22, ADR 0032 §7): during a call takeover the reply is sent on the VOICE
+  channel (the gate renders the approved TTS form) and the call speaks it from the approved
+  template audio (`VoiceBrain.staff_utterance`: template key, approved version and content
+  hash), exactly as in chat: no runtime guard B, audited.
 """
 
 from __future__ import annotations
@@ -61,9 +65,10 @@ class _StaffQuickTransport(_PgTransport):
 
 
 class _StaffQuickOutbound(ChatOutbound):
-    def __init__(self, conn, conversation_id: uuid.UUID, author_id: uuid.UUID) -> None:  # noqa: ANN001
+    def __init__(self, conn, conversation_id: uuid.UUID, author_id: uuid.UUID,  # noqa: ANN001
+                 channel: str = "chat") -> None:  # fmt: skip
         self.author_id = author_id
-        super().__init__(conn, conversation_id, channel="chat")
+        super().__init__(conn, conversation_id, channel=channel)
 
     def transport_for(self, channel: str) -> _StaffQuickTransport:  # type: ignore[override]
         return _StaffQuickTransport(self, channel)
@@ -83,12 +88,11 @@ def send_quick_reply(
     conv = _staff_conv(conn, conversation_id)
     if conv.mode != "human":
         raise HTTPException(status.HTTP_409_CONFLICT, "take_over_first")
-    if conv.channel != "chat":
-        raise HTTPException(status.HTTP_409_CONFLICT, "voice_not_supported")
-    out = _StaffQuickOutbound(conn, conv.id, user.id)
+    channel = "voice" if conv.channel == "voice" else "chat"
+    out = _StaffQuickOutbound(conn, conv.id, user.id, channel)
     decision = out.sender.send(
         OutboundMessage(
-            channel="chat",
+            channel=channel,
             language=conv.language,
             template_key=body.key,
             slots={},

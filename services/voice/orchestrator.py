@@ -97,9 +97,21 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from services.api.log import log_event
 from services.chat.engine import STAFF_WORDS
+from services.intake.flow import CHOICE_REPLIES
 from services.voice import audio_config
-from services.voice.brain import Utterance, VoiceTurn
+from services.voice.brain import (
+    CANCEL_WORDS,
+    CHANGE_WORDS,
+    CONFIRM_NO,
+    CONFIRM_YES,
+    LANG_SWITCH,
+    NEXT_WORDS,
+    Utterance,
+    VoiceTurn,
+    language_switch,
+)
 from services.voice.spoken import spoken_code, spoken_date, spoken_digits
 
 PROTECTED = frozenset({"safety.emergency_advice", "safety.urgent_review_notice",
@@ -199,6 +211,27 @@ def is_keypad_request(text: str) -> bool:
     return _fold(text) in KEYPAD_WORDS
 
 
+# V-3: the closed answers a call accepts. A reply of 1-2 words is clear only if it is one of
+# these (or contains a digit: identity answers, option numbers); anything else that short is
+# "[unclear audio]" (noise fragments). FAQ one-word questions are listed so they still work.
+FAQ_WORDS = {"fees", "fee", "timings", "timing", "hours", "opening hours", "location", "address",
+             "where", "services", "preparation", "fees kitni hai", "timing kya hai", "فیس",
+             "اوقات", "پتہ", "ٹائمنگ", "goodbye", "thanks bye", "khuda hafiz", "allah hafiz",
+             "اللہ حافظ", "خدا حافظ", "book", "appointment", "book appointment", "cancel",
+             "reschedule", "doctor", "help", "hello", "hi", "salam", "salaam",
+             "assalam o alaikum", "assalamualaikum", "assalam alaikum", "السلام علیکم",
+             "ہیلو", "سلام"}  # fmt: skip
+
+
+def _known_answers() -> frozenset[str]:
+    words: set[str] = set()
+    for group in (YES_EN, YES_UR, NO_EN, NO_UR, KEYPAD_WORDS, VOICE_STAFF_WORDS, FAQ_WORDS,
+                  CONFIRM_YES, CONFIRM_NO, NEXT_WORDS, CANCEL_WORDS, CHANGE_WORDS,
+                  set(CHOICE_REPLIES), *LANG_SWITCH.values()):  # fmt: skip
+        words |= {audio_config.fold(w) for w in group}
+    return frozenset(w for w in words if w)
+
+
 def consent_answer(text: str) -> tuple[bool, str] | None:
     """(given, language) for a closed list of whole answers; None = not understood (asked
     again). Free text is never consent."""
@@ -208,6 +241,25 @@ def consent_answer(text: str) -> tuple[bool, str] | None:
         if t in words:
             return answer
     return None
+
+
+def _log_signals(ev: dict, reasons: tuple[str, ...]) -> None:
+    """V-3: which Whisper confidence signals actually arrive from clinic-asr, per final.
+    Numbers and codes only (scaled to integers for the log sanitiser), never the text."""
+
+    def scaled(key: str, k: float) -> int | None:
+        v = ev.get(key)
+        return round(v * k) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+    log_event(
+        "voice.asr_final",
+        avg_logprob_milli_count=scaled("avg_logprob", 1000),
+        no_speech_permille_count=scaled("no_speech_prob", 1000),
+        duration_ms=scaled("duration_s", 1000),
+        rms_dbfs_count=scaled("rms_dbfs", 1),
+        unclear_count=len(reasons),
+        reason_code=(reasons[0] if reasons else "clear"),
+    )
 
 
 @dataclass
@@ -286,6 +338,14 @@ class CallOrchestrator:
         self._staff_owed_since: float | None = None  # staff hold the call, caller spoke
         self._idle_task: asyncio.Task | None = None
         self.consented = False  # transcript consent given (models may see the caller's turns)
+        # -- call / chat parity (owner 2026-12-22, ADR 0032) --
+        self._known = _known_answers()
+        # V-1: consent counts only after the caller has HEARD the consent question once (the
+        # first disclosure played to its end); earlier keys and speech over it never consent.
+        self._disclosure_heard = False
+        self._staff_waiting = False  # asked for staff, nobody joined yet (callback if hung up)
+        self._emergency_transfer = False  # waiting for staff BECAUSE of an emergency
+        self._keypad_reason: str | None = None
         # S-1 (owner 2026-12-22): advice already spoken for the CURRENT caller utterance (its
         # partials); handed to that utterance's final so it is not repeated, then cleared.
         self._utt_advised: set[str] = set()
@@ -359,10 +419,16 @@ class CallOrchestrator:
         if hasattr(self.rules_brain, "emergency_transfer"):
             await self._rules("emergency_transfer")
         await self._set_state(State.TRANSFERRED)
+        self._staff_waiting = True
+        self._emergency_transfer = True
 
     @property
     def listening_to_asr(self) -> bool:
         """Audio goes to ASR only while the call may be transcribed."""
+        if self.state is State.KEYPAD:
+            # V-4: the keypad menu after nobody took the call (or after silence) is not "AI
+            # down": clear speech is still handled by the assistant.
+            return self.consented and self._keypad_reason in ("staff_unavailable", "no_response")
         return self.state in (State.CONSENT, State.ACTIVE, State.TRANSFERRED, State.STAFF)
 
     @property
@@ -455,6 +521,8 @@ class CallOrchestrator:
             self._play_task = asyncio.create_task(self._play_one(u))
             try:
                 await self._play_task
+                if u.template_key == "voice.disclosure":
+                    self._disclosure_heard = True  # V-1: the consent question was heard once
             except asyncio.CancelledError:
                 if self.state is State.ENDED:
                     raise
@@ -507,7 +575,9 @@ class CallOrchestrator:
             return
         with contextlib.suppress(Exception):
             await self._rules("event", "call_ended", state=self.state.value)
-        if self.state is State.TRANSFERRED and hasattr(self.rules_brain, "staff_missed"):
+        st = self.state
+        waiting = st is State.TRANSFERRED or (self._staff_waiting and st is not State.STAFF)
+        if waiting and hasattr(self.rules_brain, "staff_missed"):
             with contextlib.suppress(Exception):  # hung up before staff took it: call back
                 await self._rules("staff_missed", "voice.hung_up_waiting")
         self.state = State.ENDED
@@ -552,12 +622,33 @@ class CallOrchestrator:
         """The next prompt for a key in each state (always one: no key is silent)."""
         st = self.state
         if st is State.CONSENT:
+            if not self._disclosure_heard:
+                # V-1: pressed before the consent question was heard to its end: never consent.
+                # The disclosure keeps playing (it is the prompt); the key is recorded.
+                await self._rules("event", "consent_early_key", method="key")
+                return
             if digit in ("1", "2"):
                 await self._consent(True, "key", "en" if digit == "1" else "ur")
             else:
                 await self._cancel_playback(keep_protected=True)
                 self.say(await self._brain(self.brain.disclosure))
                 self._arm_consent_timer()
+            return
+        if st in (State.KEYPAD, State.DECLINED) and self.ident is not None:
+            await self._cancel_playback(keep_protected=True)
+            self.say(await self._rules("identity_prompt", self.ident["step"], self.language))
+            return
+        if st in (State.KEYPAD, State.DECLINED) and hasattr(self.brain, "key_noai"):
+            # ADR 0032: keypad bookings without the AI (scheduling engine directly, no model).
+            self._arm_watchdog()
+            await self._cancel_playback(keep_protected=True)
+            self.gen += 1
+            gen = self.gen
+            turn: VoiceTurn = await self._brain(self.brain.key_noai, digit, self.language)
+            if turn.pending is not None and gen == self.gen:
+                self.ident = {"step": "id", "id": None, "pending": turn.pending}
+            await self._after_turn(turn)
+            await self._speak_turn(turn, gen)
             return
         if st in (State.KEYPAD, State.DECLINED):
             self._arm_watchdog()
@@ -595,7 +686,7 @@ class CallOrchestrator:
 
     async def on_digits(self, value: str) -> None:
         """Typed digit entry (screen) for an identity step: MRN / phone, DDMMYYYY, the code."""
-        if self.state is not State.ACTIVE or self.ident is None:
+        if self.state not in (State.ACTIVE, State.KEYPAD, State.DECLINED) or self.ident is None:
             return
         if not (value.isascii() and value.isdigit() and 4 <= len(value) <= 15):
             self.say(await self._brain(self.brain.identity_prompt, self.ident["step"],
@@ -620,7 +711,10 @@ class CallOrchestrator:
     async def keypad_mode(self, reason: str) -> None:
         """Switch to the keypad menu (ASR down mid-call, AI down, or the caller chose it)."""
         self.keypad = True
+        self._keypad_reason = reason
         self.ident = None
+        if reason == "staff_unavailable":
+            self._staff_waiting = False  # the callback-queue entry is made now
         await self.client.control({"type": "keypad", "reason": reason})
         if self.state in (State.ACTIVE, State.TRANSFERRED):
             await self._cancel_playback(keep_protected=True)
@@ -641,6 +735,8 @@ class CallOrchestrator:
         self.say(await self._rules("request_staff", method, self.language))
         if self.state not in (State.DECLINED, State.STAFF):
             await self._set_state(State.TRANSFERRED)
+            self._staff_waiting = True
+            self._emergency_transfer = False
         self._monitor("I would like to speak to a member of staff.")
 
     async def _consent(self, given: bool, method: str, language: str) -> None:
@@ -673,6 +769,11 @@ class CallOrchestrator:
         self._utt_advised = set()  # a new caller utterance starts
         if not self.playing:
             self._overlap = False
+            return
+        if self.state is State.CONSENT:
+            # V-1: speech over the disclosure is never consent (it may be our own audio): the
+            # disclosure is not cut and the utterance is "[unclear audio]" (never acted on).
+            self._overlap = True
             return
         protected = self.current is not None and self.current.template_key in PROTECTED
         # Speech over a protected message is not cut and is never a normal turn (item 4).
@@ -735,7 +836,7 @@ class CallOrchestrator:
 
     def unclear_reasons(self, ev: dict) -> tuple[str, ...]:
         q = self.audio.get(self.language, self.audio["en"]).quality
-        reasons = audio_config.suspect_reasons(ev, q)
+        reasons = audio_config.suspect_reasons(ev, q, self._known)
         if self._overlap:
             reasons = (*reasons, "over_protected_audio")
         return reasons
@@ -746,6 +847,7 @@ class CallOrchestrator:
         self._speech_since = None
         reasons = self.unclear_reasons(ev)
         self._overlap = False
+        _log_signals(ev, reasons)
         if reasons:
             # H01-C10 / item 4: "[unclear audio]": never acted on (no intent, consent, identity,
             # keypad or staff word); the rules run (they may only raise), staff see the row
@@ -756,7 +858,8 @@ class CallOrchestrator:
                     self.say(await self._brain(self.brain.repeat, self.language))
                 return
             turn = await self._unclear(text, reasons, advised)
-            if not turn.emergency and self.state not in (State.STAFF, State.TRANSFERRED):
+            if not turn.emergency and self.state not in (State.STAFF, State.TRANSFERRED,
+                                                         State.KEYPAD):  # fmt: skip
                 self._caller_input()
                 self.say(await self._brain(self.brain.repeat, self.language))
             return
@@ -774,9 +877,25 @@ class CallOrchestrator:
             if turn.emergency:
                 return
             ans = consent_answer(text)
+            if ans is not None and ans[0] and not self._disclosure_heard:
+                # V-1: before the question was heard, "yes" is never consent ("no" still
+                # declines at once: the safe direction, no AI and no transcript).
+                await self._rules("event", "consent_early_key", method="speech")
+                return
             if ans is not None:
                 await self._consent(ans[0], "speech", ans[1])
             return
+        if self.state is State.KEYPAD:
+            # V-4: clear speech in the keypad menu (nobody took the call / silence): back to
+            # the assistant; a staff request already made stays in the queue.
+            self.keypad = False
+            self._keypad_reason = None
+            await self._set_state(State.ACTIVE)
+        if self.state is State.TRANSFERRED and not self._emergency_transfer:
+            # V-4: nobody has joined yet: the assistant keeps handling clear requests; the
+            # staff request stays in the Live queue (and goes on the callback list if the
+            # caller hangs up before staff join).
+            await self._set_state(State.ACTIVE)
         if self.state in (State.TRANSFERRED, State.STAFF):
             turn = await self._rules(
                 "listen", text, advised=advised
@@ -790,6 +909,14 @@ class CallOrchestrator:
         if is_keypad_request(text):
             await self._rules("partial", text, self.language, advised=advised)
             await self.keypad_mode("caller_choice")
+            return
+        lang = language_switch(text)
+        if lang is not None and hasattr(self.brain, "switch_language"):
+            turn = await self._rules("partial", text, self.language, advised=advised)
+            if turn.emergency:
+                return
+            self.say(await self._brain(self.brain.switch_language, lang))
+            await self._adopt_language(lang)
             return
         self._arm_watchdog()
         if self.ident is not None:
@@ -974,4 +1101,21 @@ class CallOrchestrator:
         self._t_brain = time.perf_counter()
         if turn.pending is not None and gen == self.gen:
             self.ident = {"step": "id", "id": None, "pending": turn.pending}
+        await self._after_turn(turn)
         await self._speak_turn(turn, gen)
+
+    async def _after_turn(self, turn: VoiceTurn) -> None:
+        action = getattr(turn, "action", "") or ""
+        if action.startswith("language:"):
+            await self._adopt_language(action.split(":", 1)[1])
+
+    async def _adopt_language(self, lang: str) -> None:
+        """The caller switched language (spoken or key 8): replies, prompts and the ASR profile
+        follow from now on."""
+        if lang not in ("en", "ur") or lang == self.language:
+            return
+        self.language = lang
+        if self.rules_brain is not self.brain and hasattr(self.rules_brain, "set_language"):
+            await self._rules("set_language", lang)
+        self._profile = None
+        await self._asr_profile("normal")

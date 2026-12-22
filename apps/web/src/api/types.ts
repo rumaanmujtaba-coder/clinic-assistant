@@ -165,7 +165,7 @@ export interface CallbackItem {
   id: string;
   created_at: string;
   urgency: Urgency;
-  reason: "book" | "change" | "staff_unavailable" | "hung_up_waiting" | "other";
+  reason: "book" | "change" | "staff_unavailable" | "hung_up_waiting" | "no_slots" | "other";
   language: "en" | "ur" | null;
   phone: string | null;
   conversation_id: string | null;

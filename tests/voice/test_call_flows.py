@@ -82,6 +82,7 @@ def _call(coro_fn, *, keypad: bool = False):  # noqa: ANN001, ANN202
         o = CallOrchestrator(brain, speaker, client, consent_wait_s=0.2, keypad=keypad,
                              staff_poll_s=0.02)  # fmt: skip
         await o.start()
+        o._disclosure_heard = True  # V-1: the caller heard the question first
         try:
             await coro_fn(o, brain, speaker, client)
         finally:
@@ -285,6 +286,7 @@ def _slow_call(coro_fn, delay: float):  # noqa: ANN001, ANN202
                              staff_poll_s=None, hold_s=0.15, give_up_s=0.6,
                              staff_wait_s=0.3)  # fmt: skip
         await o.start()
+        o._disclosure_heard = True  # V-1: the caller heard the question first
         try:
             await coro_fn(o, brain, rules, speaker, client)
         finally:

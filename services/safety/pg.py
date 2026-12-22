@@ -240,6 +240,14 @@ class PgSystemData:
         ).fetchone()
         return row[0] if row else None
 
+    def slot_provider(self, slot_id: uuid.UUID) -> str | None:
+        row = self.conn.execute(
+            "SELECT p.display_name FROM clinic.slots s JOIN clinic.providers p "
+            "ON p.id = s.provider_id WHERE s.id = %s",
+            (slot_id,),
+        ).fetchone()
+        return row[0] if row else None
+
 
 class PgAlertSink:
     """Front-desk queue items (clinic.staff_alerts, append-only; migration 0009). Codes and ids

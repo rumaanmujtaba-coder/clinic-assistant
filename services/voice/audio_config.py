@@ -29,9 +29,17 @@ Why each value, in short (the full reasoning is in ADR 0030 §3):
   our own audio and room speech must not cut a prompt, a caller talking into the phone still can.
 - Whisper confidence (`QualityLimits`): Whisper's own decoding defaults are no-speech
   probability > 0.6 together with average log-probability < -1.0 ("silence"), and compression
-  ratio > 2.4 ("repetitive"); we keep those, add a floor of -1.5 for average log-probability on
-  its own (clearly garbled), a minimum duration and a minimum energy for the whole utterance.
-  Urdu: no-speech 0.5 (stricter, same reason as the VAD threshold).
+  ratio > 2.4 ("repetitive"); we keep those, add a minimum duration and a minimum energy for the
+  whole utterance. Urdu: no-speech 0.5 (stricter, same reason as the VAD threshold).
+- V-3 (owner call 2026-12-22, noise transcribed as "بھائی", "It's a very good part.", "ملکی ہے"):
+  - average log-probability on its own below **-1.0** (was -1.5) is unclear. -1.0 is the line at
+    which Whisper itself treats a decode as failed and retries at a higher temperature; a call
+    cannot retry, so it asks the caller again.
+  - **hallucination**: a phrase Whisper is known to invent from noise ("thank you", "thanks for
+    watching", "subscribe", "شکریہ", "بھائی" ...), heard on its own.
+  - **short_fragment**: 2 words or fewer that are NOT one of the call's closed answers (yes /
+    haan / ji, digits, "pehla", "doosra wala", "next", "staff", "fees" ...). A real one- or
+    two-word answer is always one of those; noise fragments ("آئے", "ملکی ہے") are not.
 
 Override without a code change: `CLINIC_VOICE_AUDIO_CONFIG` = path of a JSON file such as
 `{"ur": {"vad": {"threshold": 0.65}, "quality": {"no_speech_prob_max": 0.45}}}`. Unknown keys or
@@ -42,6 +50,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import unicodedata
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
@@ -77,16 +87,19 @@ class VadProfile:
 class QualityLimits:
     no_speech_prob_max: float = 0.6  # with avg_logprob < no_speech_logprob: "no speech"
     no_speech_logprob: float = -1.0
-    avg_logprob_min: float = -1.5  # alone: clearly garbled
+    avg_logprob_min: float = -1.0  # alone: Whisper's own low-confidence line (V-3, 2026-12-22)
     compression_max: float = 2.4  # Whisper's repetition heuristic (ADR 0025 §2)
     min_duration_s: float = 0.25
     min_rms_dbfs: float = -50.0
+    max_fragment_words: int = 2  # this many words or fewer: unclear unless a closed answer
 
     def check(self) -> None:
         if not 0.05 <= self.no_speech_prob_max <= 0.99:
             raise ValueError("quality.no_speech_prob_max must be in [0.05, 0.99]")
         if not -5.0 <= self.avg_logprob_min <= 0.0 or not -5.0 <= self.no_speech_logprob <= 0.0:
             raise ValueError("quality log-probability limits must be in [-5, 0]")
+        if not 0 <= self.max_fragment_words <= 4:
+            raise ValueError("quality.max_fragment_words must be in [0, 4]")
         if not 1.0 <= self.compression_max <= 5.0:
             raise ValueError("quality.compression_max must be in [1, 5]")
         if not 0.0 <= self.min_duration_s <= 2.0:
@@ -154,13 +167,61 @@ def load(path: str | None = None) -> dict[str, LanguageAudio]:
     return cfg
 
 
-def suspect_reasons(ev: dict, q: QualityLimits) -> tuple[str, ...]:
+# V-3 (owner call 2026-12-22): phrases Whisper is known to produce from noise, music or silence
+# (training-data captions: "thank you", "thanks for watching", "subscribe"; for Urdu "شکریہ",
+# "بھائی", subscribe requests). Heard ON ITS OWN, such a phrase is "[unclear audio]": a caller
+# who really means "thank you" loses nothing (it is never an action), and noise is never acted
+# on. Compared after `fold` (case, punctuation, inner spaces).
+_HALLUCINATIONS_RAW = (
+    "thank you", "thank you very much", "thanks", "thanks for watching",
+    "thank you for watching", "thank you so much for watching", "please subscribe",
+    "subscribe", "like and subscribe", "bye", "bye bye", "you", "so", "oh", "hmm", "um", "uh",
+    "it's a very good part", "music", "applause", "silence",
+    "شکریہ", "بہت شکریہ", "بھائی", "بھائی جان", "سبسکرائب کریں", "سبسکرائب",
+    "ویڈیو دیکھنے کا شکریہ", "ہم", "آئے", "ہے", "ok bye",
+    "धन्यवाद", "शुक्रिया", "भाई",
+)  # fmt: skip
+
+
+def fold(text: str) -> str:
+    """Lower case, Urdu / ASCII punctuation and repeated spaces removed (for closed lists)."""
+    t = unicodedata.normalize("NFC", text or "").casefold()
+    t = re.sub(r"[\s]+", " ", re.sub(r"[.,!?؟۔،\"'“”‘’\-…]", " ", t)).strip()
+    return t
+
+
+HALLUCINATIONS = frozenset(fold(x) for x in _HALLUCINATIONS_RAW)
+# A short reply with one of these words is a request, not noise ("book please", "fees?",
+# "chest pain", "اپائنٹمنٹ چاہیے"): never a short_fragment. Symptom words are here too so the
+# classifier always sees them (the rules run on unclear text anyway, H01-C10).
+DOMAIN_WORDS = frozenset(fold(x) for x in (
+    "appointment", "appointments", "book", "booking", "doctor", "dr", "fees", "fee", "cancel",
+    "reschedule", "change", "timing", "timings", "hours", "address", "location", "staff",
+    "nurse", "report", "medicine", "refill", "pain", "dard", "bukhar", "fever", "chest",
+    "breath", "saans", "bleeding", "khoon", "pregnant", "help", "emergency", "urdu", "english",
+    "اپائنٹمنٹ", "ڈاکٹر", "فیس", "بکنگ", "بک", "کینسل", "منسوخ", "تبدیل", "درد", "بخار",
+    "دوائی", "دوا", "رپورٹ", "وقت", "اوقات", "سانس", "خون", "سینے", "سینہ", "حاملہ", "مدد",
+    "اردو", "انگریزی", "डॉक्टर", "दर्द", "बुख़ार",
+))  # fmt: skip
+
+
+def suspect_reasons(ev: dict, q: QualityLimits,
+                    known: frozenset[str] = frozenset()) -> tuple[str, ...]:  # fmt: skip
     """Why a final transcript is "[unclear audio]" (empty = clear). Signals missing from the
-    event (an older clinic-asr) are not counted; clinic-asr's own `suspect` flag always is."""
+    event (an older clinic-asr) are not counted; clinic-asr's own `suspect` flag always is.
+    `known`: the closed answers a call accepts (yes / haan, digits, "pehla", "next", "staff",
+    FAQ words ...), folded; a short reply is clear only if it is one of them (V-3)."""
     out: list[str] = []
     text = (ev.get("text") or "").strip()
     if not text:
         out.append("empty")
+    f = fold(text)
+    if f and f in HALLUCINATIONS:
+        out.append("hallucination")
+    elif (f and f not in known and len(f.split()) <= q.max_fragment_words
+          and not any(ch.isdigit() for ch in f)
+          and not any(w in DOMAIN_WORDS for w in f.split())):  # fmt: skip
+        out.append("short_fragment")
     if ev.get("suspect"):
         out.append("asr_flag")
     cr = ev.get("compression_ratio")

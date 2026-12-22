@@ -1,5 +1,6 @@
 """Identity by voice (Phase 7 part 2 item 6, ADR 0026) on Postgres: identifier + date of birth ->
-one-time code by SMS to the REGISTERED phone -> verified -> the offered time is booked; wrong
+one-time code by SMS to the REGISTERED phone -> verified -> free times -> pick -> read-back ->
+booked (ADR 0032: identity first, owner 2026-12-22); wrong
 details get the same spoken answer (no enumeration); identifiers and codes are never stored as
 transcript; 3 failures lock. Synthetic patients only; no model is called."""
 
@@ -35,10 +36,15 @@ def _offered(conn, world):  # noqa: ANN001, ANN202
     conv, _ = create_conversation(conn, "en", channel="voice")
     b = VoiceBrain(conn, conv, models)
     b.consent(True, "key", "en")
-    assert _keys(b.final("I want to book").utterances) == ["voice.slot_offered"]
-    turn = b.final("yes")
-    assert turn.pending and turn.pending[0] == "book"
+    turn = b.final("I want to book")
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"]
+    assert turn.pending and turn.pending[0] == "slots"
     return b, turn.pending
+
+
+def _pick_and_confirm(b):  # noqa: ANN001, ANN202
+    assert _keys(b.final("doosra wala").utterances) == ["voice.booking_confirm"]
+    return b.final("yes")
 
 
 def test_identifier_digits() -> None:
@@ -56,10 +62,20 @@ def test_verified_by_voice_then_booked(conn, su, world) -> None:
     b.identity_heard("code")
     status, utts = b.identity_code(otp_for(su, phone), pending, "en")
     assert status == "verified"
-    assert _keys(utts) == ["voice.identity_verified", "booking.appointment_confirmed"]
-    appt = su.execute("SELECT booked_via, patient_id FROM appointments WHERE patient_id = %s",
-                      (pid,)).fetchone()  # fmt: skip
-    assert appt == ("voice", pid)
+    assert _keys(utts) == ["voice.identity_verified", "voice.slot_choice_1", "voice.slot_choice_2",
+                           "voice.slot_choice_3", "voice.slots_choose"]  # fmt: skip
+    offered = b._current_offer()[1]["slots"]
+    assert _keys(_pick_and_confirm(b).utterances) == ["booking.appointment_confirmed"]
+    appt = su.execute("SELECT booked_via, patient_id, slot_id::text FROM appointments "
+                      "WHERE patient_id = %s", (pid,)).fetchone()  # fmt: skip
+    assert appt == ("voice", pid, offered[1]["slot_id"])  # the SECOND option ("doosra wala")
+    sms = su.execute(
+        "SELECT count(*) FROM patient_messages m JOIN template_versions v ON "
+        "v.id = m.template_version_id JOIN templates t ON t.id = v.template_id WHERE "
+        "m.patient_id = %s AND m.channel = 'sms' AND t.key = 'booking.confirmed_sms'",
+        (pid,),
+    ).fetchone()[0]
+    assert sms == 1  # the confirmation SMS, as in chat
     assert su.execute("SELECT patient_id FROM chat_conversations WHERE id = %s",
                       (b.conv.id,)).fetchone()[0] == pid  # fmt: skip
     # identifiers, dates of birth and codes never enter the transcript
@@ -89,7 +105,14 @@ def test_verified_caller_hears_own_appointment_after_booking(conn, su, world) ->
     b, pending = _offered(conn, world)
     _pid, _mrn, phone, dob = world.patients[2]
     b.identity_check(phone.lstrip("+"), dob, "en")
-    b.identity_code(otp_for(su, phone), pending, "en")  # books the offered time
+    b.identity_code(otp_for(su, phone), pending, "en")
+    _pick_and_confirm(b)  # booked
     b.models.intent.intent = "cancel_appointment"
     turn = b.final("cancel my appointment")
     assert _keys(turn.utterances) == ["voice.appointment_next"]  # verified: self-service
+    # cancelling is read back first; "no" keeps it, "yes" cancels (ADR 0032)
+    assert _keys(b.final("2").utterances) == ["voice.cancel_confirm"]
+    assert _keys(b.final("no").utterances) == ["voice.menu"]
+    b.final("cancel my appointment")
+    b.final("2")
+    assert _keys(b.final("ji haan").utterances) == ["voice.appointment_cancelled"]

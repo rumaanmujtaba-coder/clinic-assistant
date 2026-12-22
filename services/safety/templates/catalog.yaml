@@ -1064,3 +1064,99 @@ templates:
       ur:
         display: براہ کرم انتظار کریں۔ عملے کا ایک فرد جلد آپ سے بات کرے گا۔
         tts: बराहे करम इंतिज़ार करें। अमले का एक फ़र्द जल्द आप से बात करेगा।
+  # -- call / chat parity (ADR 0032, owner 2026-12-22): booking by call -----------------------
+  - key: voice.slot_choice_1
+    purpose: Voice - free appointment time 1 of up to 3 read out with its doctor, to a VERIFIED caller (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: "Option 1: {appt_date} at {appt_time} with {provider}."
+      ur:
+        display: "پہلا وقت: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔"
+        tts: "पहला वक़्त: {appt_date} को {appt_time} बजे {provider} के साथ।"
+  - key: voice.slot_choice_2
+    purpose: Voice - free appointment time 2 of up to 3 read out with its doctor, to a VERIFIED caller (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: "Option 2: {appt_date} at {appt_time} with {provider}."
+      ur:
+        display: "دوسرا وقت: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔"
+        tts: "दूसरा वक़्त: {appt_date} को {appt_time} बजे {provider} के साथ।"
+  - key: voice.slot_choice_3
+    purpose: Voice - free appointment time 3 of up to 3 read out with its doctor, to a VERIFIED caller (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: "Option 3: {appt_date} at {appt_time} with {provider}."
+      ur:
+        display: "تیسرا وقت: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔"
+        tts: "तीसरा वक़्त: {appt_date} को {appt_time} बजे {provider} के साथ।"
+  - key: voice.slots_choose
+    purpose: Voice - after the free times - how to choose one, hear more, or reach a person
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          To choose a time, press or say its number, for example the first one. For more
+          times, press 9 or say next. To speak to a person, press 0.
+      ur:
+        display: >-
+          وقت چننے کے لیے اس کا نمبر دبائیں یا بولیں، جیسے پہلا۔ مزید اوقات کے لیے 9 دبائیں یا
+          اگلا کہیں۔ کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          वक़्त चुनने के लिए उस का नंबर दबाएँ या बोलें, जैसे पहला। मज़ीद औक़ात के लिए नौ दबाएँ या
+          अगला कहें। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  - key: voice.no_slots_that_day
+    purpose: Voice - nothing free on the day asked for; the nearest free times follow
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: There is no free time on the day you asked for. These are the nearest free times.
+      ur:
+        display: آپ کے بتائے ہوئے دن کوئی خالی وقت نہیں ہے۔ یہ سب سے قریب خالی اوقات ہیں۔
+        tts: आप के बताए हुए दिन कोई ख़ाली वक़्त नहीं है। ये सब से क़रीब ख़ाली औक़ात हैं।
+  - key: voice.booking_confirm
+    purpose: Voice - the chosen free time read back to a VERIFIED caller before booking (H12-C3 administrative slots only); 1 / yes books, 2 / no goes back
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          {appt_date} at {appt_time} with {provider}. To book this time, press 1 or say yes.
+          To choose another time, press 2 or say no.
+      ur:
+        display: >-
+          {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔ یہ وقت بک کرنے کے لیے 1 دبائیں یا جی
+          ہاں کہیں۔ کوئی اور وقت چننے کے لیے 2 دبائیں یا نہیں کہیں۔
+        tts: >-
+          {appt_date} को {appt_time} बजे {provider} के साथ। ये वक़्त बुक करने के लिए एक दबाएँ या जी
+          हाँ कहें। कोई और वक़्त चुनने के लिए दो दबाएँ या नहीं कहें।
+  - key: voice.cancel_confirm
+    purpose: Voice - the VERIFIED caller's appointment read back before cancelling (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          Your appointment on {appt_date} at {appt_time} with {provider} will be cancelled. To
+          confirm, press 1 or say yes. To keep it, press 2 or say no.
+      ur:
+        display: >-
+          آپ کی {appt_date} کو {appt_time} بجے {provider} کے ساتھ اپائنٹمنٹ منسوخ ہو جائے گی۔ تصدیق
+          کے لیے 1 دبائیں یا جی ہاں کہیں۔ اسے رکھنے کے لیے 2 دبائیں یا نہیں کہیں۔
+        tts: >-
+          आप की {appt_date} को {appt_time} बजे {provider} के साथ अपॉइंटमेंट मंसूख़ हो जाएगी। तस्दीक़
+          के लिए एक दबाएँ या जी हाँ कहें। उसे रखने के लिए दो दबाएँ या नहीं कहें।

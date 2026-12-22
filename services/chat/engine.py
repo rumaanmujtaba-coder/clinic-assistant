@@ -226,6 +226,8 @@ class TurnResult:
 
 
 def _lang(text: str, fallback: str) -> str:
+    if not any(ch.isalpha() for ch in text or ""):
+        return fallback  # a key press / digits carry no language: keep the conversation's
     try:
         return "en" if detect_language(text) == "en" else "ur"
     except Exception:  # noqa: BLE001
@@ -919,6 +921,16 @@ OPTION_TEXT: dict[str, str] = {
     "intake:history:none": "No, none of these apply to me.",
     "intake:history:long_term_care": "I have a long-term condition and am under care for it.",
     "intake:history:pregnant": "I am pregnant.",
+    # calls (ADR 0032): keypad menu keys and the booking / cancelling confirmations
+    "slots_next": "Please tell me more free appointment times.",
+    "confirm_yes": "Yes, please book that appointment time.",
+    "confirm_no": "No, I would like a different appointment time.",
+    "cancel_yes": "Yes, please cancel my appointment.",
+    "cancel_no": "No, please keep my appointment.",
+    "menu:book": "I would like to book an appointment.",
+    "menu:appointments": "I would like to hear or change my appointment.",
+    "menu:language": "Please speak in the other language.",
+    "menu:other": "I pressed a key that is not one of the options.",
 }
 
 
@@ -932,6 +944,8 @@ def option_text(c: tuple[str, Any]) -> str | None:
         return OPTION_TEXT.get(f"intake:{q}:{code}", f"My answer: {q} {code}.")
     if kind == "drug_readback":
         return OPTION_TEXT[f"drug_readback:{value}"]
+    if kind == "menu":
+        return OPTION_TEXT.get(f"menu:{value}", OPTION_TEXT["menu:other"])
     return OPTION_TEXT.get(kind)
 
 

@@ -963,8 +963,10 @@ def escalation_action(
 # ring (the REGISTERED phone of a verified caller; a browser call carries no caller number), the
 # time, a reason code, the call's language and a link to the transcript. No name, no clinical
 # text. Emergencies first, then oldest first. Front-desk role only (not admin).
-CALLBACK_KINDS = ("voice_callback_request", "voice_staff_unavailable")
+CALLBACK_KINDS = ("voice_callback_request", "voice_staff_unavailable", "voice_booking_help")
 CALLBACK_REASONS = {
+    "voice.no_slots": "no_slots",  # nothing could be booked by voice / keypad (ADR 0032)
+    "voice.slot_unavailable": "no_slots",
     "voice.keypad.book": "book",
     "voice.keypad.change": "change",
     "voice.staff_unavailable": "staff_unavailable",

@@ -202,6 +202,8 @@ class SystemDataReader(Protocol):
 
     def slot_start(self, slot_id: uuid.UUID) -> dt.datetime | None: ...
 
+    def slot_provider(self, slot_id: uuid.UUID) -> str | None: ...
+
 
 _READERS: set[type] = set()
 
@@ -221,12 +223,16 @@ class InMemorySystemData:
             raise ProvenanceError("slot.in_memory_reader_in_production")
         self._appointments = {a.appointment_id: a for a in appointments or []}
         self.slot_starts: dict[uuid.UUID, dt.datetime] = {}
+        self.slot_providers: dict[uuid.UUID, str] = {}
 
     def appointment(self, appointment_id: uuid.UUID) -> AppointmentRow | None:
         return self._appointments.get(appointment_id)
 
     def slot_start(self, slot_id: uuid.UUID) -> dt.datetime | None:
         return self.slot_starts.get(slot_id)
+
+    def slot_provider(self, slot_id: uuid.UUID) -> str | None:
+        return self.slot_providers.get(slot_id)
 
 
 CLINIC_TZ = dt.timezone(dt.timedelta(hours=5))  # Pakistan Standard Time, no DST
@@ -274,6 +280,18 @@ def slot_time_slots(reader: SystemDataReader, slot_id: uuid.UUID) -> dict[str, S
         "appt_date": _mint("date", local.date(), src),
         "appt_time": _mint("time", local.time().replace(second=0, microsecond=0), src),
     }
+
+
+def slot_offer_slots(reader: SystemDataReader, slot_id: uuid.UUID) -> dict[str, SystemSlot]:
+    """`provider`, `appt_date`, `appt_time` of one schedule slot, read from the database by id
+    (voice booking: several free times read out with their doctor, and the confirmation before
+    booking; ADR 0032). The caller never supplies a value. Raises ProvenanceError if not found."""
+    out = slot_time_slots(reader, slot_id)
+    name = reader.slot_provider(slot_id)
+    if type(name) is not str or not name:
+        raise ProvenanceError("slot.lookup_not_found")
+    out["provider"] = _mint("provider_name", name, f"db:slots:{slot_id}")
+    return out
 
 
 # -- validated parsers ----------------------------------------------------------------------------

@@ -79,7 +79,8 @@ describe("live chats: quick replies", () => {
     expect(post.body).toEqual({ key: "staff.quick.call_shortly" });
   });
 
-  it("is not offered on calls", async () => {
+  // Owner 2026-12-22 (ADR 0032 §7): also on calls, spoken from the approved template audio.
+  it("is offered on calls too", async () => {
     signInAs("front_desk");
     mockApi({
       "GET /api/frontdesk/conversations": [{ id: "c1", created_at: "2031-01-01T09:00:00Z", mode: "human", channel: "voice", patient_id: null, patient_name: null, mrn: null, last_activity: "2031-01-01T09:00:00Z", urgency: "routine", escalated: false, needs_staff: true }],
@@ -88,6 +89,6 @@ describe("live chats: quick replies", () => {
     renderApp("/staff/frontdesk/conversations");
     await userEvent.click(within(await screen.findByTestId("conv-list")).getByRole("button"));
     await screen.findByTestId("conv-mode");
-    expect(screen.queryByTestId("quick-replies")).toBeNull();
+    expect(screen.getByTestId("quick-replies")).toBeTruthy();
   });
 });

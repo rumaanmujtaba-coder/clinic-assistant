@@ -815,5 +815,6 @@
   "esc.resolvedBy": "Closed by {name}:",
   "esc.error.reason": "Write a reason (at least 3 characters).",
   "esc.error.closed": "This escalation is already closed.",
-  "esc.nav.assigned": "{n} assigned to you"
+  "esc.nav.assigned": "{n} assigned to you",
+  "fd.cb.reason.no_slots": "Nothing could be booked"
 }

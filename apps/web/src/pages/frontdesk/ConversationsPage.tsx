@@ -229,7 +229,7 @@ export function ConversationsPage() {
                   </Button>
                 </form>
               )}
-              {view.mode === "human" && view.channel !== "voice" && (
+              {view.mode === "human" && (
                 <section className={`stack${guardDown ? " card" : ""}`} aria-labelledby="quick-h" data-testid="quick-replies">
                   <h3 id="quick-h">{t("fd.chat.quick.title")}</h3>
                   <p className="muted">{t("fd.chat.quick.hint")}</p>

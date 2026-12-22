@@ -266,6 +266,29 @@
   (ADR 0031 §8). Tests: `tests/safety/test_s1_repeated_emergencies.py` (22),
   `test_h02_c2_proposal_floor.py`, `test_h10_handback_emergency_open.py`,
   `tests/api/test_clinician_escalations.py`.
+- **2026-12-22 (owner call test 15:57 PKT, call / chat parity, ADR 0032; H01-C10, H13-C5/C7,
+  H04, H12-C3):** **V-1** consent arrived by key 1 s into the call, while the disclosure was
+  still playing: consent before the question was heard. Now consent counts only after the
+  first disclosure played to its end. Speech over the disclosure is never consent, and "no"
+  still declines at any time. New safety test `tests/safety/test_v1_explicit_consent.py`
+  (mutation-checked). **V-2** keys in the active state that fit no offered question went to the
+  intent model, which transferred the caller. Now they are keypad-menu choices (1 book, 2
+  appointment, 8 language, other = ask again); only 0 / "staff" transfer (every key × state
+  tested). **V-3 (H01-C10)** noise was stored and acted on as caller speech. Added three
+  unclear-audio rules:
+  - average log-probability < -1.0 (Whisper's own line);
+  - known Whisper hallucination phrases;
+  - 1-2-word fragments that are not a closed answer and contain no digit or clinic word.
+
+  Per-final signal logging (numbers only). **V-4 (H13-C7)** while nobody has joined, clear
+  speech gets a full turn; the staff request stays queued and goes on the callback list on
+  hang-up. Not after an emergency. Booking / reschedule / cancel by call now read back before
+  any change (H12-C3 administrative slots only; minted from the slot / appointment row, never
+  from the caller's words, H04). Keypad booking uses the scheduling engine with no model
+  (H13-C1 spirit: the non-AI path books). Staff quick replies are spoken on calls from approved
+  template audio. **Rule 7 (owner decisions, assertions only):** H12-C4 verified-caller test now
+  expects the read-backs; H01-C11 / H13-C5 tests wait for the disclosure and consent and assert
+  each case's intended state (ADR 0032 Consequences).
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

@@ -93,6 +93,7 @@ def _call(
                              asr_control=asr_control, **{**FAST, **kw})  # fmt: skip
         o.asr_ctl = ctl  # type: ignore[attr-defined]
         await o.start()
+        o._disclosure_heard = True  # V-1: the caller heard the question first
         try:
             await coro_fn(o, brain, speaker, client)
         finally:
@@ -432,8 +433,12 @@ def test_item8_monitor_runs_on_staff_request_and_on_turns_with_staff() -> None:
         await o.on_key("0")
         await _until(lambda: brain.monitored, 1.0)
         assert brain.monitored[0] == "I would like to speak to a member of staff."
+        # V-4 (owner 2026-12-22): nobody has joined yet, so a clear request gets a FULL turn
+        # (rules, classifier, guard B, intent) instead of monitoring only; the staff request
+        # stays queued. With staff on the call, turns are monitored (test below).
         await o.on_asr({"type": "final", "text": "my chest feels tight"})
-        await _until(lambda: "my chest feels tight" in brain.monitored, 1.0)
+        await _until(lambda: ("final", "my chest feels tight") in brain.calls, 1.0)
+        assert o.state is State.ACTIVE and o._staff_waiting
 
     _call(run)
 

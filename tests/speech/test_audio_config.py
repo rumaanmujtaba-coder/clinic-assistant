@@ -127,9 +127,11 @@ def test_clear_speech_and_missing_signals_are_not_unclear() -> None:
     good = {"text": "I need an appointment", "no_speech_prob": 0.02, "avg_logprob": -0.25,
             "compression_ratio": 1.1, "duration_s": 1.4, "rms_dbfs": -26.0}  # fmt: skip
     assert suspect_reasons(good, Q) == ()
-    assert suspect_reasons({"text": "hello"}, Q) == ()  # an older clinic-asr: only its flag
+    known = frozenset({"hello", "yes"})  # the call's closed answers (orchestrator._known)
+    assert suspect_reasons({"text": "hello"}, Q, known) == ()  # older clinic-asr: no signals
     # high no-speech alone is not enough when the decoding is confident (Whisper's own rule)
-    assert suspect_reasons({"text": "yes", "no_speech_prob": 0.8, "avg_logprob": -0.2}, Q) == ()
+    assert suspect_reasons({"text": "yes", "no_speech_prob": 0.8, "avg_logprob": -0.2}, Q,
+                           known) == ()  # fmt: skip
 
 
 # -- clinic-asr helpers ---------------------------------------------------------------------------

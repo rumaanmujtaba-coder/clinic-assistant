@@ -105,6 +105,7 @@ def _call(coro_fn, **kw):  # noqa: ANN001, ANN003, ANN202
         brain, speaker, client = FakeBrain(), FakeSpeaker(**kw), FakeClient()
         o = CallOrchestrator(brain, speaker, client, consent_wait_s=0.2)
         await o.start()
+        o._disclosure_heard = True  # V-1: the caller heard the question first
         try:
             await coro_fn(o, brain, speaker, client)
         finally:
@@ -337,6 +338,9 @@ def test_audio_is_paced_and_a_barge_in_leaves_at_most_the_lead_buffered() -> Non
         o = CallOrchestrator(brain, sp, cl, consent_wait_s=5)
         t0 = time.perf_counter()
         await o.start()
+        # Pacing of any message after consent (V-1: speech never cuts the disclosure itself;
+        # tests/voice/test_call_parity.py).
+        o.state = State.ACTIVE
         await asyncio.sleep(0.5)
         assert o.playing  # 2 s of disclosure audio is still being heard
         await o.on_asr({"type": "speech_start"})

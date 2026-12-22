@@ -1,5 +1,53 @@
 # Progress
 
+## Session handoff (2026-12-22, calls work like chat: owner call test V-1..V-4 + parity; ADR 0032)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed (read-only `docker logs` /
+`docker exec psql` in a READ ONLY transaction for the owner's call `2ee76dc8…`).
+
+**Session A** (ADR 0031) had left its finished work uncommitted in the shared tree. It was
+checked (full suite 1732 passed, pre-commit, vitest 193) and committed for it as `172ea97`
+before this work; nothing of it was changed except the voice quick-reply 409 (owner addition,
+§7) and its "not offered on calls" web test.
+
+**Done (ADR 0032; table: docs/design/call-chat-parity.md):**
+- **V-1** consent only after the question was heard (key at 1 s in the owner's call); speech over
+  the disclosure never consents; "no" declines any time. Safety test added.
+- **V-2** keys never reach the intent model; menu keys 1 book / 2 appointment / 8 language; only
+  0 / "staff" transfer.
+- **V-3** −1.0 log-probability, hallucination phrases, short fragments → "[unclear audio]";
+  `voice.asr_final` log with the numbers.
+- **V-4** speech while waiting for staff is handled (not after an emergency); hang-up →
+  callback list.
+- **Booking by call:** day / specialty / doctor, identity first, 3 times + "next", read-back,
+  SMS, nearest days, callback if nothing.
+- **Keypad booking with no model.**
+- **Cancel read-back; reschedule with read-back.**
+- **Language switch** (spoken / key 8).
+- **Staff quick replies on calls.**
+- **Migration 0021** (offer kinds `confirm`, `cancel_confirm`; event `consent_early_key`).
+- **7 new templates.**
+
+**Results:** see the commit message.
+
+**For the owner (in this order):**
+1. Guard B approval of `voice.slot_choice_1`, `voice.slot_choice_2`, `voice.slot_choice_3`,
+   `voice.slots_choose`, `voice.no_slots_that_day`, `voice.booking_confirm`, `voice.cancel_confirm`
+   (and the still-pending ADR 0030 / 0031 templates); native-speaker check of their Urdu forms.
+2. Deploy: migrate the dev DB to 0021, rebuild the backend image, restart backend + voice and
+   clinic-asr, rebuild the web app.
+3. On the next call: check `voice.asr_final` in the clinic-voice log for non-null
+   `no_speech_permille_count` (V-3 open point).
+4. Rule 7 (decided by the owner this session, assertions only): H12-C4 verified-caller test
+   expects the read-backs; H01-C11 / H13-C5 wait for the disclosure + consent and assert each
+   case's state (ADR 0032 Consequences).
+
+**Not done / partial (priority order):** waitlist join by call (front desk calls back);
+day / specialty choice by keypad (keypad offers the 3 nearest times); several upcoming
+appointments read out (only the next); doctor names in Urdu script; a "please wait for the
+question" prompt for early keys (V-1) if callers find the silence confusing.
+
 ## Session handoff (2026-12-22, emergency handling from the owner's manual triage test; ADR 0031)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
