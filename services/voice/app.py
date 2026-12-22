@@ -35,6 +35,7 @@ from services.api.settings import get_settings
 from services.chat.engine import create_conversation
 from services.chat.models import ChatModelProvider
 from services.models.shared import autostart_process_monitor
+from services.voice import audio_config
 from services.voice.brain import Utterance, VoiceBrain
 from services.voice.orchestrator import CallOrchestrator
 
@@ -145,6 +146,9 @@ def create_app() -> FastAPI:
     # unit tests). Non-blocking: the first check runs on the monitor thread.
     app.state.endpoint_monitor = autostart_process_monitor()
     app.state.metrics = []  # recent call metrics (codes and timings only)
+    # Per-language VAD / barge-in / unclear-audio settings (ADR 0030 §3); a bad override file
+    # stops the service at start (never silently ignored).
+    app.state.audio = audio_config.load()
 
     @app.get("/voice/health")
     def health() -> dict:
@@ -213,13 +217,20 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
 
         try:
             asr = await websockets.connect(
-                f"ws://{ASR_HOST}:{SPEECH_PORT}/v1/stream?silence_ms={SILENCE_MS}",
+                f"ws://{ASR_HOST}:{SPEECH_PORT}/v1/stream?silence_ms="
+                f"{app.state.audio['en'].vad.silence_ms}",
                 open_timeout=3, max_size=2**20)  # fmt: skip
         except Exception:  # noqa: BLE001 - no ASR: keypad menu (1/2 consent, 0 staff)
             asr = None
             await client.control({"type": "asr_unavailable"})
+
+        async def asr_control(msg: dict) -> None:
+            if asr is not None:
+                await asr.send(json.dumps(msg))
+
         orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain,
-                                keypad=asr is None or models is None)  # fmt: skip
+                                keypad=asr is None or models is None, audio=app.state.audio,
+                                asr_control=asr_control)  # fmt: skip
 
         async def asr_reader() -> None:
             nonlocal asr

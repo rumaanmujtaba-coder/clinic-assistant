@@ -1,5 +1,57 @@
 # Progress
 
+## Session handoff (2026-12-22, voice call fixes from owner manual testing; ADR 0030)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed (read-only `docker ps` /
+`docker logs` and one read-only query of `voice_call_events`, codes only, for the root cause).
+`npm run build` rewrote `apps/web/dist`, which the running gateway serves: the new Callback queue
+page calls an endpoint the running backend does not have until it is rebuilt (shows an error).
+
+**Root cause of item 1** (dev DB events, call `e1f8488f…`): echo / room sound opened a VAD turn
+and cut the disclosure; key 1 consented correctly; a second false barge-in cut the menu; no final
+followed and nothing re-prompted a silent caller → dead air until hang-up.
+
+**Done (all items):**
+1. Keys: never lost; every key in every state leads to a prompt (table in ADR 0030 §1); queued
+   only behind protected messages; key 0 on the rules brain (never behind a model turn).
+2. No dead air: one idle loop, a timeout path for every `State` (test asserts the table covers
+   them all); hold message while waiting for staff, keypad menu + callback entry after 30 s;
+   staff-reply hold; never-ending turns count as silence; post-emergency silence → staff.
+3. Per-language VAD (`services/voice/audio_config.py`, override `CLINIC_VOICE_AUDIO_CONFIG`):
+   EN 0.5 / 250 ms / 400 ms / -50 dBFS; UR 0.6 / 300 ms / 400 ms / -45 dBFS; barge 0.8 / 400 ms
+   / -35 dBFS; max turn 20 s. Reasons in ADR 0030 §3. clinic-asr takes `{"type":"vad"}` control
+   messages (code is bind-mounted: a restart applies it).
+4. Mic `autoGainControl` added; Whisper `avg_logprob` + `no_speech_prob`, `duration_s`,
+   `rms_dbfs` on finals; "[unclear audio]" (ADR 0030 §4) never acted on, rules still run, stored
+   with `chat_messages.asr_suspect` (migration **0018**), greyed for staff, hidden from the patient.
+5. Live queue: alert rows link to the call, "Waiting for staff" marker (order unchanged:
+   H17-C3), 5 s polling; Live chats: marker, `?c=` deep link, 3 s polling; hold message
+   template **`voice.staff_hold`** (new; until approved the approved `voice.transfer` is spoken).
+6. Callback queue page + `GET /frontdesk/callbacks`, `POST …/{id}/outcome` (front desk only;
+   append-only `callback_outcomes` + audit; emergencies first, then oldest; phone / time / reason
+   / language / transcript link; no name or clinical text).
+7. Not fixed (emergency session next). One call-specific defect FIXED because the new monitor
+   needed it: `_emergency()` marked the emergency "spoken" on any turn while waiting for staff, so
+   a later emergency template was silently filtered. Call variants for the emergency session:
+   ADR 0030 §7 (a)-(d).
+8. Calls: constrained replies run classifier + guard B on the option text (`OPTION_TEXT`);
+   key 0 / "staff" / speech with staff run `VoiceBrain.monitor` in the background. Not run on
+   identifiers, before consent / after decline, or in keypad mode without AI. Chat unchanged
+   (`ChatEngine._constrained_safety` default = rules only).
+
+**Results:** see the commit message (full `pytest -m "not live"`, pre-commit, web build + vitest).
+
+**For the owner (manual testing):**
+- Approve then run the deploy commands in the session report (migrate dev DB to 0018, rebuild the
+  backend image, restart backend + voice, restart clinic-asr).
+- `voice.staff_hold` needs the guard B approval run (+ template audio prerender); Urdu strings
+  (`voice.staff_hold`, `fd.cb.*`, `fd.call.unclear`, `fd.waitingStaff`, `fd.kind.voice_*`) need
+  the native-speaker check.
+- After the clinic-asr restart, check that finals carry non-null `avg_logprob` /
+  `no_speech_prob` (not verified on the real model this session).
+- Tune §3 values by ear in noisy rooms; override file, no code change.
+
 ## Session handoff (2026-12-21, bug H-1 / C-4: DGX-4 version check and outage recovery)
 
 No model called, no 4B started (rule 15); no live, Playwright, gateway or load tests (owner's

@@ -104,7 +104,8 @@ export class CallSession {
     this.ev.onStatus("connecting");
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+        // ADR 0030 §4: the browser's echo canceller, noise suppression and gain control.
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
     } catch {
       this.ev.onStatus("mic_denied");

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useLocation } from "react-router";
 import { getStaffChat, handBack, listChats, staffSay, takeOver } from "../../api/chat";
 import type { ChatSummary, DrugNames, StaffChatView } from "../../api/types";
 import { fmtDateTime } from "../../format";
@@ -18,7 +19,9 @@ export function ConversationsPage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
   const [list, setList] = useState<ChatSummary[] | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
+  const { search } = useLocation();
+  // ?c=<id>: opened from the Live queue or the Callback queue (ADR 0030 §5)
+  const [sel, setSel] = useState<string | null>(new URLSearchParams(search).get("c"));
   const [view, setView] = useState<StaffChatView | null>(null);
   const [body, setBody] = useState("");
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function ConversationsPage() {
   useEffect(() => {
     void load();
     // A call's transcript is live: poll faster while a call is open (ADR 0026 §8).
-    const h = window.setInterval(() => void load(), view?.channel === "voice" ? 2000 : 5000);
+    const h = window.setInterval(() => void load(), view?.channel === "voice" ? 2000 : 3000);
     return () => window.clearInterval(h);
   }, [load, view?.channel]);
 
@@ -120,7 +123,7 @@ export function ConversationsPage() {
                       {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}
                       {" · "}
                       {t(c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}
-                      {c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
+                      {c.waiting_staff ? ` · ${t("fd.waitingStaff")}` : c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
                       {" · "}
                       <bdi>{fmtDateTime(c.last_activity, lang)}</bdi>
                     </span>
@@ -169,8 +172,9 @@ export function ConversationsPage() {
               )}
               <ChatLog label={t("fd.chat.transcript")}>
                 {view.messages.map((m) => (
-                  <div key={m.id}>
-                    <ChatBubble author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                  <div key={m.id} className={m.unclear ? "bubble-unclear" : undefined} data-testid={m.unclear ? "unclear-audio" : undefined}>
+                    {/* ADR 0030 §4: unclear call audio is never acted on; staff see a greyed label */}
+                    <ChatBubble author={m.role} text={m.unclear ? t("fd.call.unclear") : m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
                     {m.drug_names && <DrugNameNote dn={m.drug_names} />}
                   </div>
                 ))}

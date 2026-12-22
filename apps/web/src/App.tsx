@@ -23,6 +23,7 @@ import { SchedulePage } from "./pages/frontdesk/SchedulePage";
 import { FdWaitlistPage } from "./pages/frontdesk/FdWaitlistPage";
 import { OutboxPage } from "./pages/frontdesk/OutboxPage";
 import { MessagesPage } from "./pages/frontdesk/MessagesPage";
+import { CallbacksPage } from "./pages/frontdesk/CallbacksPage";
 import { OperationsPage } from "./pages/admin/OperationsPage";
 import { QualityPage } from "./pages/admin/QualityPage";
 import { HealthPage } from "./pages/admin/HealthPage";
@@ -67,7 +68,7 @@ export function AppRoutes() {
           <Route path="waitlist" element={<FdWaitlistPage />} />
           <Route path="outbox" element={<OutboxPage />} />
           <Route path="messages" element={<MessagesPage />} />
-          <Route path="callbacks" element={<Placeholder title="page.frontdesk.callbacks.title" body="page.frontdesk.callbacks.body" />} />
+          <Route path="callbacks" element={<CallbacksPage />} />
         </Route>
       </Route>
 

@@ -20,6 +20,7 @@ to decode at end-of-turn). Whisper is not incremental, so each decode re-reads t
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import io
 import json
 import re
@@ -34,7 +35,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import JSONResponse
 
 from services.speech import runtime
-from services.voice.vad import FRAME_SAMPLES, SAMPLE_RATE, Endpointer
+from services.voice.vad import FRAME_SAMPLES, SAMPLE_RATE, Endpointer, rms_dbfs
 
 _LANG_TOKEN = re.compile(r"<\|([a-z]{2,3})\|>")
 PREROLL_FRAMES = 10  # 320 ms of audio kept before speech start
@@ -54,6 +55,23 @@ def script_of(text: str) -> str:
     found = [n for n, rx in (("urdu", _ARABIC), ("latin", _LATIN), ("devanagari", _DEVANAGARI))
              if rx.search(text)]  # fmt: skip
     return found[0] if len(found) == 1 else ("mixed" if found else "none")
+
+
+_VAD_KEYS = {"threshold": float, "min_speech_ms": int, "silence_ms": int,
+             "min_rms_dbfs": float, "max_speech_ms": int}  # fmt: skip
+
+
+def vad_kwargs(ctl: dict) -> dict:
+    """The allowed endpointer settings of a `vad` control message (others ignored)."""
+    return {k: t(ctl[k]) for k, t in _VAD_KEYS.items() if ctl.get(k) is not None}
+
+
+def utterance_dbfs(frames_db: list[float]) -> float | None:
+    """Energy of the voiced part of an utterance: mean dBFS of its louder half of frames."""
+    if not frames_db:
+        return None
+    top = sorted(frames_db)[len(frames_db) // 2 :]
+    return round(sum(top) / len(top), 1)
 
 
 def compression_ratio(text: str) -> float:
@@ -112,17 +130,35 @@ class Asr:
             "adapter_revision": args.adapter_revision,
         }
 
-    def transcribe(self, audio) -> dict:  # noqa: ANN001 - float32 numpy, 16 kHz
+    def transcribe(self, audio, *, confidence: bool = False) -> dict:  # noqa: ANN001 - float32 numpy, 16 kHz
+        """`confidence=True` (finals only) adds Whisper's own confidence signals: the average
+        log-probability of the decoded tokens and the no-speech probability (the `<|nospeech|>`
+        token at the start-of-transcript position, as in OpenAI's decoder). Any failure to
+        compute them leaves them None (the orchestrator then uses the other checks)."""
         torch = self.torch
         feats = self.processor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt")
         feats = feats.input_features.to("cuda", torch.float16)
+        alp = nsp = None
         with self.lock:
             torch.cuda.synchronize()
             t = time.perf_counter()
             with torch.inference_mode():
-                ids = self.model.generate(
-                    feats, task="transcribe", max_new_tokens=self.max_new_tokens
-                )
+                if confidence:
+                    try:
+                        gen = self.model.generate(
+                            feats, task="transcribe", max_new_tokens=self.max_new_tokens,
+                            return_dict_in_generate=True, output_scores=True)  # fmt: skip
+                        ids = gen.sequences
+                        alp = avg_logprob(ids[0].tolist(), gen.scores, torch)
+                    except Exception:  # noqa: BLE001 - signals optional; transcript is not
+                        ids = self.model.generate(
+                            feats, task="transcribe", max_new_tokens=self.max_new_tokens
+                        )
+                    nsp = self._no_speech_prob(feats)
+                else:
+                    ids = self.model.generate(
+                        feats, task="transcribe", max_new_tokens=self.max_new_tokens
+                    )
             torch.cuda.synchronize()
             latency = time.perf_counter() - t
         raw = self.processor.batch_decode(ids, skip_special_tokens=False)[0]
@@ -136,8 +172,35 @@ class Asr:
             "script": script_of(text),
             "compression_ratio": round(cr, 2),
             "suspect": cr > MAX_COMPRESSION_RATIO or len(ids[0]) >= self.max_new_tokens,
+            "avg_logprob": None if alp is None else round(alp, 3),
+            "no_speech_prob": None if nsp is None else round(nsp, 3),
             "latency_s": round(latency, 4),
         }
+
+    def _no_speech_prob(self, feats) -> float | None:  # noqa: ANN001
+        try:
+            tok = self.processor.tokenizer
+            sot = tok.convert_tokens_to_ids("<|startoftranscript|>")
+            ns = tok.convert_tokens_to_ids("<|nospeech|>")
+            if ns is None or ns == tok.unk_token_id:
+                ns = tok.convert_tokens_to_ids("<|nocaptions|>")
+            dec = self.torch.tensor([[sot]], device=feats.device)
+            logits = self.model(input_features=feats, decoder_input_ids=dec).logits[0, -1]
+            return float(logits.float().softmax(-1)[ns].item())
+        except Exception:  # noqa: BLE001 - optional signal
+            return None
+
+
+def avg_logprob(seq: list[int], scores, torch) -> float | None:  # noqa: ANN001
+    """Mean log-probability of the generated tokens (the last len(scores) ids of `seq`), special
+    tokens included as Whisper does. None if nothing was generated."""
+    if not scores:
+        return None
+    gen = seq[-len(scores) :]
+    lps = [float(torch.log_softmax(s[0].float(), -1)[t].item())
+           for s, t in zip(scores, gen, strict=True)]  # fmt: skip
+    lps = [x for x in lps if x > -1e9]  # forced tokens (suppressed elsewhere) carry no signal
+    return sum(lps) / len(lps) if lps else None
 
 
 def pcm16_to_float(buf: bytes):  # noqa: ANN201
@@ -212,6 +275,7 @@ def build_app(args):  # noqa: ANN001, ANN201
             await ws.accept()
             silence_ms = int(ws.query_params.get("silence_ms", args.silence_ms))
             ep = Endpointer(silence_ms=silence_ms, min_speech_ms=MIN_SPEECH_MS)
+            energy: list[float] = []  # frame dBFS of the current utterance (final's rms_dbfs)
             prob = silero_prob_fn()
             preroll: deque[bytes] = deque(maxlen=PREROLL_FRAMES)
             utt = bytearray()
@@ -234,8 +298,11 @@ def build_app(args):  # noqa: ANN001, ANN201
                 t0 = time.perf_counter()
                 task = spec.get("task") if spec.get("end") == speech_end_s else None
                 out = await task if task else await asyncio.to_thread(
-                    asr.transcribe, pcm16_to_float(final_audio(speech_end_s)))  # fmt: skip
+                    lambda: asr.transcribe(pcm16_to_float(final_audio(speech_end_s)),
+                                           confidence=True))  # fmt: skip
                 await send({"type": "final", **out, "speech_end_s": round(speech_end_s, 3),
+                            "duration_s": round(max(0.0, speech_end_s - ep.speech_start_s), 3),
+                            "rms_dbfs": utterance_dbfs(energy),
                             "eot_s": round(eot_s, 3), "speculative": task is not None,
                             "final_latency_s": round(time.perf_counter() - t0, 4)})  # fmt: skip
 
@@ -247,23 +314,33 @@ def build_app(args):  # noqa: ANN001, ANN201
                     if ep.in_speech:
                         await finish(ep.last_voiced_end, ep.now_s)
                     break
+                if msg.get("text"):
+                    # {"type": "vad", ...}: per-language / barge-in profile (ADR 0030 §3).
+                    with contextlib.suppress(ValueError, TypeError):
+                        ctl = json.loads(msg["text"])
+                        if isinstance(ctl, dict) and ctl.get("type") == "vad":
+                            ep.configure(**vad_kwargs(ctl))
+                    continue
                 data = pending + (msg.get("bytes") or b"")
                 n = len(data) // (FRAME_SAMPLES * 2) * FRAME_SAMPLES * 2
                 frames, pending = data[:n], data[n:]
                 for i in range(0, n, FRAME_SAMPLES * 2):
                     frame = frames[i : i + FRAME_SAMPLES * 2]
                     p = prob(torch.from_numpy(pcm16_to_float(frame)))
+                    db = rms_dbfs(frame)
                     was = ep.in_speech
-                    ev = ep.push(p)
+                    ev = ep.push(p, db)
                     if ev and ev.kind == "speech_start":
                         utt = bytearray(b"".join(preroll))
                         utt_start_s = ep.now_s - FRAME_S_LEN * (len(preroll) + 1)
                         utt += frame
+                        energy = [db]
                         partial_at, spec = 0, {}
                         await send({"type": "speech_start", "audio_s": round(ev.audio_s, 3)})
                         continue
                     if was:
                         utt += frame
+                        energy.append(db)
                     else:
                         preroll.append(frame)
                     if ev and ev.kind == "end_of_turn":
@@ -278,7 +355,8 @@ def build_app(args):  # noqa: ANN001, ANN201
                     ):
                         snap = final_audio(ep.last_voiced_end)
                         spec = {"end": ep.last_voiced_end, "task": asyncio.create_task(
-                            asyncio.to_thread(asr.transcribe, pcm16_to_float(snap)))}  # fmt: skip
+                            asyncio.to_thread(asr.transcribe, pcm16_to_float(snap),
+                                              confidence=True))}  # fmt: skip
                     elif (
                         ep.silent == 0
                         and len(utt) - partial_at >= args.partial_every_s * SAMPLE_RATE * 2

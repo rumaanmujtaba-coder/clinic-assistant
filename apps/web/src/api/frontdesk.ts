@@ -1,6 +1,8 @@
 import { apiJson } from "./http";
 import type {
   BookingResult,
+  CallbackItem,
+  CallbackStatus,
   InboundOutcome,
   OutboxItem,
   PatientHit,
@@ -17,6 +19,10 @@ type Tok = string | null;
 const id = encodeURIComponent;
 
 export const getQueue = (tok: Tok) => apiJson<QueueItem[]>("/frontdesk/queue", { staffToken: tok });
+export const getCallbacks = (tok: Tok, includeDone = false) =>
+  apiJson<CallbackItem[]>("/frontdesk/callbacks", { staffToken: tok, query: includeDone ? { include_done: "true" } : {} });
+export const setCallbackOutcome = (tok: Tok, alertId: string, outcome: Exclude<CallbackStatus, "open">) =>
+  apiJson<{ id: string; status: CallbackStatus }>(`/frontdesk/callbacks/${id(alertId)}/outcome`, { method: "POST", staffToken: tok, body: { outcome } });
 export const getSchedule = (tok: Tok, date: string) => apiJson<ProviderSchedule[]>("/frontdesk/schedule", { staffToken: tok, query: { date } });
 export const searchPatients = (tok: Tok, q: string) => apiJson<PatientHit[]>("/frontdesk/patients", { staffToken: tok, query: { q } });
 export const bookFor = (tok: Tok, patient_id: string, slot_id: string) =>

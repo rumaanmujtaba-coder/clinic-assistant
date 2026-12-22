@@ -141,6 +141,23 @@ export interface QueueItem {
   actions?: string[];
   acknowledged?: boolean;
   conversation_id?: string | null;
+  /** Alerts (ADR 0030 §5): the chat / call it came from, and whether it still waits for staff. */
+  channel?: "chat" | "voice" | null;
+  waiting_staff?: boolean;
+}
+
+/** Callback queue (ADR 0030 §5): minimal data, no name or clinical text. */
+export type CallbackStatus = "open" | "called_back" | "no_answer" | "done";
+export interface CallbackItem {
+  id: string;
+  created_at: string;
+  urgency: Urgency;
+  reason: "book" | "change" | "staff_unavailable" | "hung_up_waiting" | "other";
+  language: "en" | "ur" | null;
+  phone: string | null;
+  conversation_id: string | null;
+  status: CallbackStatus;
+  status_at: string | null;
 }
 
 // block_kind: "clinical" = clinical content found (detectors or guard B); "unavailable" = the
@@ -177,6 +194,8 @@ export interface ChatMessage {
   author: string | null;
   /** Staff view only (ADR 0029 §6): drug-name correction of a patient line. */
   drug_names?: DrugNames;
+  /** Staff view only (ADR 0030 §4): unclear call audio, never acted on; shown greyed out. */
+  unclear?: boolean;
 }
 export interface DrugNames {
   unavailable?: boolean;
@@ -221,6 +240,8 @@ export interface ChatSummary {
   urgency: Urgency | "routine";
   escalated: boolean;
   needs_staff: boolean;
+  /** ADR 0030 §5: asked for a person and nobody has taken it over yet. */
+  waiting_staff?: boolean;
 }
 export interface ChatEscalation {
   id: string;

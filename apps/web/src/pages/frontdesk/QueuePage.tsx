@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { getQueue } from "../../api/frontdesk";
 import type { QueueItem } from "../../api/types";
 import { fmtDateTime } from "../../format";
@@ -32,7 +33,8 @@ export function QueuePage() {
 
   useEffect(() => {
     void load();
-    const id = window.setInterval(() => void load(), 30_000);
+    // ADR 0030 §5: a caller asking for staff must show up straight away.
+    const id = window.setInterval(() => void load(), 5_000);
     return () => window.clearInterval(id);
   }, [load]);
 
@@ -74,7 +76,27 @@ export function QueuePage() {
           rowKey={(i) => i.id}
           columns={[
             { key: "urgency", header: t("fd.col.urgency"), render: (i) => <UrgencyBadge level={i.urgency} /> },
-            { key: "kind", header: t("fd.col.kind"), render: (i) => tOr(`fd.kind.${i.kind}`, i.kind) },
+            {
+              key: "kind",
+              header: t("fd.col.kind"),
+              render: (i) => (
+                <span>
+                  {tOr(`fd.kind.${i.kind}`, i.kind)}
+                  {i.waiting_staff && (
+                    <>
+                      {" · "}
+                      <strong data-testid="queue-waiting">{t("fd.waitingStaff")}</strong>
+                    </>
+                  )}
+                  {i.kind !== "escalation" && i.conversation_id && (
+                    <>
+                      {" · "}
+                      <Link to={`/staff/frontdesk/conversations?c=${encodeURIComponent(i.conversation_id)}`}>{t(i.channel === "voice" ? "fd.openCall" : "fd.openChat")}</Link>
+                    </>
+                  )}
+                </span>
+              ),
+            },
             {
               key: "reason",
               header: t("fd.col.reason"),

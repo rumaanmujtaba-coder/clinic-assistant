@@ -267,7 +267,7 @@ class ChatEngine:
             r[0]
             for r in self.conn.execute(
                 "SELECT body_text FROM clinic.chat_messages WHERE conversation_id = %s "
-                "AND role = 'patient' ORDER BY id",
+                "AND role = 'patient' AND NOT asr_suspect ORDER BY id",
                 (self.conv.id,),
             ).fetchall()
         ][:-1]  # earlier FINAL patient turns (the new one is appended by the rules step)
@@ -370,14 +370,18 @@ class ChatEngine:
         constrained = self._match(text, offer)
         if constrained is not None:
             # Decision B: a button-equivalent reply. Rules only (with session context); no
-            # guard B, no intent model. The latch still only rises.
+            # guard B, no intent model. The latch still only rises. (Voice: ADR 0030 §6 runs the
+            # classifier + guard B on the option text too: `_constrained_safety`.)
             before = ctx.latch.route
-            esc.process_turn(pt, ctx)
+            guard_b, stop = self._constrained_safety(text, constrained, offer, pt, ctx, esc,
+                                                     language, res)  # fmt: skip
             res.route = ctx.latch.route.name.lower()
             if ctx.latch.route >= Route.EMERGENCY:
                 res.action = "escalated"
                 return
-            self._audit_constrained(constrained)
+            if stop:
+                return
+            self._audit_constrained(constrained, guard_b)
             if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
                 self._urgent_offer(language, res)
                 return
@@ -445,7 +449,7 @@ class ChatEngine:
         prev = self.conn.execute(
             "SELECT EXISTS (SELECT 1 FROM clinic.chat_guard_flags f WHERE f.conversation_id = %s "
             "AND f.chat_message_id = (SELECT max(id) FROM clinic.chat_messages WHERE "
-            "conversation_id = %s AND role = 'patient' AND id < %s))",
+            "conversation_id = %s AND role = 'patient' AND NOT asr_suspect AND id < %s))",
             (self.conv.id, self.conv.id, msg),
         ).fetchone()[0]
         return bool(prev)
@@ -543,7 +547,16 @@ class ChatEngine:
         except Exception:  # noqa: BLE001 - staff annotation only; the turn goes on
             log_event("chat.drug_names_audit_failed", reason_code="transcript.drug_names")
 
-    def _audit_constrained(self, c: tuple[str, Any]) -> None:
+    def _constrained_safety(self, text: str, c: tuple[str, Any], offer: Any, pt: PatientText,  # noqa: ANN401
+                            ctx: TurnContext, esc: EscalationService, language: str,
+                            res: TurnResult) -> tuple[str, bool]:  # fmt: skip
+        """Safety checks of a constrained reply: (guard B outcome for the audit, turn finished).
+        Chat (ADR 0024 §2): the red-flag rules only. Overridden on voice (ADR 0030 §6)."""
+        esc.process_turn(pt, ctx)
+        return "skipped_constrained_reply", False
+
+    def _audit_constrained(self, c: tuple[str, Any],
+                           guard_b: str = "skipped_constrained_reply") -> None:  # fmt: skip
         self.out.audit.write(
             AuditEntry(
                 actor_type="service",
@@ -555,7 +568,7 @@ class ChatEngine:
                 details={
                     "kind": c[0],
                     "value": c[1] if c[0] != "otp" else "otp",
-                    "guard_b": "skipped_constrained_reply",
+                    "guard_b": guard_b,
                 },  # fmt: skip
             )
         )
@@ -720,7 +733,7 @@ class ChatEngine:
     def _last_patient_id(self) -> int:
         r = self.conn.execute(
             "SELECT max(id) FROM clinic.chat_messages WHERE conversation_id = %s "
-            "AND role = 'patient'",
+            "AND role = 'patient' AND NOT asr_suspect",
             (self.conv.id,),
         ).fetchone()
         return int(r[0] or 0)
@@ -839,7 +852,8 @@ def messages(
     (ADR 0029 §6). The patient's own view NEVER gets it (rule 1: staff-facing only)."""
     rows = conn.execute(
         "SELECT m.id, m.role, m.body_text, m.template_key, m.created_at, u.display_name, "
-        "m.drug_names FROM clinic.chat_messages m LEFT JOIN clinic.users u ON u.id = m.author_id "
+        "m.drug_names, m.asr_suspect FROM clinic.chat_messages m "
+        "LEFT JOIN clinic.users u ON u.id = m.author_id "
         "WHERE m.conversation_id = %s AND m.id > %s ORDER BY m.id",
         (conversation_id, after_id),
     ).fetchall()
@@ -855,6 +869,11 @@ def messages(
         }
         if staff and r[1] == "patient" and r[6] is not None:
             m["drug_names"] = _staff_drug_names(r[6])
+        if r[7]:
+            # "[unclear audio]" (ADR 0030 §4): staff see a greyed label, never the patient view
+            if not staff:
+                continue
+            m["unclear"] = True
         out.append(m)
     return out
 

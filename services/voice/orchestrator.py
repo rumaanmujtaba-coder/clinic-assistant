@@ -46,6 +46,37 @@ than the hold message) has started or been queued 1.5 s after the turn, the appr
 no member of staff takes the call within STAFF_WAIT_S the keypad menu is offered. The hold and
 the hand-off use the rules brain (own connection), so a stuck model turn cannot delay them.
 
+Key presses (owner item 1, 2026-12-22, ADR 0030 §1): a key is never lost. It acts at once
+where interruption is allowed; while a protected (emergency / urgent / AI-unavailable) message
+plays it is queued and acted on as soon as that message ends (key 0 alerts staff at once in every
+state; its spoken reply follows the protected message). Every key in every state leads to a
+prompt: consent (1/2 = language, other = the disclosure again), active (a constrained reply; in an
+identity step: the step's prompt), keypad menu / declined (1/2 = callback, other = the menu),
+waiting for staff (the hold message), staff holding the call (shown in the staff transcript;
+the AI stays silent, the staff-reply hold applies). Keys use the rules brain where no model is
+needed, so a model turn in flight never delays them.
+
+No dead air in any state (owner item 2, ADR 0030 §2): besides the turn watchdog above, an idle
+loop gives every waiting state a timeout: active / keypad / declined with no caller input for
+REPROMPT_S after our last word -> asked again, then the keypad menu (active) or staff (keypad,
+declined); waiting for staff -> a short hold message every STAFF_HOLD_EVERY_S, keypad menu +
+callback-queue entry after STAFF_WAIT_S; staff holding the call -> the hold message if staff
+have not replied STAFF_REPLY_HOLD_S after the caller spoke; a "turn" that never ends (steady
+noise) counts as silence after MAX_SPEECH_S. Consent keeps its own timer (asked twice, then the
+keypad menu).
+
+Audio while we speak (owner item 4, ADR 0030 §3-4): while an utterance plays, clinic-asr runs the
+stricter per-language BARGE profile, so only clear speech into the phone opens a turn (= a
+barge-in); speech that starts during a protected message (not cut) is never a normal turn: its
+final is "[unclear audio]". Finals are marked "[unclear audio]" (suspect) by clinic-asr's flag or
+by the per-language checks in `services.voice.audio_config` (no-speech probability, average
+log-probability, compression ratio, duration, energy): never acted on, the rules still run, and
+staff see the row greyed out.
+
+Continuous red-flag monitoring (owner item 8, ADR 0030 §6): the classifier + guard B also run on
+key 0 / "staff" and on every caller turn while waiting for or talking to staff (background, main
+brain; they can only raise). Constrained replies run them inside the brain.
+
 Barge-in: `speech_start` while audio plays -> playback task cancelled, the browser told to flush
 its buffer, queued utterances dropped, the in-flight turn's reply dropped (generation counter);
 the stop latency is measured and recorded (`barge_in` event). Safety utterances are protected:
@@ -66,6 +97,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from services.chat.engine import STAFF_WORDS
+from services.voice import audio_config
 from services.voice.brain import Utterance, VoiceTurn
 from services.voice.spoken import spoken_code, spoken_date, spoken_digits
 
@@ -88,6 +120,12 @@ GIVE_UP_S = 6.0  # still nothing: the call goes to staff
 STAFF_WAIT_S = 30.0  # staff did not take the call: keypad menu
 HOLD_KEY = "voice.one_moment"
 CONSENT_WAIT_S = 12.0  # silence after the disclosure before asking again (then: declined)
+REPROMPT_S = 8.0  # caller silent this long after our last word: asked again (then keypad/staff)
+MAX_SPEECH_S = 15.0  # an open "turn" with no final this long is treated as silence
+STAFF_HOLD_EVERY_S = 10.0  # waiting for staff: hold message this often
+STAFF_REPLY_HOLD_S = 8.0  # staff hold the call, caller spoke, no staff reply yet: hold message
+STAFF_HOLD_KEY = "voice.staff_hold"
+TICK_S = 0.1
 
 
 class State(enum.Enum):
@@ -178,6 +216,11 @@ class CallOrchestrator:
                  staff_poll_s: float | None = STAFF_POLL_S,
                  hold_s: float = HOLD_S, give_up_s: float = GIVE_UP_S,
                  staff_wait_s: float = STAFF_WAIT_S,
+                 reprompt_s: float = REPROMPT_S, max_speech_s: float = MAX_SPEECH_S,
+                 staff_hold_every_s: float = STAFF_HOLD_EVERY_S,
+                 staff_reply_hold_s: float = STAFF_REPLY_HOLD_S, tick_s: float = TICK_S,
+                 audio: dict[str, audio_config.LanguageAudio] | None = None,
+                 asr_control: Callable[[dict], Awaitable[None]] | None = None,
                  bytes_per_s: int = 48_000, lead_s: float = 0.25) -> None:  # fmt: skip
         self.brain, self.speaker, self.client = brain, speaker, client
         # Partial-transcript rules and call events use their own brain (own DB connection), so a
@@ -215,6 +258,22 @@ class CallOrchestrator:
         self._turn_seq = 0
         self._said_seq = 0  # the latest turn for which a (non-hold) utterance was queued
         self._watchdogs: set[asyncio.Task] = set()
+        # -- items 1-4 (ADR 0030) --
+        self.reprompt_s, self.max_speech_s, self.tick_s = reprompt_s, max_speech_s, tick_s
+        self.staff_hold_every_s, self.staff_reply_hold_s = staff_hold_every_s, staff_reply_hold_s
+        self.audio = audio or audio_config.DEFAULTS
+        self._asr_control = asr_control
+        self._profile: tuple[str, str] | None = None  # (language, normal | barge) sent to ASR
+        self.pending_keys: list[str] = []  # pressed during a protected message
+        self._draining = False
+        self._quiet_since = time.perf_counter()  # our last word or the caller's last input
+        self._strikes = 0  # consecutive re-prompts without caller input
+        self._speech_since: float | None = None  # a caller "turn" is open (speech_start)
+        self._overlap = False  # the open turn started during a protected message
+        self._transferred_at: float | None = None
+        self._staff_owed_since: float | None = None  # staff hold the call, caller spoke
+        self._idle_task: asyncio.Task | None = None
+        self.consented = False  # transcript consent given (models may see the caller's turns)
 
     # -- helpers ---------------------------------------------------------------------------------
     async def _brain(self, fn: Callable[..., Any], *args: Any, **kw: Any) -> Any:
@@ -249,7 +308,11 @@ class CallOrchestrator:
         if self.emergency_spoken:
             once = ("safety.emergency_advice", "safety.handoff_offer")
             return [u for u in utts if u.template_key not in once]
-        self.emergency_spoken = True
+        # Only an actual emergency template marks it spoken (ADR 0030 §7: before, ANY call here,
+        # e.g. an ordinary turn while waiting for staff, marked it and a later emergency template
+        # was filtered out unspoken).
+        if any(u.template_key == "safety.emergency_advice" for u in utts):
+            self.emergency_spoken = True
         return utts
 
     @property
@@ -262,7 +325,13 @@ class CallOrchestrator:
         return self.current is not None or bool(self.queue)
 
     async def _set_state(self, s: State) -> None:
+        if s is State.TRANSFERRED and self.state is not State.TRANSFERRED:
+            self._transferred_at = time.perf_counter()
+        if s is not State.STAFF:
+            self._staff_owed_since = None
         self.state = s
+        self._strikes = 0
+        self._quiet_since = time.perf_counter()
         await self.client.control({"type": "state", "state": s.value})
 
     # -- output ----------------------------------------------------------------------------------
@@ -337,6 +406,7 @@ class CallOrchestrator:
                 continue
             u, _ = self.queue.pop(0)
             self.current = u
+            await self._asr_profile("barge")  # only clear speech into the phone cuts us
             self._play_task = asyncio.create_task(self._play_one(u))
             try:
                 await self._play_task
@@ -349,12 +419,17 @@ class CallOrchestrator:
                 if self.current is u:
                     self.current = None
                 self._play_task = None
+            if self.pending_keys and not self._protected_active():
+                asyncio.create_task(self._drain_keys())  # noqa: RUF006 - held in the keys list
             if not self.queue:
+                self._quiet_since = time.perf_counter()
+                await self._asr_profile("normal")
                 await self.client.control({"type": "listening"})
 
     # -- call lifecycle --------------------------------------------------------------------------
     async def start(self) -> None:
         self._player = asyncio.create_task(self.player())
+        self._idle_task = asyncio.create_task(self._idle_loop())
         await self.client.control({"type": "state", "state": self.state.value})
         self.say(await self._brain(self.brain.disclosure))
         self._arm_consent_timer()
@@ -387,33 +462,90 @@ class CallOrchestrator:
             return
         with contextlib.suppress(Exception):
             await self._rules("event", "call_ended", state=self.state.value)
+        if self.state is State.TRANSFERRED and hasattr(self.rules_brain, "staff_missed"):
+            with contextlib.suppress(Exception):  # hung up before staff took it: call back
+                await self._rules("staff_missed", "voice.hung_up_waiting")
         self.state = State.ENDED
         for t in (self._consent_task, self._play_task, self._player, self._final_worker,
-                  self._watcher, *self._watchdogs):  # fmt: skip
+                  self._watcher, self._idle_task, *self._watchdogs):  # fmt: skip
             if t is not None:
                 t.cancel()
         self._wake.set()
 
     # -- inputs ----------------------------------------------------------------------------------
     async def on_key(self, digit: str) -> None:
+        """A key is never lost (owner item 1): 0 = staff at once in every state; any other key
+        acts at once, or after the protected message that is playing."""
         if self.state is State.ENDED:
             return
+        self._caller_input()
         if digit == "0":
             await self._staff("key")  # 0 = staff in EVERY state (H13-C5)
             return
-        if self.state is State.CONSENT and digit in ("1", "2"):
-            await self._consent(True, "key", "en" if digit == "1" else "ur")
+        if self._protected_active():
+            self.pending_keys.append(digit)  # acted on as soon as the protected message ends
             return
-        if self.state in (State.KEYPAD, State.DECLINED):
+        await self._handle_key(digit)
+
+    def _protected_active(self) -> bool:
+        cur = self.current is not None and self.current.template_key in PROTECTED
+        return cur or any(u.template_key in PROTECTED for u, _ in self.queue)
+
+    async def _drain_keys(self) -> None:
+        if self._draining:
+            return
+        self._draining = True
+        try:
+            while self.pending_keys and not self._protected_active():
+                if self.state is State.ENDED:
+                    return
+                await self._handle_key(self.pending_keys.pop(0))
+        finally:
+            self._draining = False
+
+    async def _handle_key(self, digit: str) -> None:
+        """The next prompt for a key in each state (always one: no key is silent)."""
+        st = self.state
+        if st is State.CONSENT:
             if digit in ("1", "2"):
-                self.say(await self._brain(self.brain.keypad_choice,
-                                           "book" if digit == "1" else "change",
+                await self._consent(True, "key", "en" if digit == "1" else "ur")
+            else:
+                await self._cancel_playback(keep_protected=True)
+                self.say(await self._brain(self.brain.disclosure))
+                self._arm_consent_timer()
+            return
+        if st in (State.KEYPAD, State.DECLINED):
+            self._arm_watchdog()
+            if digit in ("1", "2"):
+                await self._cancel_playback(keep_protected=True)
+                self.say(await self._rules("keypad_choice", "book" if digit == "1" else "change",
                                            self.language))  # fmt: skip
             else:
-                self.say(await self._brain(self.brain.keypad_menu, self.language))
+                await self._cancel_playback(keep_protected=True)
+                self.say(await self._rules("keypad_menu", self.language))
             return
-        if self.state is State.ACTIVE and digit.isdigit() and self.ident is None:
+        if st is State.TRANSFERRED:
+            await self._cancel_playback(keep_protected=True)
+            self.say(await self._rules("staff_hold", self.language))
+            return
+        if st is State.STAFF:
+            # Staff hold the call: the AI says nothing; the key shows in the staff transcript and
+            # the staff-reply hold message covers the wait (no dead air).
+            if hasattr(self.rules_brain, "staff_key"):
+                await self._rules("staff_key", digit)
+            self._staff_owed_since = time.perf_counter()
+            return
+        if st is State.ACTIVE:
             self._arm_watchdog()
+            if self.ident is not None:
+                # A single key is not an identity answer: the step's prompt again (type the
+                # digits in the entry field, or say them).
+                await self._cancel_playback(keep_protected=True)
+                self.say(await self._brain(self.brain.identity_prompt, self.ident["step"],
+                                           self.language))  # fmt: skip
+                return
+            await self._cancel_playback(keep_protected=True)
+            self.gen += 1
             await self._final_turn(digit, typed=True)  # a keypad digit = a constrained reply
 
     async def on_digits(self, value: str) -> None:
@@ -459,15 +591,21 @@ class CallOrchestrator:
             self._consent_task.cancel()
         await self._cancel_playback(keep_protected=True)
         self.gen += 1
-        self.say(await self._brain(self.brain.request_staff, method, self.language))
+        self.pending_keys.clear()
+        # Rules brain: a model turn in flight never delays the transfer (owner item 5).
+        self.say(await self._rules("request_staff", method, self.language))
         if self.state not in (State.DECLINED, State.STAFF):
             await self._set_state(State.TRANSFERRED)
+        self._monitor("I would like to speak to a member of staff.")
 
     async def _consent(self, given: bool, method: str, language: str) -> None:
         if self._consent_task is not None:
             self._consent_task.cancel()
         self.language = language
+        self.consented = given
         await self._cancel_playback(keep_protected=True)
+        self._profile = None  # the chosen language's profile from now on
+        await self._asr_profile("normal")
         kw = {"keypad": True} if self.keypad else {}
         self.say(await self._brain(self.brain.consent, given, method, language, **kw))
         await self._set_state((State.KEYPAD if self.keypad else State.ACTIVE) if given
@@ -486,9 +624,13 @@ class CallOrchestrator:
 
     async def _barge_in(self, ev: dict) -> None:
         t0 = time.perf_counter()
+        self._speech_since = t0
         if not self.playing:
+            self._overlap = False
             return
         protected = self.current is not None and self.current.template_key in PROTECTED
+        # Speech over a protected message is not cut and is never a normal turn (item 4).
+        self._overlap = protected
         dropped = await self._cancel_playback(keep_protected=True)
         self.gen += 1
         ms = (time.perf_counter() - t0) * 1000
@@ -517,21 +659,75 @@ class CallOrchestrator:
             self.say(self._emergency(turn.utterances) if turn.raised_emergency
                      else turn.utterances)  # fmt: skip
 
+    async def _unclear(self, text: str, reasons: tuple[str, ...]) -> VoiceTurn:
+        """Rules on an unclear final; outside consent it is also recorded for staff, greyed out
+        as "[unclear audio]" (never shown to the patient, never acted on)."""
+        if self.state is not State.CONSENT and hasattr(self.rules_brain, "unclear"):
+            turn: VoiceTurn = await self._rules("unclear", text, self.language, list(reasons))
+            if turn.utterances:
+                self.say(self._emergency(turn.utterances))
+            return turn
+        return await self._rules_only(text)
+
+    def _monitor(self, text: str) -> None:
+        """Owner item 8: classifier + guard B on a caller turn that took a no-model path (key 0,
+        "staff", talking to staff). Background, main brain; can only raise. Not before consent,
+        after a decline, or when the AI is unavailable (keypad mode)."""
+        if self.keypad or not self.consented or self.state in (State.DECLINED, State.ENDED):
+            return
+        if not hasattr(self.brain, "monitor"):
+            return
+
+        async def run() -> None:
+            try:
+                turn: VoiceTurn = await self._brain(self.brain.monitor, text, self.language)
+            except Exception:  # noqa: BLE001 - the brain records the failure as a red flag
+                return
+            if turn.raised_emergency and not self.emergency_spoken:
+                await self._cancel_playback(keep_protected=False)
+                self.gen += 1
+                self.say(self._emergency(turn.utterances))
+                await self.client.control({"type": "emergency"})
+            elif turn.utterances:
+                self.say(self._emergency(turn.utterances) if turn.emergency else turn.utterances)
+
+        t = asyncio.create_task(run())
+        self._watchdogs.add(t)
+        t.add_done_callback(self._watchdogs.discard)
+
     async def _rules_only(self, text: str) -> VoiceTurn:
         turn: VoiceTurn = await self._rules("partial", text, self.language)
         if turn.utterances:
             self.say(self._emergency(turn.utterances))
         return turn
 
+    def unclear_reasons(self, ev: dict) -> tuple[str, ...]:
+        q = self.audio.get(self.language, self.audio["en"]).quality
+        reasons = audio_config.suspect_reasons(ev, q)
+        if self._overlap:
+            reasons = (*reasons, "over_protected_audio")
+        return reasons
+
     async def _final(self, ev: dict) -> None:
         text = ev.get("text") or ""
-        if ev.get("suspect"):
-            # H01-C10: never acted on (no intent, consent, identity or staff word); the rules
-            # run (they may only raise) and the caller is asked again.
-            turn = await self._rules_only(text)
+        self._speech_since = None
+        reasons = self.unclear_reasons(ev)
+        self._overlap = False
+        if reasons:
+            # H01-C10 / item 4: "[unclear audio]": never acted on (no intent, consent, identity,
+            # keypad or staff word); the rules run (they may only raise), staff see the row
+            # greyed out, and the caller is asked again.
+            if not text.strip():
+                if self.state is State.ACTIVE and self.ident is None:
+                    self._caller_input()
+                    self.say(await self._brain(self.brain.repeat, self.language))
+                return
+            turn = await self._unclear(text, reasons)
             if not turn.emergency and self.state not in (State.STAFF, State.TRANSFERRED):
+                self._caller_input()
                 self.say(await self._brain(self.brain.repeat, self.language))
             return
+        self._caller_input()
         if is_staff_request(text):
             await self._rules("partial", text, self.language)  # the rules still run
             await self._staff("speech")
@@ -547,6 +743,9 @@ class CallOrchestrator:
         if self.state in (State.TRANSFERRED, State.STAFF):
             turn = await self._rules("listen", text)  # transcript for staff + rules
             self.say(self._emergency(turn.utterances))
+            if self.state is State.STAFF:
+                self._staff_owed_since = time.perf_counter()
+            self._monitor(text)  # classifier + guard B: continuous red-flag monitoring
             return
         if is_keypad_request(text):
             await self._rules("partial", text, self.language)
@@ -567,7 +766,8 @@ class CallOrchestrator:
 
     def _replied(self, seq: int, t0: float) -> bool:
         """Something other than the hold was queued for this turn, or the caller moved on."""
-        return seq != self._turn_seq or self.state is not State.ACTIVE or self._said_seq >= seq
+        waiting = (State.ACTIVE, State.KEYPAD, State.DECLINED)
+        return seq != self._turn_seq or self.state not in waiting or self._said_seq >= seq
 
     async def _watchdog(self, seq: int, t0: float) -> None:
         await asyncio.sleep(max(0.0, t0 + self.hold_s - time.perf_counter()))
@@ -582,10 +782,83 @@ class CallOrchestrator:
         self.gen += 1
         await self._cancel_playback(keep_protected=True)
         self.say(await self._rules("turn_timeout", self.language))
-        await self._set_state(State.TRANSFERRED)
-        await asyncio.sleep(self.staff_wait_s)
-        if self.state is State.TRANSFERRED:
-            await self.keypad_mode("staff_unavailable")
+        await self._set_state(State.TRANSFERRED)  # the idle loop takes over (hold, keypad)
+
+    # -- no dead air in any waiting state (owner item 2) -----------------------------------------
+    def _caller_input(self) -> None:
+        self._quiet_since = time.perf_counter()
+        self._strikes = 0
+
+    async def _idle_loop(self) -> None:
+        while self.state is not State.ENDED:
+            await asyncio.sleep(self.tick_s)
+            try:
+                await self._idle_tick()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - next tick; key 0 still reaches staff
+                await self.client.control({"type": "error", "code": "idle.failed"})
+
+    def _turn_open(self) -> bool:
+        return any(not t.done() for t in self._watchdogs) and self._said_seq < self._turn_seq
+
+    async def _idle_tick(self) -> None:
+        now = time.perf_counter()
+        st = self.state
+        if st in (State.CONSENT, State.ENDED) or self.playing or self._turn_open():
+            return
+        if self._speech_since is not None:
+            if now - self._speech_since < self.max_speech_s:
+                return  # the caller is talking
+            self._speech_since = None  # a "turn" that never ended: treated as silence
+        if st is State.TRANSFERRED:
+            if self._transferred_at is not None and now - self._transferred_at >= self.staff_wait_s:
+                await self.keypad_mode("staff_unavailable")  # + callback-queue entry
+                return
+            if now - self._quiet_since >= self.staff_hold_every_s:
+                self._quiet_since = now
+                self.say(await self._rules("staff_hold", self.language))
+            return
+        if st is State.STAFF:
+            owed = self._staff_owed_since
+            if owed is not None and now - owed >= self.staff_reply_hold_s:
+                self._staff_owed_since = None
+                self.say(await self._rules("staff_hold", self.language))
+            return
+        if now - self._quiet_since < self.reprompt_s:
+            return
+        self._quiet_since = now
+        self._strikes += 1
+        await self._rules("event", "reprompt", state=st.value, strike=self._strikes)
+        if st is State.ACTIVE and self.emergency_spoken:
+            # Silent after the emergency advice: straight to staff (the alert keeps emergency
+            # severity), never "sorry, I did not catch that" (ADR 0030 §7).
+            await self._staff("no_response")
+        elif st is State.ACTIVE:
+            if self._strikes == 1:
+                self.say(await self._rules("repeat", self.language))
+            else:
+                await self.keypad_mode("no_response")
+        elif self._strikes == 1:
+            self.say(await self._rules("keypad_menu", self.language))
+        else:
+            await self._staff("no_response")
+
+    async def _asr_profile(self, mode: str) -> None:
+        """Tell clinic-asr which endpointer profile to use (per language; barge while we speak).
+        Sent only on change; a failure leaves the previous profile (never stops the call)."""
+        if self._asr_control is None or not self.listening_to_asr:
+            return
+        want = (self.language, mode)
+        if self._profile == want:
+            return
+        la = self.audio.get(self.language, self.audio["en"])
+        prof = la.barge if mode == "barge" else la.vad
+        try:
+            await self._asr_control({"type": "vad", "mode": mode, **prof.params()})
+            self._profile = want
+        except Exception:  # noqa: BLE001
+            self._profile = None
 
     # -- identity steps --------------------------------------------------------------------------
     async def _identity_final(self, text: str) -> None:

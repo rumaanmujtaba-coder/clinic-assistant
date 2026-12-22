@@ -930,6 +930,19 @@ templates:
       ur:
         display: براہ کرم ایک لمحہ انتظار کریں، ہم آپ کے لیے دیکھ رہے ہیں۔
         tts: बराहे करम एक लम्हा इंतज़ार करें, हम आप के लिए देख रहे हैं।
+  - key: voice.staff_hold
+    purpose: >-
+      Voice - waiting for staff after a transfer (repeated about every 10 s), or staff hold the
+      call and have not replied yet; never silence (ADR 0030 §2, §5)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Please stay on the line, a member of staff will be with you shortly.
+      ur:
+        display: براہ کرم لائن پر رہیں، عملے کا ایک فرد جلد آپ سے بات کرے گا۔
+        tts: बराहे करम लाइन पर रहें, अमले का एक फ़र्द जल्द आप से बात करेगा।
   - key: voice.no_appointment
     purpose: Voice - the verified caller has no upcoming appointment
     channels: [voice]

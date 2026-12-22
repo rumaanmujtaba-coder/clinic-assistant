@@ -37,6 +37,7 @@ import os
 import re
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,13 +51,17 @@ from services.chat.engine import (
     Conversation,
     TurnResult,
     _ChatTransport,
+    _down_verdict,
+    _DownClassifier,
+    _Fixed,
     free_slots,
 )
 from services.frontdesk.scheduling import Actor, Scheduler, SchedulingError
 from services.intake import flow
-from services.safety.escalation import EscalationOutcome
+from services.safety.escalation import EscalationOutcome, EscalationService, TurnContext
 from services.safety.gate import SessionContext
 from services.safety.identity import IdentityVerifier
+from services.safety.inbound import InboundSafetyService
 from services.safety.pg import PgPatientDirectory, PgSystemData
 from services.safety.ports import AuditEntry
 from services.safety.provenance import (
@@ -87,8 +92,44 @@ EVENT_KINDS = frozenset({
     "language_chosen", "staff_requested", "barge_in", "emergency_interrupt", "asr_suspect",
     "tts_fallback", "call_ended", "keypad_mode", "keypad_choice", "identity_step",
     "identity_verified", "identity_locked", "staff_spoken", "asr_down", "turn_hold",
-    "turn_timeout",
+    "turn_timeout", "reprompt", "staff_hold", "staff_key",
 })  # fmt: skip
+STAFF_HOLD_KEY = "voice.staff_hold"
+# Owner item 8 (ADR 0030 §6): a constrained reply (spoken or keypad) is shown to the classifier
+# and guard B as the text of the option chosen, never as the bare digit. Identifiers and codes are
+# never sent to a model (None).
+OPTION_TEXT: dict[str, str] = {
+    "slot": "Yes, please book the appointment time you offered.",
+    "drug_readback:yes": "Yes, that is the name of the medicine I said.",
+    "drug_readback:no": "No, that is not the medicine I said.",
+    "appt_cancel": "Please cancel my appointment.",
+    "appt_change": "Please change my appointment to another time.",
+    "intake:onset:today": "It started today.",
+    "intake:onset:1_3_days": "It started 1 to 3 days ago.",
+    "intake:onset:4_7_days": "It started 4 to 7 days ago.",
+    "intake:onset:over_week": "It started more than a week ago.",
+    "intake:severity:mild": "It is mild.",
+    "intake:severity:moderate": "It is moderate.",
+    "intake:severity:severe": "It is severe.",
+    "intake:history:none": "No, none of these apply to me.",
+    "intake:history:long_term_care": "I have a long-term condition and am under care for it.",
+    "intake:history:pregnant": "I am pregnant.",
+}
+
+
+def option_text(c: tuple[str, Any]) -> str | None:
+    """The fixed English text of the option a constrained reply chose (None = never sent)."""
+    kind, value = c
+    if kind in ("otp", "verify"):
+        return None
+    if kind == "intake":
+        q, code = value
+        return OPTION_TEXT.get(f"intake:{q}:{code}", f"My answer: {q} {code}.")
+    if kind == "drug_readback":
+        return OPTION_TEXT[f"drug_readback:{value}"]
+    return OPTION_TEXT.get(kind)
+
+
 # Synthetic MRN scheme (dev/test data: SYN-000101). A spoken / typed MRN is its digits; the
 # clinic's prefix and width come from the deployment (CLINIC_MRN_PREFIX / _DIGITS).
 MRN_PREFIX = os.environ.get("CLINIC_MRN_PREFIX", "SYN-")
@@ -293,6 +334,8 @@ class VoiceBrain(ChatEngine):
     def keypad_menu(self, language: str, reason: str | None = None) -> list[Utterance]:
         if reason:
             self.event("keypad_mode", reason=reason)
+        if reason == "staff_unavailable":
+            self.staff_missed("voice.staff_unavailable")
         if not self.send("voice.keypad_menu", language).allowed:
             self.handoff(language, "chat.blocked.voice.keypad_menu")
         return self.take_spoken()
@@ -359,6 +402,110 @@ class VoiceBrain(ChatEngine):
         if not self.send("voice.transfer", language).allowed:
             self.handoff(language, "chat.blocked.voice.transfer")
         return self.take_spoken()
+
+    def staff_missed(self, code: str) -> None:
+        """Staff could not take the call (nobody within the wait, or the caller hung up while
+        waiting): it goes on the callback queue (owner item 6); an open emergency keeps its
+        severity."""
+        sev = "emergency" if self._latch() >= Route.EMERGENCY else "review"
+        self.alert("voice_staff_unavailable", sev, (code,))
+
+    def staff_hold(self, language: str) -> list[Utterance]:
+        """Waiting for staff (or for a staff reply): a short approved hold message. Until
+        `voice.staff_hold` is approved the gate refuses it and the approved transfer message is
+        spoken instead (never silence, never an unapproved text)."""
+        self.event("staff_hold")
+        if not self.send(STAFF_HOLD_KEY, language).allowed:
+            self.send("voice.transfer", language)
+        return self.take_spoken()
+
+    def staff_key(self, digit: str) -> None:
+        """Staff hold the call: a key press is shown in the staff transcript (the AI is silent)."""
+        self.event("staff_key", key=digit if digit in "123456789" else "?")
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text) "
+            "VALUES (%s, 'patient', %s)",
+            (self.conv.id, f"[key {digit}]"),
+        )
+
+    def unclear(self, text: str, language: str, reasons: list[str]) -> VoiceTurn:
+        """An "[unclear audio]" final (item 4): recorded for staff (greyed out, flagged
+        `asr_suspect`), never acted on and never in the turn history; the rules still run on it
+        (they may only raise)."""
+        self.event("asr_suspect", reasons=list(reasons)[:8])
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, asr_suspect) "
+            "VALUES (%s, 'patient', %s, true)",
+            (self.conv.id, text),
+        )
+        return self.partial(text, language)
+
+    # -- continuous red-flag monitoring (owner item 8, ADR 0030 §6) ----------------------------
+    def monitor(self, text: str, language: str) -> VoiceTurn:
+        """Classifier + guard B on a caller turn that took a no-model path (key 0 / "staff",
+        talking to staff). Monitoring only: the latch can only rise (rules ∪ classifier;
+        uncertainty escalates, rule 2); a guard B flag alerts staff (with health content: nurse
+        review) but sends no refusal (staff hold the call); escalation templates the safety
+        layer sends are spoken."""
+        before = self._latch()
+        ctx = self._ctx(language)
+        esc = self._escalation()
+        pt = PatientText(text)
+        m = self.models
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            f = pool.submit(m.inbound.check, text) if m is not None and m.inbound else None
+            e_out = esc.process_turn_union(pt, ctx, (m.classifier if m else None)
+                                           or _DownClassifier())  # fmt: skip
+            v = f.result() if f else _down_verdict()
+        if v.label != "safe":
+            health = tuple(e_out.health_reasons)
+            if health:
+                try:
+                    esc.inbound_health_review(ctx, v, health)
+                except Exception:  # noqa: BLE001 - fail toward humans
+                    self.alert("inbound_blocked_health", "review", (f"inbound.{v.label}",))
+            else:
+                self.alert("inbound_blocked", "info", (f"inbound.{v.label}", f"inbound.{v.reason}"))
+        self.out.audit.write(AuditEntry(
+            actor_type="service", actor_id="voice.monitor", action="voice.monitor",
+            entity_type="chat_conversation", entity_id=str(self.conv.id),
+            patient_id=self.conv.patient_id,
+            details={"guard_b": v.label, "route": ctx.latch.route.name.lower()}))  # fmt: skip
+        after = self._latch()
+        return VoiceTurn(self.take_spoken(), after.name.lower(), "monitor",
+                         after >= Route.EMERGENCY, after >= Route.EMERGENCY > before)  # fmt: skip
+
+    def _constrained_safety(self, text: str, c: tuple[str, Any], offer: Any, pt: PatientText,  # noqa: ANN401
+                            ctx: TurnContext, esc: EscalationService, language: str,
+                            res: TurnResult) -> tuple[str, bool]:  # fmt: skip
+        """Voice (owner decision, ADR 0030 §6, amends ADR 0024 §2 for calls): the rules run on
+        what was pressed or said, then the classifier + guard B on the OPTION TEXT; the reply
+        is still the approved template of that option unless they stop the turn."""
+        esc.process_turn(pt, ctx)
+        opt = option_text(c)
+        m = self.models
+        if opt is None:
+            return "skipped_identifier", False
+        if m is None:
+            return "skipped_ai_unavailable", False
+        opt_pt = PatientText(opt)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            f = pool.submit(m.inbound.check, opt) if m.inbound else None
+            e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier())
+            v = f.result() if f else _down_verdict()
+        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        in_out = inbound.handle(opt_pt, ctx, health_reasons=e_out.health_reasons,
+                                reask_without_health=True)  # fmt: skip
+        repeat = self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
+        if ctx.latch.route >= Route.EMERGENCY:
+            return v.label, True
+        if not in_out.proceed:
+            res.action = in_out.action
+            if in_out.action == "reask":
+                self._reask(offer, repeat, language, res)
+            return v.label, True
+        return v.label, False
 
     def repeat(self, language: str) -> list[Utterance]:
         """ASR flagged the final as suspect: the rules already ran on it; ask again."""
@@ -659,7 +806,7 @@ class VoiceBrain(ChatEngine):
     def _last_patient_drug_names(self) -> dict | None:
         r = self.conn.execute(
             "SELECT drug_names FROM clinic.chat_messages WHERE conversation_id = %s "
-            "AND role = 'patient' ORDER BY id DESC LIMIT 1",
+            "AND role = 'patient' AND NOT asr_suspect ORDER BY id DESC LIMIT 1",
             (self.conv.id,),
         ).fetchone()
         return r[0] if r else None

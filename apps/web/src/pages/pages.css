@@ -113,3 +113,6 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .admin-hash { word-break: break-all; font-size: 0.85em; }
 .drug-note { margin-block: var(--space-1, 0.25rem) var(--space-3, 0.75rem); padding-inline-start: var(--space-3, 0.75rem); border-inline-start: 3px solid var(--color-warning-fg); }
 .drug-note ul { margin: 0; padding-inline-start: var(--space-4, 1rem); }
+
+/* ADR 0030 §4: unclear call audio in the staff transcript: greyed out, italic (not colour alone). */
+.bubble-unclear .bubble__text { color: var(--color-text-muted); font-style: italic; }

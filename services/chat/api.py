@@ -214,7 +214,18 @@ SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
                   AND a.kind IN ('chat_human_requested', 'chat_ai_unavailable',
                                  'chat_clinical_question', 'inbound_blocked',
                                  'voice_staff_requested', 'voice_callback_request',
-                                 'voice_consent_declined')),
+                                 'voice_consent_declined', 'voice_turn_timeout',
+                                 'voice_staff_unavailable')),
+       -- ADR 0030 §5: still waiting for a person (asked since the last mode change; call live)
+       (m.mode = 'ai' AND EXISTS (SELECT 1 FROM clinic.staff_alerts a
+                WHERE a.session_ref_sha256 = encode(sha256(convert_to(c.ref, 'UTF8')), 'hex')
+                  AND a.kind IN ('chat_human_requested', 'voice_staff_requested',
+                                 'voice_turn_timeout')
+                  AND a.created_at > COALESCE((SELECT max(x.created_at)
+                        FROM clinic.chat_mode_events x WHERE x.conversation_id = c.id),
+                        '-infinity'::timestamptz))
+        AND NOT EXISTS (SELECT 1 FROM clinic.voice_call_events v
+                         WHERE v.conversation_id = c.id AND v.kind = 'call_ended')),
        (SELECT t.urgency FROM clinic.triage_results t
          WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
          ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
@@ -248,8 +259,9 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
                 "escalated": bool(sev),
                 "needs_staff": bool(r[9]),
                 # Phase 8: the nurse-confirmed triage level, else the proposed draft (staff only)
-                "triage": r[10],
-                "triage_confirmed": bool(r[11]),
+                "triage": r[11],
+                "triage_confirmed": bool(r[12]),
+                "waiting_staff": bool(r[10]),
             }
         )
     # Escalations stay pinned on top by severity (H17-C3); then by triage level (confirmed, else
@@ -257,7 +269,8 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     rank = {"emergency": 0, "urgent": 1, "review": 2, "none": 3}
     trank = {"emergency": 0, "urgent": 1, "soon": 2, "routine": 3, None: 4}
     out.sort(key=lambda c: c["last_activity"], reverse=True)
-    out.sort(key=lambda c: (not c["escalated"], rank[c["urgency"]], trank[c["triage"]]))
+    out.sort(key=lambda c: (not c["escalated"], not c["waiting_staff"], rank[c["urgency"]],
+                            trank[c["triage"]]))  # fmt: skip
     return out
 
 

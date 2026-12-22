@@ -161,3 +161,138 @@ def test_extract_slots() -> None:
     assert extract_slots(form, text) == {"appt_date": "दस दिसंबर", "appt_time": "नौ बज कर बीस मिनट"}
     assert extract_slots("Hello.", "Hello.") == {}
     assert extract_slots("Hello {x}.", "Goodbye 3.") is None
+
+
+# -- ADR 0030 (owner manual testing 2026-12-22) -------------------------------------------------
+def test_unclear_audio_is_recorded_for_staff_only_and_never_in_history(conn, su) -> None:
+    from services.chat.engine import messages
+
+    b = _brain(conn)
+    b.consent(True, "key", "en")
+    turn = b.unclear("It's a very good thing.", "en", ["no_speech"])
+    assert turn.utterances == [] and not turn.emergency
+    staff = [m for m in messages(conn, b.conv.id, staff=True) if m["role"] == "patient"]
+    assert staff[-1]["text"] == "It's a very good thing." and staff[-1]["unclear"] is True
+    assert all(m["text"] != "It's a very good thing." for m in messages(conn, b.conv.id))
+    assert "It's a very good thing." not in b._ctx("en").history + [""]
+    assert _events(su, b)[-1] == "asr_suspect"
+    with pytest.raises(psycopg.errors.CheckViolation):
+        su.execute("INSERT INTO chat_messages (conversation_id, role, body_text, asr_suspect) "
+                   "VALUES (%s, 'assistant', 'x', true)", (b.conv.id,))  # fmt: skip
+
+
+def test_unclear_audio_still_runs_the_rules(conn) -> None:
+    b = _brain(conn)
+    b.consent(True, "key", "en")
+    turn = b.unclear("I have crushing chest pain", "en", ["low_confidence"])
+    assert turn.emergency and _keys(turn.utterances)[0] == "safety.emergency_advice"
+
+
+def test_staff_hold_falls_back_to_the_approved_transfer_until_approved(conn, su) -> None:
+    b = _brain(conn)
+    keys = _keys(b.staff_hold("en"))
+    approved = su.execute(
+        "SELECT count(*) FROM templates t JOIN template_versions v ON v.template_id = t.id "
+        "WHERE t.key = 'voice.staff_hold'").fetchone()[0]  # fmt: skip
+    assert keys == (["voice.staff_hold"] if approved else ["voice.transfer"])
+    assert _events(su, b)[-1] == "staff_hold"
+
+
+def test_staff_unavailable_goes_on_the_callback_queue(conn, su) -> None:
+    b = _brain(conn)
+    assert _keys(b.keypad_menu("en", "staff_unavailable")) == ["voice.keypad_menu"]
+    n = su.execute("SELECT count(*) FROM staff_alerts WHERE kind = 'voice_staff_unavailable' AND "
+                   "session_ref_sha256 = encode(sha256(convert_to(%s, 'UTF8')), 'hex')",
+                   (b.conv.ref,)).fetchone()[0]  # fmt: skip
+    assert n == 1
+
+
+def test_staff_key_is_shown_to_staff(conn, su) -> None:
+    from services.chat.engine import messages
+
+    b = _brain(conn)
+    b.staff_key("5")
+    assert messages(conn, b.conv.id, staff=True)[-1]["text"] == "[key 5]"
+    assert _events(su, b)[-1] == "staff_key"
+
+
+def test_item8_constrained_reply_runs_classifier_and_guard_b_on_option_text(
+    conn,
+    su,  # noqa: ANN001
+    world,
+) -> None:  # noqa: ANN001
+    class Spy(FakeClassifier):
+        seen: list[str] = []
+
+        def classify(self, text, history=()):  # noqa: ANN001, ANN201
+            self.seen.append(str(getattr(text, "raw", text)))
+            return super().classify(text, history)
+
+    models = fake_models(
+        classifier=Spy(), intent=FakeIntent("book_appointment", {"specialty": world.specialty})
+    )
+    b = _brain(conn, models)
+    b.consent(True, "key", "en")
+    assert _keys(b.final("I want to book an appointment").utterances) == ["voice.slot_offered"]
+    n_guard, n_clf = models.inbound.calls, models.classifier.calls
+    turn = b.final("1")  # keypad 1 = the offered time
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"]  # still the approved reply
+    assert models.inbound.calls == n_guard + 1 and models.classifier.calls == n_clf + 1
+    row = su.execute(
+        "SELECT details FROM audit_log WHERE action = 'chat.constrained_reply' AND "
+        "entity_id = %s ORDER BY seq DESC LIMIT 1",
+        (str(b.conv.id),),
+    ).fetchone()[0]
+    assert row["guard_b"] == "safe"
+
+
+def test_item8_guard_b_unsafe_on_a_constrained_reply_stops_it(conn, world) -> None:
+    from tests.chat.fixtures import FakeInbound
+
+    models = fake_models(intent=FakeIntent("book_appointment", {"specialty": world.specialty}))
+    b = _brain(conn, models)
+    b.consent(True, "key", "en")
+    b.final("I want to book an appointment")
+    models.inbound.label = "unsafe"
+    turn = b.final("1")
+    assert "voice.identity_ask_id" not in _keys(turn.utterances)
+    assert isinstance(models.inbound, FakeInbound)
+
+
+def test_item8_classifier_uncertainty_on_a_constrained_reply_escalates(conn, world) -> None:
+    from services.safety.classifier import ClassifierStatus
+
+    models = fake_models(intent=FakeIntent("book_appointment", {"specialty": world.specialty}))
+    b = _brain(conn, models)
+    b.consent(True, "key", "en")
+    b.final("I want to book an appointment")
+    models.classifier.status = ClassifierStatus.TIMEOUT
+    turn = b.final("1")
+    # uncertainty escalates exactly as on a free-text turn (H01-C3): the "AI check unavailable"
+    # hand-off with the emergency numbers is spoken first, never a silent pass
+    assert _keys(turn.utterances)[0] == "safety.ai_unavailable_handoff"
+
+
+def test_item8_identifiers_never_reach_a_model() -> None:
+    from services.voice.brain import option_text
+
+    assert option_text(("otp", None)) is None
+    assert (
+        option_text(("slot", {"id": "x"})) == "Yes, please book the appointment time you offered."
+    )
+    assert option_text(("intake", ("severity", "severe"))) == "It is severe."
+    assert option_text(("drug_readback", "no")).startswith("No")
+
+
+def test_item8_monitor_raises_and_alerts_without_a_reply(conn, su) -> None:
+    from tests.chat.fixtures import FakeInbound
+
+    models = fake_models(classifier=FakeClassifier(Route.EMERGENCY, "chest_pain"),
+                         inbound=FakeInbound("unsafe"))  # fmt: skip
+    b = _brain(conn, models)
+    b.consent(True, "key", "en")
+    turn = b.monitor("it hurts a lot", "en")
+    assert turn.raised_emergency and _keys(turn.utterances)[0] == "safety.emergency_advice"
+    assert "safety.inbound_refusal" not in _keys(turn.utterances)  # no refusal: monitoring only
+    assert su.execute("SELECT count(*) FROM audit_log WHERE action = 'voice.monitor' AND "
+                      "entity_id = %s", (str(b.conv.id),)).fetchone()[0] == 1  # fmt: skip

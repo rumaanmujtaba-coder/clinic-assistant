@@ -195,6 +195,16 @@ the 1.2 s p95 target needs the levers below (parallel safety calls, a closer/lar
 classifier). Server-stage slices are approximate (`/voice/metrics` keeps the last 50 calls; the
 1-caller slice was not captured).
 
+### Update 2026-12-22: voice call fixes (ADR 0030)
+
+Not re-measured (no live tests this session). Expected effects: constrained replies on calls
+(keypad digits, "yes", option numbers) now wait for classifier v5 + guard B on the option text
+(≈1.2-1.3 s p95 at one call, above); under load the 1.5 s "one moment please" can play on them
+and more turns fail safe to staff (H18-C5). The VAD minimum speech rises from 200 to 250 ms (EN)
+/ 300 ms (UR) and the barge-in profile needs 400 ms of clear speech: barge-in stop latency
+(measured 164 / 198 ms) is expected to rise by about 50-200 ms. End of turn stays at 400 ms. The
+no-speech probability costs one extra decoder step per final (not measured).
+
 ## Levers (in order of expected gain)
 
 1. **Phase 6: shorten the intent call (stage 4: about −0.7 s).** Use a constrained choice for

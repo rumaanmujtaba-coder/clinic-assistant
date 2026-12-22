@@ -728,10 +728,20 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
         "FROM clinic.escalation_status e "
         "LEFT JOIN clinic.patients pa ON pa.id = e.patient_id WHERE e.is_open"
     ).fetchall()
+    # Owner item 5 (ADR 0030 §5): an alert carries its conversation (link to the live
+    # transcript) and whether that chat / call is still waiting for a member of staff.
     alerts = conn.execute(
         "SELECT a.id, a.kind, a.severity, a.reason_codes, a.patient_id, "
-        "pa.given_name || ' ' || pa.family_name, a.created_at FROM clinic.staff_alerts a "
+        "pa.given_name || ' ' || pa.family_name, a.created_at, c.id, c.channel, "
+        "(m.mode = 'ai' AND a.kind IN ('chat_human_requested', 'voice_staff_requested', "
+        "'voice_turn_timeout') AND NOT EXISTS (SELECT 1 FROM clinic.chat_mode_events x "
+        "WHERE x.conversation_id = c.id AND x.created_at > a.created_at) "
+        "AND NOT EXISTS (SELECT 1 FROM clinic.voice_call_events v WHERE v.conversation_id = c.id "
+        "AND v.kind = 'call_ended')) FROM clinic.staff_alerts a "
         "LEFT JOIN clinic.patients pa ON pa.id = a.patient_id "
+        "LEFT JOIN clinic.chat_conversations c "
+        "ON encode(sha256(convert_to(c.ref, 'UTF8')), 'hex') = a.session_ref_sha256 "
+        "LEFT JOIN clinic.chat_conversation_mode m ON m.id = c.id "
         "WHERE a.audience = 'front_desk' AND a.created_at > now() - interval '24 hours' "
         "ORDER BY a.created_at DESC LIMIT 200"
     ).fetchall()
@@ -773,6 +783,9 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
                 "patient_id": r[4],
                 "patient_name": r[5],
                 "created_at": r[6],
+                "conversation_id": r[7],
+                "channel": r[8],
+                "waiting_staff": bool(r[9]),
                 "_pin": 1,
             }
             for r in alerts
@@ -794,6 +807,8 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
             for r in triage
         ]
     )
+    # H17-C3 order is kept (escalations, then urgency, then oldest); a waiting call is MARKED
+    # ("waiting_staff") and linked, not re-ordered (ADR 0030 §5).
     items.sort(key=lambda i: (i["_pin"], _URGENCY.get(i["urgency"], 9), i["created_at"]))
     for i in items:
         del i["_pin"]
@@ -838,3 +853,91 @@ def escalation_action(
 
 # Staff-written messages live in services/staff_messages (ADR 0022): they need guard B, and this
 # package stays model-free (H13-C1).
+
+
+# -- callback queue (owner item 6, 2026-12-22, ADR 0030 §5) -------------------------------------
+# Keypad "call me back" requests and calls staff could not take. Minimal data only: the phone to
+# ring (the REGISTERED phone of a verified caller; a browser call carries no caller number), the
+# time, a reason code, the call's language and a link to the transcript. No name, no clinical
+# text. Emergencies first, then oldest first. Front-desk role only (not admin).
+CALLBACK_KINDS = ("voice_callback_request", "voice_staff_unavailable")
+CALLBACK_REASONS = {
+    "voice.keypad.book": "book",
+    "voice.keypad.change": "change",
+    "voice.staff_unavailable": "staff_unavailable",
+    "voice.hung_up_waiting": "hung_up_waiting",
+}
+_CALLBACK_SQL = """
+SELECT a.id, a.kind, a.severity, a.reason_codes, a.created_at, c.id,
+       COALESCE((SELECT e.detail ->> 'language' FROM clinic.voice_call_events e
+                  WHERE e.conversation_id = c.id AND e.kind = 'language_chosen'
+                  ORDER BY e.id DESC LIMIT 1), c.language),
+       pa.phone,
+       (SELECT o.outcome FROM clinic.callback_outcomes o WHERE o.alert_id = a.id
+         ORDER BY o.created_at DESC LIMIT 1),
+       (SELECT o.created_at FROM clinic.callback_outcomes o WHERE o.alert_id = a.id
+         ORDER BY o.created_at DESC LIMIT 1),
+       EXISTS (SELECT 1 FROM clinic.escalation_status s
+                WHERE s.conversation_ref = c.ref AND s.is_open AND s.severity = 'emergency')
+  FROM clinic.staff_alerts a
+  LEFT JOIN clinic.chat_conversations c
+    ON encode(sha256(convert_to(c.ref, 'UTF8')), 'hex') = a.session_ref_sha256
+  LEFT JOIN clinic.patients pa ON pa.id = COALESCE(a.patient_id, c.patient_id)
+ WHERE a.kind = ANY(%s) AND a.created_at > now() - interval '7 days'
+"""
+
+
+@frontdesk.get("/callbacks")
+def callbacks(conn: Conn, _: FrontDesk, include_done: bool = False) -> list[dict[str, Any]]:
+    out = []
+    for r in conn.execute(_CALLBACK_SQL, (list(CALLBACK_KINDS),)).fetchall():
+        if r[8] == "done" and not include_done:
+            continue
+        emergency = r[2] == "emergency" or bool(r[10])
+        reason = next((CALLBACK_REASONS[c] for c in r[3] if c in CALLBACK_REASONS), "other")
+        out.append(
+            {
+                "id": r[0],
+                "created_at": r[4],
+                "urgency": "emergency" if emergency else r[2],
+                "reason": reason,
+                "language": r[6] if r[6] in ("en", "ur") else None,
+                "phone": r[7],
+                "conversation_id": r[5],
+                "status": r[8] or "open",
+                "status_at": r[9],
+            }
+        )
+    out.sort(key=lambda i: (i["urgency"] != "emergency", i["created_at"]))
+    return out
+
+
+class CallbackOutcomeIn(BaseModel):
+    outcome: Literal["called_back", "no_answer", "done"]
+
+
+@frontdesk.post("/callbacks/{alert_id}/outcome")
+def callback_outcome(
+    alert_id: uuid.UUID, body: CallbackOutcomeIn, conn: Conn, user: FrontDesk
+) -> dict[str, Any]:
+    """Record an outcome (append-only; the latest is the item's status) and audit it."""
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT patient_id FROM clinic.staff_alerts WHERE id = %s AND kind = ANY(%s)",
+            (alert_id, list(CALLBACK_KINDS)),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+        oid = conn.execute(
+            "INSERT INTO clinic.callback_outcomes (alert_id, outcome, actor_id) "
+            "VALUES (%s, %s, %s) RETURNING id",
+            (alert_id, body.outcome, user.id),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+            "patient_id, details) VALUES ('user', %s, 'frontdesk.callback_outcome', "
+            "'staff_alert', %s, %s, %s)",
+            (str(user.id), str(alert_id), row[0],
+             Jsonb({"outcome": body.outcome, "callback_outcome_id": str(oid)})),
+        )  # fmt: skip
+    return {"id": alert_id, "status": body.outcome}
