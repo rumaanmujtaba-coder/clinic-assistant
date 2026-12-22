@@ -1,5 +1,46 @@
 # Progress
 
+## Session handoff (2026-12-22, emergency handling from the owner's manual triage test; ADR 0031)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed; read-only `docker ps` and
+read-only `psql` queries of the owner's test chat (`c1c980d1…`: messages, escalations, alerts,
+guard flags, audit). Three sub-agents built the independent items (Escalations page; waitlist
+removal + quick replies; E-x / D-a / D-b); the engine work was done here.
+
+**Root causes (confirmed in the DB rows):** S-1 advice was sent only when the SESSION latch
+rose, and guard B's refusal went out regardless (C-1); with the latch at emergency the engine
+returned with nothing sent (C-2, C-7); context-gated rules re-fired an earlier turn's term on
+every message (D-c), which also made `union ≤ rules` and discarded the classifier on T6.
+
+**Done:** S-1, C-1, C-2, C-7 (chat + calls, shared engine; call variants ADR 0030 §7 (a)-(c));
+D-c (`RedFlagResult.for_turn`); continuous monitoring on every chat message (owner decision,
+ADR 0031 §5, capacity note); E-x (proposal raised to the live floor; console never offers a
+refused action); D-a (persistent "A member of staff is handling this conversation"); D-b (chat
+hand-back refused while an emergency is open); E-y/E-z clinician Escalations page (migration
+**0019** assignment; close = clinician-only new row; "assigned to me" + badge); staff quick
+replies (approved templates, no runtime guard B, chat only); front-desk waitlist removal
+(migration **0020**, reason required, SMS, offer passes on); clinician "Patients" → "Ask the
+record". T6: analysis + concept proposal only (ADR 0031 §8; no train/dev items exist).
+
+**Owner decisions this session (rule 7):** the 7 H01-C9 safety-test guard-B count assertions
+changed to "+1 on the option text", nothing else; `tests/safety_kit.py` slot builders for the new
+templates (builders only).
+
+**Results:** full `pytest -m "not live"`, pre-commit, web tsc + build + 193 vitest: see the
+commit message. One non-safety timing test de-flaked (`test_item2_active_silence_reprompts_then_keypad`:
+waits for the queued menu to start).
+
+**For the owner:**
+- Guard B approval of `chat.staff_will_reply`, `staff.quick.call_shortly`,
+  `staff.quick.please_hold`, `waitlist.removed_sms` (+ voice audio prerender); Urdu strings
+  need the native-speaker check (template UR forms, `esc.*`, `fd.waitlist.remove*`,
+  `fd.chat.quick.*`, `fd.chat.handback*`, `triage.raisedToFloor`, `chat.humanMode`).
+- Deploy: migrate dev DB to 0020, rebuild backend image, restart backend + voice.
+- Not done: quick replies on calls (needs the keys in `VoiceBrain.staff_poll`); a clinician
+  picker in the front-desk red-flag banner (API ready); T6 lexicon concept (needs synthetic
+  train/dev items, citation check, H20 golden update).
+
 ## Session handoff (2026-12-22, voice call fixes from owner manual testing; ADR 0030)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's

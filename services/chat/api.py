@@ -372,14 +372,15 @@ def takeover(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[st
 @staff.post("/conversations/{conversation_id}/handback")
 def handback(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
-    if conv.mode == "human" and conv.channel == "voice" and _emergency_open(conn, conv):
-        # A call with an open emergency stays with staff (Phase 7 item 8, ADR 0026 §8): no
-        # automated component takes it back while the escalation is open (rule 2).
+    if conv.mode == "human" and _emergency_open(conn, conv):
+        # A conversation with an open emergency stays with staff: calls (Phase 7 item 8, ADR 0026
+        # §8) and, since owner item D-b, chats too. No automated component takes it back while
+        # the escalation is open (rule 2); a clinician's resolution lifts the block.
         PgAuditSink(conn).write(
             AuditEntry(
                 "user",
                 str(user.id),
-                "voice.handback_blocked",
+                "voice.handback_blocked" if conv.channel == "voice" else "chat.handback_blocked",
                 "chat_conversation",
                 str(conv.id),
                 conv.patient_id,

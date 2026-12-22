@@ -12,6 +12,7 @@ import { ChatPage } from "./pages/patient/ChatPage";
 import { CallPage } from "./pages/patient/CallPage";
 import { TriagePage } from "./pages/clinician/TriagePage";
 import { QaPage } from "./pages/clinician/QaPage";
+import { EscalationsPage } from "./pages/clinician/EscalationsPage";
 import { ComponentsGallery } from "./pages/staff/ComponentsGallery";
 import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
 import { FindSlotPage } from "./pages/book/FindSlotPage";
@@ -80,8 +81,9 @@ export function AppRoutes() {
           <Route path="reviews" element={<Placeholder title="page.clinician.reviews.title" body="page.clinician.reviews.body" />} />
           <Route path="triage" element={<TriagePage />} />
           <Route path="qa" element={<QaPage />} />
-          <Route path="escalations" element={<Placeholder title="page.clinician.escalations.title" body="page.clinician.escalations.body" />} />
-          <Route path="patients" element={<Placeholder title="page.clinician.patients.title" body="page.clinician.patients.body" />} />
+          <Route path="escalations" element={<EscalationsPage />} />
+          {/* The "Patients" placeholder is gone from the menu; its old link opens "Ask the record". */}
+          <Route path="patients" element={<Navigate to="/staff/clinician/qa" replace />} />
         </Route>
       </Route>
 

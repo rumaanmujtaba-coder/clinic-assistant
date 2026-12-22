@@ -281,3 +281,13 @@ export interface StaffChatSend extends StaffChatView {
   block_kind: StaffBlockKind;
   reason: string | null;
 }
+
+// POST /frontdesk/waitlist/{id}/remove (front desk; reason required, staff-only)
+export interface WaitlistRemoveResult {
+  id: string;
+  status: "removed";
+  removal_id: string;
+  offer_withdrawn: boolean;
+  patient_notified: boolean;
+  notify_reason_code: string | null;
+}

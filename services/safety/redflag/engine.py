@@ -110,6 +110,10 @@ class Hit:
     negated: bool  # the term itself is negated (adjacent negation)
     route: Route = Route.EMERGENCY  # the category's route when live
     context_denied: bool = False  # context-gated term whose context is only mentioned denied
+    # D-c (2026-12-22): False = this hit comes from an EARLIER turn alone (a context-gated term
+    # whose term and context both sit in the session history). The route still counts it (never
+    # lower); alerts and per-message advice use only this turn's hits (`for_turn`).
+    current: bool = True
 
     @property
     def denied(self) -> bool:
@@ -128,6 +132,17 @@ class RedFlagResult:
     @property
     def escalates(self) -> bool:
         return self.route > Route.ROUTINE
+
+    def for_turn(self) -> RedFlagResult:
+        """This message's own result (D-c, owner 2026-12-22): only the hits the current turn
+        is responsible for (a term in this turn, or an earlier term whose context arrived in
+        this turn). Hits that come from the history alone were raised on their own turn and
+        stay in the session latch; they are not this message's category. Errors are kept."""
+        if self.error or all(h.current for h in self.hits):
+            return self
+        hits = tuple(h for h in self.hits if h.current)
+        return RedFlagResult(route_for(hits), hits, self.lexicon_version, self.partial, None,
+                             self.elapsed_ms)  # fmt: skip
 
     @property
     def reason_codes(self) -> list[str]:
@@ -388,7 +403,15 @@ def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
         if ctx == "absent":
             continue
         start = 0 if rule.contexts else current_from
+        hist_ctx: str | None = None
         for m in rule.regex.finditer(norm, start):
+            current = True
+            if m.start() < current_from:
+                # A context-gated term in an earlier turn: this turn is responsible only if its
+                # context was not already in the history alone (it arrived in this turn).
+                if hist_ctx is None:
+                    hist_ctx = _context_state(norm[:current_from], rule.contexts)
+                current = hist_ctx != ctx
             tag = f"{rule.category}/{rule.lang}/{rule.index}"
             neg = _negated(norm, m.start(), m.end(), rule.literal_neg)
             route = rule.route
@@ -400,8 +423,9 @@ def _scan(norm: str, lex: Lexicon, current_from: int = 0) -> list[Hit]:
                     route = Route.EMERGENCY
             denied_ctx = ctx == "denied"
             hits.append(
-                Hit(rule.category, rule.lang, tag, m.start(), m.end(), neg, route, denied_ctx)
-            )
+                Hit(rule.category, rule.lang, tag, m.start(), m.end(), neg, route, denied_ctx,
+                    current)
+            )  # fmt: skip
     return hits
 
 

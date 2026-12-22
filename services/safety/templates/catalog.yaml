@@ -352,6 +352,33 @@ templates:
           मैं ने अमले के एक फ़र्द को इस चैट में शामिल होने का कहा है। अगर कोई फ़ारिग़ न हो तो
           क्लिनिक आप को वापस कॉल करेगा।
 
+  - key: chat.staff_will_reply
+    purpose: >-
+      Chat and calls - after an emergency, a patient message with no advice of its own: staff
+      will reply here; emergency numbers again; never silence (owner C-2, 2026-12-22, ADR 0031)
+    channels: [chat, web, voice]
+    phi_level: none
+    slots:
+      emergency_number_1: emergency_number
+      emergency_service_1: emergency_service
+      emergency_number_2: emergency_number
+      emergency_service_2: emergency_service
+    forms:
+      en:
+        display: >-
+          Thank you. A member of staff will reply here shortly. If this is an emergency, call
+          {emergency_service_1} on {emergency_number_1} or {emergency_service_2} on
+          {emergency_number_2} now.
+      ur:
+        display: >-
+          شکریہ۔ عملے کا ایک فرد جلد یہاں جواب دے گا۔ اگر یہ ایمرجنسی ہے تو ابھی
+          {emergency_service_1} کو {emergency_number_1} پر یا {emergency_service_2} کو
+          {emergency_number_2} پر کال کریں۔
+        tts: >-
+          शुक्रिया। अमले का एक फ़र्द जल्द यहाँ जवाब देगा। अगर यह इमरजेंसी है तो अभी
+          {emergency_service_1} को {emergency_number_1} पर या {emergency_service_2} को
+          {emergency_number_2} पर कॉल करें।
+
   - key: chat.clinical_question_handoff
     version: 3  # v3: voice channel added (ADR 0026); v2 = the guard B approval of v1
     purpose: Chat - a health or medicine question; passed to the clinic team, never answered
@@ -998,3 +1025,42 @@ templates:
         tts: >-
           आप दोबारा ख़ुदकार मुआविन से बात कर रहे हैं। दोबारा किसी फ़र्द से बात के लिए सिफ़र दबाएँ या
           स्टाफ़ कहें।
+
+  # -- Front desk removes a patient from the waitlist; staff quick replies while guard B is
+  # unavailable (owner items, 2026-12-22). No clinical content, no staff reason text, no free slots.
+  - key: waitlist.removed_sms
+    purpose: The front desk removed the patient from the waitlist - clinic name only, never the reason (ADR 0008)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+    forms:
+      en:
+        display: '{clinic_name}: you are no longer on the waiting list. To join again, use the clinic website or call the clinic.'
+      ur:
+        display: '{clinic_name}: آپ اب انتظار کی فہرست میں شامل نہیں ہیں۔ دوبارہ شامل ہونے کے لیے کلینک کی ویب سائٹ استعمال کریں یا کلینک کو کال کریں۔'
+        tts: '{clinic_name}: आप अब इंतिज़ार की फ़ेहरिस्त में शामिल नहीं हैं। दोबारा शामिल होने के लिए क्लिनिक की वेबसाइट इस्तेमाल करें या क्लिनिक को कॉल करें।'
+
+  - key: staff.quick.call_shortly
+    purpose: Staff quick reply (sent by a staff member who owns the conversation) - the clinic will call
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: We will call you shortly.
+      ur:
+        display: ہم آپ کو جلد کال کریں گے۔
+        tts: हम आप को जल्द कॉल करेंगे।
+
+  - key: staff.quick.please_hold
+    purpose: Staff quick reply (sent by a staff member who owns the conversation) - please wait
+    channels: [chat, web, voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: Please hold. A member of staff will be with you shortly.
+      ur:
+        display: براہ کرم انتظار کریں۔ عملے کا ایک فرد جلد آپ سے بات کرے گا۔
+        tts: बराहे करम इंतिज़ार करें। अमले का एक फ़र्द जल्द आप से बात करेगा।

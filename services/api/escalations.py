@@ -85,3 +85,225 @@ async def resolve(
         raise
     log_event("escalation.resolved", escalation_id=escalation_id, user_id=user.id)
     return ResolveOut(resolution_id=resolution_id)
+
+
+# -- clinician Escalations page (owner items E-y / E-z, 2026-12-22) ------------------------------
+# Every OPEN escalation, including unverified conversations (patient_id NULL) and voice calls:
+# emergencies first, then urgent, then review, then oldest first. Each row carries its
+# conversation, the latest named assignee (append-only alert_actions.assignee_id, migration
+# 0019), the latest triage result of the same conversation (confirmed first, else the draft) and
+# the triage floor computed by clinic.triage_floor() from OPEN escalations only, so resolving one
+# escalation lowers the floor only by that escalation. Closing uses POST /{id}/resolve above
+# (clinic.resolve_escalation(): clinician only, a new row + an audit entry; the escalation row is
+# never changed). Reading, assigning and closing are clinician-only; the clinician list for the
+# front desk's "assign clinician" picker is front desk + clinician. Every assignment and every
+# transcript view is audited.
+import psycopg  # noqa: E402
+from psycopg.types.json import Jsonb  # noqa: E402
+
+from services.chat.engine import messages as _transcript  # noqa: E402
+from services.frontdesk.api import get_conn  # noqa: E402
+
+SyncConn = Annotated[psycopg.Connection, Depends(get_conn)]
+Clinician = Annotated[CurrentUser, Depends(require_roles("clinician"))]
+
+_SEVERITY_ORDER = "array_position(ARRAY['emergency', 'urgent', 'review'], e.severity)"
+_ASSIGNEE = (
+    "(SELECT a.assignee_id FROM clinic.alert_actions a WHERE a.escalation_id = e.id "
+    "AND a.assignee_id IS NOT NULL ORDER BY a.created_at DESC, a.id LIMIT 1)"
+)
+_TRIAGE = (
+    "(SELECT jsonb_build_object('id', t.id, 'urgency', t.urgency, 'state', t.state, "
+    "'created_at', t.created_at) FROM clinic.triage_results t "
+    "WHERE t.state IN ('approved', 'draft') AND (t.intake_ref = e.conversation_ref "
+    "OR (e.conversation_ref IS NULL AND t.patient_id = e.patient_id)) "
+    "ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1)"
+)
+_LIST_SQL = f"""
+SELECT e.id, e.severity, e.reason_codes, e.source, e.channel, e.raised_at,
+       COALESCE(e.patient_id, c.patient_id), pa.given_name || ' ' || pa.family_name, pa.mrn,
+       e.conversation_ref, c.id, c.channel, x.assignee_id, u.display_name, {_TRIAGE},
+       clinic.triage_floor(e.conversation_ref, COALESCE(e.patient_id, c.patient_id))
+  FROM clinic.escalation_status e
+  LEFT JOIN clinic.chat_conversations c ON c.ref = e.conversation_ref
+  LEFT JOIN clinic.patients pa ON pa.id = COALESCE(e.patient_id, c.patient_id)
+  LEFT JOIN LATERAL (SELECT {_ASSIGNEE} AS assignee_id) x ON true
+  LEFT JOIN clinic.users u ON u.id = x.assignee_id
+ WHERE e.is_open
+"""  # noqa: S608 - constant SQL fragments; values are bound
+
+
+_VIEW_SQL = f"""
+SELECT e.id, e.severity, e.reason_codes, e.source, e.channel, e.raised_at,
+       COALESCE(e.patient_id, c.patient_id), pa.given_name || ' ' || pa.family_name, pa.mrn,
+       e.conversation_ref, c.id, c.channel, x.assignee_id, u.display_name, {_TRIAGE},
+       clinic.triage_floor(e.conversation_ref, COALESCE(e.patient_id, c.patient_id)),
+       e.is_open, e.resolved_at,
+       (SELECT r.reason FROM clinic.escalation_resolutions r WHERE r.escalation_id = e.id),
+       (SELECT ru.display_name FROM clinic.users ru WHERE ru.id = e.resolved_by), c.language
+  FROM clinic.escalation_status e
+  LEFT JOIN clinic.chat_conversations c ON c.ref = e.conversation_ref
+  LEFT JOIN clinic.patients pa ON pa.id = COALESCE(e.patient_id, c.patient_id)
+  LEFT JOIN LATERAL (SELECT {_ASSIGNEE} AS assignee_id) x ON true
+  LEFT JOIN clinic.users u ON u.id = x.assignee_id
+ WHERE e.id = %s
+"""  # noqa: S608 - constant SQL fragments; values are bound
+
+
+def _row(r: tuple, me: uuid.UUID) -> dict:
+    return {
+        "id": r[0],
+        "severity": r[1],
+        "reason_codes": list(r[2]),
+        "source": r[3],
+        "channel": r[4],
+        "raised_at": r[5],
+        "patient": {"id": r[6], "name": r[7], "mrn": r[8]} if r[6] else None,
+        "conversation_ref": r[9],
+        "conversation_id": r[10],
+        "conversation_channel": r[11],
+        "assignee": {"id": r[12], "name": r[13]} if r[12] else None,
+        "assigned_to_me": r[12] == me,
+        "triage": r[14],
+        "floor": r[15],
+    }
+
+
+@router.get("/clinician")
+def clinician_escalations(conn: SyncConn, user: Clinician) -> list[dict]:
+    rows = conn.execute(_LIST_SQL + f" ORDER BY {_SEVERITY_ORDER}, e.raised_at, e.id").fetchall()
+    return [_row(r, user.id) for r in rows]
+
+
+@router.get("/assigned/count")
+def assigned_count(conn: SyncConn, user: Clinician) -> dict[str, int]:
+    """The nav badge: open escalations whose latest named assignee is the signed-in clinician."""
+    n = conn.execute(
+        f"SELECT count(*) FROM clinic.escalation_status e WHERE e.is_open AND {_ASSIGNEE} = %s",  # noqa: S608
+        (user.id,),
+    ).fetchone()[0]
+    return {"count": n}
+
+
+@router.get("/clinicians")
+def clinicians(
+    conn: SyncConn,
+    _: Annotated[CurrentUser, Depends(require_roles("front_desk", "clinician"))],
+) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, display_name FROM clinic.users WHERE role = 'clinician' AND is_active "
+        "ORDER BY display_name, id"
+    ).fetchall()
+    return [{"id": r[0], "name": r[1]} for r in rows]
+
+
+class AssignIn(BaseModel):
+    # None = "assign to me"
+    assignee_id: uuid.UUID | None = None
+
+
+def record_assignment(
+    conn: psycopg.Connection, escalation_id: uuid.UUID, actor: CurrentUser,
+    assignee_id: uuid.UUID | None,
+) -> uuid.UUID:  # fmt: skip
+    """Append an 'assign_clinician' alert action naming `assignee_id` (may be None: "a clinician
+    is needed") and audit it. Raises 404 / 422. The escalation itself is never changed."""
+    with conn.transaction():
+        row = conn.execute(
+            "SELECT patient_id FROM clinic.escalations WHERE id = %s", (escalation_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+        try:
+            with conn.transaction():
+                aid = conn.execute(
+                    "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id, "
+                    "assignee_id) VALUES (%s, 'assign_clinician', %s, %s) RETURNING id",
+                    (escalation_id, actor.id, assignee_id),
+                ).fetchone()[0]
+        except (pg_errors.CheckViolation, pg_errors.ForeignKeyViolation):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_clinician") from None
+        conn.execute(
+            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+            "patient_id, details) VALUES ('user', %s, 'escalation.alert_action', 'escalation', "
+            "%s, %s, %s)",
+            (str(actor.id), str(escalation_id), row[0],
+             Jsonb({"action": "assign_clinician", "alert_action_id": str(aid),
+                    "assignee_id": str(assignee_id) if assignee_id else None,
+                    "role": actor.role})),
+        )  # fmt: skip
+    return aid
+
+
+@router.post("/{escalation_id}/assign")
+def assign(escalation_id: uuid.UUID, body: AssignIn, conn: SyncConn, user: Clinician) -> dict:
+    """A clinician takes an escalation ("assign to me") or names another clinician."""
+    is_open = conn.execute(
+        "SELECT is_open FROM clinic.escalation_status WHERE id = %s", (escalation_id,)
+    ).fetchone()
+    if is_open is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    if not is_open[0]:
+        raise HTTPException(status.HTTP_409_CONFLICT, "not_open")
+    assignee = body.assignee_id or user.id
+    record_assignment(conn, escalation_id, user, assignee)
+    log_event("escalation.assigned", escalation_id=escalation_id, user_id=user.id)
+    return {"escalation_id": escalation_id, "assignee_id": assignee}
+
+
+@router.get("/{escalation_id}/view")
+def escalation_view(escalation_id: uuid.UUID, conn: SyncConn, user: Clinician) -> dict:
+    """One escalation with its conversation / call transcript (staff view), the other
+    escalations of the same conversation, its triage results and the current floor."""
+    e = conn.execute(
+        _VIEW_SQL,
+        (escalation_id,),
+    ).fetchone()
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    out = _row(e[:16], user.id)
+    out.update(is_open=e[16], resolved_at=e[17], resolution_reason=e[18], resolved_by=e[19],
+               language=e[20])  # fmt: skip
+    related = []
+    if e[9]:
+        related = [
+            {
+                "id": r[0],
+                "severity": r[1],
+                "reason_codes": list(r[2]),
+                "raised_at": r[3],
+                "is_open": r[4],
+            }  # fmt: skip
+            for r in conn.execute(
+                "SELECT id, severity, reason_codes, raised_at, is_open FROM "
+                "clinic.escalation_status WHERE conversation_ref = %s ORDER BY raised_at",
+                (e[9],),
+            ).fetchall()
+        ]
+    out["conversation_escalations"] = related
+    triage = conn.execute(
+        "SELECT t.id, t.urgency, t.state, t.origin, t.created_at, t.rationale FROM "
+        "clinic.triage_results t WHERE t.intake_ref = %s OR (%s::text IS NULL AND "
+        "t.patient_id = %s) ORDER BY t.created_at DESC LIMIT 20",
+        (e[9], e[9], e[6]),
+    ).fetchall()
+    out["triage_results"] = [
+        {
+            "id": r[0],
+            "urgency": r[1],
+            "state": r[2],
+            "origin": r[3],
+            "created_at": r[4],
+            "rationale": [x for x in (r[5] or "").split(";") if x],
+        }  # fmt: skip
+        for r in triage
+    ]
+    out["messages"] = _transcript(conn, e[10], staff=True) if e[10] else []
+    with conn.transaction():
+        conn.execute(
+            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+            "patient_id, details) VALUES ('user', %s, 'escalation.viewed', 'escalation', %s, %s, "
+            "%s)",
+            (str(user.id), str(escalation_id), e[6], Jsonb({"role": user.role})),
+        )
+    return out

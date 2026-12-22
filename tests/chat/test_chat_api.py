@@ -107,7 +107,8 @@ def test_red_flag_in_chat_sends_emergency_template_and_alerts_console(
     assert item["acknowledged"] is False
     # a later turn in an escalated chat: still no automated action
     out = _say(api, h, "ok can I book for tomorrow")
-    assert out["action"] == "escalated"
+    # no automated action, but never silence (C-2, 2026-12-22): "staff will reply shortly"
+    assert out["action"] == "escalated_notice" and _keys(out)[-1:] == ["chat.staff_will_reply"]
 
 
 def test_guard_blocked_health_message_refuses_and_sends_to_nurse(api, chat_templates, su) -> None:
@@ -223,11 +224,12 @@ def test_model_faults_fail_safe(api, chat_templates) -> None:
 
 def test_staff_word_requests_a_person_without_the_intent_model(api, chat_templates) -> None:
     # guard B labelled the bare keyword "STAFF" unsafe in the live smoke run: a closed keyword is
-    # routed in code (no free text to judge), so neither guard B nor the intent model is asked
+    # routed in code. Since ADR 0031 guard B sees its fixed text, alert only: never a refusal.
     intent, inbound = FakeIntent("other"), FakeInbound("unsafe")
     _b, h = _start(api, fake_models(intent=intent, inbound=inbound))
     out = _say(api, h, "STAFF")
-    assert out["action"] == "request_human" and intent.calls == 0 and inbound.calls == 0
+    assert out["action"] == "request_human" and intent.calls == 0 and inbound.calls == 1
+    assert "safety.inbound_refusal" not in _keys(out)
     assert _keys(out)[-1] == "chat.transfer_requested"
 
 
@@ -235,4 +237,5 @@ def test_staff_word_with_a_red_flag_still_escalates(api, chat_templates) -> None
     # the rules run on every turn, keyword or not; an escalation from earlier in the chat wins
     _b, h = _start(api, fake_models(intent=FakeIntent("other")))
     assert _say(api, h, "I have crushing chest pain and I am sweating")["action"] == "escalated"
-    assert _say(api, h, "staff")["action"] == "escalated"
+    out = _say(api, h, "staff")  # C-7: acknowledged and queued for staff, also after an emergency
+    assert out["action"] == "request_human" and _keys(out)[-1:] == ["chat.transfer_requested"]

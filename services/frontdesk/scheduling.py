@@ -649,9 +649,19 @@ class Waitlist:
         self.offer_next(slot)
         return slot
 
-    def leave(self, waitlist_id: uuid.UUID, *, channel: str, actor: Actor) -> None:
+    def leave(
+        self,
+        waitlist_id: uuid.UUID,
+        *,
+        channel: str,
+        actor: Actor,
+        on_left: Callable[[uuid.UUID, bool], None] | None = None,
+    ) -> uuid.UUID:
         """The patient leaves the waitlist (Phase 6 part 2b). A live offer to them is withdrawn
-        and its slot goes to the next patient; the entry ends as `cancelled`; audited."""
+        and its slot goes to the next patient; the entry ends as `cancelled`; audited.
+
+        `on_left(patient_id, offer_withdrawn)` runs inside the same transaction (the front desk's
+        removal records its reason there: all or nothing). Returns the patient id."""
         slot = None
         with self.conn.transaction():
             row = self.conn.execute(
@@ -681,8 +691,11 @@ class Waitlist:
                 row[0],
                 {"channel": channel, "offer_withdrawn": live is not None},
             )
+            if on_left is not None:
+                on_left(row[0], live is not None)
         if slot is not None:
             self.offer_next(slot)
+        return row[0]
 
     def structured_reply(self, *, channel: str, from_ref: str, key: str) -> str:
         """SMS keyword / DTMF key from a registered phone. Exactly `1` with exactly one live

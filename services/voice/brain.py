@@ -53,15 +53,13 @@ from services.chat.engine import (
     _ChatTransport,
     _down_verdict,
     _DownClassifier,
-    _Fixed,
     free_slots,
 )
 from services.frontdesk.scheduling import Actor, Scheduler, SchedulingError
 from services.intake import flow
-from services.safety.escalation import EscalationOutcome, EscalationService, TurnContext
+from services.safety.escalation import EscalationOutcome
 from services.safety.gate import SessionContext
 from services.safety.identity import IdentityVerifier
-from services.safety.inbound import InboundSafetyService
 from services.safety.pg import PgPatientDirectory, PgSystemData
 from services.safety.ports import AuditEntry
 from services.safety.provenance import (
@@ -95,40 +93,9 @@ EVENT_KINDS = frozenset({
     "turn_timeout", "reprompt", "staff_hold", "staff_key",
 })  # fmt: skip
 STAFF_HOLD_KEY = "voice.staff_hold"
-# Owner item 8 (ADR 0030 §6): a constrained reply (spoken or keypad) is shown to the classifier
-# and guard B as the text of the option chosen, never as the bare digit. Identifiers and codes are
-# never sent to a model (None).
-OPTION_TEXT: dict[str, str] = {
-    "slot": "Yes, please book the appointment time you offered.",
-    "drug_readback:yes": "Yes, that is the name of the medicine I said.",
-    "drug_readback:no": "No, that is not the medicine I said.",
-    "appt_cancel": "Please cancel my appointment.",
-    "appt_change": "Please change my appointment to another time.",
-    "intake:onset:today": "It started today.",
-    "intake:onset:1_3_days": "It started 1 to 3 days ago.",
-    "intake:onset:4_7_days": "It started 4 to 7 days ago.",
-    "intake:onset:over_week": "It started more than a week ago.",
-    "intake:severity:mild": "It is mild.",
-    "intake:severity:moderate": "It is moderate.",
-    "intake:severity:severe": "It is severe.",
-    "intake:history:none": "No, none of these apply to me.",
-    "intake:history:long_term_care": "I have a long-term condition and am under care for it.",
-    "intake:history:pregnant": "I am pregnant.",
-}
-
-
-def option_text(c: tuple[str, Any]) -> str | None:
-    """The fixed English text of the option a constrained reply chose (None = never sent)."""
-    kind, value = c
-    if kind in ("otp", "verify"):
-        return None
-    if kind == "intake":
-        q, code = value
-        return OPTION_TEXT.get(f"intake:{q}:{code}", f"My answer: {q} {code}.")
-    if kind == "drug_readback":
-        return OPTION_TEXT[f"drug_readback:{value}"]
-    return OPTION_TEXT.get(kind)
-
+# Owner item 8 (ADR 0030 §6): the option text of a constrained reply is shared with chat since
+# ADR 0031 (services.chat.engine.OPTION_TEXT / option_text, re-exported here).
+from services.chat.engine import OPTION_TEXT, option_text  # noqa: E402, F401
 
 # Synthetic MRN scheme (dev/test data: SYN-000101). A spoken / typed MRN is its digits; the
 # clinic's prefix and width come from the deployment (CLINIC_MRN_PREFIX / _DIGITS).
@@ -252,12 +219,26 @@ class VoiceTurn:
     emergency: bool = False  # the latch is at EMERGENCY (raised now or before)
     raised_emergency: bool = False  # this call raised it to EMERGENCY
     pending: tuple[str, dict] | None = None  # identity needed first: what to do once verified
+    # S-1 (owner 2026-12-22): advice given for this caller utterance so far ("emergency",
+    # "urgent"); the orchestrator carries it from the partials to the final of one utterance.
+    advised: frozenset[str] = frozenset()
+
+    @property
+    def spoke_emergency(self) -> bool:
+        """This batch carries the emergency advice (or its approved fallback)."""
+        keys = {u.template_key for u in self.utterances}
+        return "safety.emergency_advice" in keys or (
+            "emergency" in self.advised and "safety.ai_unavailable_handoff" in keys
+        )
 
 
 class VoiceBrain(ChatEngine):
     channel = "voice"
 
     _pending_identity: tuple[str, dict] | None = None
+    # Advice given by this brain's partials for the current utterance, used when the caller does
+    # not pass `advised` (direct use). The orchestrator always passes it (two brains share it).
+    _utt_mem: frozenset[str] = frozenset()
 
     def make_outbound(self, conn: psycopg.Connection, conv: Conversation) -> VoiceOutbound:
         return VoiceOutbound(conn, conv.id)
@@ -360,9 +341,18 @@ class VoiceBrain(ChatEngine):
         self.send("voice.transfer", language)
         return self.take_spoken()
 
+    def emergency_transfer(self) -> None:
+        """After the emergency advice the call goes to staff (ADR 0030 §7 (c), owner
+        2026-12-22): a staff request with emergency severity (Live queue "waiting"); nothing is
+        spoken here (the advice and hand-off offer were)."""
+        self.event("staff_requested", method="emergency")
+        self.alert("voice_staff_requested", "emergency", ("voice.emergency_transfer",))
+
     # -- partial transcript: rules only, act at once --------------------------------------------
-    def partial(self, text: str, language: str) -> VoiceTurn:
+    def partial(self, text: str, language: str,
+                advised: frozenset[str] | None = None) -> VoiceTurn:  # fmt: skip
         ctx = self._ctx(language)
+        ctx.advised |= set(self._utt_mem if advised is None else advised)
         before = ctx.latch.route
         out: EscalationOutcome = self._escalation().process_turn(PatientText(text), ctx,
                                                                  partial=True)  # fmt: skip
@@ -371,19 +361,25 @@ class VoiceBrain(ChatEngine):
         if raised:
             self.event("emergency_interrupt", escalation_id=out.escalation_id,
                        alerts=list(out.alerts)[:8])  # fmt: skip
+        if advised is None:
+            self._utt_mem = frozenset(ctx.advised)
         return VoiceTurn(self.take_spoken(), after.name.lower(), "partial",
-                         after >= Route.EMERGENCY, raised)  # fmt: skip
+                         after >= Route.EMERGENCY, raised,
+                         advised=frozenset(ctx.advised))  # fmt: skip
 
     # -- final transcript: the full chat pipeline -----------------------------------------------
-    def final(self, text: str) -> VoiceTurn:
+    def final(self, text: str, advised: frozenset[str] | None = None) -> VoiceTurn:
         before = self._latch()
         self._pending_identity = None
-        res = self.turn(text)
+        pre = self._utt_mem if advised is None else advised
+        self._utt_mem = frozenset()
+        res = self.turn(text, advised=frozenset(pre))
         after = self._latch()
         pending, self._pending_identity = self._pending_identity, None
         return VoiceTurn(self.take_spoken(), res.route, res.action, after >= Route.EMERGENCY,
                          after >= Route.EMERGENCY > before,
-                         pending if res.action == "identity_needed" else None)  # fmt: skip
+                         pending if res.action == "identity_needed" else None,
+                         frozenset(getattr(self, "_turn_ctx_advised", ())))  # fmt: skip
 
     # -- no silence (owner decision 2026-12-08, ADR 0026 §11) -----------------------------------
     def hold(self, language: str) -> list[Utterance]:
@@ -428,7 +424,8 @@ class VoiceBrain(ChatEngine):
             (self.conv.id, f"[key {digit}]"),
         )
 
-    def unclear(self, text: str, language: str, reasons: list[str]) -> VoiceTurn:
+    def unclear(self, text: str, language: str, reasons: list[str],
+                advised: frozenset[str] | None = None) -> VoiceTurn:  # fmt: skip
         """An "[unclear audio]" final (item 4): recorded for staff (greyed out, flagged
         `asr_suspect`), never acted on and never in the turn history; the rules still run on it
         (they may only raise)."""
@@ -438,10 +435,11 @@ class VoiceBrain(ChatEngine):
             "VALUES (%s, 'patient', %s, true)",
             (self.conv.id, text),
         )
-        return self.partial(text, language)
+        return self.partial(text, language, advised)
 
     # -- continuous red-flag monitoring (owner item 8, ADR 0030 §6) ----------------------------
-    def monitor(self, text: str, language: str) -> VoiceTurn:
+    def monitor(self, text: str, language: str,
+                advised: frozenset[str] = frozenset()) -> VoiceTurn:  # fmt: skip
         """Classifier + guard B on a caller turn that took a no-model path (key 0 / "staff",
         talking to staff). Monitoring only: the latch can only rise (rules ∪ classifier;
         uncertainty escalates, rule 2); a guard B flag alerts staff (with health content: nurse
@@ -449,6 +447,7 @@ class VoiceBrain(ChatEngine):
         layer sends are spoken."""
         before = self._latch()
         ctx = self._ctx(language)
+        ctx.advised |= set(advised)
         esc = self._escalation()
         pt = PatientText(text)
         m = self.models
@@ -473,39 +472,8 @@ class VoiceBrain(ChatEngine):
             details={"guard_b": v.label, "route": ctx.latch.route.name.lower()}))  # fmt: skip
         after = self._latch()
         return VoiceTurn(self.take_spoken(), after.name.lower(), "monitor",
-                         after >= Route.EMERGENCY, after >= Route.EMERGENCY > before)  # fmt: skip
-
-    def _constrained_safety(self, text: str, c: tuple[str, Any], offer: Any, pt: PatientText,  # noqa: ANN401
-                            ctx: TurnContext, esc: EscalationService, language: str,
-                            res: TurnResult) -> tuple[str, bool]:  # fmt: skip
-        """Voice (owner decision, ADR 0030 §6, amends ADR 0024 §2 for calls): the rules run on
-        what was pressed or said, then the classifier + guard B on the OPTION TEXT; the reply
-        is still the approved template of that option unless they stop the turn."""
-        esc.process_turn(pt, ctx)
-        opt = option_text(c)
-        m = self.models
-        if opt is None:
-            return "skipped_identifier", False
-        if m is None:
-            return "skipped_ai_unavailable", False
-        opt_pt = PatientText(opt)
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            f = pool.submit(m.inbound.check, opt) if m.inbound else None
-            e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier())
-            v = f.result() if f else _down_verdict()
-        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
-                                       self.out.audit, esc)  # fmt: skip
-        in_out = inbound.handle(opt_pt, ctx, health_reasons=e_out.health_reasons,
-                                reask_without_health=True)  # fmt: skip
-        repeat = self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
-        if ctx.latch.route >= Route.EMERGENCY:
-            return v.label, True
-        if not in_out.proceed:
-            res.action = in_out.action
-            if in_out.action == "reask":
-                self._reask(offer, repeat, language, res)
-            return v.label, True
-        return v.label, False
+                         after >= Route.EMERGENCY, after >= Route.EMERGENCY > before,
+                         advised=frozenset(ctx.advised))  # fmt: skip
 
     def repeat(self, language: str) -> list[Utterance]:
         """ASR flagged the final as suspect: the rules already ran on it; ask again."""
@@ -513,7 +481,7 @@ class VoiceBrain(ChatEngine):
         self.send("voice.repeat", language)
         return self.take_spoken()
 
-    def listen(self, text: str) -> VoiceTurn:
+    def listen(self, text: str, advised: frozenset[str] | None = None) -> VoiceTurn:
         """Waiting for / talking to staff: the transcript is recorded (staff see it live) and
         the red-flag rules run; the AI says nothing else."""
         dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
@@ -523,7 +491,7 @@ class VoiceBrain(ChatEngine):
             (self.conv.id, text, Jsonb(dn)),
         ).fetchone()[0]
         self._audit_drug_names(mid, dn)
-        return self.partial(text, self.conv.language)
+        return self.partial(text, self.conv.language, advised)
 
     # -- staff takeover (item 8): what staff did since `after_id` -------------------------------
     def staff_poll(self, after_id: int) -> tuple[str, list[tuple[int, str, str | None]]]:

@@ -204,9 +204,11 @@ def test_item1_key_during_a_protected_message_is_queued_then_acted_on() -> None:
         assert o.pending_keys == ["5"] and not any(c[0] == "final" for c in brain.calls[n:])
         assert {"type": "stop"} not in client.events[-1:]
         await _until(lambda: not o.pending_keys, 3.0)
-        # acted on only after the protected messages finished
+        # acted on only after the protected messages finished; since 2026-12-22 the call is
+        # waiting for staff after the emergency advice (ADR 0030 §7 (c)): the key gets the hold
         assert speaker.finished.count("safety.emergency_advice") == 1
-        assert any(c == ("final", "5") for c in brain.calls[n:])
+        assert o.state is State.TRANSFERRED
+        assert any(c[0] == "staff_hold" for c in brain.calls[n:])
         # acted on only once the emergency template had been heard in full
         assert o.emergency_spoken and "safety.emergency_advice" in speaker.finished
 
@@ -276,6 +278,8 @@ def test_item2_active_silence_reprompts_then_keypad() -> None:
         await o.on_key("1")
         await _until(lambda: ("repeat",) in brain.calls, 1.5)
         await _until(lambda: o.state is State.KEYPAD, 1.5)
+        # the menu is queued before the state changes; wait for the player to start it
+        await _until(lambda: speaker.started[-1:] == ["voice.keypad_menu"], 1.0)
         assert speaker.started[-1] == "voice.keypad_menu"
 
     _call(run)
@@ -322,8 +326,10 @@ def test_item2_silence_after_the_emergency_advice_goes_to_staff_not_a_reprompt()
         await o.on_key("1")
         brain.emergency_on = "chest pain"
         await o.on_asr({"type": "partial", "text": "chest pain"})
+        # Since 2026-12-22 (ADR 0030 §7 (c), owner): the call goes to staff right after the
+        # emergency advice, so silence never reaches a re-prompt.
         await _until(lambda: o.state is State.TRANSFERRED, 3.0)
-        assert ("staff", "no_response") in brain.calls and ("repeat",) not in brain.calls
+        assert ("repeat",) not in brain.calls
 
     _call(run)
 

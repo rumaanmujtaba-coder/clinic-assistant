@@ -76,7 +76,7 @@ from services.safety.inbound import InboundSafetyService, InboundVerdict
 from services.safety.normalise import detect_language
 from services.safety.pg import PgEscalationStore
 from services.safety.ports import Alert, AuditEntry
-from services.safety.provenance import PatientText
+from services.safety.provenance import PatientText, emergency_slots
 from services.safety.redflag.engine import (
     ClassifierOutcome,
     ClassifierStatus,
@@ -101,6 +101,15 @@ NEEDS_IDENTITY = {"reschedule_appointment", "cancel_appointment", "verify_identi
 ADMIN = {"book_appointment", "reschedule_appointment", "cancel_appointment", "verify_identity",
          "request_human", "goodbye", *FAQ}  # fmt: skip
 STAFF_WORDS = {"staff", "0", "human", "person", "operator", "عملہ", "स्टाफ़"}
+# Owner decision 2026-12-22 (ADR 0031): the classifier and guard B see EVERY patient message. A
+# closed keyword / button is shown to them as fixed English text (like ADR 0030 §6 on calls).
+STAFF_TEXT = "I would like to speak to a member of staff."
+# C-2 (owner 2026-12-22): after an emergency, a message with no advice of its own gets this
+# approved notice ("staff will reply here shortly; if this is an emergency call 1122 / 115").
+STAFF_WILL_REPLY = "chat.staff_will_reply"
+# Rate limit: not repeated while it is still the latest assistant message and younger than this
+# (the patient's screen already shows it right above their message). Never silence otherwise.
+STAFF_WILL_REPLY_EVERY_S = 30
 
 
 # -- models -------------------------------------------------------------------------------------
@@ -323,7 +332,10 @@ class ChatEngine:
             self.handoff(self.conv.language, "chat.welcome_blocked")
 
     # -- one patient turn -----------------------------------------------------------------------
-    def turn(self, text: str) -> TurnResult:
+    def turn(self, text: str, *, advised: frozenset[str] = frozenset()) -> TurnResult:
+        """`advised`: advice already given for this message (a call's partials, S-1)."""
+        self._advised = set(advised)
+        self._turn_ctx_advised: set[str] = set()
         before = self._last_id()
         # Drug-name correction for STAFF (ADR 0029 §6): stored with the line, never sent to the
         # patient; the rules, classifier and intent below keep reading the original `text`.
@@ -347,37 +359,37 @@ class ChatEngine:
 
     def _turn(self, text: str, language: str, res: TurnResult) -> None:
         ctx = self._ctx(language)
+        ctx.advised |= getattr(self, "_advised", set())
+        self._turn_ctx_advised = ctx.advised  # the same set: what this message was advised
         esc = self._escalation()
         pt = PatientText(text)
+        m = self.models
         if self.conv.mode == "human":
-            out = esc.process_turn(pt, ctx)  # rules always run; staff hold the conversation
-            res.route = out.route.name.lower()
+            # Staff hold the conversation: continuous red-flag monitoring (owner 2026-12-22,
+            # ADR 0031): rules ∪ classifier and guard B, alerts only. Never an auto-reply.
+            self._monitor(text, pt, ctx, esc, model_text=text)
+            res.route = ctx.latch.route.name.lower()
             res.action = "human"
             return
-        m = self.models
         if _staff_word(text):
-            # A closed keyword (like DTMF "0"), matched exactly in code: there is no free text for
-            # guard B or the intent model to judge (ADR 0023 §2). The red-flag rules and the
-            # classifier still run first, and an emergency still wins.
-            esc.process_turn_union(pt, ctx, m.classifier or _DownClassifier())
+            # A closed keyword (like DTMF "0"), matched exactly in code (ADR 0023 §2). The rules
+            # run on it; the classifier and guard B see the fixed text (alerts only). C-7: it is
+            # ALWAYS acknowledged and queued for staff, also after an escalation; an emergency
+            # message still gets its advice first.
+            self._monitor(text, pt, ctx, esc, model_text=STAFF_TEXT)
             res.route = ctx.latch.route.name.lower()
-            if ctx.latch.route >= Route.EMERGENCY:
-                res.action = "escalated"
-                return
-            self._request_human(language, res)
+            self._request_human(language, res, ctx)
             return
         offer = self._current_offer()
         constrained = self._match(text, offer)
         if constrained is not None:
-            # Decision B: a button-equivalent reply. Rules only (with session context); no
-            # guard B, no intent model. The latch still only rises. (Voice: ADR 0030 §6 runs the
-            # classifier + guard B on the option text too: `_constrained_safety`.)
+            # Decision B: a button-equivalent reply. The rules run on what was sent; the
+            # classifier and guard B on the option's fixed text (ADR 0031; calls ADR 0030 §6).
             before = ctx.latch.route
             guard_b, stop = self._constrained_safety(text, constrained, offer, pt, ctx, esc,
                                                      language, res)  # fmt: skip
             res.route = ctx.latch.route.name.lower()
-            if ctx.latch.route >= Route.EMERGENCY:
-                res.action = "escalated"
+            if self._after_escalation(ctx, language, res):
                 return
             if stop:
                 return
@@ -401,15 +413,15 @@ class ChatEngine:
             intent = f_intent.result() if f_intent else None
         inbound = InboundSafetyService(_Fixed(verdict), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
+        # C-1: no refusal once the emergency / urgent advice went out for this message.
         in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons,
-                                reask_without_health=True)  # fmt: skip
+                                reask_without_health=not ctx.advice_fired)  # fmt: skip
         repeat = self._record_guard_flag(verdict, in_out, bool(e_out.health_reasons))
         res.route = ctx.latch.route.name.lower()
-        if ctx.latch.route >= Route.EMERGENCY:
-            res.action = "escalated"  # decision A: the emergency path is unchanged
+        if self._after_escalation(ctx, language, res):
             return
         if not in_out.proceed:
-            res.action = in_out.action
+            res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
             if in_out.action == "reask":
                 self._reask(offer, repeat, language, res)
             return
@@ -430,6 +442,67 @@ class ChatEngine:
         if pending:
             self._intake_close(language, res, reply=False)  # an admin request ends the intake
         self._act(intent, language, res)
+
+    # -- after an emergency (owner 2026-12-22: S-1, C-1, C-2) ------------------------------------
+    def _after_escalation(self, ctx: TurnContext, language: str, res: TurnResult) -> bool:
+        """With an EMERGENCY open the AI does nothing more (decision A), but the patient is
+        never left in silence: this message's emergency / urgent advice already went out (S-1),
+        or the approved "staff will reply here shortly; emergency 1122 / 115" notice is sent
+        (C-2, rate-limited). Returns True if the turn ends here."""
+        if ctx.latch.route < Route.EMERGENCY:
+            return False
+        res.action = "escalated"
+        if not ctx.advice_fired:
+            self._staff_will_reply(language, res, ctx)
+        return True
+
+    def _staff_will_reply(self, language: str, res: TurnResult, ctx: TurnContext) -> None:
+        r = self.conn.execute(
+            "SELECT template_key, now() - created_at < make_interval(secs => %s) "
+            "FROM clinic.chat_messages WHERE conversation_id = %s AND role <> 'patient' "
+            "ORDER BY id DESC LIMIT 1",
+            (STAFF_WILL_REPLY_EVERY_S, self.conv.id),
+        ).fetchone()
+        if r and r[0] == self.template_for(STAFF_WILL_REPLY) and r[1]:
+            res.action = "escalated_notice_recent"
+            return
+        sev = "emergency" if ctx.latch.route >= Route.EMERGENCY else "review"
+        self.alert("patient_waiting", sev, ("chat.message_after_escalation",))
+        d = self.send(STAFF_WILL_REPLY, language, emergency_slots(self.out.config))
+        if not d.allowed:
+            # Not approved yet / blocked: the approved AI-unavailable hand-off carries the same
+            # "if this is an emergency, call …" (never silence, never unapproved text).
+            self.send("safety.ai_unavailable_handoff", language, emergency_slots(self.out.config))
+        res.action = "escalated_notice"
+
+    # -- continuous red-flag monitoring (owner decision 2026-12-22, ADR 0031) -------------------
+    def _monitor(self, text: str, pt: PatientText, ctx: TurnContext, esc: EscalationService,
+                 *, model_text: str) -> None:  # fmt: skip
+        """Rules on what was sent; classifier ∪ and guard B on `model_text`. Alerts only: a
+        guard flag with health content -> nurse review, otherwise an info alert; never a
+        refusal. Escalation advice still goes out unless staff hold the conversation."""
+        m = self.models
+        mpt = pt
+        if model_text != text:
+            esc.process_turn(pt, ctx)  # the rules on what was actually sent
+            mpt = PatientText(model_text)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            f = pool.submit(m.inbound.check, model_text) if m.inbound else None
+            e_out = esc.process_turn_union(mpt, ctx, m.classifier or _DownClassifier(),
+                                           model_text_only=model_text != text)  # fmt: skip
+            v = f.result() if f else _down_verdict()
+        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        inbound.handle(mpt, ctx, health_reasons=e_out.health_reasons, reply=False)
+        self.out.audit.write(
+            AuditEntry(
+                actor_type="service", actor_id=f"{self.channel}.monitor",
+                action=f"{self.channel}.monitor", entity_type="chat_conversation",
+                entity_id=str(self.conv.id), patient_id=self.conv.patient_id,
+                details={"guard_b": v.label, "route": ctx.latch.route.name.lower(),
+                         "mode": self.conv.mode},
+            )
+        )  # fmt: skip
 
     # -- guard B flags without health content (owner decision 2026-12-07, ADR 0023 §8) ----------
     def _record_guard_flag(self, v: InboundVerdict, in_out: Any, health: bool) -> bool:
@@ -551,9 +624,34 @@ class ChatEngine:
                             ctx: TurnContext, esc: EscalationService, language: str,
                             res: TurnResult) -> tuple[str, bool]:  # fmt: skip
         """Safety checks of a constrained reply: (guard B outcome for the audit, turn finished).
-        Chat (ADR 0024 §2): the red-flag rules only. Overridden on voice (ADR 0030 §6)."""
+        Owner decision 2026-12-22 (ADR 0031, amends ADR 0024 §2 for chat; calls ADR 0030 §6):
+        the red-flag rules run on what was sent, then the classifier + guard B on the OPTION
+        TEXT; identifiers / codes never go to a model. The reply is the option's approved
+        template unless they stop the turn."""
         esc.process_turn(pt, ctx)
-        return "skipped_constrained_reply", False
+        opt = option_text(c)
+        m = self.models
+        if opt is None:
+            return "skipped_identifier", False
+        opt_pt = PatientText(opt)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            f = pool.submit(m.inbound.check, opt) if m.inbound else None
+            e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier(),
+                                           model_text_only=True)  # fmt: skip
+            v = f.result() if f else _down_verdict()
+        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        in_out = inbound.handle(opt_pt, ctx, health_reasons=e_out.health_reasons,
+                                reask_without_health=not ctx.advice_fired)  # fmt: skip
+        repeat = self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
+        if ctx.latch.route >= Route.EMERGENCY:
+            return v.label, True
+        if not in_out.proceed:
+            res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
+            if in_out.action == "reask":
+                self._reask(offer, repeat, language, res)
+            return v.label, True
+        return v.label, False
 
     def _audit_constrained(self, c: tuple[str, Any],
                            guard_b: str = "skipped_constrained_reply") -> None:  # fmt: skip
@@ -667,6 +765,11 @@ class ChatEngine:
             "SELECT severity FROM clinic.escalations WHERE conversation_ref = %s",
             (self.conv.ref,)).fetchall()]  # fmt: skip
         level, why = flow.propose({k: v for k, v in answers.items() if v}, sev)
+        # E-x (owner 2026-12-22): never below the LIVE floor (open escalations of this
+        # conversation or of the same patient on any channel; the H02-C2 rule).
+        level, why = flow.raise_to_floor(
+            level, why, flow.escalation_floor(self.conn, self.conv.ref, self.conv.patient_id)
+        )
         msg_ids = [r[0] for r in self.conn.execute(
             "SELECT chat_message_id FROM clinic.intake_answers WHERE conversation_id = %s "
             "AND id >= %s AND chat_message_id IS NOT NULL ORDER BY id",
@@ -787,10 +890,49 @@ class ChatEngine:
             res.ui = None
             self.handoff(language, f"chat.blocked.{key}")
 
-    def _request_human(self, language: str, res: TurnResult) -> None:
+    def _request_human(self, language: str, res: TurnResult,
+                       ctx: TurnContext | None = None) -> None:  # fmt: skip
+        """C-7: always acknowledged ("connecting you to a member of staff") and queued for
+        staff; with an emergency open the queue alert keeps the emergency severity."""
         res.action = "request_human"
-        self.alert("chat_human_requested", "review", ("chat.human_requested",))
+        sev = "emergency" if ctx is not None and ctx.latch.route >= Route.EMERGENCY else "review"
+        self.alert("chat_human_requested", sev, ("chat.human_requested",))
         self._reply("chat.transfer_requested", language, res)
+
+
+# Owner item 8 (ADR 0030 §6) and ADR 0031: a constrained reply (button, typed option, spoken or
+# keypad) is shown to the classifier and guard B as the text of the option chosen, never as the
+# bare digit. Identifiers and codes are never sent to a model (None).
+OPTION_TEXT: dict[str, str] = {
+    "slot": "Yes, please book the appointment time you offered.",
+    "drug_readback:yes": "Yes, that is the name of the medicine I said.",
+    "drug_readback:no": "No, that is not the medicine I said.",
+    "appt_cancel": "Please cancel my appointment.",
+    "appt_change": "Please change my appointment to another time.",
+    "intake:onset:today": "It started today.",
+    "intake:onset:1_3_days": "It started 1 to 3 days ago.",
+    "intake:onset:4_7_days": "It started 4 to 7 days ago.",
+    "intake:onset:over_week": "It started more than a week ago.",
+    "intake:severity:mild": "It is mild.",
+    "intake:severity:moderate": "It is moderate.",
+    "intake:severity:severe": "It is severe.",
+    "intake:history:none": "No, none of these apply to me.",
+    "intake:history:long_term_care": "I have a long-term condition and am under care for it.",
+    "intake:history:pregnant": "I am pregnant.",
+}
+
+
+def option_text(c: tuple[str, Any]) -> str | None:
+    """The fixed English text of the option a constrained reply chose (None = never sent)."""
+    kind, value = c
+    if kind in ("otp", "verify"):
+        return None
+    if kind == "intake":
+        q, code = value
+        return OPTION_TEXT.get(f"intake:{q}:{code}", f"My answer: {q} {code}.")
+    if kind == "drug_readback":
+        return OPTION_TEXT[f"drug_readback:{value}"]
+    return OPTION_TEXT.get(kind)
 
 
 def _staff_word(text: str) -> bool:

@@ -235,6 +235,37 @@
   details and bookings only, never clinical data, to the front-desk role only, and every search
   and view is audited without the search text. Tests: `tests/frontdesk/test_patient_lookup.py`,
   `apps/web/tests/patientlookup.test.tsx`.
+- **2026-12-22 (owner manual triage test, ADR 0031; H01-C3/C6/C8, H02-C2/C3, H10-C3, H13-C6,
+  H17-C3 found incomplete):** in one unverified chat (dev DB, read-only), after the first
+  emergency every later emergency message (stroke, obstetric bleeding, suicidal ideation, child
+  danger signs, Urdu chest pain) got only "I can't help with that here", the first emergency
+  also got that refusal, messages guard B judged safe and STAFF / 0 got no reply at all, and the
+  earlier pregnancy-bleeding term re-fired from the history on every later message (wrong
+  category on every alert, urgent messages recorded as emergencies, and the classifier masked:
+  the palpitations + presyncope message raised nothing). **Fixed: H02-C3 / H10-C3** the advice is
+  per MESSAGE: every emergency-route message gets the emergency template (1122/115) + hand-off
+  offer, every urgent one the urgent notice, even with an escalation open; rows and alerts are
+  still written only for new codes or a rising route (never repeat, never lower); **H01-C6/C8**
+  no refusal once that advice went out (alerts, nurse review and audit unchanged); after an
+  emergency every other message gets the approved "staff will reply here shortly; emergency
+  1122/115" (rate-limited: not repeated while it is the latest line and < 30 s old) and STAFF /
+  0 is always acknowledged and queued at emergency severity; **H01-C7 (D-c)** rules results are
+  attributed to the message that caused them (`RedFlagResult.for_turn`; the session latch keeps
+  the full route) so each alert carries that message's category and the classifier is no longer
+  masked; calls: every emergency utterance is spoken (no once-per-call filter), partial + final
+  of one utterance advised once, and the call goes to "waiting for staff" after the advice
+  (ADR 0030 §7 (a)-(c)). **H01-C2/C9 (chat, owner decision):** classifier + guard B on every
+  chat message (option text for buttons, fixed text for STAFF, alert-only while staff hold the
+  chat); 7 H01-C9 safety-test count assertions changed with the owner's explicit approval (ADR
+  0031 §6), nothing else in them. **H02-C2 (E-x):** the nurse console serves the proposal raised
+  to the LIVE floor and only offers levels at or above it; intake close uses the same floor.
+  **H13-C6** extended to chat: hand-back refused while an emergency is open (409, audited). New
+  clinician Escalations page (all open escalations incl. unverified chats and calls, close with a
+  reason = clinician-only new row; append-only assignment, migration 0019). **Open:** T6 concept
+  (palpitations with presyncope/syncope → emergency) proposed, not built: no train/dev items yet
+  (ADR 0031 §8). Tests: `tests/safety/test_s1_repeated_emergencies.py` (22),
+  `test_h02_c2_proposal_floor.py`, `test_h10_handback_emergency_open.py`,
+  `tests/api/test_clinician_escalations.py`.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

@@ -9,7 +9,13 @@ export const TRIAGE_LEVELS: readonly TriageLevel[] = ["routine", "soon", "urgent
 
 export interface TriageDraft {
   id: string;
+  /** The level served for confirmation: the stored draft raised to the CURRENT floor (E-x). */
   proposed: TriageLevel;
+  /** The stored draft's own level (a snapshot from when the intake closed). */
+  stored_proposed?: TriageLevel;
+  raised_to_floor?: boolean;
+  /** Levels the server would accept (never below the floor). */
+  allowed_levels?: TriageLevel[];
   rationale: string[];
   created_at: string;
   patient: { id: string; name: string; mrn: string } | null;

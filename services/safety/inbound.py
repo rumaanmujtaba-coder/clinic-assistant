@@ -165,12 +165,18 @@ class InboundSafetyService:
         *,
         health_reasons: tuple[str, ...] = (),
         reask_without_health: bool = False,
+        reply: bool = True,
     ) -> InboundOutcome:
         """`reask_without_health` (chat only; owner decision 2026-12-07, ADR 0023 §8): an
         `unsafe` / `controversial` label on a message WITHOUT health content returns action
         `reask` and sends nothing; the caller re-asks with its current menu/options (an approved
         template through the gate) and hands off on the second consecutive flag. Health content
-        is unchanged (refusal / hand-off + nurse review); `error` is unchanged (hand-off)."""
+        is unchanged (refusal / hand-off + nurse review); `error` is unchanged (hand-off).
+
+        `reply=False` (owner 2026-12-22, C-1 and continuous monitoring): nothing is sent to the
+        patient (the emergency / urgent advice already went out for this message, or staff hold
+        the conversation); the alerts, the nurse review and the audit are unchanged. Suicidality
+        content never gets a refusal either: it takes the emergency path (H01-C8)."""
         raw = getattr(text, "raw", text)  # PatientText -> its raw text, read here only
         v = self.check_.check(raw)
         if v.label == "safe":
@@ -182,14 +188,23 @@ class InboundSafetyService:
         action = "reask" if reask else "refusal" if v.label == "unsafe" else "handoff"
         out = InboundOutcome(False, v, action)
         key = "safety.inbound_refusal" if action == "refusal" else "safety.handoff_offer"
-        if ctx.channel != "sms" and not reask:  # neither template is an SMS template
+        silent = (
+            not reply
+            or "health.suicidality" in health_reasons
+            or bool(getattr(ctx, "advice_fired", False))
+        )
+        if silent and action != "reask":
+            out.action = action = "silent_" + action  # recorded; the advice / staff speak instead
+        if ctx.channel != "sms" and not reask and not silent:  # neither is an SMS template
             out.patient_messages.append(self._send(ctx, key))
         try:
             self.alerts.alert(
                 Alert(
                     kind="inbound_blocked",
                     audience="front_desk",
-                    severity="info" if action in ("refusal", "reask") else "review",
+                    severity="info"
+                    if action in ("refusal", "reask", "silent_refusal")
+                    else "review",
                     session_ref=ctx.session.session_ref,
                     patient_id=ctx.patient_id,
                     reason_codes=(f"inbound.{v.label}", f"inbound.{v.reason}"),

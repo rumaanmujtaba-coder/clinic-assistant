@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
+import { getAssignedCount } from "../api/escalations";
 import { useAuth } from "../auth/AuthProvider";
 import { canAccess, homeArea, type Area } from "../auth/roles";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
@@ -20,7 +22,6 @@ export const STAFF_NAV: Record<Exclude<Area, "patient" | "components">, { to: st
     { to: "/staff/clinician/triage", label: "nav.clinician.triage" },
     { to: "/staff/clinician/qa", label: "nav.clinician.qa" },
     { to: "/staff/clinician/escalations", label: "nav.clinician.escalations" },
-    { to: "/staff/clinician/patients", label: "nav.clinician.patients" },
   ],
   admin: [
     { to: "/staff/admin/operations", label: "nav.admin.operations" },
@@ -38,12 +39,36 @@ const AREA_LABEL: Record<Exclude<Area, "patient">, MessageKey> = {
   components: "area.components",
 };
 
+// "Assigned to me" badge on the clinician's Escalations link (owner items E-y / E-z): the count of
+// OPEN escalations whose latest named assignee is the signed-in clinician. A failed fetch shows no
+// badge (the page itself lists everything).
+function useAssignedCount(enabled: boolean, token: string | null): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!enabled || !token) return;
+    let live = true;
+    const load = () =>
+      getAssignedCount(token).then(
+        (r) => live && setN(r.count),
+        () => live && setN(0),
+      );
+    void load();
+    const h = window.setInterval(() => void load(), 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(h);
+    };
+  }, [enabled, token]);
+  return enabled ? n : 0;
+}
+
 // Staff shell: the navigation shows ONLY the signed-in role's own area (+ the gallery).
 export function StaffLayout({ area }: { area: Exclude<Area, "patient"> }) {
   const { t } = useI18n();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const own = user ? homeArea(user.role) : null;
   const items = own && own !== "patient" && own !== "components" ? STAFF_NAV[own] : [];
+  const assigned = useAssignedCount(user?.role === "clinician", token);
   return (
     <>
       <SkipLink />
@@ -53,7 +78,15 @@ export function StaffLayout({ area }: { area: Exclude<Area, "patient"> }) {
           <ul>
             {items.map((i) => (
               <li key={i.to}>
-                <NavLink to={i.to}>{t(i.label)}</NavLink>
+                <NavLink to={i.to}>
+                  {t(i.label)}
+                  {i.to === "/staff/clinician/escalations" && assigned > 0 && (
+                    <span className="badge badge--accent nav-count" data-testid="nav-assigned-count">
+                      <span aria-hidden="true">{assigned}</span>
+                      <span className="visually-hidden">{t("esc.nav.assigned", { n: assigned })}</span>
+                    </span>
+                  )}
+                </NavLink>
               </li>
             ))}
           </ul>

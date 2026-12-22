@@ -31,7 +31,9 @@ function Row({ label, testId, children }: { label: string; testId?: string; chil
 function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
   const { t, lang } = useI18n();
   const token = useStaffToken();
-  const levels = allowedLevels(d.floor);
+  // Only levels the server accepts; the served proposal is never below the floor (E-x), so the
+  // confirm button never offers a refused action.
+  const levels = d.allowed_levels ?? allowedLevels(d.floor);
   const [level, setLevel] = useState<TriageLevel>(d.proposed);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,6 +69,11 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
       <dl className="kv">
         <Row label={t("triage.proposed")}>
           <UrgencyBadge level={d.proposed} /> <span className="muted">({t("triage.draft")})</span>
+          {d.raised_to_floor && d.stored_proposed && (
+            <p className="note" data-testid="triage-raised">
+              {t("triage.raisedToFloor", { stored: t(`urgency.${d.stored_proposed}` as MessageKey) })}
+            </p>
+          )}
         </Row>
         {d.open_escalations.length > 0 && (
           <Row label={t("triage.openEscalations")} testId="triage-floor">

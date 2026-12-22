@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import Any
 
 MAX_CONSTRAINED_LEN = 24  # a button-equivalent reply is short; anything longer is free text
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩०१२३४५६७८९", "0123456789" * 3)
@@ -231,6 +232,26 @@ def floor_from_escalations(severities: list[str] | tuple[str, ...]) -> str:
     for s in severities:
         lvl = level_max(lvl, ESCALATION_FLOOR.get(s, "emergency"))
     return lvl
+
+
+def escalation_floor(conn: Any, intake_ref: str | None, patient_id: Any) -> str:
+    """H02-C2: the CURRENT floor, by the same rule Postgres applies at approval
+    (`clinic.triage_floor`: open escalations of this conversation OR of this patient on any
+    channel; a clinician's resolution lifts only that escalation). The one database read in
+    this module: a proposal written earlier is a snapshot, the floor is live (owner bug E-x)."""
+    row = conn.execute("SELECT clinic.triage_floor(%s, %s)", (intake_ref, patient_id)).fetchone()
+    lvl = row[0] if row else None
+    return lvl if lvl in LEVELS else "emergency"  # unreadable -> uncertainty escalates (rule 2)
+
+
+def raise_to_floor(level: str, why: list[str], floor: str) -> tuple[str, list[str]]:
+    """A proposal never below the floor: raised automatically, with the reason recorded as a
+    rationale code (`raised_to_floor.<floor>`). Never lowers anything."""
+    if level not in LEVELS:
+        level = "emergency"
+    if LEVELS.index(floor) > LEVELS.index(level):
+        return floor, [*why, f"raised_to_floor.{floor}"]
+    return level, list(why)
 
 
 def propose(

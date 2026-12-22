@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
-import { getStaffChat, handBack, listChats, staffSay, takeOver } from "../../api/chat";
+import { QUICK_REPLY_KEYS, getStaffChat, handBack, listChats, staffQuickReply, staffSay, takeOver, type QuickReplyKey } from "../../api/chat";
+import { ApiError } from "../../api/http";
 import type { ChatSummary, DrugNames, StaffChatView } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
@@ -14,7 +15,9 @@ import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared"
 // Live patient chats (ADR 0023 §4). The list is shown in the server's order: escalated chats
 // first by severity, then chats that asked for a person, then the most recent. Staff can take a
 // chat over (the AI pauses), write messages (staff-message checks: deterministic detectors, then
-// guard B; fail closed) and hand it back to the assistant.
+// guard B; fail closed) and hand it back to the assistant. Quick replies (chats only): a closed list
+// of approved templates, always offered while staff own a chat, because they need no runtime
+// guard B check and so still work when typed messages fail closed (guard unavailable).
 export function ConversationsPage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -28,6 +31,9 @@ export function ConversationsPage() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
+  const [refused, setRefused] = useState<string | null>(null); // conversation id whose hand-back was refused
+  const [guardDown, setGuardDown] = useState(false); // the last typed message failed: check unavailable
+  const [quick, setQuick] = useState<"sent" | "blocked" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +59,10 @@ export function ConversationsPage() {
       setView(await fn());
       void load();
     } catch (err) {
-      setError(staffErrorKey(err));
+      // D-b: a refused hand-back says why (an emergency is open), not a generic error. Kept in
+      // its own state: the poll clears `error` on every successful refresh.
+      if (err instanceof ApiError && err.status === 409 && err.detail === "emergency_open") setRefused(sel);
+      else setError(staffErrorKey(err));
     } finally {
       setBusy(false);
     }
@@ -72,6 +81,23 @@ export function ConversationsPage() {
         setBody("");
         setSent(true);
       } else setBlocked(r.reason ?? t("fd.chat.blockedGeneric"));
+      setGuardDown(r.status === "blocked" && r.block_kind === "unavailable");
+    } catch (err) {
+      setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendQuick(key: QuickReplyKey) {
+    if (!sel) return;
+    setBusy(true);
+    setQuick(null);
+    setSent(false);
+    try {
+      const r = await staffQuickReply(token, sel, key);
+      setView(r);
+      setQuick(r.status);
     } catch (err) {
       setError(staffErrorKey(err));
     } finally {
@@ -81,8 +107,9 @@ export function ConversationsPage() {
 
   const who = (c: { patient_name: string | null; mrn?: string | null }) => (c.patient_name ? `${c.patient_name}${c.mrn ? ` (${c.mrn})` : ""}` : t("fd.redflag.unverified"));
   const pending = view?.escalations.filter((e) => e.open && e.actions.length === 0) ?? [];
-  // A call with an open emergency stays with staff: the server refuses the hand-back too.
-  const handBackBlocked = view?.channel === "voice" && view.escalations.some((e) => e.open && e.severity === "emergency");
+  // A call or chat with an open emergency stays with staff (ADR 0026 §8; owner item D-b): the
+  // server refuses the hand-back too (409 emergency_open, audited).
+  const handBackBlocked = !!view && view.escalations.some((e) => e.open && e.severity === "emergency");
 
   return (
     <div className="stack fd-page">
@@ -114,6 +141,8 @@ export function ConversationsPage() {
                       setSel(c.id);
                       setBlocked(null);
                       setSent(false);
+                      setQuick(null);
+                      setGuardDown(false);
                       void getStaffChat(token, c.id).then(setView, (err) => setError(staffErrorKey(err)));
                     }}
                   >
@@ -165,9 +194,14 @@ export function ConversationsPage() {
                   </Button>
                 )}
               </div>
+              {refused === view.id && view.mode === "human" && (
+                <p className="field__error" role="alert" data-testid="handback-refused">
+                  {t("fd.chat.handbackRefused")}
+                </p>
+              )}
               {handBackBlocked && view.mode === "human" && (
                 <p className="muted" data-testid="handback-blocked">
-                  {t("fd.call.handbackBlocked")}
+                  {t(view.channel === "voice" ? "fd.call.handbackBlocked" : "fd.chat.handbackBlocked")}
                 </p>
               )}
               <ChatLog label={t("fd.chat.transcript")}>
@@ -194,6 +228,25 @@ export function ConversationsPage() {
                     {t("fd.chat.send")}
                   </Button>
                 </form>
+              )}
+              {view.mode === "human" && view.channel !== "voice" && (
+                <section className={`stack${guardDown ? " card" : ""}`} aria-labelledby="quick-h" data-testid="quick-replies">
+                  <h3 id="quick-h">{t("fd.chat.quick.title")}</h3>
+                  <p className="muted">{t("fd.chat.quick.hint")}</p>
+                  <div className="row">
+                    {QUICK_REPLY_KEYS.map((k) => (
+                      <Button key={k} variant={guardDown ? "primary" : "secondary"} loading={busy} data-testid={`quick-${k}`} onClick={() => void sendQuick(k)}>
+                        {t(k === "staff.quick.call_shortly" ? "fd.chat.quick.call_shortly" : "fd.chat.quick.please_hold")}
+                      </Button>
+                    ))}
+                  </div>
+                  {quick === "sent" && <p role="status">{t("fd.chat.quick.sent")}</p>}
+                  {quick === "blocked" && (
+                    <p className="field__error" role="alert">
+                      {t("fd.chat.quick.blocked")}
+                    </p>
+                  )}
+                </section>
               )}
             </>
           )}

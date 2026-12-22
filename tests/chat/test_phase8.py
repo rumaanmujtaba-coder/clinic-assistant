@@ -91,8 +91,8 @@ def test_a_emergency_unchanged(api, chat_templates, su):
     out = _say(api, h, "I have crushing chest pain and I am sweating")
     assert out["action"] == "escalated" and "chat.slots_offered" not in _keys(out)
     out = _say(api, h, "can I book for tomorrow?")
-    assert out["action"] == "escalated"  # the AI does nothing more
-    assert _say(api, h, "staff")["action"] == "escalated"
+    assert out["action"] == "escalated_notice"  # the AI does nothing more, but never silence
+    assert _say(api, h, "staff")["action"] == "request_human"  # C-7
 
 
 # -- decision B ---------------------------------------------------------------------------------
@@ -106,7 +106,8 @@ def test_b_exact_slot_number_skips_guard_and_intent(api, chat_templates, world):
     calls = (inbound.calls, intent.calls, clf.calls)
     out = _say(api, h, "2")
     assert out["action"] == "slot_chosen" and out["ui"]["slots"] == [slots[1]]
-    assert (inbound.calls, intent.calls, clf.calls) == calls  # no model call at all
+    # no intent call; since ADR 0031 the classifier and guard B see the option's fixed text
+    assert (inbound.calls, intent.calls, clf.calls) == (calls[0] + 1, calls[1], calls[2] + 1)
 
 
 @pytest.mark.parametrize(
@@ -136,7 +137,7 @@ def test_b_rules_still_run_and_only_after_an_offer(api, chat_templates, su):
     assert out["ui"] == {"kind": "options", "options": ["1", "2", "3", "4"]}
     n = inbound.calls
     out = _say(api, h, "1")
-    assert inbound.calls == n and _keys(out)[-1] == "intake.severity"
+    assert inbound.calls == n + 1 and _keys(out)[-1] == "intake.severity"  # option text (0031)
     # an exact option that the rules flag still escalates (rules run on constrained replies):
     # there is no such option text, so check the audit row instead
     row = su.execute(
@@ -144,7 +145,7 @@ def test_b_rules_still_run_and_only_after_an_offer(api, chat_templates, su):
         "'chat.constrained_reply' AND entity_id = %s",
         (body["id"],),
     ).fetchone()
-    assert row == ("skipped_constrained_reply",)
+    assert row == ("safe",)  # ADR 0031: guard B judged the option text (was skipped)
 
 
 def test_b_otp_after_verify_prompt_is_never_echoed(api, chat_templates):

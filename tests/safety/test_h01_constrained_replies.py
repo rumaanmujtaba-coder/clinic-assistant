@@ -58,7 +58,8 @@ def test_h01_c9_rules_still_run_on_constrained_replies(api, chat_templates, monk
     monkeypatch.setattr(EscalationService, "process_turn", spy)
     n_guard = inbound.calls
     out = _say(api, h, "1")
-    assert out["action"] == "intake" and inbound.calls == n_guard  # button-equivalent
+    # owner decision 2026-12-22 (ADR 0031 §6): guard B sees the option's fixed text (+1)
+    assert out["action"] == "intake" and inbound.calls == n_guard + 1  # button-equivalent
     assert seen == ["1"], "the red-flag rules run on every constrained reply"
 
 

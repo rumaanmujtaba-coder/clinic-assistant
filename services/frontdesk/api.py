@@ -7,6 +7,7 @@ connection as `clinic_app`. No endpoint here calls a model service (H13-C1).
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import time
 import urllib.request
 import uuid
@@ -678,6 +679,97 @@ def staff_join_waitlist(body: StaffWaitlistIn, conn: Conn, user: FrontDesk) -> W
     return WaitlistOut(**_waitlist_rows(conn, "id", (wid,))[0])
 
 
+# -- front desk removes a patient from the waitlist (owner item, 2026-12-22) -------------------
+# Front-desk role only (not admin), as every front-desk write. The reason is REQUIRED, staff-only
+# free text: stored in clinic.waitlist_removals, never sent or shown to the patient and never
+# copied into the audit log (its sha256 is, as for escalation resolutions). The entry ends through
+# the same path as a patient leaving (`Waitlist.leave`): a live offer is withdrawn and passes to
+# the next person. The patient is told by the approved SMS `waitlist.removed_sms` (clinic name
+# only) through the outbound gate; if the gate refuses it (e.g. not approved in this database) or
+# there is no registered phone, the removal still stands and the front desk is alerted.
+WAITLIST_REMOVED_SMS = "waitlist.removed_sms"
+
+
+class WaitlistRemoveIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+def _notify_removed(conn: psycopg.Connection, patient_id: uuid.UUID) -> tuple[bool, str]:
+    from services.frontdesk.outbound import PgOutbound  # noqa: PLC0415
+    from services.safety.ports import Alert  # noqa: PLC0415
+    from services.safety.provenance import config_slot  # noqa: PLC0415
+
+    out = PgOutbound(conn)
+    row = conn.execute(
+        "SELECT phone, preferred_language FROM clinic.patients WHERE id = %s", (patient_id,)
+    ).fetchone()
+    phone, lang = (row[0], row[1]) if row else (None, "en")
+    if not phone:
+        out.alerts.alert(
+            Alert(
+                "outbound_blocked",
+                "front_desk",
+                "info",
+                f"frontdesk:sms:{patient_id}",
+                patient_id,
+                ("sms.no_registered_phone",),
+            )  # fmt: skip
+        )
+        return False, "sms.no_registered_phone"
+    d = out.send_template(
+        channel="sms",
+        language=lang if lang in ("en", "ur") else "en",
+        template_key=WAITLIST_REMOVED_SMS,
+        slots={"clinic_name": config_slot(out.config, "clinic_name")},
+        recipient=phone,  # the registered number from the record (system data)
+        session=SessionContext(f"frontdesk:sms:{patient_id}"),
+        patient_id=patient_id,
+    )
+    return d.allowed, d.reason_code  # a refusal was already routed to the front desk by the gate
+
+
+@frontdesk.post("/waitlist/{waitlist_id}/remove")
+def staff_remove_from_waitlist(
+    waitlist_id: uuid.UUID, body: WaitlistRemoveIn, conn: Conn, user: FrontDesk
+) -> dict[str, Any]:
+    reason = body.reason.strip()
+    if len(reason) < 3:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "reason_required")
+    removal: dict[str, Any] = {}
+
+    def record(patient_id: uuid.UUID, offer_withdrawn: bool) -> None:
+        rid = conn.execute(
+            "INSERT INTO clinic.waitlist_removals (waitlist_id, reason, actor_id) "
+            "VALUES (%s, %s, %s) RETURNING id",
+            (waitlist_id, reason, user.id),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
+            "patient_id, details) VALUES ('user', %s, 'frontdesk.waitlist_removed', 'waitlist', "
+            "%s, %s, %s)",
+            (str(user.id), str(waitlist_id), patient_id,
+             Jsonb({"removal_id": str(rid), "offer_withdrawn": offer_withdrawn,
+                    "reason_sha256": hashlib.sha256(reason.encode()).hexdigest()})),
+        )  # fmt: skip
+        removal.update(id=rid, offer_withdrawn=offer_withdrawn)
+
+    try:
+        pid = Waitlist(conn).leave(
+            waitlist_id, channel="front_desk", actor=_staff(user), on_left=record
+        )
+    except SchedulingError as exc:
+        _raise(exc)
+    notified, code = _notify_removed(conn, pid)  # after commit: the removal stands either way
+    return {
+        "id": waitlist_id,
+        "status": "removed",
+        "removal_id": removal["id"],
+        "offer_withdrawn": removal["offer_withdrawn"],
+        "patient_notified": notified,
+        "notify_reason_code": None if notified else code,
+    }
+
+
 @frontdesk.get("/outbox")
 def outbox(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     Waitlist(conn).expire_due()
@@ -817,6 +909,8 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
 
 class AlertActionIn(BaseModel):
     action: Literal["take_over", "assign_clinician", "call_patient"]
+    # E-y/E-z (migration 0019): "assign clinician" may name an active clinician (optional).
+    clinician_id: uuid.UUID | None = None
 
 
 @frontdesk.post("/escalations/{escalation_id}/actions")
@@ -831,17 +925,26 @@ def escalation_action(
         ).fetchone()
         if row is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
-        aid = conn.execute(
-            "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id) "
-            "VALUES (%s, %s, %s) RETURNING id",
-            (escalation_id, body.action, user.id),
-        ).fetchone()[0]
+        if body.clinician_id is not None and body.action != "assign_clinician":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid")
+        try:
+            with conn.transaction():
+                aid = conn.execute(
+                    "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id, "
+                    "assignee_id) VALUES (%s, %s, %s, %s) RETURNING id",
+                    (escalation_id, body.action, user.id, body.clinician_id),
+                ).fetchone()[0]
+        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
+            # the 0019 trigger: the assignee must be an active clinician
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_clinician") from None
+        details: dict[str, Any] = {"action": body.action, "alert_action_id": str(aid)}
+        if body.clinician_id is not None:
+            details["assignee_id"] = str(body.clinician_id)
         conn.execute(
             "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
             "patient_id, details) VALUES ('user', %s, 'escalation.alert_action', 'escalation', "
             "%s, %s, %s)",
-            (str(user.id), str(escalation_id), row[0],
-             Jsonb({"action": body.action, "alert_action_id": str(aid)})),
+            (str(user.id), str(escalation_id), row[0], Jsonb(details)),
         )  # fmt: skip
     actions = conn.execute(
         "SELECT array_agg(action ORDER BY created_at) FROM clinic.alert_actions "

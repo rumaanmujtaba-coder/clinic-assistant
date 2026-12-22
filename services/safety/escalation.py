@@ -75,6 +75,16 @@ class TurnContext:
     latch: EscalationLatch = field(default_factory=EscalationLatch)
     seen_codes: set[str] = field(default_factory=set)
     history: list[str] = field(default_factory=list)  # earlier FINAL patient turns (rules context)
+    # S-1 / C-1 (owner 2026-12-22): advice is per MESSAGE, not per session. `advised` holds the
+    # advice already given for this message ("emergency", "urgent"; a call's final starts with
+    # what its partials already spoke); `turn_route` is this message's own highest route.
+    advised: set[str] = field(default_factory=set)
+    turn_route: Route = Route.ROUTINE
+
+    @property
+    def advice_fired(self) -> bool:
+        """The emergency or urgent path fired for this message: no refusal, no other notice."""
+        return bool(self.advised) or self.turn_route >= Route.URGENT_REVIEW
 
 
 @dataclass
@@ -125,13 +135,24 @@ class EscalationService:
         """Run the rules on one patient message or (partial/final) transcript, with the session's
         earlier final turns as context, and act on the result. Never waits for any model."""
         raw = text.raw if isinstance(text, PatientText) else text  # non-text -> engine escalates
-        result = evaluate(raw, partial=partial, history=tuple(ctx.history))
+        full = evaluate(raw, partial=partial, history=tuple(ctx.history))
         if not partial and isinstance(raw, str):
             ctx.history.append(raw)
-        return self.handle(result, ctx)
+        # D-c: the alert, the escalation row and the advice carry THIS message's categories; a
+        # context-gated term from an earlier turn alone no longer repeats on every message. The
+        # latch still takes the full route (it can only rise).
+        out = self.handle(full.for_turn(), ctx)
+        out.route = ctx.latch.update(full.route)
+        return out
 
     def process_turn_union(
-        self, text: PatientText, ctx: TurnContext, classifier: object, *, partial: bool = False
+        self,
+        text: PatientText,
+        ctx: TurnContext,
+        classifier: object,
+        *,
+        partial: bool = False,
+        model_text_only: bool = False,
     ) -> EscalationOutcome:
         """Rules ∪ classifier (Phase 5 part 2, ADR 0018; H01-C2/C3, H19-C4).
 
@@ -145,13 +166,24 @@ class EscalationService:
         from services.safety.classifier import MIN_CONFIDENCE, UnionResult, health_reasons
         from services.safety.redflag.engine import combine
 
-        first = self.process_turn(text, ctx, partial=partial)
-        if partial:
-            return first  # partial transcripts: rules only (latency); the final gets both
         raw = text.raw if isinstance(text, PatientText) else text
-        rules = evaluate(raw, history=tuple(ctx.history[:-1]) if isinstance(raw, str) else ())
+        if model_text_only:
+            # ADR 0031: `text` is the fixed text of a button / keyword the rules already judged
+            # as sent; only the classifier sees it (the union can only raise, uncertainty
+            # escalates). It is not a patient turn: no rules, no history entry.
+            first = EscalationOutcome(route=ctx.latch.route, acted=False)
+            rules = RedFlagResult(Route.ROUTINE, (), -1)
+            history = tuple(ctx.history)
+        else:
+            first = self.process_turn(text, ctx, partial=partial)
+            if partial:
+                return first  # partial transcripts: rules only (latency); the final gets both
+            rules = evaluate(
+                raw, history=tuple(ctx.history[:-1]) if isinstance(raw, str) else ()
+            ).for_turn()  # D-c: an earlier turn's term no longer masks the classifier (T6)
+            history = tuple(ctx.history[:-1])
         try:
-            outcome = classifier.classify(raw, tuple(ctx.history[:-1]))  # type: ignore[attr-defined]
+            outcome = classifier.classify(raw, history)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 - a classifier must never raise; if it does: uncertainty
             from services.safety.redflag.engine import ClassifierOutcome, ClassifierStatus
 
@@ -208,10 +240,15 @@ class EscalationService:
                 "status": label,
                 "source_link": f"turn:{max(len(ctx.history) - 1, 0)}",
             }
-            if ctx.latch.route >= Route.EMERGENCY:  # already an emergency: never repeat
-                return EscalationOutcome(
+            if ctx.latch.route >= Route.EMERGENCY:
+                # Already an emergency: no second row or alert (never repeat), but THIS message
+                # still gets the emergency advice (S-1, owner 2026-12-22).
+                out = EscalationOutcome(
                     route=ctx.latch.route, acted=False, result_route=Route.EMERGENCY
                 )
+                ctx.turn_route = Route.EMERGENCY
+                self._advise(out, Route.EMERGENCY, ctx, list(codes), alert=False)
+                return out
             raised = RedFlagResult(Route.EMERGENCY, (), -1)
             out = self.handle(raised, ctx, source="guard", reason_codes=list(codes), ai=ai)
             log_event("escalation.inbound_health", escalation_id=out.escalation_id)
@@ -320,8 +357,12 @@ class EscalationService:
         out = EscalationOutcome(route=route, acted=False, result_route=result.route)
         if result.route == Route.ROUTINE:
             return out
+        ctx.turn_route = max(ctx.turn_route, result.route)
         if not new_codes and result.route <= before:
-            return out  # nothing new: never repeat, never lower
+            # Nothing new for staff (no new row or alert: never repeat, never lower), but THIS
+            # message still gets its advice (S-1, owner 2026-12-22).
+            self._advise(out, result.route, ctx, reasons, alert=False)
+            return out
         out.acted = True
         level = result.route
         try:
@@ -345,37 +386,7 @@ class EscalationService:
         for audience in AUDIENCES[level]:
             self._alert(out, ALERT_KIND[level], audience, SEVERITY[level], ctx, reasons)
 
-        # Patient messages only when the session route rises (no repeats, never the emergency
-        # message for an urgent-only route).
-        if route > before:
-            if level == Route.EMERGENCY:
-                emergency = self._send(ctx, "safety.emergency_advice", emergency_slots(self.config))
-                out.patient_messages.append(emergency)
-                fallback = None
-                if not emergency.allowed:
-                    # No approved emergency template (or it was blocked): the staff alerts above
-                    # already went out; the patient gets the approved AI-unavailable hand-off,
-                    # which carries "If this is an emergency, call …" (owner 2026-12-04).
-                    self._alert(
-                        out, EMERGENCY_TEMPLATE_BLOCKED_ALERT, "front_desk", "emergency", ctx,
-                        [*reasons, emergency.reason_code],
-                    )  # fmt: skip
-                    if ctx.channel != "sms":
-                        fallback = self._send(
-                            ctx, "safety.ai_unavailable_handoff", emergency_slots(self.config)
-                        )
-                        out.patient_messages.append(fallback)
-                if ctx.channel != "sms" and not (fallback and fallback.allowed):
-                    out.patient_messages.append(self._send(ctx, "safety.handoff_offer", {}))
-                self._alert(out, "handoff_offered", "front_desk", "emergency", ctx, reasons)
-            elif level == Route.URGENT_REVIEW:
-                out.patient_messages.append(
-                    self._send(
-                        ctx,
-                        "safety.urgent_review_notice",
-                        {"clinic_phone": config_slot(self.config, "clinic_phone")},
-                    )
-                )
+        self._advise(out, level, ctx, reasons, alert=True)
         self._audit(out, result, ctx, source=source, reasons=reasons, ai=ai)
         log_event(
             "escalation.raised",
@@ -384,6 +395,48 @@ class EscalationService:
             hit_count=len(result.hits),
         )
         return out
+
+    def _advise(self, out: EscalationOutcome, level: Route, ctx: TurnContext,
+                reasons: list[str], *, alert: bool) -> None:  # fmt: skip
+        """The patient advice for THIS message (S-1, owner 2026-12-22): every message whose
+        route is EMERGENCY gets the emergency template (1122/115) and the hand-off offer, every
+        URGENT one the urgent notice, even if an escalation is already open; once per message
+        (`ctx.advised`; a call's partials and final are one message). Never the emergency
+        message for an urgent route. While staff hold the conversation nothing is sent (staff
+        are alerted; never an auto-reply, owner 2026-12-22)."""
+        if ctx.session.human_takeover:
+            return
+        if level == Route.EMERGENCY and "emergency" not in ctx.advised:
+            ctx.advised.add("emergency")
+            emergency = self._send(ctx, "safety.emergency_advice", emergency_slots(self.config))
+            out.patient_messages.append(emergency)
+            fallback = None
+            if not emergency.allowed:
+                # No approved emergency template (or it was blocked): the staff alerts already
+                # went out; the patient gets the approved AI-unavailable hand-off, which carries
+                # "If this is an emergency, call …" (owner 2026-12-04).
+                self._alert(
+                    out, EMERGENCY_TEMPLATE_BLOCKED_ALERT, "front_desk", "emergency", ctx,
+                    [*reasons, emergency.reason_code],
+                )  # fmt: skip
+                if ctx.channel != "sms":
+                    fallback = self._send(
+                        ctx, "safety.ai_unavailable_handoff", emergency_slots(self.config)
+                    )
+                    out.patient_messages.append(fallback)
+            if ctx.channel != "sms" and not (fallback and fallback.allowed):
+                out.patient_messages.append(self._send(ctx, "safety.handoff_offer", {}))
+            if alert:
+                self._alert(out, "handoff_offered", "front_desk", "emergency", ctx, reasons)
+        elif level == Route.URGENT_REVIEW and not ({"urgent", "emergency"} & ctx.advised):
+            ctx.advised.add("urgent")
+            out.patient_messages.append(
+                self._send(
+                    ctx,
+                    "safety.urgent_review_notice",
+                    {"clinic_phone": config_slot(self.config, "clinic_phone")},
+                )
+            )
 
     def _audit(
         self,

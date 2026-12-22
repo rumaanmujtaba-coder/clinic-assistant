@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { addWaitlist, getWaitlist } from "../../api/frontdesk";
+import { addWaitlist, getWaitlist, removeFromWaitlist } from "../../api/frontdesk";
 import { getProviders, getSpecialties } from "../../api/patient";
-import type { PatientHit, Provider, StaffWaitlistEntry } from "../../api/types";
+import type { PatientHit, Provider, StaffWaitlistEntry, WaitlistRemoveResult } from "../../api/types";
 import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -12,7 +12,9 @@ import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { WAITLIST_STATUS_KEY } from "../book/WaitlistPage";
 import { ErrorText, PatientSearch, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
-// Front-desk waitlist (GET /frontdesk/waitlist, in offer order) and "add a patient".
+// Front-desk waitlist (GET /frontdesk/waitlist, in offer order), "add a patient" and "remove"
+// (POST /frontdesk/waitlist/{id}/remove: reason required, staff-only, never sent to the patient;
+// a pending offer passes to the next person; the patient gets the approved SMS).
 export function FdWaitlistPage() {
   const { t, lang } = useI18n();
   const specialtyLabel = useSpecialtyLabel();
@@ -29,6 +31,10 @@ export function FdWaitlistPage() {
   const [formErr, setFormErr] = useState<{ patient?: string; what?: string; latest?: string }>({});
   const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<StaffWaitlistEntry | null>(null);
+  const [reason, setReason] = useState("");
+  const [reasonErr, setReasonErr] = useState<string | undefined>();
+  const [removed, setRemoved] = useState<WaitlistRemoveResult | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -71,11 +77,73 @@ export function FdWaitlistPage() {
     }
   }
 
+  async function remove(e: FormEvent) {
+    e.preventDefault();
+    if (!removing) return;
+    if (reason.trim().length < 3) {
+      setReasonErr(t("fd.waitlist.removeReasonError"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setRemoved(null);
+    try {
+      setRemoved(await removeFromWaitlist(token, removing.id, reason.trim()));
+      setRemoving(null);
+      setReason("");
+      setReasonErr(undefined);
+      await load();
+    } catch (err) {
+      setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="stack fd-page">
       <h1>{t("fd.waitlist.title")}</h1>
       <p className="muted">{t("fd.waitlist.intro")}</p>
       <ErrorText k={error} />
+      {removed && (
+        <div data-testid="wl-removed">
+          {removed.patient_notified ? (
+            <AlertBanner kind="info" title={t("fd.waitlist.removed")}>
+              {removed.offer_withdrawn ? t("fd.waitlist.removedOfferPassed") : null}
+            </AlertBanner>
+          ) : (
+            <AlertBanner kind="warning" title={t("fd.waitlist.removedNotNotified")}>
+              {removed.offer_withdrawn ? t("fd.waitlist.removedOfferPassed") : null}
+            </AlertBanner>
+          )}
+        </div>
+      )}
+      {removing && (
+        <section className="card stack" aria-labelledby="fd-wl-remove-h" data-testid="wl-remove-form">
+          <h2 id="fd-wl-remove-h" dir="auto">
+            {t("fd.waitlist.removeTitle", { name: removing.patient_name })}
+          </h2>
+          <form className="stack" onSubmit={remove} noValidate>
+            <TextInput label={t("fd.waitlist.removeReason")} value={reason} maxLength={500} error={reasonErr} required onChange={(e) => setReason(e.target.value)} />
+            <div className="row">
+              <Button type="submit" loading={busy}>
+                {t("fd.waitlist.removeConfirm")}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setRemoving(null);
+                  setReason("");
+                  setReasonErr(undefined);
+                }}
+              >
+                {t("fd.waitlist.removeCancel")}
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
       {rows === null ? (
         <p className="muted" role="status">
           {t("common.loading")}
@@ -95,6 +163,25 @@ export function FdWaitlistPage() {
             { key: "window", header: t("waitlist.col.window"), render: (r) => <bdi>{t("waitlist.window", { from: fmtDay(r.earliest, lang), to: fmtDay(r.latest, lang) })}</bdi> },
             { key: "status", header: t("waitlist.col.status"), render: (r) => t(WAITLIST_STATUS_KEY[r.status] ?? "waitlist.status.waiting") },
             { key: "expiry", header: t("fd.col.offerExpiry"), render: (r) => (r.offer ? <bdi>{fmtDateTime(r.offer.expires_at, lang)}</bdi> : <span className="muted">{t("fd.none")}</span>) },
+            {
+              key: "remove",
+              header: t("fd.waitlist.remove"),
+              render: (r) => (
+                <Button
+                  variant="secondary"
+                  data-testid={`wl-remove-${r.id}`}
+                  aria-label={t("fd.waitlist.removeTitle", { name: r.patient_name })}
+                  onClick={() => {
+                    setRemoving(r);
+                    setRemoved(null);
+                    setReason("");
+                    setReasonErr(undefined);
+                  }}
+                >
+                  {t("fd.waitlist.remove")}
+                </Button>
+              ),
+            },
           ]}
         />
       )}

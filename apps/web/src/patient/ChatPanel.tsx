@@ -171,11 +171,6 @@ export function ChatPanel() {
           </AlertBanner>
         </div>
       )}
-      {mode === "human" && (
-        <p className="note" role="status" data-testid="chat-human">
-          {t("chat.humanMode")}
-        </p>
-      )}
       <section className="card" aria-label={t("page.patient.chat.history")}>
         <ChatLog label={t("page.patient.chat.history")}>
           {messages.map((m) => (
@@ -233,6 +228,14 @@ export function ChatPanel() {
       {error && (
         <p className="field__error" role="alert">
           <span aria-hidden="true">⚠</span> {t(error)}
+        </p>
+      )}
+      {/* D-a: a persistent status (not only the one-off "staff joined" message) for as long as
+          staff hold the conversation, next to the input so it stays in view; it goes away after
+          the hand-back. The mode comes from the server on every poll and turn. */}
+      {mode === "human" && (
+        <p className="note chat-status" role="status" data-testid="chat-human">
+          {t("chat.humanMode")}
         </p>
       )}
       <form className="row chat-form" onSubmit={submit} noValidate>

@@ -14,6 +14,7 @@ import type {
   StaffMessageResult,
   StaffWaitlistEntry,
   WaitlistEntry,
+  WaitlistRemoveResult,
 } from "./types";
 
 // Front-desk endpoints (staff bearer token, role front_desk). No AI model behind any of them.
@@ -40,6 +41,8 @@ export const noShow = (tok: Tok, apptId: string) =>
 export const getWaitlist = (tok: Tok) => apiJson<StaffWaitlistEntry[]>("/frontdesk/waitlist", { staffToken: tok });
 export const addWaitlist = (tok: Tok, body: { patient_id: string; specialty?: string; provider_id?: string; earliest: string; latest: string }) =>
   apiJson<WaitlistEntry>("/frontdesk/waitlist", { method: "POST", staffToken: tok, body });
+export const removeFromWaitlist = (tok: Tok, waitlistId: string, reason: string) =>
+  apiJson<WaitlistRemoveResult>(`/frontdesk/waitlist/${id(waitlistId)}/remove`, { method: "POST", staffToken: tok, body: { reason } });
 export const getOutbox = (tok: Tok) => apiJson<OutboxItem[]>("/frontdesk/outbox", { staffToken: tok });
 export const simulateInbound = (tok: Tok, from_number: string, body: string) =>
   apiJson<{ outcome: InboundOutcome }>("/frontdesk/sms/inbound", { method: "POST", staffToken: tok, body: { from_number, body } });

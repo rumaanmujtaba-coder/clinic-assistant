@@ -30,6 +30,15 @@ export const handBack = (tok: Tok, cid: string) =>
   apiJson<StaffChatView>(`/frontdesk/conversations/${id(cid)}/handback`, { method: "POST", staffToken: tok });
 export const staffSay = (tok: Tok, cid: string, body: string) =>
   apiJson<StaffChatSend>(`/frontdesk/conversations/${id(cid)}/messages`, { method: "POST", staffToken: tok, body: { body } });
+// Staff quick replies (closed list of approved templates; no runtime guard B call; chat only).
+export const QUICK_REPLY_KEYS = ["staff.quick.call_shortly", "staff.quick.please_hold"] as const;
+export type QuickReplyKey = (typeof QUICK_REPLY_KEYS)[number];
+export const staffQuickReply = (tok: Tok, cid: string, key: QuickReplyKey) =>
+  apiJson<StaffChatView & { status: "sent" | "blocked"; reason_code: string | null }>(`/frontdesk/conversations/${id(cid)}/quick-replies`, {
+    method: "POST",
+    staffToken: tok,
+    body: { key },
+  });
 
 // Red-flag banner actions (H17-C2): recorded and audited server-side; the escalation itself
 // is never changed by them (only a clinician resolves it).

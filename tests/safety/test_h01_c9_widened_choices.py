@@ -85,7 +85,8 @@ def test_choice_is_a_button_press_but_rules_still_run(api, chat_templates, monke
     monkeypatch.setattr(EscalationService, "process_turn", spy)
     n = (inbound.calls, models.intent.calls)
     out = _say(api, h, text)
-    assert out["action"] == "intake" and (inbound.calls, models.intent.calls) == n
+    # owner decision 2026-12-22 (ADR 0031 §6): guard B sees the option's fixed text (+1)
+    assert out["action"] == "intake" and (inbound.calls, models.intent.calls) == (n[0] + 1, n[1])
     assert seen == [text], "the red-flag rules run on every constrained reply"
 
 
@@ -138,7 +139,9 @@ def test_nahi_is_a_button_press_only_when_history_is_pending(api, chat_templates
     seen = _spy_rules(monkeypatch)
     n = (inbound.calls, models.intent.calls)
     out = _say(api, h, "nahi")
-    assert out["action"] == "intake_complete" and (inbound.calls, models.intent.calls) == n
+    # owner decision 2026-12-22 (ADR 0031 §6): guard B sees the option's fixed text (+1)
+    assert out["action"] == "intake_complete" and (inbound.calls, models.intent.calls) == (
+        n[0] + 1, n[1])  # fmt: skip
     assert seen == ["nahi"], "the red-flag rules run on every constrained reply"
 
 
