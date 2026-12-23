@@ -317,6 +317,16 @@
 - **2026-12-23 (ADR 0034, own feature 2):** after-visit summary. H03-C14 added and verified by
   safety test; H09 extended to the per-language summary artifact (verified). Model-dependent
   rates (block rate, leakage oracle) await the owner's dev eval run.
+- **2026-12-23 (ADR 0036, R-1 / R-2 regression):** a call's pending question now survives "did
+  not catch that", and expected short answers are accepted. Only `short_fragment` is lifted, and
+  only for an answer to the pending question; H01-C10 (rules run on every final, unclear audio
+  never acted on otherwise) and the V-3 / V-6 noise checks are unchanged.
+- **2026-12-23 (ADR 0036 addendum A, browser call):**
+  - Push-to-talk: a press cuts only unprotected playback (emergency advice and the disclosure
+    are never cut). Speech goes through the same rules on every partial and final.
+  - Typed turns: the same pipeline as a clear spoken final (rules ∪ classifier, guard B, V-1
+    consent rule). Stored as typed; the length is audited, never the text.
+  - Keyboard digits: equal to the keypad, including key 0 to staff in every state.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

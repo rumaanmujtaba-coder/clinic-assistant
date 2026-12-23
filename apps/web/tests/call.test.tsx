@@ -91,3 +91,122 @@ describe("call client", () => {
     expect(p.busy).toBe(false);
   });
 });
+
+// ADR 0036: push-to-talk, "Type instead", keyboard digits (R-1).
+describe("call input (push-to-talk, typed, keyboard digits)", () => {
+  const evs = () => ({ onStatus: vi.fn(), onSpeaking: vi.fn(), onEmergency: vi.fn(), onAiUnavailable: vi.fn() });
+
+  it("maps keyboard keys to keypad digits (Latin, Urdu and Arabic-Indic)", async () => {
+    const { keypadDigit } = await import("../src/patient/call/callClient");
+    expect(["1", "0", "۳", "٧", "a", " ", "F1"].map(keypadDigit)).toEqual(["1", "0", "3", "7", null, null, null]);
+  });
+
+  it("push-to-talk: frames only while held; hold and release go to the server; hands-free by default", () => {
+    const s = new CallSession(evs());
+    const send = vi.fn();
+    Object.assign(s, { ws: { send, readyState: WebSocket.OPEN } });
+    expect(s.sendsAudio()).toBe(true); // hands-free default
+    s.setPushToTalk(true);
+    expect(s.sendsAudio()).toBe(false);
+    s.pttDown();
+    s.pttDown(); // key repeat: one press
+    expect(s.sendsAudio()).toBe(true);
+    s.pttUp();
+    s.pttUp();
+    expect(s.sendsAudio()).toBe(false);
+    s.setPushToTalk(false);
+    expect(send.mock.calls.map((c) => c[0])).toEqual([
+      JSON.stringify({ type: "ptt", mode: true }),
+      JSON.stringify({ type: "ptt", down: true }),
+      JSON.stringify({ type: "ptt", down: false }),
+      JSON.stringify({ type: "ptt", mode: false }),
+    ]);
+  });
+
+  it("typed text is sent trimmed and capped; empty text is not sent", () => {
+    const s = new CallSession(evs());
+    const send = vi.fn();
+    Object.assign(s, { ws: { send, readyState: WebSocket.OPEN } });
+    expect(s.text("   ")).toBe(false);
+    expect(s.text("  ji haan ")).toBe(true);
+    s.text("x".repeat(400));
+    expect(send.mock.calls[0][0]).toBe(JSON.stringify({ type: "text", value: "ji haan" }));
+    expect(JSON.parse(send.mock.calls[1][0]).value.length).toBe(300);
+  });
+
+  async function inCallPage() {
+    mockApi({ ...PUBLIC_ROUTES });
+    const calls = {
+      key: vi.spyOn(CallSession.prototype, "key").mockImplementation(() => undefined),
+      text: vi.spyOn(CallSession.prototype, "text").mockImplementation(() => true),
+      ptt: vi.spyOn(CallSession.prototype, "setPushToTalk").mockImplementation(() => undefined),
+      down: vi.spyOn(CallSession.prototype, "pttDown").mockImplementation(() => undefined),
+      up: vi.spyOn(CallSession.prototype, "pttUp").mockImplementation(() => undefined),
+    };
+    vi.spyOn(CallSession.prototype, "start").mockImplementation(async function (this: CallSession) {
+      (this as unknown as { ev: { onStatus(s: CallStatus): void } }).ev.onStatus("active");
+    });
+    vi.spyOn(CallSession.prototype, "hangup").mockImplementation(() => undefined);
+    renderApp("/call");
+    await userEvent.click(await screen.findByTestId("call-start"));
+    await waitFor(() => expect(screen.getByTestId("call-status").textContent).toContain("Connected"));
+    return calls;
+  }
+
+  it("keyboard digits 0-9 press keypad keys; not while typing in a box", async () => {
+    const c = await inCallPage();
+    await userEvent.keyboard("1");
+    await userEvent.keyboard("0");
+    await userEvent.keyboard("۲");
+    expect(c.key.mock.calls.map((x) => x[0])).toEqual(["1", "0", "2"]);
+    await userEvent.type(screen.getByTestId("call-type"), "12");
+    expect(c.key).toHaveBeenCalledTimes(3);
+    vi.restoreAllMocks();
+  });
+
+  it("push-to-talk is off by default; Space and the button hold and release", async () => {
+    const c = await inCallPage();
+    const user = userEvent.setup();
+    expect(screen.queryByTestId("call-ptt-hold")).toBeNull();
+    await user.keyboard(" ");
+    expect(c.down).not.toHaveBeenCalled(); // hands-free: Space does nothing
+    await user.click(screen.getByTestId("call-ptt-toggle"));
+    expect(c.ptt).toHaveBeenLastCalledWith(true);
+    await user.keyboard("[Space>]");
+    expect(c.down).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("call-ptt-hold").getAttribute("aria-pressed")).toBe("true");
+    await user.keyboard("[/Space]");
+    expect(c.up).toHaveBeenCalled();
+    const hold = screen.getByTestId("call-ptt-hold");
+    await user.pointer({ keys: "[MouseLeft>]", target: hold });
+    expect(c.down).toHaveBeenCalledTimes(2);
+    await user.pointer({ keys: "[/MouseLeft]", target: hold });
+    expect(c.up.mock.calls.length).toBeGreaterThanOrEqual(2);
+    vi.restoreAllMocks();
+  });
+
+  it("Type instead sends the text, shows it, and says it is a browser-call feature", async () => {
+    const c = await inCallPage();
+    expect(screen.getByText("Browser call only: on a real phone line only the keypad works.")).toBeTruthy();
+    await userEvent.type(screen.getByTestId("call-type"), "change{Enter}");
+    expect(c.text).toHaveBeenCalledWith("change");
+    expect(screen.getByTestId("call-typed-list").textContent).toContain("change");
+    expect((screen.getByTestId("call-type") as HTMLInputElement).value).toBe("");
+    vi.restoreAllMocks();
+  });
+});
+
+it("after Start call, focus is not on Hang up: Space never ends the call", async () => {
+  mockApi({ ...PUBLIC_ROUTES });
+  vi.spyOn(CallSession.prototype, "start").mockImplementation(async function (this: CallSession) {
+    (this as unknown as { ev: { onStatus(s: CallStatus): void } }).ev.onStatus("active");
+  });
+  const hangup = vi.spyOn(CallSession.prototype, "hangup").mockImplementation(() => undefined);
+  renderApp("/call");
+  await userEvent.click(await screen.findByTestId("call-start"));
+  await waitFor(() => expect(screen.getByTestId("call-hangup")).toBeTruthy());
+  expect(document.activeElement).not.toBe(screen.getByTestId("call-hangup"));
+  await userEvent.keyboard(" ");
+  expect(hangup).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});

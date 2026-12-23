@@ -11,7 +11,11 @@ WebSocket `/voice/call` (one call):
   `{"type": "key", "digit": "0".."9"}`, `{"type": "digits", "value": "..."}` (screen digit entry
   for an identity step), `{"type": "keypad"}` (the caller chose the keypad menu),
   `{"type": "hangup"}`, `{"type": "stopped", "ms": x}` (the browser's own time to flush its
-  playback buffer after a `stop`, for the measurement).
+  playback buffer after a `stop`, for the measurement); browser call only (ADR 0036):
+  `{"type": "ptt", "mode": bool}` (push-to-talk on / off; hands-free is the default),
+  `{"type": "ptt", "down": bool}` (hold / release: press = barge-in, release = end of turn;
+  outside the hold microphone frames are dropped here), `{"type": "text", "value": "..."}` (a
+  typed caller turn, same pipeline as a clear spoken final).
 - server -> browser: binary = PCM16 LE mono 24 kHz audio of gate-passed utterances ONLY; text
   JSON control: `state`, `speaking`, `listening`, `stop` (flush playback now), `emergency`,
   `unavailable` (no AI: show the non-AI front-desk paths), `keypad` (keypad menu mode), `busy`,
@@ -255,6 +259,8 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                 if msg.get("type") == "websocket.disconnect":
                     break
                 if msg.get("bytes") is not None:
+                    if not orch.accepts_audio():
+                        continue  # push-to-talk: outside the hold the microphone is ignored
                     if asr is not None and orch.listening_to_asr:
                         await asr.send(msg["bytes"])
                     elif asr is not None and not orch.listening_to_asr:
@@ -262,8 +268,21 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                         asr = None
                     continue
                 ev = json.loads(msg.get("text") or "{}")
-                if ev.get("type") == "key" and str(ev.get("digit", "")) in "0123456789":
-                    await orch.on_key(str(ev["digit"])[:1])
+                digit = str(ev.get("digit", ""))
+                if ev.get("type") == "key" and len(digit) == 1 and digit in "0123456789":
+                    await orch.on_key(digit)
+                elif ev.get("type") == "ptt":
+                    if "mode" in ev:
+                        ms = await orch.set_ptt(bool(ev["mode"]))
+                    elif ev.get("down"):
+                        await orch.ptt_press()
+                        ms = 0
+                    else:
+                        ms = await orch.ptt_release()
+                    if ms and asr is not None and orch.listening_to_asr:
+                        await asr.send(silence(ms))  # the ASR's end-of-turn closes the turn now
+                elif ev.get("type") == "text":
+                    await orch.on_text(str(ev.get("value", ""))[:2000])
                 elif ev.get("type") == "digits":
                     await orch.on_digits(str(ev.get("value", ""))[:15])
                 elif ev.get("type") == "keypad":
@@ -288,6 +307,12 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
     finally:
         await asyncio.to_thread(conn.close)
         await asyncio.to_thread(rules_conn.close)
+
+
+def silence(ms: int) -> bytes:
+    """`ms` of 16 kHz PCM16 silence (whole 32 ms VAD frames)."""
+    frames = -(-ms // 32)
+    return bytes(frames * 512 * 2)
 
 
 app = create_app()

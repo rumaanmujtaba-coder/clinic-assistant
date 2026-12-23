@@ -918,5 +918,18 @@
   "chat.end.yes": "Yes, end chat",
   "chat.end.no": "Keep chatting",
   "chat.ended": "You ended this chat. To talk to the clinic again, start a new chat or call the clinic:",
-  "chat.new": "Start a new chat"
+  "chat.new": "Start a new chat",
+  "fd.call.typed": "typed on the call",
+  "fd.call.key": "keypad",
+  "call.keyboard.help": "You can also press 0–9 on your keyboard.",
+  "call.ptt.title": "Push to talk",
+  "call.ptt.toggle": "Push to talk: the assistant hears you only while you hold Space or the button",
+  "call.ptt.help": "Off (the default): hands-free, the assistant listens all the time.",
+  "call.ptt.hold": "Hold to talk",
+  "call.ptt.holding": "Talking… release to finish",
+  "call.type.title": "Type instead",
+  "call.type.help": "Browser call only: on a real phone line only the keypad works.",
+  "call.type.label": "Your message",
+  "call.type.send": "Send",
+  "call.type.sent": "You typed"
 }

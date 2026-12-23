@@ -224,6 +224,8 @@ export interface ChatMessage {
   drug_names?: DrugNames;
   /** Staff view only (ADR 0030 §4): unclear call audio, never acted on; shown greyed out. */
   unclear?: boolean;
+  /** Staff view (ADR 0036): typed on the browser call, or a keypad digit, instead of spoken. */
+  input?: "typed" | "key";
 }
 export interface DrugNames {
   unavailable?: boolean;

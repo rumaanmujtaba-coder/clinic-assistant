@@ -6,6 +6,17 @@
 import workletUrl from "./capture-worklet.js?url";
 
 export const PLAYBACK_RATE = 24000;
+/** A typed caller turn (server cap: services.voice.orchestrator.TYPED_MAX_CHARS). */
+export const TYPED_MAX = 300;
+
+/** A keyboard key as a keypad digit: 0-9, numpad, Urdu / Arabic-Indic digits; else null. */
+export function keypadDigit(key: string): string | null {
+  if (/^[0-9]$/.test(key)) return key;
+  const urdu = "۰۱۲۳۴۵۶۷۸۹".indexOf(key);
+  if (urdu >= 0) return String(urdu);
+  const arabic = "٠١٢٣٤٥٦٧٨٩".indexOf(key);
+  return arabic >= 0 ? String(arabic) : null;
+}
 
 export type CallStatus =
   | "idle"
@@ -98,7 +109,16 @@ export class CallSession {
   private ctx: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private player: Player | null = null;
+  /** Push-to-talk (ADR 0036): off = hands-free (the default). On: microphone frames are sent
+   * only while the caller holds; the server drops them outside the hold too. */
+  private ptt = false;
+  private held = false;
   constructor(private ev: CallEvents) {}
+
+  /** Whether a captured microphone frame goes to the server now. */
+  sendsAudio(): boolean {
+    return !this.ptt || this.held;
+  }
 
   async start(): Promise<void> {
     this.ev.onStatus("connecting");
@@ -120,7 +140,7 @@ export class CallSession {
     ws.binaryType = "arraybuffer";
     this.ws = ws;
     node.port.onmessage = (m: MessageEvent<ArrayBuffer>) => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(m.data);
+      if (ws.readyState === WebSocket.OPEN && this.sendsAudio()) ws.send(m.data);
     };
     ws.onmessage = (m: MessageEvent) => this.onMessage(m.data);
     ws.onclose = () => {
@@ -174,6 +194,40 @@ export class CallSession {
   /** The caller chooses the keypad menu (no speech used). */
   keypadMenu(): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "keypad" }));
+  }
+
+  /** Push-to-talk on / off (hands-free is the default). */
+  setPushToTalk(on: boolean): void {
+    this.ptt = on;
+    this.held = false;
+    this.sendJson({ type: "ptt", mode: on });
+  }
+
+  /** Hold (Space / "Hold to talk"): the server stops the assistant at once (barge-in). The
+   * player is not flushed here: the server decides (a protected message is never cut). */
+  pttDown(): void {
+    if (!this.ptt || this.held) return;
+    this.held = true;
+    this.sendJson({ type: "ptt", down: true });
+  }
+
+  /** Release: the turn ends. */
+  pttUp(): void {
+    if (!this.held) return;
+    this.held = false;
+    this.sendJson({ type: "ptt", down: false });
+  }
+
+  /** "Type instead" (browser call only): a caller turn through the same pipeline as speech. */
+  text(value: string): boolean {
+    const v = value.trim().slice(0, TYPED_MAX);
+    if (!v || this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.sendJson({ type: "text", value: v });
+    return true;
+  }
+
+  private sendJson(msg: object): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
   key(digit: string): void {

@@ -250,6 +250,11 @@ export function ConversationsPage() {
                   <div key={m.id} className={m.unclear ? "bubble-unclear" : undefined} data-testid={m.unclear ? "unclear-audio" : undefined}>
                     {/* ADR 0030 §4: unclear call audio is never acted on; staff see a greyed label */}
                     <ChatBubble author={m.role} text={m.unclear ? t("fd.call.unclear") : m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                    {m.input && (
+                      <span className="muted input-method" data-testid="input-method">
+                        {t(m.input === "typed" ? "fd.call.typed" : "fd.call.key")}
+                      </span>
+                    )}
                     {m.drug_names && <DrugNameNote dn={m.drug_names} />}
                   </div>
                 ))}

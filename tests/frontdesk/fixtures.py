@@ -90,7 +90,8 @@ def world(su, fd_templates) -> World:
     patients = []
     for i in range(4):
         mrn = f"SYN-FD{os.getpid()}-{n}-{i}"
-        phone = f"+9200{os.getpid() % 100000:05d}{n % 100:02d}{i}"
+        # n % 100 collided once a run made >100 worlds (ADR 0036); still +9200 + 8 digits
+        phone = f"+9200{os.getpid() % 10000:04d}{n % 1000:03d}{i}"
         dob = dt.date(1980 + i, 1 + i, 10 + i)
         p = su.execute(
             "INSERT INTO patients (mrn, given_name, family_name, date_of_birth, phone) "

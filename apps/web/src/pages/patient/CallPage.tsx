@@ -4,7 +4,7 @@ import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { ClinicPhone } from "../../patient/ClinicPhone";
-import { CallSession, type CallStatus } from "../../patient/call/callClient";
+import { CallSession, TYPED_MAX, keypadDigit, type CallStatus } from "../../patient/call/callClient";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 const STATUS_KEY: Record<CallStatus, MessageKey> = {
@@ -32,15 +32,65 @@ export function CallPage() {
   const [emergency, setEmergency] = useState(false);
   const [aiDown, setAiDown] = useState(false);
   const [digits, setDigits] = useState("");
+  const [ptt, setPtt] = useState(false); // push-to-talk (ADR 0036); hands-free is the default
+  const [held, setHeld] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [sent, setSent] = useState<string[]>([]);
   const session = useRef<CallSession | null>(null);
 
   useEffect(() => () => session.current?.hangup(), []);
 
   const inCall = !["idle", "ended", "unavailable", "busy", "mic_denied"].includes(status);
 
+  function press() {
+    session.current?.pttDown();
+    setHeld(true);
+  }
+  function release() {
+    session.current?.pttUp();
+    setHeld(false);
+  }
+
+  // Keyboard (R-1, ADR 0036): 0-9 are keypad presses in every call state; Space is push-to-talk
+  // when that mode is on. Not while typing in a field (the digit and "Type instead" boxes).
+  useEffect(() => {
+    if (!inCall) return;
+    const typing = (el: EventTarget | null) =>
+      el instanceof HTMLElement && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit"].includes((el as HTMLInputElement).type)));
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      const d = keypadDigit(e.key);
+      if (d !== null) {
+        e.preventDefault();
+        if (!e.repeat) session.current?.key(d);
+        return;
+      }
+      if (ptt && e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) press();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (ptt && e.code === "Space" && !typing(e.target)) {
+        e.preventDefault();
+        release();
+      }
+    };
+    const blur = () => release(); // never a stuck hold
+    document.addEventListener("keydown", down);
+    document.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      document.removeEventListener("keydown", down);
+      document.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, [inCall, ptt]);
+
   async function start() {
     setEmergency(false);
     setAiDown(false);
+    setSent([]);
     const s = new CallSession({
       onStatus: setStatus,
       onSpeaking: setSpeaking,
@@ -50,6 +100,7 @@ export function CallPage() {
     session.current = s;
     try {
       await s.start();
+      if (ptt) s.setPushToTalk(true);
     } catch {
       setStatus("unavailable");
     }
@@ -58,6 +109,13 @@ export function CallPage() {
   function hangup() {
     session.current?.hangup();
     session.current = null;
+    setHeld(false);
+  }
+
+  function togglePtt(on: boolean) {
+    setPtt(on);
+    setHeld(false);
+    session.current?.setPushToTalk(on);
   }
 
   return (
@@ -90,21 +148,53 @@ export function CallPage() {
           {inCall && ` — ${t(speaking ? "call.speaking" : "call.listening")}`}
         </p>
         <div className="row">
+          {/* Separate keys: focus never carries from "Start call" onto "Hang up" (Space / Enter
+              pressed after starting must not end the call). */}
           {!inCall ? (
-            <Button patient onClick={() => void start()} data-testid="call-start">
+            <Button key="start" patient onClick={() => void start()} data-testid="call-start">
               {t("call.start")}
             </Button>
           ) : (
-            <Button patient variant="secondary" onClick={hangup} data-testid="call-hangup">
+            <Button key="hangup" patient variant="secondary" onClick={hangup} data-testid="call-hangup">
               {t("call.hangup")}
             </Button>
           )}
         </div>
       </section>
 
+      <section className="card stack" aria-labelledby="call-ptt-h">
+        <h2 id="call-ptt-h">{t("call.ptt.title")}</h2>
+        <label className="row">
+          <input type="checkbox" checked={ptt} onChange={(e) => {
+              togglePtt(e.target.checked);
+              e.target.blur(); // Space is now push-to-talk, not this box
+            }} data-testid="call-ptt-toggle" />
+          {t("call.ptt.toggle")}
+        </label>
+        <p className="muted">{t("call.ptt.help")}</p>
+        {ptt && (
+          <Button
+            patient
+            variant={held ? "primary" : "secondary"}
+            disabled={!inCall}
+            aria-pressed={held}
+            data-testid="call-ptt-hold"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              press();
+            }}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onLostPointerCapture={release}
+          >
+            {t(held ? "call.ptt.holding" : "call.ptt.hold")}
+          </Button>
+        )}
+      </section>
+
       <section className="card stack" aria-labelledby="call-keypad-h">
         <h2 id="call-keypad-h">{t("call.keypad.title")}</h2>
-        <p className="muted">{t("call.keypad.help")}</p>
+        <p className="muted">{t("call.keypad.help")} {t("call.keyboard.help")}</p>
         <div className="keypad" role="group" aria-label={t("call.keypad.title")}>
           {KEYS.map((k) => (
             <Button
@@ -149,6 +239,46 @@ export function CallPage() {
             {t("call.digits.send")}
           </Button>
         </form>
+      </section>
+
+      <section className="card stack" aria-labelledby="call-type-h">
+        <h2 id="call-type-h">{t("call.type.title")}</h2>
+        <p className="muted">{t("call.type.help")}</p>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (session.current?.text(typed)) setSent((xs) => [...xs, typed.trim()].slice(-5));
+            setTyped("");
+          }}
+        >
+          <label htmlFor="call-type">{t("call.type.label")}</label>
+          <input
+            id="call-type"
+            data-testid="call-type"
+            dir="auto"
+            autoComplete="off"
+            maxLength={TYPED_MAX}
+            disabled={!inCall}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <Button patient type="submit" variant="secondary" disabled={!inCall || !typed.trim()} data-testid="call-type-send">
+            {t("call.type.send")}
+          </Button>
+        </form>
+        {sent.length > 0 && (
+          <div>
+            <h3>{t("call.type.sent")}</h3>
+            <ul className="plain-list" data-testid="call-typed-list">
+              {sent.map((x, i) => (
+                <li key={i}>
+                  <bdi dir="auto">{x}</bdi>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="stack" aria-labelledby="call-other-h">

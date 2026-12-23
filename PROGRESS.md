@@ -1,5 +1,35 @@
 # Progress
 
+## Session handoff (2026-12-23, R-1 / R-2 call-choice regression; ADR 0036)
+
+No model called, no 4B started (rule 15), no live, Playwright or load tests. Docker: nothing
+changed (read-only `psql` READ ONLY on the owner's calls `7f050930…`, `954a0cce…`).
+
+**Root causes (confirmed in the rows and code):**
+- "Sorry, I did not catch that" became the last assistant message and dropped the pending
+  question, so keys fell to the menu (1 = book again, 2 = read again).
+- Expected short answers ("one", "ون", "اوپشن ون", "چینج", "کیمسل") failed V-3's
+  `short_fragment` list.
+- "the first one" and bare number words were not in the choice grammar.
+
+**Done:**
+- The question survives re-asks.
+- A closed call grammar for choices (EN, Roman Urdu, Urdu script, Whisper's Urdu-script English).
+- `short_fragment` is lifted only for an answer to the pending question; every other noise
+  check stays.
+- Regression tests: booking, change and cancel by voice and key, EN and UR, with a re-ask
+  before every answer (mutation-checked).
+
+**Push-to-talk, "Type instead" and keyboard digits on /call** (owner decision 2026-12-23,
+ADR 0036 addendum A):
+- The keyboard 0–9 handler was missing, which was part of R-1.
+- "Start call" reused as "Hang up" let Space end the call; fixed.
+- Migration 0024 marks typed / key lines.
+- Test fixture: `world` phones collided past 100 worlds in one run; widened.
+
+**For the owner:** migrate to 0024, rebuild the backend, restart backend + voice, and rebuild the
+web app (commands in the session report). Re-test R-1 / R-2, push-to-talk and Type instead.
+
 ## Session handoff (2026-12-23, owner retest 15:08–15:50 PKT: intake answers, ended chats, End chat, Escalations; ADR 0035)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's

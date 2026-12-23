@@ -292,6 +292,11 @@ function Detail({ id, clinicians, isClinician, onChanged }: { id: string; clinic
           {v.messages.map((m) => (
             <div key={m.id} className={m.unclear ? "bubble-unclear" : undefined}>
               <ChatBubble author={m.role} text={m.unclear ? t("fd.call.unclear") : m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+                    {m.input && (
+                      <span className="muted input-method" data-testid="input-method">
+                        {t(m.input === "typed" ? "fd.call.typed" : "fd.call.key")}
+                      </span>
+                    )}
             </div>
           ))}
         </ChatLog>

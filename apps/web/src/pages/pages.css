@@ -116,6 +116,7 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 
 /* ADR 0030 §4: unclear call audio in the staff transcript: greyed out, italic (not colour alone). */
 .bubble-unclear .bubble__text { color: var(--color-text-muted); font-style: italic; }
+.input-method { display: block; font-size: 0.85em; margin-inline-start: var(--space-2, 0.5rem); }
 
 /* Clinician Escalations (E-y / E-z): compact lists and the "assigned to me" nav count. */
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1, 0.25rem); }

@@ -41,6 +41,8 @@ export interface EscMessage {
   created_at: string;
   author: string | null;
   unclear?: boolean;
+  /** Staff view (ADR 0036): typed on the browser call, or a keypad digit, instead of spoken. */
+  input?: "typed" | "key";
 }
 
 export interface EscalationView extends ClinicianEscalation {

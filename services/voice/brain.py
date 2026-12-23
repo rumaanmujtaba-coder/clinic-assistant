@@ -97,6 +97,7 @@ EVENT_KINDS = frozenset({
     "tts_fallback", "call_ended", "keypad_mode", "keypad_choice", "identity_step",
     "identity_verified", "identity_locked", "staff_spoken", "asr_down", "turn_hold",
     "turn_timeout", "reprompt", "staff_hold", "staff_key", "consent_early_key",
+    "ptt_mode", "typed_turn",
 })  # fmt: skip
 STAFF_HOLD_KEY = "voice.staff_hold"
 # Staff quick replies (ADR 0031 §9, on calls ADR 0032 §7): the same closed list as
@@ -105,6 +106,7 @@ QUICK_REPLY_KEYS = ("staff.quick.call_shortly", "staff.quick.please_hold")
 # Owner item 8 (ADR 0030 §6): the option text of a constrained reply is shared with chat since
 # ADR 0031 (services.chat.engine.OPTION_TEXT / option_text, re-exported here).
 from services.chat.engine import OPTION_TEXT, option_text  # noqa: E402, F401
+from services.voice import choices  # noqa: E402
 
 # Synthetic MRN scheme (dev/test data: SYN-000101). A spoken / typed MRN is its digits; the
 # clinic's prefix and width come from the deployment (CLINIC_MRN_PREFIX / _DIGITS).
@@ -547,9 +549,9 @@ class VoiceBrain(ChatEngine):
         the red-flag rules run; the AI says nothing else."""
         dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
         mid = self.conn.execute(
-            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names) "
-            "VALUES (%s, 'patient', %s, %s) RETURNING id",
-            (self.conv.id, text, Jsonb(dn)),
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names, "
+            "input_method) VALUES (%s, 'patient', %s, %s, %s) RETURNING id",
+            (self.conv.id, text, Jsonb(dn), self.input_method),
         ).fetchone()[0]
         self._audit_drug_names(mid, dn)
         return self.partial(text, self.conv.language, advised)
@@ -783,19 +785,43 @@ class VoiceBrain(ChatEngine):
             return ("menu", MENU_KEYS.get(_key(text) or "", "other"))
         return c
 
+    # R-1 / R-2 (owner call test 2026-12-23, ADR 0036): "Sorry, I did not catch that" re-asks
+    # the SAME question, so it never replaces the pending offer; a key or a spoken answer after
+    # it still answers the question on the line (before, it fell through to the menu keys).
+    TRANSPARENT = ("voice.repeat",)
+
+    def _current_offer(self) -> tuple[str, dict] | None:
+        r = self.conn.execute(
+            "SELECT o.kind, o.payload FROM clinic.chat_offers o WHERE o.conversation_id = %s "
+            "AND o.chat_message_id = (SELECT max(id) FROM clinic.chat_messages "
+            "WHERE conversation_id = %s AND role = 'assistant' "
+            "AND (template_key IS NULL OR template_key <> ALL(%s))) ORDER BY o.id DESC LIMIT 1",
+            (self.conv.id, self.conv.id, list(self.TRANSPARENT)),
+        ).fetchone()
+        return (r[0], r[1]) if r else None
+
+    def expects(self, text: str) -> bool:
+        """True if `text` answers the question on the line (a pending offer). Used to keep an
+        expected short answer ("one", "change", "ji haan") from being taken as noise (R-1)."""
+        try:
+            return self._match_offer(text, self._current_offer()) is not None
+        except Exception:  # noqa: BLE001 - unknown = keep the noise protection
+            return False
+
     def _match_offer(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
         t = (flow.normalise_reply(text) or "").strip()
         kind = offer[0] if offer else None
+        yn = choices.yes_no(text)
         if kind == "confirm":
-            if t in CONFIRM_YES:
+            if t in CONFIRM_YES or yn == "yes":
                 return ("confirm_yes", offer[1])  # type: ignore[index]
-            if t in CONFIRM_NO:
+            if t in CONFIRM_NO or yn == "no":
                 return ("confirm_no", offer[1])  # type: ignore[index]
             return None
         if kind == "cancel_confirm":
-            if t in CONFIRM_YES:
+            if t in CONFIRM_YES or yn == "yes":
                 return ("cancel_yes", offer[1]["appointment_id"])  # type: ignore[index]
-            if t in CONFIRM_NO:
+            if t in CONFIRM_NO or yn == "no":
                 return ("cancel_no", offer[1]["appointment_id"])  # type: ignore[index]
             return None
         if kind == "slots" and t in NEXT_WORDS and offer[1].get("query") is not None:  # type: ignore[index]
@@ -805,11 +831,20 @@ class VoiceBrain(ChatEngine):
             return ("drug_readback", "yes" if n == 1 else "no") if n else None
         if offer is not None and offer[0] == "appointment":
             t = (flow.normalise_reply(text) or "").strip()
-            if t in CANCEL_WORDS:
+            act = choices.appointment_action(text)
+            if t in CANCEL_WORDS or act == "cancel":
                 return ("appt_cancel", offer[1]["appointment_id"])
-            if t in CHANGE_WORDS:
+            if t in CHANGE_WORDS or act == "change":
                 return ("appt_change", offer[1]["appointment_id"])
             return None
+        if kind == "slots":
+            slots = offer[1].get("slots") or []  # type: ignore[index]
+            n = choices.option_number(text, len(slots))
+            if n is not None:  # the call grammar: "one", "the first one", "اوپشن ون" ...
+                c = ("slot", slots[n - 1])
+                extra = {k: offer[1][k] for k in ("reschedule_of", "query", "offset")  # type: ignore[index]
+                         if offer[1].get(k) is not None}  # type: ignore[index]  # fmt: skip
+                return ("slot", {**c[1], **extra}) if extra else c
         c = super()._match(text, offer)
         if c is not None and c[0] == "slot" and offer:
             extra = {k: offer[1][k] for k in ("reschedule_of", "query", "offset")

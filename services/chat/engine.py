@@ -279,6 +279,9 @@ class ChatEngine:
         self.verified = verified_patient_id if verified_patient_id == conv.patient_id else None
         self.out = self.make_outbound(conn, conv)
         self.today = today
+        # How the caller gave the current turn when it was not spoken / sent as chat: "typed" on
+        # the browser call (ADR 0036). Stored with the patient line for staff; never acted on.
+        self.input_method: str | None = None
 
     def make_outbound(self, conn: psycopg.Connection, conv: Conversation) -> ChatOutbound:
         return ChatOutbound(conn, conv.id, channel=self.channel)
@@ -375,9 +378,9 @@ class ChatEngine:
         # patient; the rules, classifier and intent below keep reading the original `text`.
         dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
         mid = self.conn.execute(
-            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names) "
-            "VALUES (%s, 'patient', %s, %s) RETURNING id",
-            (self.conv.id, text, Jsonb(dn)),
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names, "
+            "input_method) VALUES (%s, 'patient', %s, %s, %s) RETURNING id",
+            (self.conv.id, text, Jsonb(dn), self.input_method),
         ).fetchone()[0]
         self._audit_drug_names(mid, dn)
         language = self._turn_language(text)
@@ -1151,7 +1154,7 @@ def messages(
     (ADR 0029 §6). The patient's own view NEVER gets it (rule 1: staff-facing only)."""
     rows = conn.execute(
         "SELECT m.id, m.role, m.body_text, m.template_key, m.created_at, u.display_name, "
-        "m.drug_names, m.asr_suspect FROM clinic.chat_messages m "
+        "m.drug_names, m.asr_suspect, m.input_method FROM clinic.chat_messages m "
         "LEFT JOIN clinic.users u ON u.id = m.author_id "
         "WHERE m.conversation_id = %s AND m.id > %s ORDER BY m.id",
         (conversation_id, after_id),
@@ -1173,6 +1176,8 @@ def messages(
             if not staff:
                 continue
             m["unclear"] = True
+        if r[8] is not None:
+            m["input"] = r[8]  # "typed" / "key" on the call instead of spoken (ADR 0036)
         out.append(m)
     return out
 

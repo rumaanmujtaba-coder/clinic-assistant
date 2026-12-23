@@ -130,6 +130,7 @@ KEYPAD_WORDS = {"keypad", "keypad menu", "buttons", "use the keypad", "کی پی
 STAFF_POLL_S = 0.3
 HOLD_S = 1.5  # no reply by then: "one moment please"
 GIVE_UP_S = 6.0  # still nothing: the call goes to staff
+TYPED_MAX_CHARS = 300  # a typed caller turn on the browser call (ADR 0036)
 STAFF_WAIT_S = 30.0  # staff did not take the call: keypad menu
 HOLD_KEY = "voice.one_moment"
 CONSENT_WAIT_S = 12.0  # silence after the disclosure before asking again (then: declined)
@@ -336,6 +337,11 @@ class CallOrchestrator:
         self._overlap = False  # the open turn started during a protected message
         # V-6 (2026-12-23): the open turn started in the first `barge_grace_ms` of our speaking
         self._grace_overlap = False
+        # Push-to-talk (owner 2026-12-23, ADR 0036): optional; hands-free is the default. In
+        # push-to-talk mode microphone audio reaches the ASR only while the caller holds.
+        self.ptt = False
+        self.ptt_held = False
+        self._method_lock = asyncio.Lock()
         self._speaking_since: float | None = None  # first audio of the current speaking run
         self._tail_task: asyncio.Task | None = None  # barge profile kept for `barge_tail_ms`
         self._transferred_at: float | None = None
@@ -721,7 +727,8 @@ class CallOrchestrator:
                 return
             await self._cancel_playback(keep_protected=True)
             self.gen += 1
-            await self._final_turn(digit, typed=True)  # a keypad digit = a constrained reply
+            async with self._input_method("key"):
+                await self._final_turn(digit, typed=True)  # a keypad digit = a constrained reply
 
     async def on_digits(self, value: str) -> None:
         """Typed digit entry (screen) for an identity step: MRN / phone, DDMMYYYY, the code."""
@@ -746,6 +753,78 @@ class CallOrchestrator:
         self._arm_watchdog()
         await self._brain(self.brain.identity_heard, step)
         await self._identity_value(step, v)
+
+    @contextlib.asynccontextmanager
+    async def _input_method(self, method: str) -> AsyncIterator[None]:
+        """The patient line stored during this turn is marked `method` (staff see "typed" /
+        "key"). One at a time, so a key and a typed turn never mislabel each other."""
+        async with self._method_lock:
+            brains = list({id(b): b for b in (self.brain, self.rules_brain)}.values())
+            for b in brains:
+                if hasattr(b, "input_method"):
+                    b.input_method = method
+            try:
+                yield
+            finally:
+                for b in brains:
+                    if hasattr(b, "input_method"):
+                        b.input_method = None
+
+    # -- push-to-talk and typed turns (browser call; owner decision 2026-12-23, ADR 0036) --------
+    def accepts_audio(self) -> bool:
+        """Microphone audio goes on to the ASR: always hands-free; in push-to-talk mode only
+        while the caller holds (outside the hold the microphone is ignored)."""
+        return not self.ptt or self.ptt_held
+
+    async def set_ptt(self, on: bool) -> int:
+        """Switch push-to-talk on / off (audited). Returns ms of silence the caller of this
+        method must feed the ASR to close a turn that was open when the mode changed."""
+        if self.state is State.ENDED or on == self.ptt:
+            return 0
+        self.ptt = on
+        held, self.ptt_held = self.ptt_held, False
+        with contextlib.suppress(Exception):
+            await self._rules("event", "ptt_mode", on=on)
+        return self.release_silence_ms() if (on or held) else 0
+
+    async def ptt_press(self) -> None:
+        """Press: stop the assistant at once (barge-in; a protected message is never cut, as
+        with hands-free speech) and open the microphone."""
+        if self.state is State.ENDED or not self.ptt or self.ptt_held:
+            return
+        self.ptt_held = True
+        self._caller_input()
+        await self._barge_in({"type": "speech_start", "ptt": True})
+
+    async def ptt_release(self) -> int:
+        """Release: the turn ends. Returns ms of silence to feed the ASR so its end-of-turn
+        detector closes the utterance now (the ASR stream protocol is unchanged)."""
+        if not self.ptt_held:
+            return 0
+        self.ptt_held = False
+        return self.release_silence_ms()
+
+    def release_silence_ms(self) -> int:
+        """The current language's end-of-turn silence plus a margin."""
+        return int(self._la().vad.silence_ms) + 160
+
+    async def on_text(self, value: str) -> None:
+        """ "Type instead" (browser call only; a phone line has only keypad tones): a caller turn
+        through the same pipeline as a clear spoken final, queued with the finals so turns stay
+        in order. Not before consent, after a decline or with the AI down (the keypad and the
+        front-desk paths stay)."""
+        text = " ".join(str(value).split())[:TYPED_MAX_CHARS]
+        if not text or self.state is State.ENDED or not self.listening_to_asr:
+            return
+        # In CONSENT a typed "yes" / "no" is handled like a spoken one (V-1 still applies).
+        await self._rules("event", "typed_turn", chars=len(text), state=self.state.value)
+        if self.state is not State.CONSENT:
+            await self._cancel_playback(keep_protected=True)  # like a key: stop and listen
+            self.gen += 1
+        self._finals.put_nowait({"type": "final", "text": text, "_typed": True,
+                                 "_advised": frozenset()})  # fmt: skip
+        if self._final_worker is None:
+            self._final_worker = asyncio.create_task(self._finals_loop())
 
     async def keypad_mode(self, reason: str) -> None:
         """Switch to the keypad menu (ASR down mid-call, AI down, or the caller chose it)."""
@@ -820,7 +899,7 @@ class CallOrchestrator:
         # Speech over a protected message is not cut and is never a normal turn (item 4).
         self._overlap = protected
         self._grace_overlap = False
-        if not protected and self._in_grace():
+        if not protected and self._in_grace() and not (ev.get("ptt") or self.ptt_held):
             # V-6: speech that starts in the first second of our speaking does not cut it (echo
             # onset, the browser's echo canceller re-converging); "[unclear audio]", never acted
             # on, the rules still run. Key 0 still reaches staff at any time.
@@ -897,7 +976,29 @@ class CallOrchestrator:
         text = ev.get("text") or ""
         advised: frozenset[str] = ev.get("_advised") or frozenset()
         self._speech_since = None
+        if ev.get("_typed"):
+            # Typed on the browser call (ADR 0036): no audio, so no audio-quality checks; it
+            # goes through the same routing as a clear final (rules, classifier, guard B, intent,
+            # constrained answers) and the stored line is marked typed.
+            self._overlap = self._grace_overlap = False
+            async with self._input_method("typed"):
+                await self._route_final(text, advised, "typed")
+            return
         reasons = self.unclear_reasons(ev)
+        if "short_fragment" in reasons and text.strip():
+            # R-1 / R-2 (ADR 0036): an expected short answer to the question on the line ("one",
+            # "the first one", "change", "ji haan" ...) is an answer, not noise. Only this one
+            # reason is lifted; confidence, no-speech, over-protected and grace-window reasons
+            # stay, and the red-flag rules run on every final either way.
+            expects = getattr(self.brain, "expects", None)
+            ok = False
+            if callable(expects):
+                try:
+                    ok = bool(await self._brain(expects, text))
+                except Exception:  # noqa: BLE001 - unknown = keep the protection
+                    ok = False
+            if ok:
+                reasons = tuple(r for r in reasons if r != "short_fragment")
         self._overlap = self._grace_overlap = False
         _log_signals(ev, reasons)
         if reasons:
@@ -921,6 +1022,11 @@ class CallOrchestrator:
                 self._caller_input()
                 self.say(await self._brain(self.brain.repeat, self.language))
             return
+        await self._route_final(text, advised)
+
+    async def _route_final(self, text: str, advised: frozenset[str],
+                           method: str = "speech") -> None:  # fmt: skip
+        """A clear caller turn (spoken, or typed on the browser call) in the call's state."""
         self._caller_input()
         if is_staff_request(text):
             turn = await self._rules(
@@ -928,7 +1034,7 @@ class CallOrchestrator:
             )  # rules still run
             await self._speak_turn(turn)
             if not turn.spoke_emergency:  # (an emergency already transferred the call)
-                await self._staff("speech")
+                await self._staff(method)
             return
         if self.state is State.CONSENT:
             turn = await self._rules_only(text, advised)  # rules, nothing stored
@@ -938,10 +1044,10 @@ class CallOrchestrator:
             if ans is not None and ans[0] and not self._disclosure_heard:
                 # V-1: before the question was heard, "yes" is never consent ("no" still
                 # declines at once: the safe direction, no AI and no transcript).
-                await self._rules("event", "consent_early_key", method="speech")
+                await self._rules("event", "consent_early_key", method=method)
                 return
             if ans is not None:
-                await self._consent(ans[0], "speech", ans[1])
+                await self._consent(ans[0], method, ans[1])
             return
         if self.state is State.KEYPAD:
             # V-4: clear speech in the keypad menu (nobody took the call / silence): back to
