@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../api/http";
-import { chatBook, chatVerified, getChat, getChatStatus, sayChat, startChat } from "../api/chat";
+import { chatBook, chatVerified, endChat, getChat, getChatStatus, sayChat, startChat } from "../api/chat";
 import type { ChatMessage, ChatSlot, ChatUi } from "../api/types";
 import { fmtDateTime } from "../format";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
@@ -48,6 +48,11 @@ export function ChatPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [limited, setLimited] = useState(false);
+  // A-10: "End chat" (asked once to confirm) -> the chat is ended for staff too; "Start a new
+  // chat" opens a NEW conversation. The verified web session is kept as it is (identity is asked
+  // again only where it always is: booking, appointments).
+  const [ended, setEnded] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const inputRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,6 +71,7 @@ export function ChatPanel() {
           const v = await getChat(stored);
           setMessages(v.messages);
           setMode(v.mode);
+          setEnded(!!v.ended_by_patient);
           return;
         } catch {
           writeChatToken(null);
@@ -76,11 +82,39 @@ export function ChatPanel() {
       setChatToken(v.token);
       setMessages(v.messages);
       setMode(v.mode);
+      setEnded(false);
     } catch (err) {
       setError(patientErrorKey(err));
     }
     // the language only matters when a conversation starts
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function end() {
+    if (!chatToken || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const v = await endChat(chatToken);
+      setMessages(v.messages);
+      setEnded(true);
+      setUi(null);
+      setPendingSlot(null);
+      setConfirmEnd(false);
+    } catch (err) {
+      setError(patientErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startNew() {
+    writeChatToken(null);
+    setChatToken(null);
+    setMessages([]);
+    setUi(null);
+    setText("");
+    await open();
+  }
 
   useEffect(() => {
     void open();
@@ -89,7 +123,7 @@ export function ChatPanel() {
   // Staff can join, write and hand back without a patient turn: poll gently (faster while staff
   // hold the chat).
   useEffect(() => {
-    if (!chatToken) return;
+    if (!chatToken || ended) return;
     const h = window.setInterval(() => {
       getChat(chatToken).then((v) => {
         setMessages(v.messages);
@@ -97,7 +131,7 @@ export function ChatPanel() {
       }, () => undefined);
     }, mode === "human" ? 3000 : 6000);
     return () => window.clearInterval(h);
-  }, [chatToken, mode]);
+  }, [chatToken, mode, ended]);
 
   async function say(body: string) {
     if (!chatToken || !body.trim() || busy) return;
@@ -239,6 +273,20 @@ export function ChatPanel() {
           {t("chat.humanMode")}
         </p>
       )}
+      {ended ? (
+        <section className="card stack" aria-labelledby="chat-ended-h" data-testid="chat-ended">
+          <h2 id="chat-ended-h">{t("chat.end")}</h2>
+          <p role="status">
+            {t("chat.ended")} <ClinicPhone />
+          </p>
+          <div className="row">
+            <Button patient onClick={() => void startNew()} data-testid="chat-new">
+              {t("chat.new")}
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <>
       <form className="row chat-form" onSubmit={submit} noValidate>
         <div ref={inputRef} className="chat-form__input">
           <TextInput label={t("page.patient.chat.input")} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} patient autoComplete="off" />
@@ -250,6 +298,25 @@ export function ChatPanel() {
           {t("chat.person")}
         </Button>
       </form>
+      {confirmEnd ? (
+        <div className="row" role="group" aria-label={t("chat.end.confirm")} data-testid="chat-end-confirm">
+          <span>{t("chat.end.confirm")}</span>
+          <Button variant="secondary" patient loading={busy} onClick={() => void end()} data-testid="chat-end-yes">
+            {t("chat.end.yes")}
+          </Button>
+          <Button variant="secondary" patient disabled={busy} onClick={() => setConfirmEnd(false)}>
+            {t("chat.end.no")}
+          </Button>
+        </div>
+      ) : (
+        <div className="row">
+          <Button variant="secondary" patient disabled={busy || !chatToken} onClick={() => setConfirmEnd(true)} data-testid="chat-end">
+            {t("chat.end")}
+          </Button>
+        </div>
+      )}
+        </>
+      )}
     </div>
   );
 }

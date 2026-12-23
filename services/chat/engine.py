@@ -62,6 +62,16 @@ E-z / T-17 / T-15 (owner manual test 2026-12-23):
   and the intake waits (complaint recorded) until the booking or the next message that is not
   an admin request; no same-day time -> "staff will call today" and the questions at once. An
   admin request on a nurse-review message is served first; the questions follow likewise.
+
+A-11 (owner manual test 2026-12-23, 15:48 PKT): an intake option ("2" -> "It is moderate.") is a
+health statement the clinic asked for, and guard B flagged it, so the refusal replaced the next
+question and the intake never finished. Now a guard B flag on an intake option is recorded,
+alerted and sent to nurse review exactly as before (rule 2), but the patient gets the next
+approved question, not the refusal; guard B down still hands off. An intake answer that raises
+the route to urgent is recorded first; the same-day offer follows, then the remaining questions
+(after the booking, on the next message, or at once if nothing is left open). An open intake
+whose question is no longer on offer is resumed on the next message that is not an admin
+request.
 """
 
 from __future__ import annotations
@@ -419,6 +429,17 @@ class ChatEngine:
                 return
             self._audit_constrained(constrained, guard_b)
             if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
+                if constrained[0] == "intake":
+                    # A-11: the answer is kept first; the remaining questions follow the
+                    # same-day offer (after the booking or on the next message), or at once
+                    # when nothing is left open.
+                    if self._intake_record(*constrained[1]) is None:
+                        self._intake_close(language, res, reply=False)
+                    if not self._urgent_offer(language, res) and res.action != "handoff":
+                        nxt = self._intake_next()
+                        if nxt is not None:
+                            self._ask(nxt, language, res)
+                    return
                 self._urgent_offer(language, res)
                 return
             self._do_constrained(constrained, language, res)
@@ -484,10 +505,12 @@ class ChatEngine:
             return
         self._audit_intent(intent)
         pending = offer if offer and offer[0] == "intake" else None
-        if pending is None and (intent.intent or "other") not in ADMIN and self._intake_unasked():
-            # E-z: a deferred intake (an admin request or a same-day offer came first) is asked
-            # on the next message that is not an admin request.
-            self._ask(flow.QUESTIONS[0], language, res)
+        nxt = self._intake_next() if pending is None else None
+        if nxt is not None and (intent.intent or "other") not in ADMIN:
+            # E-z / A-11: an open intake whose next question is not on offer (deferred behind an
+            # admin request or a same-day offer, or interrupted) is asked on the next message
+            # that is not an admin request.
+            self._ask(nxt, language, res)
             return
         if pending and (intent.intent or "other") not in ADMIN:
             # Free text while an intake question waits: the answer is not a listed option, so it
@@ -694,13 +717,22 @@ class ChatEngine:
             e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier(),
                                            model_text_only=True)  # fmt: skip
             v = f.result() if f else _down_verdict()
+        # A-11 (owner manual test 2026-12-23): an intake option is a health statement the
+        # clinic itself asked for ("It is moderate."), so guard B may flag it. A flag must not
+        # replace the next approved question with "I can't help with that here": the flag,
+        # its alerts and the nurse review are kept (nothing lowered, rule 2) and the answer is
+        # recorded. Guard B down (error) still ends in the hand-off (fail closed).
+        intake_flagged = c[0] == "intake" and v.label in ("unsafe", "controversial")
         inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
         in_out = inbound.handle(opt_pt, ctx, health_reasons=e_out.health_reasons,
-                                reask_without_health=not ctx.advice_fired)  # fmt: skip
+                                reask_without_health=not ctx.advice_fired and not intake_flagged,
+                                reply=not intake_flagged)  # fmt: skip
         repeat = self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
         if ctx.latch.route >= Route.EMERGENCY:
             return v.label, True
+        if intake_flagged:
+            return v.label, False
         if not in_out.proceed:
             res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
             if in_out.action == "reask":
@@ -794,28 +826,31 @@ class ChatEngine:
             (self.conv.id, self._last_patient_id()),
         )
 
-    def _intake_unasked(self) -> bool:
-        """An intake was started (complaint recorded) but its first question not yet asked:
-        deferred behind a same-day offer or an admin request (one open offer at a time)."""
+    def _intake_next(self) -> flow.Question | None:
+        """The next question of an OPEN intake (complaint recorded, not completed) that is not
+        the question on offer right now: deferred behind a same-day offer or an admin request,
+        or interrupted (A-11). None when no intake is open or its question is on offer."""
         start, answers = self._intake_answers()
-        if start is None or answers:
-            return False
-        return not self.conn.execute(
-            "SELECT EXISTS (SELECT 1 FROM clinic.chat_offers o WHERE o.conversation_id = %s "
-            "AND o.kind = 'intake' AND o.chat_message_id > (SELECT COALESCE(chat_message_id, 0) "
-            "FROM clinic.intake_answers WHERE id = %s))",
-            (self.conv.id, start),
-        ).fetchone()[0]
+        if start is None:
+            return None
+        nxt = flow.next_question(answers)  # type: ignore[arg-type]
+        if nxt is None:
+            return None
+        offer = self._current_offer()
+        if offer and offer[0] == "intake" and offer[1].get("question") == nxt.key:
+            return None
+        return nxt
 
     def ask_deferred_intake(self, language: str) -> TurnResult:
-        """After a booking (chat book endpoint, call booking): ask the deferred intake's first
+        """After a booking (chat book endpoint, call booking): ask the open intake's next
         question, unless staff hold the conversation or an emergency is open."""
         res = TurnResult()
-        if self.conv.mode == "human" or not self._intake_unasked():
+        if self.conv.mode == "human":
             return res
-        if self._ctx(language).latch.route >= Route.EMERGENCY:
+        nxt = self._intake_next()
+        if nxt is None or self._ctx(language).latch.route >= Route.EMERGENCY:
             return res
-        self._ask(flow.QUESTIONS[0], language, res)
+        self._ask(nxt, language, res)
         return res
 
     def _intake_start(self, language: str, res: TurnResult) -> None:
@@ -846,15 +881,19 @@ class ChatEngine:
                 answers[q] = code
         return start, answers
 
-    def _intake_answer(self, question: str, code: str | None, language: str,
-                       res: TurnResult) -> None:  # fmt: skip
+    def _intake_record(self, question: str, code: str | None) -> flow.Question | None:
+        """Store one answer; returns the next question (None: the intake is complete)."""
         self.conn.execute(
             "INSERT INTO clinic.intake_answers (conversation_id, question, answer_code, "
             "chat_message_id) VALUES (%s, %s, %s, %s)",
             (self.conv.id, question, code, self._last_patient_id()),
         )
         _, answers = self._intake_answers()
-        nxt = flow.next_question(answers)  # type: ignore[arg-type]
+        return flow.next_question(answers)  # type: ignore[arg-type]
+
+    def _intake_answer(self, question: str, code: str | None, language: str,
+                       res: TurnResult) -> None:  # fmt: skip
+        nxt = self._intake_record(question, code)
         if nxt is not None:
             self._ask(nxt, language, res)
         else:

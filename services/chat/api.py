@@ -8,7 +8,11 @@ Patient (no login; a conversation token in `X-Chat-Token`, only its hash is stor
   verified patient, once (never to another patient);
 - `POST /chat/conversations/current/book` (+ `X-Patient-Session`) -> books a slot shown in the
   chat through the scheduling engine; the confirmation is the gated PHI template;
-- `GET /chat/status` -> whether the AI assistant is available (degraded mode banner).
+- `GET /chat/status` -> whether the AI assistant is available (degraded mode banner);
+- `POST /chat/conversations/current/end` -> the patient ends the chat (A-10, ADR 0035): one
+  append-only `chat_end_events` row + audit; staff then see it Ended. Escalations are never
+  touched (rule 2) and a later patient message is still handled (the patient path is never
+  gated); the page offers "Start a new chat" (a new conversation).
 
 Front desk (role front_desk; admin may read):
 - `GET /frontdesk/conversations` -> every chat and call active in the last 24 h (by LAST
@@ -95,6 +99,7 @@ def _view(conn, conv: Conversation) -> dict[str, Any]:  # noqa: ANN001
         "mode": conv.mode,
         "verified": conv.patient_id is not None,
         "language": conv.language,
+        "ended_by_patient": ended_state(conn, conv) == "patient_ended",
         "messages": messages(conn, conv.id),
     }
 
@@ -118,6 +123,33 @@ def start(body: StartIn, conn: Conn, models: Models) -> dict[str, Any]:
 
 @patient.get("/conversations/current")
 def current(conn: Conn, conv: Conv) -> dict[str, Any]:
+    return _view(conn, conv)
+
+
+@patient.post("/conversations/current/end")
+def end(conn: Conn, conv: Conv) -> dict[str, Any]:
+    """A-10: the patient ends this chat. Idempotent; nothing is sent and no escalation changes."""
+    if conv.channel != "chat":
+        raise HTTPException(status.HTTP_409_CONFLICT, "not_a_chat")
+    with conn.transaction():
+        row = conn.execute(
+            "INSERT INTO clinic.chat_end_events (conversation_id, reason) "
+            "VALUES (%s, 'patient_ended') ON CONFLICT (conversation_id) DO NOTHING RETURNING id",
+            (conv.id,),
+        ).fetchone()
+        if row is not None:
+            PgAuditSink(conn).write(
+                AuditEntry(
+                    "system",
+                    "chat.patient",
+                    "chat.patient_ended",
+                    "chat_conversation",
+                    str(conv.id),
+                    conv.patient_id,
+                    {"mode": conv.mode},
+                )  # fmt: skip
+            )
+    log_event("chat.patient_ended", conversation_id=str(conv.id))
     return _view(conn, conv)
 
 
@@ -245,7 +277,8 @@ SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
        (SELECT t.state = 'approved' FROM clinic.triage_results t
          WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
          ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
-       ce.ended_at
+       ce.ended_at,
+       (SELECT min(pe.created_at) FROM clinic.chat_end_events pe WHERE pe.conversation_id = c.id)
   FROM clinic.chat_conversations c
   JOIN clinic.chat_conversation_mode m ON m.id = c.id
   LEFT JOIN clinic.patients pa ON pa.id = c.patient_id
@@ -269,13 +302,20 @@ def idle_end_minutes() -> int:
 
 
 def _ended_state(
-    channel: str, last_at: dt.datetime, call_ended_at: dt.datetime | None, now: dt.datetime
+    channel: str,
+    last_at: dt.datetime,
+    call_ended_at: dt.datetime | None,
+    now: dt.datetime,
+    patient_ended_at: dt.datetime | None = None,
 ) -> str | None:
-    """A-3: `call_ended` (a call after hang-up; stays ended), `idle` (no message for the idle
-    time; a new patient message re-activates the conversation) or None (live). Derived, never
-    stored, and only ever used to gate STAFF actions."""
+    """A-3: `call_ended` (a call after hang-up; stays ended), `patient_ended` (A-10: the patient
+    pressed "End chat" and wrote nothing after it), `idle` (no message for the idle time; a new
+    patient message re-activates the conversation) or None (live). Derived from stored events,
+    and only ever used to gate STAFF actions."""
     if channel == "voice" and call_ended_at is not None:
         return "call_ended"
+    if patient_ended_at is not None and patient_ended_at >= last_at:
+        return "patient_ended"
     if now - last_at > dt.timedelta(minutes=idle_end_minutes()):
         return "idle"
     return None
@@ -288,7 +328,7 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     for r in conn.execute(_LIST_SQL).fetchall():
         sev = sorted(r[8] or [], key=lambda s: _SEV.get(s, 9))
         urgency = sev[0] if sev else ("review" if r[9] else "none")
-        ended = _ended_state(r[4], r[7], r[13], now)
+        ended = _ended_state(r[4], r[7], r[13], now, r[14])
         out.append(
             {
                 "id": str(r[0]),
@@ -335,10 +375,11 @@ def ended_state(conn, conv: Conversation) -> str | None:  # noqa: ANN001
         "SELECT now(), GREATEST(c.created_at, (SELECT max(x.created_at) FROM "
         "clinic.chat_messages x WHERE x.conversation_id = c.id)), (SELECT min(v.created_at) "
         "FROM clinic.voice_call_events v WHERE v.conversation_id = c.id "
-        "AND v.kind = 'call_ended') FROM clinic.chat_conversations c WHERE c.id = %s",
+        "AND v.kind = 'call_ended'), (SELECT min(pe.created_at) FROM clinic.chat_end_events pe "
+        "WHERE pe.conversation_id = c.id) FROM clinic.chat_conversations c WHERE c.id = %s",
         (conv.id,),
     ).fetchone()
-    return _ended_state(conv.channel, r[1], r[2], r[0])
+    return _ended_state(conv.channel, r[1], r[2], r[0], r[3])
 
 
 def refuse_if_ended(conn, conv: Conversation, user_id: uuid.UUID, action: str) -> None:  # noqa: ANN001

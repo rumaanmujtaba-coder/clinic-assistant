@@ -436,7 +436,7 @@
   "fd.chat.endedIdle": "This chat has ended (no message for a while). Taking over and sending are switched off.",
   "fd.chat.endedRefused": "This conversation has ended, so that was not done. Call the patient or add them to the callback queue.",
   "fd.chat.callPatient": "Call patient",
-  "fd.chat.noPhone": "No phone number on record (patient not verified)",
+  "fd.chat.noPhone": "Number not known (the patient is not verified)",
   "fd.chat.addCallback": "Add to callback queue",
   "fd.chat.callbackQueued": "Added to the callback queue.",
   "fd.chat.callbackAlready": "Already in the callback queue.",
@@ -908,5 +908,15 @@
   "book.summary.title": "Visit summary — {date}",
   "book.summary.clinician": "Clinician:",
   "book.summary.showEn": "Show in English",
-  "book.summary.showUr": "اردو میں دیکھیں"
+  "book.summary.showUr": "اردو میں دیکھیں",
+  "esc.updated": "Updated {time} · {n} shown",
+  "esc.updatedFiltered": "Updated {time} · {n} shown · filters on",
+  "esc.nurseNote": "As a nurse you can view escalations and assign them to a clinician. Only a clinician can close one.",
+  "fd.chat.endedPatient": "The patient ended this chat. Taking over and sending are switched off.",
+  "chat.end": "End chat",
+  "chat.end.confirm": "End this chat? Clinic staff can still see what you wrote.",
+  "chat.end.yes": "Yes, end chat",
+  "chat.end.no": "Keep chatting",
+  "chat.ended": "You ended this chat. To talk to the clinic again, start a new chat or call the clinic:",
+  "chat.new": "Start a new chat"
 }

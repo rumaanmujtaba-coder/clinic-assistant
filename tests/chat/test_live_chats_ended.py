@@ -264,3 +264,125 @@ def test_a3_callback_roles_and_unknown_conversation(api, conn, factory) -> None:
         assert r.status_code == 403, role
     r = api.post(f"/frontdesk/conversations/{uuid.uuid4()}/callback", headers=_hs(factory))
     assert r.status_code == 404
+
+
+# -- owner retest 2026-12-23 15:30 PKT: calls that ended BEFORE the A-3 build ----------------------
+def _old_call(su, *, created: str, last_msg: str, ended: str | None, human: str | None,
+              staff_id=None) -> str:  # noqa: ANN001  # fmt: skip
+    """A call from before the fix (su: backdated rows): optional `call_ended` and staff
+    take-over, both `ended` / `human` ago."""
+    ref = "voice:" + secrets.token_hex(16)
+    cid = su.execute(
+        "INSERT INTO chat_conversations (ref, token_sha256, language, channel, created_at) "
+        "VALUES (%s, %s, 'en', 'voice', now() - %s::interval) RETURNING id",
+        (ref, hashlib.sha256(secrets.token_bytes(8)).hexdigest(), created),
+    ).fetchone()[0]
+    su.execute(
+        "INSERT INTO chat_messages (conversation_id, role, body_text, created_at) "
+        "VALUES (%s, 'patient', 'hello', now() - %s::interval)",
+        (cid, last_msg),
+    )
+    if human is not None:
+        su.execute(
+            "INSERT INTO chat_mode_events (conversation_id, mode, actor_id, created_at) "
+            "VALUES (%s, 'human', %s, now() - %s::interval)",
+            (cid, staff_id, human),
+        )
+    if ended is not None:
+        su.execute(
+            "INSERT INTO voice_call_events (conversation_id, kind, created_at) "
+            "VALUES (%s, 'call_ended', now() - %s::interval)",
+            (cid, ended),
+        )
+    return str(cid)
+
+
+def test_a3_call_hung_up_the_day_before_while_staff_held_it(api, su, factory) -> None:
+    """The owner's call: hung up yesterday while staff held it; no 'assistant answering', no
+    take-over, no sending; call patient / callback instead."""
+    fd = factory.user("front_desk")
+    hs = {"Authorization": f"Bearer {fd.token}"}
+    cid = _old_call(su, created="23 hours", last_msg="22 hours", ended="22 hours",
+                    human="22 hours 30 minutes", staff_id=fd.id)  # fmt: skip
+    row = _listed(api, hs)[cid]
+    assert row["ended"] and row["ended_reason"] == "call_ended" and not row["waiting_staff"]
+    v = api.get(f"/frontdesk/conversations/{cid}", headers=hs).json()
+    assert v["ended"] and v["mode"] == "human" and v["patient"] is None  # number not known
+    for path, body in (("takeover", None), ("messages", {"body": "hello"}),
+                       ("quick-replies", {"key": "staff.quick.call_shortly"})):  # fmt: skip
+        r = api.post(f"/frontdesk/conversations/{cid}/{path}", headers=hs, json=body)
+        assert r.status_code == 409 and r.json()["detail"] == "conversation_ended", (path, r.text)
+    r = api.post(f"/frontdesk/conversations/{cid}/callback", headers=hs)
+    assert r.status_code == 200, r.text
+
+
+def test_a3_call_without_a_hang_up_event_ends_by_last_activity(api, su, factory) -> None:
+    """A call whose hang-up was never recorded (e.g. a restart mid-call) still ends: idle."""
+    hs = _hs(factory)
+    cid = _old_call(su, created="3 hours", last_msg="2 hours", ended=None, human=None)
+    row = _listed(api, hs)[cid]
+    assert row["ended"] and row["ended_reason"] == "idle"
+    r = api.post(f"/frontdesk/conversations/{cid}/takeover", headers=hs)
+    assert r.status_code == 409
+
+
+# -- A-10: the patient ends the chat; a new chat is a new conversation ---------------------------
+def test_a10_patient_ends_chat_staff_see_ended_escalation_untouched(
+    api, su, factory, chat_templates
+) -> None:
+    from services.safety.redflag.engine import Route  # noqa: PLC0415
+    from tests.chat.fixtures import FakeClassifier  # noqa: PLC0415
+
+    hs = _hs(factory)
+    models = fake_models(classifier=FakeClassifier(Route.URGENT_REVIEW, "suspected_cancer"),
+                         intent=FakeIntent("other"))  # fmt: skip
+    body, h = _start(api, models)
+    _say(api, h, "I found a lump in my breast")
+    cid = body["id"]
+    ref = su.execute("SELECT ref FROM chat_conversations WHERE id = %s", (cid,)).fetchone()[0]
+    open_before = su.execute(
+        "SELECT id, is_open FROM escalation_status WHERE conversation_ref = %s ORDER BY id", (ref,)
+    ).fetchall()
+    assert open_before and all(r[1] for r in open_before)
+    assert _listed(api, hs)[cid]["ended"] is False
+    n_msgs = len(api.get("/chat/conversations/current", headers=h).json()["messages"])
+    r = api.post("/chat/conversations/current/end", headers=h)
+    assert r.status_code == 200 and r.json()["ended_by_patient"] is True
+    assert len(r.json()["messages"]) == n_msgs  # nothing is sent to the patient
+    assert api.post("/chat/conversations/current/end", headers=h).status_code == 200  # idempotent
+    assert su.execute("SELECT count(*) FROM chat_end_events WHERE conversation_id = %s",
+                      (cid,)).fetchone()[0] == 1  # fmt: skip
+    assert len(_audits(su, cid, "chat.patient_ended")) == 1
+    row = _listed(api, hs)[cid]
+    assert row["ended"] and row["ended_reason"] == "patient_ended"
+    r = api.post(f"/frontdesk/conversations/{cid}/takeover", headers=hs)
+    assert r.status_code == 409 and r.json()["detail"] == "conversation_ended"
+    # rule 2: ending the chat never closes or changes an escalation
+    assert (
+        su.execute(
+            "SELECT id, is_open FROM escalation_status WHERE conversation_ref = %s ORDER BY id",
+            (ref,),
+        ).fetchall()
+        == open_before
+    )
+    # the callback queue is still offered
+    assert api.post(f"/frontdesk/conversations/{cid}/callback", headers=hs).status_code == 200
+
+
+def test_a10_a_later_patient_message_is_still_handled(api, su, factory, chat_templates) -> None:
+    hs = _hs(factory)
+    body, h = _start(api, fake_models(intent=FakeIntent("faq_hours")))
+    api.post("/chat/conversations/current/end", headers=h)
+    out = _say(api, h, "What time do you open?")  # never gated: the patient path
+    assert _keys({"messages": out["new_messages"]})
+    assert out["ended_by_patient"] is False
+    assert _listed(api, hs)[body["id"]]["ended"] is False
+
+
+def test_a10_new_chat_is_a_new_unverified_conversation(api, su, chat_templates) -> None:
+    body1, h1 = _start(api, fake_models())
+    api.post("/chat/conversations/current/end", headers=h1)
+    body2, h2 = _start(api, fake_models())
+    assert body2["id"] != body1["id"] and body2["verified"] is False
+    assert body2["ended_by_patient"] is False
+    assert api.post("/chat/conversations/current/end", headers={}).status_code == 401

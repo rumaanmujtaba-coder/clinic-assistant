@@ -249,6 +249,8 @@ export interface ChatView {
   mode: "ai" | "human";
   verified: boolean;
   language: string;
+  /** A-10: the patient pressed "End chat" (and wrote nothing since). */
+  ended_by_patient?: boolean;
   messages: ChatMessage[];
 }
 export interface ChatTurn extends ChatView {
@@ -274,7 +276,7 @@ export interface ChatSummary {
   ended?: boolean;
   ended_reason?: EndedReason | null;
 }
-export type EndedReason = "call_ended" | "idle";
+export type EndedReason = "call_ended" | "idle" | "patient_ended";
 export interface ChatEscalation {
   id: string;
   severity: Urgency;

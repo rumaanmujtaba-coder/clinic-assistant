@@ -312,7 +312,7 @@ function EndedPanel({ view, busy, refused, callback, onCallback }: {
   return (
     <div className="stack" data-testid="conv-ended-panel">
       <AlertBanner kind="info" title={t("fd.chat.ended")}>
-        {t(view.ended_reason === "call_ended" ? "fd.chat.endedCall" : "fd.chat.endedIdle")}
+        {t(view.ended_reason === "call_ended" ? "fd.chat.endedCall" : view.ended_reason === "patient_ended" ? "fd.chat.endedPatient" : "fd.chat.endedIdle")}
       </AlertBanner>
       {refused && (
         <p className="field__error" role="alert" data-testid="conv-ended-refused">

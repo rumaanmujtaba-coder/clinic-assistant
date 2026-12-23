@@ -1,5 +1,64 @@
 # Progress
 
+## Session handoff (2026-12-23, owner retest 15:08–15:50 PKT: intake answers, ended chats, End chat, Escalations; ADR 0035)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed. The DB was read only in READ
+ONLY transactions (`docker exec psql`). `apps/web/dist` NOT rebuilt.
+
+**Finding first:** the backend that served the 15:08–15:50 test predates the ADR 0033 commit (image
+now running built 10:55 UTC = 15:55 PKT). The evidence is in ADR 0035 Context. So T-15, A-3 and the
+A-9 filters were tested against an API without them.
+
+**Done:**
+- **A-11** (real bug).
+  - Cause: guard B flagged the intake option text "It is moderate." (the history made it health
+    content), so a refusal replaced the history question.
+  - Now a flagged intake option is recorded, still flagged, alerted and nurse-reviewed, and the next
+    question follows. Guard down still hands off.
+  - An answer that turns the route urgent is kept; the same-day offer follows, then the remaining
+    questions.
+  - An interrupted intake resumes on the next non-admin message.
+  - 129 tests: every option at every step, 4 language mixes, chat and calls.
+- **T-15:** regression tests on the exact DB path (rules urgent, classifier silent, guard B unsafe,
+  unverified), 4 language mixes, chat and calls. No code change.
+- **A-3:** tests for calls that ended the day before (also while staff held them) and calls with no
+  hang-up event. Copy: "Number not known". No logic change.
+- **A-10:**
+  - migration **0023** `chat_end_events`;
+  - `POST /chat/conversations/current/end`;
+  - staff see "The patient ended this chat";
+  - /book/chat has "End chat" (confirmed once) and "Start a new chat" (a new conversation; the
+    verified session is kept);
+  - escalations untouched; later patient messages are still handled.
+- **A-9:** the filters always applied on change. Now: "Updated hh:mm:ss · N shown · filters on",
+  Refresh with a loading state that reloads list + View panel + clinicians, and stale responses
+  are ignored.
+- **A-12 (web part):** a role-aware page; nurses see no "Assign to me" / "Close".
+
+**STOPPED (rule 7), owner decision needed: A-12 server part.**
+- Opening list / view / assign to nurses fails the safety test
+  `tests/api/test_clinician_escalations.py::test_only_a_clinician_reads_assigns_or_closes[nurse]`
+  (`assert 200 == 403`, GET /escalations/clinician). That test asserts nurses cannot read or
+  assign.
+- The server change is NOT applied. It is kept as `/tmp/claude-1000/s/864961934940/scratchpad/
+  a12-server.patch` (scratch; also described in ADR 0035 §5).
+- If the owner approves amending that safety test, keep all "nurse cannot close" assertions and add
+  a positive nurse read / assign test. Until then nurses see the API error on the page.
+
+**For the owner (in this order):**
+1. Decide A-12 (above).
+2. Deploy: migrate the dev DB to 0023, rebuild the backend image, restart backend + voice, rebuild
+   the web app (commands in the session's final message).
+3. Native-speaker check of the new Urdu:
+   - `chat.end*`, `chat.ended`, `chat.new`;
+   - `fd.chat.endedPatient`, `fd.chat.noPhone`;
+   - `esc.updated*`, `esc.nurseNote`.
+4. Still open from ADR 0033: the §5 decision, the triage_floor migration, the ASR language lock.
+
+**Not done / partial:** the owner's call findings (English / Urdu) had not arrived by the end of
+this session.
+
 ## Session handoff (2026-12-23, own feature 2: clinician-approved bilingual after-visit summary; ADR 0034)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's

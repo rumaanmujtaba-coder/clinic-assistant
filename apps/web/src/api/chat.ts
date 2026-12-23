@@ -12,6 +12,9 @@ export const startChat = (language: "en" | "ur") =>
 export const getChat = (chatToken: string) => apiJson<ChatView>("/chat/conversations/current", { chatToken });
 export const sayChat = (chatToken: string, text: string, patientToken: Tok) =>
   apiJson<ChatTurn>("/chat/conversations/current/messages", { method: "POST", body: { text }, chatToken, patientToken });
+/** A-10: the patient ends this chat (staff then see it Ended); a new chat is a new conversation. */
+export const endChat = (chatToken: string) =>
+  apiJson<ChatView>("/chat/conversations/current/end", { method: "POST", chatToken });
 export const chatVerified = (chatToken: string, patientToken: string) =>
   apiJson<ChatView>("/chat/conversations/current/verified", { method: "POST", chatToken, patientToken });
 export const chatBook = (chatToken: string, patientToken: string, slot_id: string) =>
