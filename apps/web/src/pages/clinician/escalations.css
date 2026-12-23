@@ -1,0 +1,39 @@
+/* Clinician Escalations page (owner items A-6 / A-8, 2026-12-23).
+ * The list must never clip its Actions column at normal laptop widths (1280-1440 px with the
+ * staff sidebar): cells wrap, actions stack vertically, and when the list itself is narrow the
+ * table reflows into one card per escalation (labels from each cell's data-label). */
+
+.esc-filters {
+  display: grid; gap: var(--space-2) var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  align-items: end;
+  margin: 0; padding: var(--space-3);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+.esc-filters legend { padding-inline: var(--space-1); font-weight: 600; }
+
+.esc-list { container-type: inline-size; }
+.esc-list .table-wrap { overflow-x: auto; }
+.esc-list .table td { vertical-align: top; overflow-wrap: anywhere; }
+.esc-list .table td code { white-space: normal; }
+.esc-cell { gap: var(--space-1); }
+.esc-row-actions { gap: var(--space-2); min-inline-size: 11rem; }
+.esc-actions__buttons { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
+.esc-actions .btn { white-space: normal; }
+
+@container (max-width: 960px) {
+  .esc-list .table thead {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .esc-list .table, .esc-list .table tbody, .esc-list .table tr, .esc-list .table td {
+    display: block; inline-size: 100%;
+  }
+  .esc-list .table tr { padding-block: var(--space-2); border-block-end: 2px solid var(--color-divider); }
+  .esc-list .table td { border: 0; }
+  .esc-list .table td::before {
+    content: attr(data-label); display: block; font-weight: 600; margin-block-end: var(--space-1);
+  }
+  .esc-row-actions { min-inline-size: 0; }
+  .esc-actions__buttons { flex-direction: row; flex-wrap: wrap; }
+}

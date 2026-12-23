@@ -3,6 +3,7 @@
     GET /admin/operations   today's and this week's operations
     GET /admin/ai-quality   classifier / guard B / fail-safe hand-offs / templates / eval headline
     GET /admin/health       services, DGX-4 pin checks, limiter, memory, audit chain, residual risks
+                            and configuration warnings (clinic phone placeholder, A-5)
 
 The only write is the audit row of the view itself (`admin.view`, the view name, no parameters).
 Responses carry counts, ids, labels and timestamps; never message text, patient details or secrets.
@@ -115,4 +116,6 @@ async def system_health(request: Request, user: Admin, session: Session, now: No
             "result": chain,
         },
         "residual_risks": list(reference.RESIDUAL_RISKS),
+        # A-5: e.g. the clinic phone is still the placeholder (shown as a warning banner)
+        "config_warnings": health.config_warnings(),
     }

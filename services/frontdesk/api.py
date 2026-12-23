@@ -918,40 +918,62 @@ def escalation_action(
     escalation_id: uuid.UUID, body: AlertActionIn, conn: Conn, user: FrontDesk
 ) -> dict[str, Any]:
     """H17-C2: record one of the red-flag banner's three actions (append-only, audited). The
-    escalation itself is never changed or closed here: only a clinician resolves it (rule 2)."""
+    escalation itself is never changed or closed here: only a clinician resolves it (rule 2).
+
+    Owner item A-4 (2026-12-23): "assign clinician" names the chosen clinician (or none = "Any
+    clinician") and applies to this escalation AND every other OPEN escalation of the same
+    conversation: one alert_actions row and one audit entry per escalation."""
     with conn.transaction():
         row = conn.execute(
-            "SELECT patient_id FROM clinic.escalations WHERE id = %s", (escalation_id,)
+            "SELECT patient_id, conversation_ref FROM clinic.escalations WHERE id = %s",
+            (escalation_id,),
         ).fetchone()
         if row is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
         if body.clinician_id is not None and body.action != "assign_clinician":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid")
-        try:
-            with conn.transaction():
-                aid = conn.execute(
-                    "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id, "
-                    "assignee_id) VALUES (%s, %s, %s, %s) RETURNING id",
-                    (escalation_id, body.action, user.id, body.clinician_id),
-                ).fetchone()[0]
-        except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
-            # the 0019 trigger: the assignee must be an active clinician
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_clinician") from None
-        details: dict[str, Any] = {"action": body.action, "alert_action_id": str(aid)}
-        if body.clinician_id is not None:
-            details["assignee_id"] = str(body.clinician_id)
-        conn.execute(
-            "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, entity_id, "
-            "patient_id, details) VALUES ('user', %s, 'escalation.alert_action', 'escalation', "
-            "%s, %s, %s)",
-            (str(user.id), str(escalation_id), row[0], Jsonb(details)),
-        )  # fmt: skip
+        targets: list[tuple[uuid.UUID, uuid.UUID | None]] = [(escalation_id, row[0])]
+        if body.action == "assign_clinician" and row[1] is not None:
+            targets += conn.execute(
+                "SELECT id, patient_id FROM clinic.escalation_status "
+                "WHERE conversation_ref = %s AND is_open AND id <> %s ORDER BY raised_at, id",
+                (row[1], escalation_id),
+            ).fetchall()
+        for eid, patient_id in targets:
+            try:
+                with conn.transaction():
+                    aid = conn.execute(
+                        "INSERT INTO clinic.alert_actions (escalation_id, action, actor_id, "
+                        "assignee_id) VALUES (%s, %s, %s, %s) RETURNING id",
+                        (eid, body.action, user.id, body.clinician_id),
+                    ).fetchone()[0]
+            except (psycopg.errors.CheckViolation, psycopg.errors.ForeignKeyViolation):
+                # the 0019 trigger: the assignee must be an active clinician
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_clinician"
+                ) from None
+            details: dict[str, Any] = {"action": body.action, "alert_action_id": str(aid)}
+            if body.action == "assign_clinician":
+                details["assignee_id"] = str(body.clinician_id) if body.clinician_id else None
+                if eid != escalation_id:
+                    details["via_escalation_id"] = str(escalation_id)
+            conn.execute(
+                "INSERT INTO clinic.audit_log (actor_type, actor_id, action, entity_type, "
+                "entity_id, patient_id, details) VALUES ('user', %s, 'escalation.alert_action', "
+                "'escalation', %s, %s, %s)",
+                (str(user.id), str(eid), patient_id, Jsonb(details)),
+            )  # fmt: skip
     actions = conn.execute(
         "SELECT array_agg(action ORDER BY created_at) FROM clinic.alert_actions "
         "WHERE escalation_id = %s",
         (escalation_id,),
     ).fetchone()[0]
-    return {"escalation_id": escalation_id, "actions": list(actions), "acknowledged": True}
+    return {
+        "escalation_id": escalation_id,
+        "actions": list(actions),
+        "acknowledged": True,
+        "escalation_ids": [str(t[0]) for t in targets],
+    }
 
 
 # Staff-written messages live in services/staff_messages (ADR 0022): they need guard B, and this
@@ -963,7 +985,9 @@ def escalation_action(
 # ring (the REGISTERED phone of a verified caller; a browser call carries no caller number), the
 # time, a reason code, the call's language and a link to the transcript. No name, no clinical
 # text. Emergencies first, then oldest first. Front-desk role only (not admin).
-CALLBACK_KINDS = ("voice_callback_request", "voice_staff_unavailable", "voice_booking_help")
+# `frontdesk_callback`: staff added an ended call / idle chat from Live chats (owner item A-3).
+CALLBACK_KINDS = ("voice_callback_request", "voice_staff_unavailable", "voice_booking_help",
+                  "frontdesk_callback")  # fmt: skip
 CALLBACK_REASONS = {
     "voice.no_slots": "no_slots",  # nothing could be booked by voice / keypad (ADR 0032)
     "voice.slot_unavailable": "no_slots",
@@ -971,6 +995,7 @@ CALLBACK_REASONS = {
     "voice.keypad.change": "change",
     "voice.staff_unavailable": "staff_unavailable",
     "voice.hung_up_waiting": "hung_up_waiting",
+    "frontdesk.added": "frontdesk_added",
 }
 _CALLBACK_SQL = """
 SELECT a.id, a.kind, a.severity, a.reason_codes, a.created_at, c.id,

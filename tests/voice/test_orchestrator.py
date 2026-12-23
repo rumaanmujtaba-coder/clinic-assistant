@@ -5,10 +5,12 @@ suspect finals. No audio, GPU, database or model."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import time
 
 import pytest
 
+from services.voice import audio_config
 from services.voice.brain import Utterance, VoiceTurn
 from services.voice.orchestrator import CallOrchestrator, State, consent_answer, is_staff_request
 
@@ -98,6 +100,13 @@ async def _idle(o: CallOrchestrator, timeout: float = 2.0) -> None:
     t0 = time.perf_counter()
     while o.playing and time.perf_counter() - t0 < timeout:
         await asyncio.sleep(0.01)
+
+
+def _no_grace(o: CallOrchestrator) -> None:
+    """These tests cut playback right after it starts: the V-6 grace window at the start of our
+    speaking is tested in tests/voice/test_v6_v7_barge_language.py."""
+    o.audio = {k: dataclasses.replace(v, barge_grace_ms=0)
+               for k, v in audio_config.DEFAULTS.items()}  # fmt: skip
 
 
 def _call(coro_fn, **kw):  # noqa: ANN001, ANN003, ANN202
@@ -248,6 +257,7 @@ def test_emergency_on_partial_during_consent() -> None:
 # -- barge-in -------------------------------------------------------------------------------------
 def test_barge_in_stops_playback_and_listens() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        _no_grace(o)
         await o.on_key("1")
         await _idle(o, 5)
         brain.final_reply = ["faq.hours", "voice.menu"]
@@ -336,6 +346,7 @@ def test_audio_is_paced_and_a_barge_in_leaves_at_most_the_lead_buffered() -> Non
 
         cl.audio = audio  # type: ignore[method-assign]
         o = CallOrchestrator(brain, sp, cl, consent_wait_s=5)
+        _no_grace(o)
         t0 = time.perf_counter()
         await o.start()
         # Pacing of any message after consent (V-1: speech never cuts the disclosure itself;

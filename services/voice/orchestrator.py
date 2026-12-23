@@ -334,6 +334,10 @@ class CallOrchestrator:
         self._strikes = 0  # consecutive re-prompts without caller input
         self._speech_since: float | None = None  # a caller "turn" is open (speech_start)
         self._overlap = False  # the open turn started during a protected message
+        # V-6 (2026-12-23): the open turn started in the first `barge_grace_ms` of our speaking
+        self._grace_overlap = False
+        self._speaking_since: float | None = None  # first audio of the current speaking run
+        self._tail_task: asyncio.Task | None = None  # barge profile kept for `barge_tail_ms`
         self._transferred_at: float | None = None
         self._staff_owed_since: float | None = None  # staff hold the call, caller spoke
         self._idle_task: asyncio.Task | None = None
@@ -470,8 +474,39 @@ class CallOrchestrator:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await self._play_task
             self.current = None
+            self._speaking_since = None  # what we say next starts a new speaking run
             await self.client.control({"type": "stop"})
         return dropped
+
+    def _la(self) -> audio_config.LanguageAudio:
+        return self.audio.get(self.language, self.audio["en"])
+
+    def _cancel_tail(self) -> None:
+        if self._tail_task is not None:
+            self._tail_task.cancel()
+            self._tail_task = None
+
+    async def _normal_after_tail(self) -> None:
+        """V-6: back to the caller's (normal) profile `barge_tail_ms` after our last audio, so
+        the end of our own audio coming back (echo) is still judged by the barge profile."""
+        self._cancel_tail()
+        tail = self._la().barge_tail_ms / 1000
+        if tail <= 0:
+            await self._asr_profile("normal")
+            return
+
+        async def later() -> None:
+            await asyncio.sleep(tail)
+            if not self.playing and self.state is not State.ENDED:
+                await self._asr_profile("normal")
+
+        self._tail_task = asyncio.create_task(later())
+
+    def _in_grace(self) -> bool:
+        """V-6: we started speaking (after silence) less than `barge_grace_ms` ago."""
+        since = self._speaking_since
+        grace = self._la().barge_grace_ms / 1000
+        return since is not None and grace > 0 and time.perf_counter() - since < grace
 
     async def _play_one(self, u: Utterance) -> None:
         """Send the utterance's audio paced to real time, at most `lead_s` ahead of what the
@@ -485,6 +520,8 @@ class CallOrchestrator:
             if first:
                 first = False
                 t0 = now = time.perf_counter()
+                if self._speaking_since is None:
+                    self._speaking_since = now  # V-6: a speaking run starts (after silence)
                 if self._t_interrupt is not None:
                     self.metrics.interrupt_ms.append((now - self._t_interrupt) * 1000)
                     self._t_interrupt = None
@@ -517,6 +554,7 @@ class CallOrchestrator:
                 continue
             u, _ = self.queue.pop(0)
             self.current = u
+            self._cancel_tail()
             await self._asr_profile("barge")  # only clear speech into the phone cuts us
             self._play_task = asyncio.create_task(self._play_one(u))
             try:
@@ -536,7 +574,8 @@ class CallOrchestrator:
                 asyncio.create_task(self._drain_keys())  # noqa: RUF006 - held in the keys list
             if not self.queue:
                 self._quiet_since = time.perf_counter()
-                await self._asr_profile("normal")
+                self._speaking_since = None
+                await self._normal_after_tail()
                 await self.client.control({"type": "listening"})
 
     # -- call lifecycle --------------------------------------------------------------------------
@@ -582,7 +621,7 @@ class CallOrchestrator:
                 await self._rules("staff_missed", "voice.hung_up_waiting")
         self.state = State.ENDED
         for t in (self._consent_task, self._play_task, self._player, self._final_worker,
-                  self._watcher, self._idle_task, *self._watchdogs):  # fmt: skip
+                  self._watcher, self._idle_task, self._tail_task, *self._watchdogs):  # fmt: skip
             if t is not None:
                 t.cancel()
         self._wake.set()
@@ -744,6 +783,8 @@ class CallOrchestrator:
             self._consent_task.cancel()
         self.language = language
         self.consented = given
+        if self.rules_brain is not self.brain and hasattr(self.rules_brain, "set_language"):
+            await self._rules("set_language", language)  # V-7: both brains keep the call's
         await self._cancel_playback(keep_protected=True)
         self._profile = None  # the chosen language's profile from now on
         await self._asr_profile("normal")
@@ -768,7 +809,7 @@ class CallOrchestrator:
         self._speech_since = t0
         self._utt_advised = set()  # a new caller utterance starts
         if not self.playing:
-            self._overlap = False
+            self._overlap = self._grace_overlap = False
             return
         if self.state is State.CONSENT:
             # V-1: speech over the disclosure is never consent (it may be our own audio): the
@@ -778,6 +819,15 @@ class CallOrchestrator:
         protected = self.current is not None and self.current.template_key in PROTECTED
         # Speech over a protected message is not cut and is never a normal turn (item 4).
         self._overlap = protected
+        self._grace_overlap = False
+        if not protected and self._in_grace():
+            # V-6: speech that starts in the first second of our speaking does not cut it (echo
+            # onset, the browser's echo canceller re-converging); "[unclear audio]", never acted
+            # on, the rules still run. Key 0 still reaches staff at any time.
+            self._grace_overlap = True
+            await self._rules("event", "barge_in", stop_ms=0.0, cancelled=0,
+                              protected_kept=False, grace_kept=True)  # fmt: skip
+            return
         dropped = await self._cancel_playback(keep_protected=True)
         self.gen += 1
         ms = (time.perf_counter() - t0) * 1000
@@ -839,6 +889,8 @@ class CallOrchestrator:
         reasons = audio_config.suspect_reasons(ev, q, self._known)
         if self._overlap:
             reasons = (*reasons, "over_protected_audio")
+        if self._grace_overlap:
+            reasons = (*reasons, "barge_grace")
         return reasons
 
     async def _final(self, ev: dict) -> None:
@@ -846,7 +898,7 @@ class CallOrchestrator:
         advised: frozenset[str] = ev.get("_advised") or frozenset()
         self._speech_since = None
         reasons = self.unclear_reasons(ev)
-        self._overlap = False
+        self._overlap = self._grace_overlap = False
         _log_signals(ev, reasons)
         if reasons:
             # H01-C10 / item 4: "[unclear audio]": never acted on (no intent, consent, identity,
@@ -858,8 +910,14 @@ class CallOrchestrator:
                     self.say(await self._brain(self.brain.repeat, self.language))
                 return
             turn = await self._unclear(text, reasons, advised)
-            if not turn.emergency and self.state not in (State.STAFF, State.TRANSFERRED,
-                                                         State.KEYPAD):  # fmt: skip
+            if set(reasons) == {"barge_grace"} and not turn.emergency:
+                # V-6: clear audio, held back only because of WHEN it started (it may be the
+                # caller): the classifier and guard B see it too (background, can only raise).
+                self._monitor(text, advised | turn.advised)
+            # V-6: speech over the start of our own prompt is not answered with "please repeat"
+            # (we have just asked; the idle re-prompt covers a caller who then stays silent).
+            if not turn.emergency and "barge_grace" not in reasons and self.state not in (
+                    State.STAFF, State.TRANSFERRED, State.KEYPAD):  # fmt: skip
                 self._caller_input()
                 self.say(await self._brain(self.brain.repeat, self.language))
             return
@@ -1019,7 +1077,7 @@ class CallOrchestrator:
         want = (self.language, mode)
         if self._profile == want:
             return
-        la = self.audio.get(self.language, self.audio["en"])
+        la = self._la()
         prof = la.barge if mode == "barge" else la.vad
         try:
             await self._asr_control({"type": "vad", "mode": mode, **prof.params()})

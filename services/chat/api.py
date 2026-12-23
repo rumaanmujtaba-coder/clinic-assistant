@@ -11,17 +11,25 @@ Patient (no login; a conversation token in `X-Chat-Token`, only its hash is stor
 - `GET /chat/status` -> whether the AI assistant is available (degraded mode banner).
 
 Front desk (role front_desk; admin may read):
-- `GET /frontdesk/conversations` -> live conversations, escalations first (by severity), then
-  hand-off requests, then the rest by last activity;
+- `GET /frontdesk/conversations` -> every chat and call active in the last 24 h (by LAST
+  ACTIVITY, verified or not) plus any with an open escalation: escalations first (by severity),
+  then hand-off requests, then triage level, then the newest activity first (owner item A-2);
+  each carries `ended` (A-3: a call after hang-up; a chat idle for CLINIC_CHAT_IDLE_END_MINUTES);
 - `GET /frontdesk/conversations/{id}` -> transcript, escalations (+ actions taken), mode;
 - `POST .../takeover` / `.../handback` -> audited mode events; the gate refuses AI sends while
   a human holds the chat; `chat.staff_joined` / `chat.ai_resumed` are sent around the switch;
 - `POST .../messages` -> staff text, only in human mode, only after the staff-message checks
   (deterministic + widened checks + guard B; ADR 0022) pass; otherwise not sent, with the reason.
+- Ended conversations (A-3): take-over and every staff send are refused (409
+  `conversation_ended`, audited `chat.staff_action_refused_ended`); the console offers
+  "Call patient" and `POST .../callback` (adds the conversation to the ADR 0030 callback queue,
+  append-only staff alert `frontdesk_callback`, audited). Patient-side and emergency paths are
+  never affected: "ended" only gates staff actions.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import uuid
 from typing import Annotated, Any, Literal
@@ -30,6 +38,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from services.api.log import log_event
+from services.api.settings import get_settings
 from services.chat.engine import (
     ChatEngine,
     ChatModels,
@@ -42,8 +51,8 @@ from services.chat.models import ChatModelProvider
 from services.frontdesk import identity_web
 from services.frontdesk.api import Conn, FrontDesk, FrontDeskRead
 from services.frontdesk.scheduling import Actor, Scheduler, SchedulingError
-from services.safety.pg import PgAuditSink, PgSystemData
-from services.safety.ports import AuditEntry
+from services.safety.pg import PgAlertSink, PgAuditSink, PgSystemData
+from services.safety.ports import Alert, AuditEntry
 from services.safety.provenance import ProvenanceError, appointment_slots
 from services.staff_messages.api import StaffGuard, _audit_details
 from services.staff_messages.guard import check_staff_text
@@ -184,6 +193,7 @@ def book(
     ver = _verified(conn, x_patient_session)
     engine = ChatEngine(conn, conv, models, verified_patient_id=pid)
     before = max([m["id"] for m in messages(conn, conv.id)] or [0])
+    ui: dict[str, Any] | None = None
     try:
         appt, _c = Scheduler(conn, outbound=engine.out).book(
             pid, body.slot_id, via="chat", actor=Actor("patient_session", ver[1], pid)
@@ -194,10 +204,13 @@ def book(
         slots = appointment_slots(PgSystemData(conn), appt, pid)
         if not engine.send("booking.appointment_confirmed", conv.language, slots).allowed:
             engine.handoff(conv.language, "chat.confirmation_blocked")
+        else:
+            # E-z (owner 2026-12-23): an intake deferred behind the same-day offer starts now
+            ui = engine.ask_deferred_intake(conv.language).ui
     except ProvenanceError:
         engine.handoff(conv.language, "chat.confirmation_unavailable")
     return {"appointment_id": str(appt), "new_messages": messages(conn, conv.id, before),
-            **_view(conn, conv)}  # fmt: skip
+            "ui": ui, **_view(conn, conv)}  # fmt: skip
 
 
 # -- front desk ---------------------------------------------------------------------------------
@@ -206,7 +219,7 @@ _SEV = {"emergency": 0, "urgent": 1, "review": 2}
 _LIST_SQL = """
 SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
        pa.given_name || ' ' || pa.family_name, pa.mrn,
-       (SELECT max(x.created_at) FROM clinic.chat_messages x WHERE x.conversation_id = c.id),
+       la.last_at,
        (SELECT array_agg(e.severity) FROM clinic.escalation_status e
          WHERE e.conversation_ref = c.ref AND e.is_open),
        EXISTS (SELECT 1 FROM clinic.staff_alerts a
@@ -231,20 +244,51 @@ SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
          ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
        (SELECT t.state = 'approved' FROM clinic.triage_results t
          WHERE t.intake_ref = c.ref AND t.state IN ('approved', 'draft')
-         ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1)
+         ORDER BY (t.state = 'approved') DESC, t.created_at DESC LIMIT 1),
+       ce.ended_at
   FROM clinic.chat_conversations c
   JOIN clinic.chat_conversation_mode m ON m.id = c.id
   LEFT JOIN clinic.patients pa ON pa.id = c.patient_id
- WHERE c.created_at > now() - interval '24 hours'
+  CROSS JOIN LATERAL (SELECT GREATEST(c.created_at, (SELECT max(x.created_at)
+                        FROM clinic.chat_messages x WHERE x.conversation_id = c.id)) AS last_at) la
+  LEFT JOIN LATERAL (SELECT min(v.created_at) AS ended_at FROM clinic.voice_call_events v
+                      WHERE v.conversation_id = c.id AND v.kind = 'call_ended') ce ON true
+ -- A-2 (owner, 2026-12-23): the window is on the LAST ACTIVITY, not the creation time (a chat
+ -- started yesterday and still active today was missing), and a conversation with an open
+ -- escalation is always listed, however old.
+ WHERE la.last_at > now() - interval '24 hours'
+    OR EXISTS (SELECT 1 FROM clinic.escalation_status e
+                WHERE e.conversation_ref = c.ref AND e.is_open)
 """
+
+
+def idle_end_minutes() -> int:
+    """A-3: minutes without a message after which a web chat is shown as ended (config
+    `CLINIC_CHAT_IDLE_END_MINUTES`, default 30)."""
+    return get_settings().clinic_chat_idle_end_minutes
+
+
+def _ended_state(
+    channel: str, last_at: dt.datetime, call_ended_at: dt.datetime | None, now: dt.datetime
+) -> str | None:
+    """A-3: `call_ended` (a call after hang-up; stays ended), `idle` (no message for the idle
+    time; a new patient message re-activates the conversation) or None (live). Derived, never
+    stored, and only ever used to gate STAFF actions."""
+    if channel == "voice" and call_ended_at is not None:
+        return "call_ended"
+    if now - last_at > dt.timedelta(minutes=idle_end_minutes()):
+        return "idle"
+    return None
 
 
 @staff.get("/conversations")
 def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
     out = []
+    now = conn.execute("SELECT now()").fetchone()[0]
     for r in conn.execute(_LIST_SQL).fetchall():
         sev = sorted(r[8] or [], key=lambda s: _SEV.get(s, 9))
         urgency = sev[0] if sev else ("review" if r[9] else "none")
+        ended = _ended_state(r[4], r[7], r[13], now)
         out.append(
             {
                 "id": str(r[0]),
@@ -254,22 +298,26 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
                 "patient_id": str(r[3]) if r[3] else None,
                 "patient_name": r[5],
                 "mrn": r[6],
-                "last_activity": (r[7] or r[1]).isoformat(),
+                "last_activity": r[7].isoformat(),
                 "urgency": urgency,
                 "escalated": bool(sev),
                 "needs_staff": bool(r[9]),
                 # Phase 8: the nurse-confirmed triage level, else the proposed draft (staff only)
                 "triage": r[11],
                 "triage_confirmed": bool(r[12]),
-                "waiting_staff": bool(r[10]),
+                # nobody is waiting on an ended call / idle chat (A-3)
+                "waiting_staff": bool(r[10]) and ended is None,
+                "ended": ended is not None,
+                "ended_reason": ended,
             }
         )
-    # Escalations stay pinned on top by severity (H17-C3); then by triage level (confirmed, else
-    # proposed; Phase 8 item 3) instead of arrival order; then the latest activity.
+    # Escalations stay pinned on top by severity (H17-C3); then waiting for a person (ADR 0030
+    # §5); then by triage level (confirmed, else proposed; Phase 8 item 3); then the NEWEST
+    # activity first (A-2). The sorts are stable: the last-activity sort runs first.
     rank = {"emergency": 0, "urgent": 1, "review": 2, "none": 3}
     trank = {"emergency": 0, "urgent": 1, "soon": 2, "routine": 3, None: 4}
     out.sort(key=lambda c: c["last_activity"], reverse=True)
-    out.sort(key=lambda c: (not c["escalated"], not c["waiting_staff"], rank[c["urgency"]],
+    out.sort(key=lambda c: (not c["escalated"], rank[c["urgency"]], not c["waiting_staff"],
                             trank[c["triage"]]))  # fmt: skip
     return out
 
@@ -279,6 +327,39 @@ def _staff_conv(conn, conversation_id: uuid.UUID) -> Conversation:  # noqa: ANN0
     if conv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
     return conv
+
+
+def ended_state(conn, conv: Conversation) -> str | None:  # noqa: ANN001
+    """A-3: why staff may no longer act on this conversation (`call_ended` / `idle`), or None."""
+    r = conn.execute(
+        "SELECT now(), GREATEST(c.created_at, (SELECT max(x.created_at) FROM "
+        "clinic.chat_messages x WHERE x.conversation_id = c.id)), (SELECT min(v.created_at) "
+        "FROM clinic.voice_call_events v WHERE v.conversation_id = c.id "
+        "AND v.kind = 'call_ended') FROM clinic.chat_conversations c WHERE c.id = %s",
+        (conv.id,),
+    ).fetchone()
+    return _ended_state(conv.channel, r[1], r[2], r[0])
+
+
+def refuse_if_ended(conn, conv: Conversation, user_id: uuid.UUID, action: str) -> None:  # noqa: ANN001
+    """A-3: take-over and staff sends are refused on an ended call / idle chat (409
+    `conversation_ended`, audited). Staff actions only: patient and emergency paths never
+    pass through here."""
+    why = ended_state(conn, conv)
+    if why is None:
+        return
+    PgAuditSink(conn).write(
+        AuditEntry(
+            "user",
+            str(user_id),
+            "chat.staff_action_refused_ended",
+            "chat_conversation",
+            str(conv.id),
+            conv.patient_id,
+            {"attempted": action, "reason": why, "channel": conv.channel},
+        )  # fmt: skip
+    )
+    raise HTTPException(status.HTTP_409_CONFLICT, "conversation_ended")
 
 
 @staff.get("/conversations/{conversation_id}")
@@ -294,16 +375,22 @@ def conversation(conversation_id: uuid.UUID, conn: Conn, _: FrontDeskRead) -> di
     who = None
     if conv.patient_id:
         p = conn.execute(
-            "SELECT given_name || ' ' || family_name, mrn FROM clinic.patients WHERE id = %s",
+            "SELECT given_name || ' ' || family_name, mrn, phone FROM clinic.patients "
+            "WHERE id = %s",
             (conv.patient_id,),
         ).fetchone()
-        who = {"id": str(conv.patient_id), "name": p[0], "mrn": p[1]}
+        # phone: the REGISTERED number of a verified patient ("Call patient", A-3)
+        who = {"id": str(conv.patient_id), "name": p[0], "mrn": p[1], "phone": p[2]}
+    ended = ended_state(conn, conv)
     return {
         "id": str(conv.id),
         "mode": conv.mode,
         "channel": conv.channel,
         "language": conv.language,
         "patient": who,
+        "ended": ended is not None,
+        "ended_reason": ended,
+        "in_callback_queue": _callback_open(conn, conv),
         "escalations": [
             {
                 "id": str(e[0]),
@@ -362,6 +449,7 @@ def _emergency_open(conn, conv: Conversation) -> bool:  # noqa: ANN001
 @staff.post("/conversations/{conversation_id}/takeover")
 def takeover(conversation_id: uuid.UUID, conn: Conn, user: FrontDesk) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
+    refuse_if_ended(conn, conv, user.id, "takeover")
     if conv.mode != "human":
         # The notice goes out while the AI still holds the chat; then the gate refuses AI sends.
         _engine(conn, conv).send("chat.staff_joined", conv.language)
@@ -403,6 +491,7 @@ def staff_message(
     conversation_id: uuid.UUID, body: StaffChatIn, conn: Conn, user: FrontDesk, guard: StaffGuard
 ) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
+    refuse_if_ended(conn, conv, user.id, "staff_message")
     if conv.mode != "human":
         raise HTTPException(status.HTTP_409_CONFLICT, "take_over_first")
     if conv.channel == "voice" and re.search(r"[\u0600-\u06FF]", body.body):
@@ -460,3 +549,57 @@ def staff_message(
         "reason": reason,
         **conversation(conversation_id, conn, user),
     }
+
+
+# -- A-3: add an ended conversation to the callback queue (ADR 0030 §5) --------------------------
+CALLBACK_ALERT_KIND = "frontdesk_callback"  # listed by GET /frontdesk/callbacks
+CALLBACK_REASON = "frontdesk.added"
+
+
+def _callback_open(conn, conv: Conversation) -> bool:  # noqa: ANN001
+    """A front-desk callback item for this conversation that is not yet marked done."""
+    return bool(
+        conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM clinic.staff_alerts a WHERE a.kind = %s "
+            "AND a.session_ref_sha256 = encode(sha256(convert_to(%s, 'UTF8')), 'hex') "
+            "AND COALESCE((SELECT o.outcome FROM clinic.callback_outcomes o "
+            "WHERE o.alert_id = a.id ORDER BY o.created_at DESC LIMIT 1), 'open') <> 'done')",
+            (CALLBACK_ALERT_KIND, conv.ref),
+        ).fetchone()[0]
+    )
+
+
+@staff.post("/conversations/{conversation_id}/callback")
+def add_to_callback_queue(
+    conversation_id: uuid.UUID, conn: Conn, user: FrontDesk
+) -> dict[str, Any]:
+    """Put a chat or call on the callback queue (append-only staff alert, audited). Idempotent
+    while an earlier item for the same conversation is still open. Codes and ids only: the
+    callback list shows the registered phone, language, reason and a transcript link."""
+    conv = _staff_conv(conn, conversation_id)
+    with conn.transaction():
+        already = _callback_open(conn, conv)
+        if not already:
+            PgAlertSink(conn).alert(
+                Alert(
+                    CALLBACK_ALERT_KIND,
+                    "front_desk",
+                    "review",
+                    conv.ref,
+                    conv.patient_id,
+                    (CALLBACK_REASON,),
+                )  # fmt: skip
+            )
+        PgAuditSink(conn).write(
+            AuditEntry(
+                "user",
+                str(user.id),
+                "frontdesk.callback_added",
+                "chat_conversation",
+                str(conv.id),
+                conv.patient_id,
+                {"channel": conv.channel, "reason": CALLBACK_REASON, "already_queued": already},
+            )  # fmt: skip
+        )
+    return {"status": "already_queued" if already else "queued",
+            **conversation(conversation_id, conn, user)}  # fmt: skip

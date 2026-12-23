@@ -1,5 +1,5 @@
 import { apiJson } from "./http";
-import type { ChatTurn, ChatView, ChatSummary, StaffChatSend, StaffChatView, WaitlistEntry } from "./types";
+import type { ChatTurn, ChatUi, ChatView, ChatSummary, StaffChatSend, StaffChatView, WaitlistEntry } from "./types";
 
 // Patient AI chat (ADR 0023). The conversation token travels only in X-Chat-Token; the verified
 // patient session (if any) in X-Patient-Session. Neither ever goes into a URL.
@@ -15,7 +15,7 @@ export const sayChat = (chatToken: string, text: string, patientToken: Tok) =>
 export const chatVerified = (chatToken: string, patientToken: string) =>
   apiJson<ChatView>("/chat/conversations/current/verified", { method: "POST", chatToken, patientToken });
 export const chatBook = (chatToken: string, patientToken: string, slot_id: string) =>
-  apiJson<ChatView & { appointment_id: string }>("/chat/conversations/current/book", { method: "POST", body: { slot_id }, chatToken, patientToken });
+  apiJson<ChatView & { appointment_id: string; ui?: ChatUi }>("/chat/conversations/current/book", { method: "POST", body: { slot_id }, chatToken, patientToken });
 
 // Patient: leave the waitlist (verified session).
 export const leaveWaitlist = (patientToken: string, waitlistId: string) =>
@@ -30,6 +30,9 @@ export const handBack = (tok: Tok, cid: string) =>
   apiJson<StaffChatView>(`/frontdesk/conversations/${id(cid)}/handback`, { method: "POST", staffToken: tok });
 export const staffSay = (tok: Tok, cid: string, body: string) =>
   apiJson<StaffChatSend>(`/frontdesk/conversations/${id(cid)}/messages`, { method: "POST", staffToken: tok, body: { body } });
+// A-3: put an ended call / idle chat on the callback queue (append-only, audited; idempotent).
+export const addToCallbacks = (tok: Tok, cid: string) =>
+  apiJson<StaffChatView & { status: "queued" | "already_queued" }>(`/frontdesk/conversations/${id(cid)}/callback`, { method: "POST", staffToken: tok });
 // Staff quick replies (closed list of approved templates; no runtime guard B call; chat only).
 export const QUICK_REPLY_KEYS = ["staff.quick.call_shortly", "staff.quick.please_hold"] as const;
 export type QuickReplyKey = (typeof QUICK_REPLY_KEYS)[number];
@@ -43,9 +46,11 @@ export const staffQuickReply = (tok: Tok, cid: string, key: QuickReplyKey) =>
 // Red-flag banner actions (H17-C2): recorded and audited server-side; the escalation itself
 // is never changed by them (only a clinician resolves it).
 export type AlertAction = "take_over" | "assign_clinician" | "call_patient";
-export const alertAction = (tok: Tok, escalationId: string, action: AlertAction) =>
-  apiJson<{ actions: string[]; acknowledged: boolean }>(`/frontdesk/escalations/${id(escalationId)}/actions`, {
+// A-4: "assign_clinician" may name an active clinician (clinicianId); omitted = "Any clinician".
+// The server applies an assignment to every OPEN escalation of the same conversation.
+export const alertAction = (tok: Tok, escalationId: string, action: AlertAction, clinicianId?: string) =>
+  apiJson<{ actions: string[]; acknowledged: boolean; escalation_ids?: string[] }>(`/frontdesk/escalations/${id(escalationId)}/actions`, {
     method: "POST",
     staffToken: tok,
-    body: { action },
+    body: clinicianId ? { action, clinician_id: clinicianId } : { action },
   });

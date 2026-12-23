@@ -142,7 +142,8 @@ def test_asr_control_message_and_utterance_energy() -> None:
     msg = {"type": "vad", "mode": "barge", **audio_config.DEFAULTS["ur"].barge.params(),
            "evil": "x"}  # fmt: skip
     kw = vad_kwargs(msg)
-    assert set(kw) == {"threshold", "min_speech_ms", "silence_ms", "min_rms_dbfs", "max_speech_ms"}
+    assert set(kw) == {"threshold", "min_speech_ms", "silence_ms", "min_rms_dbfs", "max_speech_ms",
+                       "onset_gap_ms"}  # fmt: skip
     Endpointer().configure(**kw)  # accepted by the endpointer as is
     assert utterance_dbfs([]) is None
     assert utterance_dbfs([-80.0, -80.0, -30.0, -20.0]) == -25.0

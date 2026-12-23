@@ -47,6 +47,7 @@ from psycopg.types.json import Jsonb
 from services.api.log import log_event
 from services.chat.engine import (
     SPECIALTY_DB,
+    URGENT_VERIFY,
     ChatEngine,
     ChatOutbound,
     Conversation,
@@ -88,6 +89,7 @@ VOICE_KEYS = {
     "chat.transfer_requested": "voice.transfer",
     "chat.staff_joined": "voice.staff_joined",
     "chat.ai_resumed": "voice.ai_resumed",
+    "chat.urgent_verify_for_same_day": "voice.urgent_verify_for_same_day",  # T-15
 }
 EVENT_KINDS = frozenset({
     "call_started", "disclosure_played", "consent_given", "consent_declined", "consent_timeout",
@@ -303,6 +305,13 @@ class VoiceBrain(ChatEngine):
     def _latch(self) -> Route:
         return self._ctx(self.conv.language).latch.route
 
+    def _turn_language(self, text: str) -> str:
+        """V-7 (owner call 2026-12-23): a call STAYS in the language the caller chose (consent
+        1 / 2, key 8, "Urdu mein baat karein" / "English please"). One utterance that is (or is
+        transcribed as) the other language never switches the replies; chat keeps per-message
+        detection (ADR 0023 §2 step 1)."""
+        return self.conv.language if self.conv.language in ("en", "ur") else "en"
+
     # -- call events (append-only, codes only) --------------------------------------------------
     def event(self, kind: str, **detail: Any) -> None:
         if kind not in EVENT_KINDS:
@@ -341,6 +350,8 @@ class VoiceBrain(ChatEngine):
                 keypad: bool = False) -> list[Utterance]:  # fmt: skip
         self.event("consent_given" if given else "consent_declined", method=method,
                    language=language)  # fmt: skip
+        if language in ("en", "ur"):
+            self.conv.language = language  # V-7: the call's language from now on
         if given:
             self.event("language_chosen", language=language, method=method)
             if keypad:
@@ -715,6 +726,8 @@ class VoiceBrain(ChatEngine):
             slots = appointment_slots(PgSystemData(self.conn), appt, pid)
             if not self.send("booking.appointment_confirmed", language, slots).allowed:
                 self.handoff(language, "chat.confirmation_blocked")
+            else:
+                self.ask_deferred_intake(language)  # E-z: the intake deferred behind the offer
         except ProvenanceError:
             self.handoff(language, "chat.confirmation_unavailable")
 
@@ -877,14 +890,24 @@ class VoiceBrain(ChatEngine):
         ).fetchone()
         return r[0] if r else None
 
-    def _urgent_offer(self, language: str, res: TurnResult) -> None:
+    def _urgent_offer(self, language: str, res: TurnResult) -> bool:
+        """Returns True if something is left open (a same-day time, or the identity questions).
+        T-15 (owner 2026-12-23): a caller who has not verified hears "to book a same-day
+        appointment I first need to confirm your identity", then the identity questions; once
+        verified, the same-day times are offered (`_resume` "slots" with today's date). Until
+        that template is approved: the earlier behaviour (one time offered; identity when the
+        caller chooses it)."""
         today = self.today()
         slots = free_slots(self.conn, {"date": today.isoformat()}, today, limit=1)
+        if slots and self.verified is None and self.send(URGENT_VERIFY, language).allowed:
+            self._need_identity("slots", {"query": {"date": today.isoformat()}}, language, res)
+            return res.action == "identity_needed"
         if slots and self._offer_slot(slots[0], language, res, "escalated_urgent"):
-            return
+            return res.action == "escalated_urgent"
         res.action = "escalated_urgent"
         self.alert("urgent_callback_today", "urgent", ("chat.urgent_no_same_day_slot",))
         self._reply("chat.urgent_call_today", language, res)
+        return False
 
     def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
         if c[0] == "drug_readback":

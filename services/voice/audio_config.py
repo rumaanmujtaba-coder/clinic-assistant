@@ -27,6 +27,28 @@ Why each value, in short (the full reasoning is in ADR 0030 §3):
   20 s, so the call can never wait forever on a turn that is not speech.
 - Barge-in profile (while we speak): threshold 0.8, 400 ms, -35 dBFS for both languages; echo of
   our own audio and room speech must not cut a prompt, a caller talking into the phone still can.
+- V-6 (owner call 2026-12-23: prompts, especially the identity questions, cut by echo, noise and
+  short sounds), per language, starting points NOT measured on a noise set:
+  - barge `threshold` 0.85 (was 0.8): clear speech into the phone gives Silero ~0.95+ on nearly
+    every frame; residual echo and room noise sit lower. Once open, the hysteresis (0.70) holds.
+  - barge `min_speech_ms` English 600, Urdu 700 (was 400): coughs, clicks, a door, "hmm", "yes",
+    "ji", "haan ji", "achha" (back-channels said while the other side talks, usual on Pakistani
+    phone calls, more so in Urdu) last about 150-600 ms; a real interruption ("no, I want to
+    cancel") is a phrase. The prompt stops ~0.6-0.7 s after the caller starts: still a barge-in.
+  - barge `onset_gap_ms` 64 (2 frames): the 600 / 700 ms must be SUSTAINED; a dip of up to 64 ms
+    between syllables does not restart the count (so real speech is not penalised by the stricter
+    numbers), a longer pause does (so two short sounds never add up).
+  - barge `min_rms_dbfs` -32 (was -35): close talk after browser AGC is -30 to -20 dBFS, so all of
+    it still passes; echo residue and room speech at -35 to -32 (half the power) no longer do.
+  - `barge_grace_ms` 1000: speech that begins in the first second of our speaking (after silence)
+    never cuts it. That is where the browser's echo canceller re-converges and where our own audio
+    first comes back (downlink + browser output + capture + uplink, ~0.15-0.4 s) and could have
+    reached 600 ms. Such an utterance is "[unclear audio]" (`barge_grace`): the rules run, it is
+    never acted on, and it is not answered with "please repeat" (we have just asked).
+  - `barge_tail_ms` 400: the barge profile stays 400 ms after our last audio was sent, because
+    the end of our audio (and its echo) reaches clinic-asr ~0.15-0.4 s later; the caller's answer
+    cannot arrive that early (human reaction ~0.2 s on top), and speech that starts in the tail
+    still opens a turn, with its audio kept, as soon as the normal profile is back.
 - Whisper confidence (`QualityLimits`): Whisper's own decoding defaults are no-speech
   probability > 0.6 together with average log-probability < -1.0 ("silence"), and compression
   ratio > 2.4 ("repetitive"); we keep those, add a minimum duration and a minimum energy for the
@@ -65,6 +87,7 @@ class VadProfile:
     silence_ms: int  # silence that ends a turn
     min_rms_dbfs: float  # frames quieter than this never count as speech
     max_speech_ms: int = 20_000  # a turn longer than this is closed (steady noise never hangs)
+    onset_gap_ms: int = 0  # V-6: short dips inside an onset that do not restart min_speech_ms
 
     def check(self) -> None:
         if not 0.05 <= self.threshold <= 0.95:
@@ -77,6 +100,8 @@ class VadProfile:
             raise ValueError("vad.min_rms_dbfs must be in [-90, -10]")
         if not 3000 <= self.max_speech_ms <= 60_000:
             raise ValueError("vad.max_speech_ms must be in [3000, 60000]")
+        if not 0 <= self.onset_gap_ms <= 500:
+            raise ValueError("vad.onset_gap_ms must be in [0, 500]")
 
     def params(self) -> dict[str, Any]:
         """What clinic-asr's `{"type": "vad", ...}` control message carries."""
@@ -113,19 +138,38 @@ class LanguageAudio:
     vad: VadProfile
     barge: VadProfile
     quality: QualityLimits = field(default_factory=QualityLimits)
+    # V-6 (2026-12-23), applied by clinic-voice (not sent to clinic-asr):
+    barge_grace_ms: int = 0  # speech that starts this soon after we start speaking never cuts
+    barge_tail_ms: int = 0  # the barge profile stays this long after we stop (echo tail)
+
+    def check(self) -> None:
+        self.vad.check()
+        self.barge.check()
+        self.quality.check()
+        if not 0 <= self.barge_grace_ms <= 3000:
+            raise ValueError("barge_grace_ms must be in [0, 3000]")
+        if not 0 <= self.barge_tail_ms <= 1000:
+            raise ValueError("barge_tail_ms must be in [0, 1000]")
 
 
-_BARGE = VadProfile(threshold=0.8, min_speech_ms=400, silence_ms=400, min_rms_dbfs=-35.0)
 DEFAULTS: dict[str, LanguageAudio] = {
     "en": LanguageAudio(
         vad=VadProfile(threshold=0.5, min_speech_ms=250, silence_ms=400, min_rms_dbfs=-50.0),
-        barge=_BARGE,
+        barge=VadProfile(
+            threshold=0.85, min_speech_ms=600, silence_ms=400, min_rms_dbfs=-32.0, onset_gap_ms=64
+        ),  # fmt: skip
         quality=QualityLimits(min_duration_s=0.25, min_rms_dbfs=-50.0),
+        barge_grace_ms=1000,
+        barge_tail_ms=400,
     ),
     "ur": LanguageAudio(
         vad=VadProfile(threshold=0.6, min_speech_ms=300, silence_ms=400, min_rms_dbfs=-45.0),
-        barge=_BARGE,
+        barge=VadProfile(
+            threshold=0.85, min_speech_ms=700, silence_ms=400, min_rms_dbfs=-32.0, onset_gap_ms=64
+        ),  # fmt: skip
         quality=QualityLimits(no_speech_prob_max=0.5, min_duration_s=0.3, min_rms_dbfs=-45.0),
+        barge_grace_ms=1000,
+        barge_tail_ms=400,
     ),
 }
 
@@ -161,9 +205,7 @@ def load(path: str | None = None) -> dict[str, LanguageAudio]:
         for lang, over in data.items():
             cfg[lang] = _merge(cfg[lang], over, lang)
     for la in cfg.values():
-        la.vad.check()
-        la.barge.check()
-        la.quality.check()
+        la.check()
     return cfg
 
 

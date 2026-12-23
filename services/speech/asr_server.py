@@ -39,6 +39,11 @@ from services.voice.vad import FRAME_SAMPLES, SAMPLE_RATE, Endpointer, rms_dbfs
 
 _LANG_TOKEN = re.compile(r"<\|([a-z]{2,3})\|>")
 PREROLL_FRAMES = 10  # 320 ms of audio kept before speech start
+# V-6 (2026-12-23): a strict profile reports speech_start only after `min_speech_ms` (barge-in:
+# 600-700 ms) of sustained speech; the frames of that onset are kept too, so the transcript of a
+# real barge-in starts at the caller's first word (2.56 s covers any allowed `min_speech_ms`,
+# max 2000 ms, plus tolerated gaps and the lead).
+ONSET_KEEP_FRAMES = 80
 SPECULATE_AFTER_FRAMES = 4  # start the speculative final after 128 ms of silence
 TAIL_S = 0.2  # audio kept after the last voiced frame in a final
 MIN_SPEECH_MS = 200  # shorter voiced bursts (clicks, breaths) do not open a turn
@@ -58,7 +63,14 @@ def script_of(text: str) -> str:
 
 
 _VAD_KEYS = {"threshold": float, "min_speech_ms": int, "silence_ms": int,
-             "min_rms_dbfs": float, "max_speech_ms": int}  # fmt: skip
+             "min_rms_dbfs": float, "max_speech_ms": int, "onset_gap_ms": int}  # fmt: skip
+
+
+def onset_frames(now_s: float, speech_start_s: float, kept: int) -> int:
+    """How many kept frames (before the current one) start a new utterance: 320 ms as before,
+    or, for a longer onset (a strict barge-in profile), the whole onset plus ~96 ms lead."""
+    onset = round((now_s - speech_start_s) / FRAME_S_LEN) - 1  # minus the current frame
+    return max(0, min(kept, max(PREROLL_FRAMES, onset + 3)))
 
 
 def vad_kwargs(ctl: dict) -> dict:
@@ -277,7 +289,7 @@ def build_app(args):  # noqa: ANN001, ANN201
             ep = Endpointer(silence_ms=silence_ms, min_speech_ms=MIN_SPEECH_MS)
             energy: list[float] = []  # frame dBFS of the current utterance (final's rms_dbfs)
             prob = silero_prob_fn()
-            preroll: deque[bytes] = deque(maxlen=PREROLL_FRAMES)
+            preroll: deque[bytes] = deque(maxlen=ONSET_KEEP_FRAMES)
             utt = bytearray()
             utt_start_s = 0.0
             pending = b""
@@ -331,8 +343,9 @@ def build_app(args):  # noqa: ANN001, ANN201
                     was = ep.in_speech
                     ev = ep.push(p, db)
                     if ev and ev.kind == "speech_start":
-                        utt = bytearray(b"".join(preroll))
-                        utt_start_s = ep.now_s - FRAME_S_LEN * (len(preroll) + 1)
+                        keep = onset_frames(ep.now_s, ev.audio_s, len(preroll))
+                        utt = bytearray(b"".join(list(preroll)[len(preroll) - keep :]))
+                        utt_start_s = ep.now_s - FRAME_S_LEN * (keep + 1)
                         utt += frame
                         energy = [db]
                         partial_at, spec = 0, {}

@@ -632,6 +632,50 @@ templates:
         display: آج کوئی خالی وقت باقی نہیں، اس لیے عملے کا کوئی فرد آج ہی آپ کو کال کرے گا۔
         tts: आज कोई ख़ाली वक़्त बाक़ी नहीं, इस लिए अमले का कोई फ़र्द आज ही आप को कॉल करेगा।
 
+  # T-15 (owner 2026-12-23): an URGENT message from a patient who has not verified their identity.
+  # Until the owner approves these with guard B, the engine falls back to the approved
+  # chat.urgent_same_day_offered (chat) / the existing slot offer (calls).
+  - key: chat.urgent_verify_for_same_day
+    purpose: >-
+      Urgent route, patient not verified (T-15) - the earliest same-day time is shown below; to
+      book it the patient first confirms who they are
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          To book a same-day appointment, please verify your identity. Choose the earliest time
+          today below and confirm your details, or type STAFF to talk to a person.
+      ur:
+        display: >-
+          آج ہی کی اپائنٹمنٹ بک کرنے کے لیے براہ کرم اپنی شناخت کی تصدیق کریں۔ نیچے آج کا سب سے
+          پہلا وقت منتخب کریں اور اپنی تفصیلات درج کریں، یا کسی فرد سے بات کے لیے STAFF لکھیں۔
+        tts: >-
+          आज ही की अपॉइंटमेंट बुक करने के लिए बराहे करम अपनी शनाख़्त की तसदीक़ करें। नीचे आज का सब
+          से पहला वक़्त मुंतख़ब करें और अपनी तफ़सीलात दर्ज करें, या किसी फ़र्द से बात के लिए स्टाफ़
+          लिखें।
+
+  - key: voice.urgent_verify_for_same_day
+    purpose: >-
+      Voice urgent route, caller not verified (T-15) - before offering same-day times the caller
+      confirms who they are; the identity questions follow
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          To book a same-day appointment, I first need to confirm your identity. To speak to a
+          person instead, press 0.
+      ur:
+        display: >-
+          آج ہی کی اپائنٹمنٹ بک کرنے کے لیے پہلے مجھے آپ کی شناخت کی تصدیق کرنی ہے۔ اس کے بجائے کسی
+          فرد سے بات کرنے کے لیے 0 دبائیں۔
+        tts: >-
+          आज ही की अपॉइंटमेंट बुक करने के लिए पहले मुझे आप की शनाख़्त की तसदीक़ करनी है। इस के बजाय
+          किसी फ़र्द से बात करने के लिए सिफ़र दबाएँ।
+
   # -- Voice call (Phase 7 part 2, ADR 0026). Pre-synthesised template audio (ADR 0025 §4); the
   # Urdu forms need the native-speaker check like every other template. Seeded in dev/test;
   # production needs the owner's guard B approval run.

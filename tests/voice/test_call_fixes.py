@@ -363,13 +363,15 @@ def test_item4_barge_profile_while_speaking_per_language_profile_otherwise() -> 
         await o.on_key("2")  # Urdu
         await _until(lambda: not o.playing)
         ur = audio_config.DEFAULTS["ur"]
+        # V-6: the barge profile stays for the echo tail (`barge_tail_ms`), then normal
+        await _until(lambda: o.asr_ctl[-1]["mode"] == "normal")
         last = o.asr_ctl[-1]
         assert last["mode"] == "normal" and last["threshold"] == ur.vad.threshold
         assert last["min_rms_dbfs"] == ur.vad.min_rms_dbfs
         barge = [m for m in o.asr_ctl if m["mode"] == "barge"]
         assert all(m["threshold"] >= 0.8 and m["min_speech_ms"] >= 400 for m in barge)
 
-    _call(run)
+    _call(run, reprompt_s=5.0)  # no re-prompt inside the echo tail (real value: 8 s)
 
 
 @pytest.mark.parametrize("ev", [

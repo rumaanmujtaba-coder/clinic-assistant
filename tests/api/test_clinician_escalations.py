@@ -1,13 +1,14 @@
 """Clinician Escalations page (owner items E-y / E-z, 2026-12-22) through the API on Postgres:
 every open escalation is listed, including unverified conversations and voice calls, emergencies
-first then oldest; the view carries the transcript and triage; only a clinician closes one (a new
-resolution row + an audit entry, the escalation row unchanged); "assigned to me" + badge count
-(append-only alert_actions.assignee_id, migration 0019); closing one escalation lowers the triage
-floor only by that escalation (H02-C2). Synthetic data; no model is called."""
+first then newest (A-6); the view carries the transcript and triage; only a clinician closes
+one (a new resolution row + an audit entry, the escalation row unchanged); "assigned to me" +
+badge count (append-only alert_actions.assignee_id, migration 0019); closing one escalation
+lowers the triage floor only by that escalation (H02-C2). Synthetic data; no model is called."""
 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 import psycopg
 import pytest
@@ -61,8 +62,10 @@ def test_lists_all_open_incl_unverified_and_calls_emergencies_first(
     emerg = _esc(worker_conn, call.ref, "emergency", ["stroke.face"], channel="voice")
     _, hs = _hs(factory, "clinician")
     items = api.get("/escalations/clinician", headers=hs).json()
-    keys = [(_RANK[i["severity"]], i["raised_at"]) for i in items]
-    assert keys == sorted(keys)  # emergencies first, then urgent, then oldest first
+    # emergencies first, then urgent, then NEWEST first (owner item A-6, 2026-12-23)
+    keys = [(_RANK[i["severity"]], -datetime.fromisoformat(i["raised_at"]).timestamp())
+            for i in items]  # fmt: skip
+    assert keys == sorted(keys)
     ids = [i["id"] for i in items]
     assert ids.index(str(emerg)) < ids.index(str(urgent))
     u = next(i for i in items if i["id"] == str(urgent))

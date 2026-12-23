@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
-import { QUICK_REPLY_KEYS, getStaffChat, handBack, listChats, staffQuickReply, staffSay, takeOver, type QuickReplyKey } from "../../api/chat";
+import { QUICK_REPLY_KEYS, addToCallbacks, getStaffChat, handBack, listChats, staffQuickReply, staffSay, takeOver, type QuickReplyKey } from "../../api/chat";
 import { ApiError } from "../../api/http";
 import type { ChatSummary, DrugNames, StaffChatView } from "../../api/types";
 import { fmtDateTime } from "../../format";
@@ -18,6 +18,9 @@ import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared"
 // guard B; fail closed) and hand it back to the assistant. Quick replies (chats only): a closed list
 // of approved templates, always offered while staff own a chat, because they need no runtime
 // guard B check and so still work when typed messages fail closed (guard unavailable).
+// A-3: an ended call (hang-up) or idle chat shows "Ended"; take-over and sending are off (the
+// server refuses them too: 409 conversation_ended) and "Call patient" / "Add to callback queue"
+// are offered instead.
 export function ConversationsPage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -34,6 +37,8 @@ export function ConversationsPage() {
   const [refused, setRefused] = useState<string | null>(null); // conversation id whose hand-back was refused
   const [guardDown, setGuardDown] = useState(false); // the last typed message failed: check unavailable
   const [quick, setQuick] = useState<"sent" | "blocked" | null>(null);
+  const [endedRefused, setEndedRefused] = useState<string | null>(null); // conversation id
+  const [callback, setCallback] = useState<"queued" | "already_queued" | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -62,7 +67,29 @@ export function ConversationsPage() {
       // D-b: a refused hand-back says why (an emergency is open), not a generic error. Kept in
       // its own state: the poll clears `error` on every successful refresh.
       if (err instanceof ApiError && err.status === 409 && err.detail === "emergency_open") setRefused(sel);
+      else if (isEnded(err)) endedNow();
       else setError(staffErrorKey(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // A-3: the conversation ended between the last refresh and the click (the server said so).
+  const isEnded = (err: unknown) => err instanceof ApiError && err.status === 409 && err.detail === "conversation_ended";
+  function endedNow() {
+    setEndedRefused(sel);
+    void load();
+  }
+
+  async function queueCallback() {
+    if (!sel) return;
+    setBusy(true);
+    try {
+      const r = await addToCallbacks(token, sel);
+      setView(r);
+      setCallback(r.status);
+    } catch (err) {
+      setError(staffErrorKey(err));
     } finally {
       setBusy(false);
     }
@@ -83,7 +110,8 @@ export function ConversationsPage() {
       } else setBlocked(r.reason ?? t("fd.chat.blockedGeneric"));
       setGuardDown(r.status === "blocked" && r.block_kind === "unavailable");
     } catch (err) {
-      setError(staffErrorKey(err));
+      if (isEnded(err)) endedNow();
+      else setError(staffErrorKey(err));
     } finally {
       setBusy(false);
     }
@@ -99,7 +127,8 @@ export function ConversationsPage() {
       setView(r);
       setQuick(r.status);
     } catch (err) {
-      setError(staffErrorKey(err));
+      if (isEnded(err)) endedNow();
+      else setError(staffErrorKey(err));
     } finally {
       setBusy(false);
     }
@@ -110,6 +139,7 @@ export function ConversationsPage() {
   // A call or chat with an open emergency stays with staff (ADR 0026 §8; owner item D-b): the
   // server refuses the hand-back too (409 emergency_open, audited).
   const handBackBlocked = !!view && view.escalations.some((e) => e.open && e.severity === "emergency");
+  const ended = !!view?.ended;
 
   return (
     <div className="stack fd-page">
@@ -143,6 +173,8 @@ export function ConversationsPage() {
                       setSent(false);
                       setQuick(null);
                       setGuardDown(false);
+                      setEndedRefused(null);
+                      setCallback(null);
                       void getStaffChat(token, c.id).then(setView, (err) => setError(staffErrorKey(err)));
                     }}
                   >
@@ -151,7 +183,7 @@ export function ConversationsPage() {
                     <span className="muted">
                       {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}
                       {" · "}
-                      {t(c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}
+                      <span data-testid={c.ended ? "conv-ended" : undefined}>{t(c.ended ? "fd.chat.ended" : c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
                       {c.waiting_staff ? ` · ${t("fd.waitingStaff")}` : c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
                       {" · "}
                       <bdi>{fmtDateTime(c.last_activity, lang)}</bdi>
@@ -181,11 +213,20 @@ export function ConversationsPage() {
                 />
               ))}
               <p>
-                <strong>{t("fd.chat.mode")}:</strong> <span data-testid="conv-mode">{t(view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
+                <strong>{t("fd.chat.mode")}:</strong> <span data-testid="conv-mode">{t(ended ? "fd.chat.ended" : view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
               </p>
+              {ended && (
+                <EndedPanel
+                  view={view}
+                  busy={busy}
+                  refused={endedRefused === view.id}
+                  callback={callback}
+                  onCallback={() => void queueCallback()}
+                />
+              )}
               <div className="row">
                 {view.mode === "ai" ? (
-                  <Button loading={busy} onClick={() => void run(() => takeOver(token, view.id))}>
+                  <Button loading={busy} disabled={ended} onClick={() => void run(() => takeOver(token, view.id))} data-testid="conv-takeover">
                     {t("fd.chat.takeOver")}
                   </Button>
                 ) : (
@@ -213,7 +254,7 @@ export function ConversationsPage() {
                   </div>
                 ))}
               </ChatLog>
-              {view.mode === "human" && (
+              {view.mode === "human" && !ended && (
                 <form className="stack" onSubmit={send} noValidate>
                   <TextArea label={t("fd.chat.message")} hint={t(view.channel === "voice" ? "fd.call.messageHint" : "fd.chat.messageHint")} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} rows={3} />
                   {blocked && (
@@ -229,7 +270,7 @@ export function ConversationsPage() {
                   </Button>
                 </form>
               )}
-              {view.mode === "human" && (
+              {view.mode === "human" && !ended && (
                 <section className={`stack${guardDown ? " card" : ""}`} aria-labelledby="quick-h" data-testid="quick-replies">
                   <h3 id="quick-h">{t("fd.chat.quick.title")}</h3>
                   <p className="muted">{t("fd.chat.quick.hint")}</p>
@@ -252,6 +293,49 @@ export function ConversationsPage() {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** A-3: an ended call / idle chat. Nobody is there to read a message: phone the patient (the
+ * registered number of a verified patient) or put the conversation on the callback queue. */
+function EndedPanel({ view, busy, refused, callback, onCallback }: {
+  view: StaffChatView;
+  busy: boolean;
+  refused: boolean;
+  callback: "queued" | "already_queued" | null;
+  onCallback: () => void;
+}) {
+  const { t } = useI18n();
+  const phone = view.patient?.phone ?? null;
+  const queued = callback !== null || !!view.in_callback_queue;
+  return (
+    <div className="stack" data-testid="conv-ended-panel">
+      <AlertBanner kind="info" title={t("fd.chat.ended")}>
+        {t(view.ended_reason === "call_ended" ? "fd.chat.endedCall" : "fd.chat.endedIdle")}
+      </AlertBanner>
+      {refused && (
+        <p className="field__error" role="alert" data-testid="conv-ended-refused">
+          {t("fd.chat.endedRefused")}
+        </p>
+      )}
+      <div className="row">
+        {phone ? (
+          <a className="btn btn--secondary" href={`tel:${phone}`} data-testid="conv-call-patient">
+            {t("fd.chat.callPatient")} <bdi dir="ltr">{phone}</bdi>
+          </a>
+        ) : (
+          <span className="muted" data-testid="conv-no-phone">{t("fd.chat.noPhone")}</span>
+        )}
+        <Button variant="secondary" loading={busy} disabled={queued} onClick={onCallback} data-testid="conv-add-callback">
+          {t("fd.chat.addCallback")}
+        </Button>
+      </div>
+      {queued && (
+        <p role="status" data-testid="conv-callback-status">
+          {t(callback === "queued" ? "fd.chat.callbackQueued" : "fd.chat.callbackAlready")}
+        </p>
+      )}
     </div>
   );
 }

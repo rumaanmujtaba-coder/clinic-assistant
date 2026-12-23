@@ -130,7 +130,8 @@ export function ChatPanel() {
     try {
       const r = await chatBook(chatToken, ptok, slot.slot_id);
       setMessages(r.messages);
-      setUi(null);
+      // E-z: after a same-day booking the nurse's intake questions may follow (option buttons)
+      setUi(r.ui ?? null);
       setPendingSlot(null);
     } catch (err) {
       if (isSessionEnded(err)) {

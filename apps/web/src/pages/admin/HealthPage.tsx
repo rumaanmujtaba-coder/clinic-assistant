@@ -1,6 +1,7 @@
 import { getHealth, type EndpointRow } from "../../api/admin";
 import { fmtDateTime } from "../../format";
 import { useI18n } from "../../i18n/I18nProvider";
+import { AlertBanner } from "../../components/AlertBanner";
 import { Table } from "../../components/Table";
 import { HealthBadge, serviceKind, type HealthKind } from "../../components/HealthBadge";
 import { AdminPage, Kv, Section, SnapshotNotice, num, useAdminView } from "./shared";
@@ -22,6 +23,14 @@ export function HealthPage() {
     <AdminPage title="page.admin.health.title" body="page.admin.health.body" busy={busy} onRefresh={() => void load()} error={error} generatedAt={data?.generated_at}>
       {data && chain && mem && (
         <>
+          {(data.config_warnings ?? []).map((w) => (
+            // A-5: e.g. patients are still told to call the placeholder clinic number
+            <div key={w.code} data-testid={`h-config-${w.code}`}>
+              <AlertBanner kind="warning" title={t("admin.h.configWarning")}>
+                {t(w.code === "clinic_phone_placeholder" ? "admin.h.clinicPhonePlaceholder" : "admin.h.safetyConfigUnreadable", { setting: w.setting })}
+              </AlertBanner>
+            </div>
+          ))}
           <Section id="h-services" title={t("admin.h.services")}>
             <Table
               caption={t("admin.h.services")}

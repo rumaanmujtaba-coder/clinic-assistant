@@ -18,7 +18,9 @@ export interface TriageDraft {
   allowed_levels?: TriageLevel[];
   rationale: string[];
   created_at: string;
-  patient: { id: string; name: string; mrn: string } | null;
+  /** null = the chat/call was not verified (T-17); `linked_via: "conversation"` = verified later
+   *  in that conversation (derived on the server, the draft row is never edited). */
+  patient: { id: string; name: string; mrn: string; linked_via?: "intake" | "conversation" } | null;
   conversation_id: string | null;
   open_escalations: string[];
   floor: TriageLevel;

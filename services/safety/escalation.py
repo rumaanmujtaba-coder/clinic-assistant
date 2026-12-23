@@ -167,6 +167,7 @@ class EscalationService:
         from services.safety.redflag.engine import combine
 
         raw = text.raw if isinstance(text, PatientText) else text
+        latch_before = ctx.latch.route
         if model_text_only:
             # ADR 0031: `text` is the fixed text of a button / keyword the rules already judged
             # as sent; only the classifier sees it (the union can only raise, uncertainty
@@ -206,15 +207,88 @@ class EscalationService:
             raised = RedFlagResult(
                 route=union.route, hits=(), lexicon_version=rules.lexicon_version, partial=False
             )
+            advice = None
+            if history and latch_before >= union.route:
+                advice, own = self._own_message_route(raw, rules, classifier, ctx, ai)
+                if own is not None:
+                    # this message's health content, not the earlier turns' (the guard B
+                    # suicidality path would otherwise re-send the advice: A-1)
+                    health = health_reasons(rules, own)
             second = self.handle(
-                raised, ctx, source=union.source, reason_codes=union.reason_codes, ai=ai
-            )
+                raised, ctx, source=union.source, reason_codes=union.reason_codes, ai=ai,
+                advice_route=advice,
+            )  # fmt: skip
         second.errors[:0] = first.errors
         second.alerts[:0] = first.alerts
         second.patient_messages[:0] = first.patient_messages
         second.acted = second.acted or first.acted
         second.health_reasons = health
         return second
+
+    def _own_message_route(
+        self, raw: object, rules: RedFlagResult, classifier: object, ctx: TurnContext, ai: dict
+    ) -> tuple[Route, object | None]:
+        """A-1 (owner manual test 2026-12-23, ADR 0033 §1): which advice THIS message gets.
+
+        The classifier sees the earlier turns (`user_content`: up to 6). After an emergency it
+        sometimes routes an ordinary message ("Can I move my appointment to next week?") by the
+        earlier content, and the patient got the emergency advice again. The union with the
+        history still decides the escalation rows, alerts and the latch (rule 2: unchanged,
+        nothing lowered). Only when an escalation at that level was ALREADY open before this
+        message (`process_turn_union`), the classifier runs once more on the message alone, and
+        the advice follows rules (this message) ∪ that result.
+
+        Uncertainty gives the advice: a failed, timed-out, unparseable or low-confidence answer
+        keeps the history route for the advice (rule 2: if the system can't tell, it escalates).
+        Returns (advice route, the own outcome if it answered surely, else None)."""
+        from services.safety.classifier import MIN_CONFIDENCE
+        from services.safety.redflag.engine import ClassifierOutcome, ClassifierStatus, combine
+
+        try:
+            own = classifier.classify(raw, ())  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001 - never raises; if it does: uncertainty
+            own = ClassifierOutcome(ClassifierStatus.ERROR)
+        sure = own.status is ClassifierStatus.OK and own.confidence >= MIN_CONFIDENCE
+        route = combine(rules, own, min_confidence=MIN_CONFIDENCE) if sure else None
+        ai["own_message"] = {
+            "route": route.name.lower() if route is not None else "uncertain",
+            "status": own.status.value,
+            "call_id": own.call_id,
+            "model_id": own.model_id,
+            "prompt_version": own.prompt_version,
+        }
+        log_event(
+            "escalation.own_message_checked",
+            route_code=ai["own_message"]["route"],
+            reason_code=own.status.value,
+        )
+        if self.audit is not None:
+            try:
+                self.audit.write(
+                    AuditEntry(
+                        # rule 4: an answered check is an AI output (model, prompt, source)
+                        actor_type="ai" if own.model_id and own.prompt_version else "service",
+                        actor_id="safety.redflag",
+                        action="redflag.own_message_checked",
+                        entity_type="conversation",
+                        entity_id=ctx.session.session_ref,
+                        patient_id=ctx.patient_id,
+                        details={
+                            "channel": ctx.channel,
+                            "session_route": ctx.latch.route.name.lower(),
+                            "source_link": ai.get("source_link"),
+                            "ai": dict(ai["own_message"]),
+                        },
+                        model_id=own.model_id,
+                        prompt_version=own.prompt_version,
+                        source_links=(str(ai.get("source_link")),),
+                    )
+                )
+            except Exception:  # noqa: BLE001 - the advice decision stands; staff already alerted
+                log_event("escalation.audit_failed", reason_code="own_message_checked")
+        if route is None:
+            return Route.EMERGENCY, None  # uncertain: the advice and the history's health stand
+        return route, own
 
     def inbound_health_review(
         self, ctx: TurnContext, verdict: object, reasons: tuple[str, ...]
@@ -347,7 +421,11 @@ class EscalationService:
         source: str | None = None,
         reason_codes: list[str] | None = None,
         ai: dict | None = None,
+        advice_route: Route | None = None,
     ) -> EscalationOutcome:
+        """`advice_route` (A-1, ADR 0033 §1): this message's own route when it differs from the
+        union with the earlier turns. It lowers only the patient ADVICE for this message, never
+        the row, the alerts or the latch."""
         before = ctx.latch.route
         route = ctx.latch.update(result.route)
         reasons = list(reason_codes) if reason_codes is not None else result.reason_codes
@@ -357,11 +435,12 @@ class EscalationService:
         out = EscalationOutcome(route=route, acted=False, result_route=result.route)
         if result.route == Route.ROUTINE:
             return out
-        ctx.turn_route = max(ctx.turn_route, result.route)
+        advise = result.route if advice_route is None else min(result.route, advice_route)
+        ctx.turn_route = max(ctx.turn_route, advise)
         if not new_codes and result.route <= before:
             # Nothing new for staff (no new row or alert: never repeat, never lower), but THIS
             # message still gets its advice (S-1, owner 2026-12-22).
-            self._advise(out, result.route, ctx, reasons, alert=False)
+            self._advise(out, advise, ctx, reasons, alert=False)
             return out
         out.acted = True
         level = result.route
@@ -386,7 +465,7 @@ class EscalationService:
         for audience in AUDIENCES[level]:
             self._alert(out, ALERT_KIND[level], audience, SEVERITY[level], ctx, reasons)
 
-        self._advise(out, level, ctx, reasons, alert=True)
+        self._advise(out, advise, ctx, reasons, alert=True)
         self._audit(out, result, ctx, source=source, reasons=reasons, ai=ai)
         log_event(
             "escalation.raised",

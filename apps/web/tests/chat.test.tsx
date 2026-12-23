@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PUBLIC_ROUTES, SLOT, json, mockApi } from "./apiMock";
 import { renderApp, signInAs } from "./helpers";
 import { CHAT_TOKEN_KEY } from "../src/patient/ChatPanel";
+import { PATIENT_TOKEN_KEY } from "../src/patient/PatientSession";
 
 // Synthetic data only. Assistant text is whatever the server sent (approved templates); the
 // client never writes a reply itself.
@@ -49,6 +50,35 @@ describe("patient chat", () => {
     // no verified session yet: verify first, nothing booked
     expect(await screen.findByTestId("chat-verify")).toBeTruthy();
     expect(calls.some((c) => c.path === "/api/chat/conversations/current/book")).toBe(false);
+  });
+
+  it("E-z: after booking the same-day time, the nurse's intake questions show their option buttons", async () => {
+    window.sessionStorage.setItem(PATIENT_TOKEN_KEY, "pt-urgent");
+    const offer = msg(3, "assistant", "To book a same-day appointment, please verify your identity.", "chat.urgent_verify_for_same_day");
+    const { calls } = mockApi({
+      ...PUBLIC_ROUTES,
+      "GET /api/chat/status": { assistant: "available" },
+      "POST /api/chat/conversations": { token: "chat-tok-u", ...view([WELCOME]) },
+      "POST /api/chat/conversations/current/messages": () => ({
+        ...view([WELCOME, msg(2, "patient", "Synthetic lump"), offer]),
+        new_messages: [offer],
+        action: "escalated_urgent",
+        ui: { kind: "slots", slots: [{ slot_id: SLOT.id, provider_name: SLOT.provider_name, starts_at: SLOT.starts_at }] },
+      }),
+      "POST /api/chat/conversations/current/book": () => {
+        const out = [WELCOME, offer, msg(4, "assistant", "Your appointment is booked.", "booking.appointment_confirmed"), msg(5, "assistant", "When did this start? Reply 1 for today …", "intake.onset")];
+        return { ...view(out), verified: true, appointment_id: "a1", new_messages: out.slice(2), ui: { kind: "options", options: ["1", "2", "3", "4"] } };
+      },
+    });
+    renderApp("/book/chat");
+    await screen.findByText(/automated assistant/);
+    await userEvent.type(screen.getByLabelText("Your message"), "Synthetic lump");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await userEvent.click(within(await screen.findByTestId("chat-slots")).getAllByRole("button")[0]);
+    const options = await screen.findByTestId("chat-options");
+    expect(within(options).getAllByRole("button").map((b) => b.textContent)).toEqual(["1", "2", "3", "4"]);
+    const book = calls.find((c) => c.path === "/api/chat/conversations/current/book")!;
+    expect(book.headers.get("X-Patient-Session")).toBe("pt-urgent");
   });
 
   it("'Ask for staff' sends the staff word; the limited assistant shows the degraded notice", async () => {

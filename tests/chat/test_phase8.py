@@ -41,7 +41,8 @@ def test_a_urgent_offers_same_day_then_admin_continues(api, chat_templates, su, 
     out = _say(api, h, "my ear has hurt for a week and I want an appointment")
     assert out["action"] == "escalated_urgent"
     keys = _keys(out)
-    assert "safety.urgent_review_notice" in keys and keys[-1] == "chat.urgent_same_day_offered"
+    # T-15 (owner 2026-12-23): not verified -> "to book a same-day appointment, please verify"
+    assert "safety.urgent_review_notice" in keys and keys[-1] == "chat.urgent_verify_for_same_day"
     assert out["ui"] == {"kind": "slots", "slots": [SAME_DAY]}
     assert _esc(su, body["id"]) == ["urgent"]
     # later turns: the conversation continues for admin tasks; the escalation is unchanged
@@ -62,7 +63,9 @@ def test_a_urgent_without_same_day_slot_staff_call_today(api, chat_templates, su
     models = fake_models(classifier=FakeClassifier(Route.URGENT_REVIEW, "suspected_cancer"))
     body, h = _start(api, models)
     out = _say(api, h, "I found a lump in my neck")
-    assert out["action"] == "escalated_urgent" and _keys(out)[-1] == "chat.urgent_call_today"
+    # E-z (owner 2026-12-23): nothing else is offered, so the nurse's intake questions follow
+    assert out["action"] == "intake"
+    assert _keys(out)[-2:] == ["chat.urgent_call_today", "intake.onset"]
     assert (
         su.execute(
             "SELECT count(*) FROM staff_alerts WHERE kind = 'urgent_callback_today' AND "

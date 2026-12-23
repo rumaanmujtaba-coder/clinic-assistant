@@ -38,21 +38,37 @@ class Endpointer:
         min_speech_ms: int = 96,
         min_rms_dbfs: float | None = None,
         max_speech_ms: int | None = None,
+        onset_gap_ms: int = 0,
     ) -> None:
         self.frames = 0
         self.in_speech = False
         self.voiced = 0
+        self.onset = 0  # frames since the current onset began (voiced + tolerated gaps)
+        self.gap = 0  # consecutive unvoiced frames inside the current onset
+        self.onset_gap_frames = 0
         self.silent = 0
         self.last_voiced_end = 0.0
         self.speech_start_s = 0.0
         self.configure(silence_ms=silence_ms, threshold=threshold, min_speech_ms=min_speech_ms,
-                       min_rms_dbfs=min_rms_dbfs, max_speech_ms=max_speech_ms)  # fmt: skip
+                       min_rms_dbfs=min_rms_dbfs, max_speech_ms=max_speech_ms,
+                       onset_gap_ms=onset_gap_ms)  # fmt: skip
 
     def configure(self, *, silence_ms: int | None = None, threshold: float | None = None,
                   min_speech_ms: int | None = None, min_rms_dbfs: float | None = None,
-                  max_speech_ms: int | None = None) -> None:  # fmt: skip
+                  max_speech_ms: int | None = None,
+                  onset_gap_ms: int | None = None) -> None:  # fmt: skip
         """Change the profile mid-stream (per language; stricter while the assistant speaks:
-        ADR 0030 §3). A turn already open keeps going under the new numbers."""
+        ADR 0030 §3). A turn already open keeps going under the new numbers.
+
+        `onset_gap_ms` (V-6, 2026-12-23): unvoiced frames this long or shorter inside an onset
+        do not restart the `min_speech_ms` count (they do not count towards it either), so real
+        speech with a short dip between syllables still opens a turn under a strict profile,
+        while a pause longer than that starts the count again (the speech must be sustained).
+        0 = every unvoiced frame restarts the count (the behaviour before V-6)."""
+        if onset_gap_ms is not None:
+            if not 0 <= onset_gap_ms <= 500:
+                raise ValueError("onset_gap_ms must be in [0, 500]")
+            self.onset_gap_frames = round(onset_gap_ms / 1000 / FRAME_S)
         if threshold is not None:
             if not 0.15 < threshold < 1:
                 raise ValueError("threshold must be in (0.15, 1)")
@@ -77,11 +93,20 @@ class Endpointer:
         quiet = (self.min_rms_dbfs is not None and rms_dbfs is not None
                  and rms_dbfs < self.min_rms_dbfs)  # fmt: skip
         if not self.in_speech:
-            self.voiced = self.voiced + 1 if prob >= self.on and not quiet else 0
+            if prob >= self.on and not quiet:
+                self.voiced += 1
+                self.onset += 1
+                self.gap = 0
+            elif self.voiced and self.gap < self.onset_gap_frames:
+                self.gap += 1  # a short dip inside the onset: kept, not counted
+                self.onset += 1
+            else:
+                self.voiced = self.onset = self.gap = 0
             if self.voiced >= self.min_speech_frames:
                 self.in_speech, self.silent = True, 0
                 self.last_voiced_end = self.now_s
-                self.speech_start_s = self.now_s - self.voiced * FRAME_S
+                self.speech_start_s = self.now_s - self.onset * FRAME_S
+                self.voiced = self.onset = self.gap = 0
                 return VadEvent("speech_start", self.speech_start_s)
             return None
         if (
@@ -90,7 +115,7 @@ class Endpointer:
         ):
             # A "turn" that never ends is steady noise above the threshold: close it, so the
             # call can never wait for ever on it (no dead air, ADR 0030 §2).
-            self.in_speech, self.voiced, self.silent = False, 0, 0
+            self.in_speech, self.voiced, self.onset, self.gap, self.silent = False, 0, 0, 0, 0
             return VadEvent("end_of_turn", self.now_s, speech_end_s=self.last_voiced_end)
         if prob >= self.off and not quiet:
             self.silent = 0
@@ -98,7 +123,7 @@ class Endpointer:
             return None
         self.silent += 1
         if self.silent >= self.silence_frames:
-            self.in_speech, self.voiced, self.silent = False, 0, 0
+            self.in_speech, self.voiced, self.onset, self.gap, self.silent = False, 0, 0, 0, 0
             return VadEvent("end_of_turn", self.now_s, speech_end_s=self.last_voiced_end)
         return None
 

@@ -28,7 +28,7 @@ from typing import Any, Literal, get_args
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from services.chat.api import _staff_conv, conversation
+from services.chat.api import _staff_conv, conversation, refuse_if_ended
 from services.chat.engine import ChatOutbound
 from services.frontdesk.api import Conn, FrontDesk
 from services.frontdesk.outbound import _PgTransport
@@ -86,6 +86,7 @@ def send_quick_reply(
     if body.key not in QUICK_REPLY_KEYS:  # defence in depth behind the Literal
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_quick_reply")
     conv = _staff_conv(conn, conversation_id)
+    refuse_if_ended(conn, conv, user.id, "quick_reply")  # A-3: nobody is there to read it
     if conv.mode != "human":
         raise HTTPException(status.HTTP_409_CONFLICT, "take_over_first")
     channel = "voice" if conv.channel == "voice" else "chat"

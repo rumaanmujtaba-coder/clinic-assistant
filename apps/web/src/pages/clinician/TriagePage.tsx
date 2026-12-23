@@ -63,8 +63,17 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
   return (
     <section className="card stack" aria-labelledby={hid} data-testid="triage-draft">
       <h2 id={hid}>
-        {d.patient ? <span dir="auto">{d.patient.name} · {d.patient.mrn}</span> : t("triage.unverified")}
+        {d.patient ? (
+          <span dir="auto">{d.patient.name} · {d.patient.mrn}</span>
+        ) : (
+          <span data-testid="triage-unverified">{t("triage.unverified")}</span>
+        )}
       </h2>
+      {d.patient?.linked_via === "conversation" && (
+        <p className="note" data-testid="triage-linked">
+          {t("triage.linkedLater")}
+        </p>
+      )}
       <p className="muted">{fmtDateTime(d.created_at, lang)}</p>
       <dl className="kv">
         <Row label={t("triage.proposed")}>

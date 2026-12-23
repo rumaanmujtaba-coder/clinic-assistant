@@ -165,6 +165,8 @@ export interface Health {
     result: { intact: boolean; rows: number; head_seq: number | null; head_hash?: string | null; break_count?: number } | null;
   };
   residual_risks: { id: string; hazard: string; title: string; treatment: string }[];
+  /** A-5: configuration patients would notice (e.g. the clinic phone is still the placeholder). */
+  config_warnings?: { code: "clinic_phone_placeholder" | "safety_config_unreadable"; setting: string }[];
 }
 
 export const getOperations = (tok: Tok) => apiJson<Operations>("/admin/operations", { staffToken: tok });

@@ -89,20 +89,25 @@ async def resolve(
 
 # -- clinician Escalations page (owner items E-y / E-z, 2026-12-22) ------------------------------
 # Every OPEN escalation, including unverified conversations (patient_id NULL) and voice calls:
-# emergencies first, then urgent, then review, then oldest first. Each row carries its
-# conversation, the latest named assignee (append-only alert_actions.assignee_id, migration
-# 0019), the latest triage result of the same conversation (confirmed first, else the draft) and
+# emergencies first, then urgent, then review, then NEWEST first (owner item A-6, 2026-12-23).
+# Each row carries its conversation, the latest named assignee (append-only
+# alert_actions.assignee_id, migration 0019; A-4: else "any clinician"), the latest triage
+# result of the same conversation (confirmed first, else the draft) and
 # the triage floor computed by clinic.triage_floor() from OPEN escalations only, so resolving one
 # escalation lowers the floor only by that escalation. Closing uses POST /{id}/resolve above
 # (clinic.resolve_escalation(): clinician only, a new row + an audit entry; the escalation row is
 # never changed). Reading, assigning and closing are clinician-only; the clinician list for the
 # front desk's "assign clinician" picker is front desk + clinician. Every assignment and every
 # transcript view is audited.
+from datetime import date, time, timedelta  # noqa: E402
+
 import psycopg  # noqa: E402
+from fastapi import Query  # noqa: E402
 from psycopg.types.json import Jsonb  # noqa: E402
 
 from services.chat.engine import messages as _transcript  # noqa: E402
 from services.frontdesk.api import get_conn  # noqa: E402
+from services.safety.provenance import CLINIC_TZ  # noqa: E402
 
 SyncConn = Annotated[psycopg.Connection, Depends(get_conn)]
 Clinician = Annotated[CurrentUser, Depends(require_roles("clinician"))]
@@ -111,6 +116,12 @@ _SEVERITY_ORDER = "array_position(ARRAY['emergency', 'urgent', 'review'], e.seve
 _ASSIGNEE = (
     "(SELECT a.assignee_id FROM clinic.alert_actions a WHERE a.escalation_id = e.id "
     "AND a.assignee_id IS NOT NULL ORDER BY a.created_at DESC, a.id LIMIT 1)"
+)
+# Owner item A-4 (2026-12-23): an 'assign_clinician' action WITHOUT a named clinician is the
+# front desk's "Any clinician"; it is shown as such while no clinician has been named.
+_ANY_CLINICIAN = (
+    "EXISTS (SELECT 1 FROM clinic.alert_actions a WHERE a.escalation_id = e.id "
+    "AND a.action = 'assign_clinician')"
 )
 _TRIAGE = (
     "(SELECT jsonb_build_object('id', t.id, 'urgency', t.urgency, 'state', t.state, "
@@ -123,7 +134,8 @@ _LIST_SQL = f"""
 SELECT e.id, e.severity, e.reason_codes, e.source, e.channel, e.raised_at,
        COALESCE(e.patient_id, c.patient_id), pa.given_name || ' ' || pa.family_name, pa.mrn,
        e.conversation_ref, c.id, c.channel, x.assignee_id, u.display_name, {_TRIAGE},
-       clinic.triage_floor(e.conversation_ref, COALESCE(e.patient_id, c.patient_id))
+       clinic.triage_floor(e.conversation_ref, COALESCE(e.patient_id, c.patient_id)),
+       {_ANY_CLINICIAN}
   FROM clinic.escalation_status e
   LEFT JOIN clinic.chat_conversations c ON c.ref = e.conversation_ref
   LEFT JOIN clinic.patients pa ON pa.id = COALESCE(e.patient_id, c.patient_id)
@@ -138,7 +150,7 @@ SELECT e.id, e.severity, e.reason_codes, e.source, e.channel, e.raised_at,
        COALESCE(e.patient_id, c.patient_id), pa.given_name || ' ' || pa.family_name, pa.mrn,
        e.conversation_ref, c.id, c.channel, x.assignee_id, u.display_name, {_TRIAGE},
        clinic.triage_floor(e.conversation_ref, COALESCE(e.patient_id, c.patient_id)),
-       e.is_open, e.resolved_at,
+       {_ANY_CLINICIAN}, e.is_open, e.resolved_at,
        (SELECT r.reason FROM clinic.escalation_resolutions r WHERE r.escalation_id = e.id),
        (SELECT ru.display_name FROM clinic.users ru WHERE ru.id = e.resolved_by), c.language
   FROM clinic.escalation_status e
@@ -166,12 +178,65 @@ def _row(r: tuple, me: uuid.UUID) -> dict:
         "assigned_to_me": r[12] == me,
         "triage": r[14],
         "floor": r[15],
+        # A-4: assigned with "Any clinician" (no clinician named yet)
+        "any_clinician": bool(r[16]) and r[12] is None,
     }
 
 
+_CHANNELS = ("chat", "voice", "web", "sms", "phone", "staff")
+
+
 @router.get("/clinician")
-def clinician_escalations(conn: SyncConn, user: Clinician) -> list[dict]:
-    rows = conn.execute(_LIST_SQL + f" ORDER BY {_SEVERITY_ORDER}, e.raised_at, e.id").fetchall()
+def clinician_escalations(
+    conn: SyncConn,
+    user: Clinician,
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+    channel: Annotated[str | None, Query(max_length=10)] = None,
+    verified: Annotated[bool | None, Query()] = None,
+    assigned: Annotated[str | None, Query(max_length=40)] = None,
+) -> list[dict]:
+    """Open escalations, most severe first, then NEWEST first (owner item A-6, 2026-12-23).
+
+    Filters (all optional, combined with AND): `date_from` / `date_to` (inclusive, clinic local
+    date of raised_at), `channel` (the conversation's channel, else the escalation's), `verified`
+    (a patient is linked or not), `assigned` ("me", "unassigned" = no clinician named, or a
+    clinician's user id)."""
+    where: list[str] = []
+    args: list[object] = []
+    if date_from is not None:
+        where.append("e.raised_at >= %s")
+        args.append(datetime.combine(date_from, time(0, 0), CLINIC_TZ))
+    if date_to is not None:
+        where.append("e.raised_at < %s")
+        args.append(datetime.combine(date_to + timedelta(days=1), time(0, 0), CLINIC_TZ))
+    if channel is not None:
+        if channel not in _CHANNELS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_channel")
+        where.append("COALESCE(c.channel, e.channel) = %s")
+        args.append(channel)
+    if verified is not None:
+        where.append(
+            "COALESCE(e.patient_id, c.patient_id) IS " + ("NOT NULL" if verified else "NULL")
+        )
+    if assigned is not None:
+        if assigned == "me":
+            where.append("x.assignee_id = %s")
+            args.append(user.id)
+        elif assigned == "unassigned":
+            where.append("x.assignee_id IS NULL")
+        else:
+            try:
+                who = uuid.UUID(assigned)
+            except ValueError:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_assigned"
+                ) from None
+            where.append("x.assignee_id = %s")
+            args.append(who)
+    sql = _LIST_SQL + "".join(f" AND {w}" for w in where)
+    sql += f" ORDER BY {_SEVERITY_ORDER}, e.raised_at DESC, e.id"
+    rows = conn.execute(sql, args).fetchall()
     return [_row(r, user.id) for r in rows]
 
 
@@ -261,9 +326,9 @@ def escalation_view(escalation_id: uuid.UUID, conn: SyncConn, user: Clinician) -
     ).fetchone()
     if e is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
-    out = _row(e[:16], user.id)
-    out.update(is_open=e[16], resolved_at=e[17], resolution_reason=e[18], resolved_by=e[19],
-               language=e[20])  # fmt: skip
+    out = _row(e[:17], user.id)
+    out.update(is_open=e[17], resolved_at=e[18], resolution_reason=e[19], resolved_by=e[20],
+               language=e[21])  # fmt: skip
     related = []
     if e[9]:
         related = [

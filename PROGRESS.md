@@ -1,5 +1,60 @@
 # Progress
 
+## Session handoff (2026-12-23, owner manual test 11:17–12:14 PKT: escalations, live chats, triage, calls; ADR 0033)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed (read-only `psql` in READ ONLY
+transactions and `docker logs`). `npm run build` rewrote `apps/web/dist`, which the running
+gateway serves: the new pages call endpoints the running backend does not have until it is
+rebuilt. Four sub-agents built the independent items; A-1 was done here.
+
+**Root causes (confirmed in the dev DB):**
+- **A-1:** the classifier sees the earlier turns and routed ordinary messages by an earlier
+  emergency.
+- **A-4:** the banner never sent a clinician id.
+- **A-2:** the list filtered on creation time.
+- **A-3:** `call_ended` and idle time were never checked.
+- **E-z / T-15:** red-flag symptom messages never reached the intake start, and a guard-flagged
+  urgent message never got the same-day offer.
+- **V-7:** calls used the chat engine's per-message language, and consent never stored the
+  language.
+- **V-6:** echo or noise near prompt starts and ends. Only partly confirmed: the voice log was
+  gone after a restart.
+
+**Done (all items):** A-8, A-4, A-1, A-2, A-3, A-6, A-7 (command only; not run), A-5, E-z / T-17,
+T-15, V-6, V-7. Details in ADR 0033.
+
+**Results:** see the commit message.
+
+**For the owner (in this order):**
+1. **Done 2026-12-23:** guard B approved `chat.urgent_verify_for_same_day` v1 and
+   `voice.urgent_verify_for_same_day` v1 (B=safe; owner run). Still open: the pending
+   ADR 0030–0032 templates, and the native-speaker check of the new Urdu strings:
+   - `esc.*`, `fd.assign.*`, `fd.chat.ended*` / `callPatient` / `noPhone` / `addCallback` /
+     `callback*`;
+   - `fd.kind.frontdesk_callback`, `fd.cb.reason.frontdesk_added`;
+   - `admin.h.configWarning` / `clinicPhonePlaceholder` / `safetyConfigUnreadable`;
+   - `triage.unverified` / `linkedLater`;
+   - both template UR forms.
+2. Set `CLINIC_PHONE` in `deploy/.env`, then rebuild the backend and restart backend, voice and
+   clinic-asr (clinic-asr code changed). No migration this session.
+3. **Decide (ADR 0033 §5):** should intake also run after an emergency latch?
+4. **Decide:** a migration so the DB `triage_floor` / `confirm_triage` derive the patient from the
+   conversation (today the API enforces it).
+5. **Decide:** whether to force the ASR language per call. Whisper turned English speech into
+   Arabic script during the identity questions, which gave the repeated "please repeat".
+6. **Tune** the V-6 barge-in values by ear (override file). Check `barge_in` events with
+   `grace_kept` and the `voice.asr_final` lines.
+
+**Non-safety test assertions changed** to the requested behaviour (listed in ADR 0033
+Consequences). No `tests/safety` file was edited.
+
+**Not done / partial:**
+- An abandoned intake leaves no draft (as before).
+- The chat T-15 flow is slot → verify → book, not "verify, then list".
+- The banner's take-over on an ended conversation shows a generic error.
+- Unverified callback items have no phone number.
+
 ## Session handoff (2026-12-22, calls work like chat: owner call test V-1..V-4 + parity; ADR 0032)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's

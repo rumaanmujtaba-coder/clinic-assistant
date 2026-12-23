@@ -289,6 +289,31 @@
   template audio. **Rule 7 (owner decisions, assertions only):** H12-C4 verified-caller test now
   expects the read-backs; H01-C11 / H13-C5 tests wait for the disclosure and consent and assert
   each case's intended state (ADR 0032 Consequences).
+- **2026-12-23 (owner manual test 11:17–12:14 PKT, ADR 0033; H01-C2/C3, H02-C1/C2, H10, H13,
+  H17-C2):** **A-1 (H01-C3)** after an emergency the classifier, which sees the earlier turns,
+  routed ordinary messages ("Can I move my appointment to next week?", "are u listening", STAFF)
+  by the earlier suicidal-ideation turn, so the emergency advice was sent again. Now, when an
+  escalation at that level was already open, the classifier also runs on the message alone and
+  the ADVICE follows that; rows, alerts and the latch keep the union with the history (H10:
+  nothing lowered); an uncertain own-message check gives the advice; audited as an AI output.
+  Safety test `tests/safety/test_a1_own_message_advice.py` (20, four language mixes, chat +
+  voice; mutation-checked). **A-8/A-4 (H17-C2)** clinicians can assign and close from the
+  Escalations list and view (close = clinician-only new row, original unchanged); the front-desk
+  "Assign to clinician" now names a clinician (or "any") and applies to every open escalation of
+  the conversation (before, no assignee was ever sent). **A-3 (H13)** staff could take over and
+  message a call that had ended the day before: ended calls / idle chats now refuse staff
+  take-over and text (409, audited) and offer "call patient" / "add to callback queue"; patient
+  and emergency paths are never gated. **A-2** chats created > 24 h ago but active today were
+  missing from Live chats (fixed: last-activity window; open escalations always listed).
+  **E-z / T-17 (H02-C1/C2)** intake and the draft triage proposal now start on any nurse-review
+  or urgent route, verified or not (draft with the conversation, shown "Unverified", linked to
+  the patient on verification); answers only raise; confirm refused below the derived floor
+  (API). Open: the DB `triage_floor` still uses the row's own patient (migration proposed); intake
+  after an emergency latch is an owner decision. Safety test
+  `tests/safety/test_t17_unverified_triage.py` (6). **V-6/V-7** barge-in harder while we speak
+  (grace 1 s, tail 400 ms, sustained 600/700 ms, −32 dBFS; speech in the grace window: rules +
+  background classifier/guard B, never acted on); a call's language changes only on an explicit
+  choice. No safety test was edited.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

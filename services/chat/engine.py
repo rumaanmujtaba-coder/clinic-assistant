@@ -48,6 +48,20 @@ Phase 8 (ADR 0024, owner decisions A and B, 2026-12-07):
 - Structured intake (report_symptoms): onset, severity, history as numbered templates; the
   answers become a DRAFT triage result (`triage-proposal-v1`, never below the escalation floor)
   for the nurse console. The patient never sees the level.
+
+E-z / T-17 / T-15 (owner manual test 2026-12-23):
+- The intake also starts when THIS message's own route (rules ∪ classifier, `ctx.turn_route`) is
+  nurse review or urgent, verified or not, chat and calls; never on an emergency latch (the
+  staff-will-reply path stands), never while staff hold the conversation, never twice in one
+  conversation, never when guard B is down (the hand-off stands). A guard B flag with health
+  content then gets the intake questions instead of the refusal text (alerts and nurse review
+  unchanged). The draft of an unverified conversation has patient_id NULL, intake_ref = the
+  conversation; the console links it to the patient once the conversation is verified.
+- Order, one open offer at a time: an urgent message gets the urgent notice, then the same-day
+  offer (not verified: "to book a same-day appointment, please verify your identity", T-15),
+  and the intake waits (complaint recorded) until the booking or the next message that is not
+  an admin request; no same-day time -> "staff will call today" and the questions at once. An
+  admin request on a nurse-review message is served first; the questions follow likewise.
 """
 
 from __future__ import annotations
@@ -110,6 +124,9 @@ STAFF_WILL_REPLY = "chat.staff_will_reply"
 # Rate limit: not repeated while it is still the latest assistant message and younger than this
 # (the patient's screen already shows it right above their message). Never silence otherwise.
 STAFF_WILL_REPLY_EVERY_S = 30
+# T-15 (owner 2026-12-23): urgent route, patient not verified: "to book a same-day appointment,
+# please verify your identity" (falls back to chat.urgent_same_day_offered until approved).
+URGENT_VERIFY = "chat.urgent_verify_for_same_day"
 
 
 # -- models -------------------------------------------------------------------------------------
@@ -334,6 +351,11 @@ class ChatEngine:
             self.handoff(self.conv.language, "chat.welcome_blocked")
 
     # -- one patient turn -----------------------------------------------------------------------
+    def _turn_language(self, text: str) -> str:
+        """Reply language of one turn. Chat: each message's own language (ADR 0023 §2 step 1).
+        The voice brain overrides this: a call stays in the chosen language (V-7)."""
+        return _lang(text, self.conv.language)
+
     def turn(self, text: str, *, advised: frozenset[str] = frozenset()) -> TurnResult:
         """`advised`: advice already given for this message (a call's partials, S-1)."""
         self._advised = set(advised)
@@ -348,7 +370,7 @@ class ChatEngine:
             (self.conv.id, text, Jsonb(dn)),
         ).fetchone()[0]
         self._audit_drug_names(mid, dn)
-        language = _lang(text, self.conv.language)
+        language = self._turn_language(text)
         res = TurnResult()
         try:
             self._turn(text, language, res)
@@ -415,20 +437,46 @@ class ChatEngine:
             intent = f_intent.result() if f_intent else None
         inbound = InboundSafetyService(_Fixed(verdict), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
-        # C-1: no refusal once the emergency / urgent advice went out for this message.
+        # E-z / T-17 (owner 2026-12-23): this message's OWN route is nurse review or urgent ->
+        # the intake questions start, verified or not (never on an emergency latch, never twice
+        # in one conversation). Guard B down -> the hand-off stands and no intake starts.
+        flagged = verdict.label in ("unsafe", "controversial")
+        intake_due = verdict.label != "error" and self._auto_intake_due(ctx)
+        # C-1: no refusal once the emergency / urgent advice went out for this message; and no
+        # "I can't help with that here" right before the intake questions (alerts and the nurse
+        # review are unchanged: reply=False only silences the refusal text).
         in_out = inbound.handle(pt, ctx, health_reasons=e_out.health_reasons,
-                                reask_without_health=not ctx.advice_fired)  # fmt: skip
+                                reask_without_health=not ctx.advice_fired and not intake_due,
+                                reply=not (intake_due and flagged))  # fmt: skip
         repeat = self._record_guard_flag(verdict, in_out, bool(e_out.health_reasons))
         res.route = ctx.latch.route.name.lower()
         if self._after_escalation(ctx, language, res):
             return
-        if not in_out.proceed:
+        urgent_new = ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW
+        # T-15: a flagged symptom message whose urgent advice went out still gets the same-day
+        # offer (the refusal was silenced by the advice, C-1); guard B down still ends here.
+        if not in_out.proceed and not (flagged and (intake_due or urgent_new)):
             res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
             if in_out.action == "reask":
                 self._reask(offer, repeat, language, res)
             return
-        if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
-            self._urgent_offer(language, res)  # decision A: same-day offer, then admin continues
+        if intake_due:
+            self._intake_mark()  # the complaint is this message; the questions follow
+        if urgent_new:
+            offered = self._urgent_offer(language, res)  # decision A: same-day offer
+            if intake_due and not offered and res.action == "escalated_urgent":
+                # no same-day time (staff call today): nothing else is offered -> ask now.
+                # With a same-day offer open, the questions wait for the booking or the next
+                # message (one open offer at a time).
+                self._ask(flow.QUESTIONS[0], language, res)
+            return
+        if intake_due and (
+            not in_out.proceed or intent is None or intent.status != "ok"
+            or (intent.intent or "other") not in ADMIN
+        ):  # fmt: skip
+            if in_out.proceed and intent is not None and intent.status == "ok":
+                self._audit_intent(intent)  # rule 4: the model call is traceable either way
+            self._ask(flow.QUESTIONS[0], language, res)
             return
         if intent is None or intent.status != "ok":
             res.action = "handoff"
@@ -436,6 +484,11 @@ class ChatEngine:
             return
         self._audit_intent(intent)
         pending = offer if offer and offer[0] == "intake" else None
+        if pending is None and (intent.intent or "other") not in ADMIN and self._intake_unasked():
+            # E-z: a deferred intake (an admin request or a same-day offer came first) is asked
+            # on the next message that is not an admin request.
+            self._ask(flow.QUESTIONS[0], language, res)
+            return
         if pending and (intent.intent or "other") not in ADMIN:
             # Free text while an intake question waits: the answer is not a listed option, so it
             # is recorded as unknown (uncertainty raises the proposal) and intake moves on.
@@ -691,31 +744,82 @@ class ChatEngine:
             self._intake_answer(value[0], value[1], language, res)
 
     # -- decision A: urgent route --------------------------------------------------------------
-    def _urgent_offer(self, language: str, res: TurnResult) -> None:
-        """Earliest same-day appointment (system data), or a same-day call from staff."""
+    def _urgent_offer(self, language: str, res: TurnResult) -> bool:
+        """Earliest same-day appointment (system data), or a same-day call from staff. Returns
+        True if an offer is left open (the same-day time). T-15 (owner 2026-12-23): a patient
+        who has not verified is told that booking it needs their identity first (the slot
+        button opens the verification, then books); until that template is approved, the
+        approved same-day offer is used (it leads to the same verification on booking)."""
         today = self.today()
         slots = free_slots(self.conn, {"date": today.isoformat()}, today, limit=1)
         if slots:
             res.action = "escalated_urgent"
-            self._reply("chat.urgent_same_day_offered", language, res)
+            if self.verified is None and self.send(URGENT_VERIFY, language).allowed:
+                pass
+            else:
+                self._reply("chat.urgent_same_day_offered", language, res)
             if res.action == "escalated_urgent":
                 res.ui = {"kind": "slots", "slots": slots}
                 self._offer("slots", {"slots": slots})
-        else:
-            res.action = "escalated_urgent"
-            self.alert("urgent_callback_today", "urgent", ("chat.urgent_no_same_day_slot",))
-            self._reply("chat.urgent_call_today", language, res)
-            if res.action == "handoff":
-                return
-            res.action = "escalated_urgent"
+                return True
+            return False
+        res.action = "escalated_urgent"
+        self.alert("urgent_callback_today", "urgent", ("chat.urgent_no_same_day_slot",))
+        self._reply("chat.urgent_call_today", language, res)
+        if res.action == "handoff":
+            return False
+        res.action = "escalated_urgent"
+        return False
 
     # -- intake ----------------------------------------------------------------------------------
-    def _intake_start(self, language: str, res: TurnResult) -> None:
+    def _auto_intake_due(self, ctx: TurnContext) -> bool:
+        """E-z / T-17 (owner 2026-12-23): THIS message's own route (rules ∪ classifier) is nurse
+        review or urgent, the session is below an emergency (after an emergency ordinary
+        messages get chat.staff_will_reply, ADR 0031), the AI holds the conversation, and no
+        intake was started in this conversation yet (never a loop). Verified or not."""
+        if self.conv.mode == "human" or ctx.latch.route >= Route.EMERGENCY:
+            return False
+        if ctx.turn_route not in (Route.NURSE_REVIEW, Route.URGENT_REVIEW):
+            return False
+        return not self.conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM clinic.intake_answers WHERE conversation_id = %s)",
+            (self.conv.id,),
+        ).fetchone()[0]
+
+    def _intake_mark(self) -> None:
+        """The intake starts: its complaint is the latest patient message (source link)."""
         self.conn.execute(
             "INSERT INTO clinic.intake_answers (conversation_id, question, chat_message_id) "
             "VALUES (%s, 'complaint', %s)",
             (self.conv.id, self._last_patient_id()),
         )
+
+    def _intake_unasked(self) -> bool:
+        """An intake was started (complaint recorded) but its first question not yet asked:
+        deferred behind a same-day offer or an admin request (one open offer at a time)."""
+        start, answers = self._intake_answers()
+        if start is None or answers:
+            return False
+        return not self.conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM clinic.chat_offers o WHERE o.conversation_id = %s "
+            "AND o.kind = 'intake' AND o.chat_message_id > (SELECT COALESCE(chat_message_id, 0) "
+            "FROM clinic.intake_answers WHERE id = %s))",
+            (self.conv.id, start),
+        ).fetchone()[0]
+
+    def ask_deferred_intake(self, language: str) -> TurnResult:
+        """After a booking (chat book endpoint, call booking): ask the deferred intake's first
+        question, unless staff hold the conversation or an emergency is open."""
+        res = TurnResult()
+        if self.conv.mode == "human" or not self._intake_unasked():
+            return res
+        if self._ctx(language).latch.route >= Route.EMERGENCY:
+            return res
+        self._ask(flow.QUESTIONS[0], language, res)
+        return res
+
+    def _intake_start(self, language: str, res: TurnResult) -> None:
+        self._intake_mark()
         self._ask(flow.QUESTIONS[0], language, res)
 
     def _ask(self, q: flow.Question, language: str, res: TurnResult) -> None:

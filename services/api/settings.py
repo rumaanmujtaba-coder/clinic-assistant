@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     # Patient-page "assistant limited" banner (ADR 0021): an on-premises AI health URL probed
     # with a 0.5 s timeout. Empty (the default in part 2a, which has no patient chat) = limited.
     clinic_ai_health_url: str = ""
+
+    # Owner item A-3 (2026-12-23): a web chat with no message for this many minutes is shown to
+    # staff as "Ended" (take-over and staff sends refused; "Call patient" / "Add to callback
+    # queue" offered instead). Derived, not stored: a new patient message re-activates the chat.
+    # Calls end on hang-up (voice_call_events 'call_ended') and stay ended.
+    clinic_chat_idle_end_minutes: int = Field(default=30, ge=1, le=1440)
 
     # ADR 0010 §9: 'production' refuses the seed profile (clinic.seed_transition).
     clinic_deploy_profile: DeployProfile = "dev"

@@ -256,7 +256,11 @@ export interface ChatSummary {
   needs_staff: boolean;
   /** ADR 0030 §5: asked for a person and nobody has taken it over yet. */
   waiting_staff?: boolean;
+  /** A-3: a call after hang-up, or a chat idle for the configured time. Staff cannot act on it. */
+  ended?: boolean;
+  ended_reason?: EndedReason | null;
 }
+export type EndedReason = "call_ended" | "idle";
 export interface ChatEscalation {
   id: string;
   severity: Urgency;
@@ -271,9 +275,13 @@ export interface StaffChatView {
   mode: "ai" | "human";
   channel?: "chat" | "voice";
   language: string;
-  patient: { id: string; name: string; mrn: string } | null;
+  patient: { id: string; name: string; mrn: string; phone?: string | null } | null;
   escalations: ChatEscalation[];
   messages: ChatMessage[];
+  /** A-3: take-over and sending are refused (409 conversation_ended); offer call / callback. */
+  ended?: boolean;
+  ended_reason?: EndedReason | null;
+  in_callback_queue?: boolean;
 }
 export interface StaffChatSend extends StaffChatView {
   status: "sent" | "blocked";

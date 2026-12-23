@@ -34,21 +34,28 @@ from services.intake import flow
 router = APIRouter(prefix="/triage", tags=["triage"])
 Nurse = Annotated[CurrentUser, Depends(require_roles("nurse", "clinician"))]
 
-_DRAFTS = """
-SELECT t.id, t.urgency, t.rationale, t.created_at, t.intake_ref, t.patient_id,
+# T-17 (owner 2026-12-23): a draft from an UNVERIFIED chat or call has patient_id NULL and
+# intake_ref = the conversation. Once that conversation is verified (bound to a patient), the
+# draft is shown linked to that patient: derived here at read time from the conversation, the
+# triage row is never edited. The floor uses the same derived patient (H02-C2: open escalations
+# of the conversation OR of that patient on any channel).
+_PATIENT = "COALESCE(t.patient_id, c.patient_id)"
+_DRAFTS = f"""
+SELECT t.id, t.urgency, t.rationale, t.created_at, t.intake_ref, {_PATIENT},
        pa.given_name || ' ' || pa.family_name, pa.mrn, c.id,
        (SELECT array_agg(e.severity ORDER BY e.raised_at) FROM clinic.escalation_status e
          WHERE e.is_open AND (e.conversation_ref = t.intake_ref
-               OR (t.patient_id IS NOT NULL AND e.patient_id = t.patient_id))),
-       clinic.triage_floor(t.intake_ref, t.patient_id)
+               OR ({_PATIENT} IS NOT NULL AND e.patient_id = {_PATIENT}))),
+       clinic.triage_floor(t.intake_ref, {_PATIENT}),
+       t.patient_id IS NULL AND c.patient_id IS NOT NULL
   FROM clinic.triage_results t
-  LEFT JOIN clinic.patients pa ON pa.id = t.patient_id
   LEFT JOIN clinic.chat_conversations c ON c.ref = t.intake_ref
+  LEFT JOIN clinic.patients pa ON pa.id = {_PATIENT}
  WHERE t.state = 'draft'
  ORDER BY greatest(clinic.triage_level_rank(t.urgency),
-                   clinic.triage_level_rank(clinic.triage_floor(t.intake_ref, t.patient_id))) DESC,
+                   clinic.triage_level_rank(clinic.triage_floor(t.intake_ref, {_PATIENT}))) DESC,
           t.created_at
-"""
+"""  # noqa: S608 - a constant expression, no input
 
 
 def _intake(conn: psycopg.Connection, conversation_id: uuid.UUID | None, tid: uuid.UUID) -> dict:
@@ -99,7 +106,18 @@ def drafts(conn: Conn, _: Nurse) -> list[dict[str, Any]]:
                 "id": str(r[0]),
                 **served(r[1], r[2].split(";"), floor),
                 "created_at": r[3].isoformat(),
-                "patient": {"id": str(r[5]), "name": r[6], "mrn": r[7]} if r[5] else None,
+                # None = not verified (the console shows "Unverified"); `linked_via` says the
+                # patient came from the conversation's later verification (T-17)
+                "patient": (
+                    {
+                        "id": str(r[5]),
+                        "name": r[6],
+                        "mrn": r[7],
+                        "linked_via": "conversation" if r[11] else "intake",
+                    }  # fmt: skip
+                    if r[5]
+                    else None
+                ),
                 "conversation_id": str(r[8]) if r[8] else None,
                 "open_escalations": list(r[9] or []),
                 **_intake(conn, r[8], r[0]),
@@ -118,11 +136,22 @@ def confirm(triage_id: uuid.UUID, body: ConfirmIn, conn: Conn, user: Nurse) -> d
     reason, raised = body.reason, False
     try:
         with conn.transaction():
+            # T-17: the floor of a draft from an unverified conversation that was verified
+            # later also counts that patient's open escalations on other channels (derived from
+            # the conversation, as on the console). Postgres re-checks its own floor below.
             row = conn.execute(
-                "SELECT urgency, state, clinic.triage_floor(intake_ref, patient_id) "
-                "FROM clinic.triage_results WHERE id = %s",
+                "SELECT t.urgency, t.state, clinic.triage_floor(t.intake_ref, "
+                "COALESCE(t.patient_id, c.patient_id)) FROM clinic.triage_results t "
+                "LEFT JOIN clinic.chat_conversations c ON c.ref = t.intake_ref WHERE t.id = %s",
                 (triage_id,),
             ).fetchone()
+            if (
+                row is not None
+                and row[1] == "draft"
+                and row[2] in flow.LEVELS
+                and flow.LEVELS.index(body.urgency) < flow.LEVELS.index(row[2])
+            ):
+                raise HTTPException(status.HTTP_409_CONFLICT, "below_escalation_floor")
             if row is not None and row[1] == "draft" and not (reason or "").strip():
                 # Confirming the SERVED proposal (raised to the current floor): the change path
                 # with an automatic reason. Only exactly the floor level qualifies; any other

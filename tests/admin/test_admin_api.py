@@ -439,3 +439,17 @@ def test_handoff_reason_classification():
     assert handoff_reason(["chat.blocked.chat.menu"]) == "guard_flag"
     assert handoff_reason(["classifier.error"]) == "error"
     assert handoff_reason(["something.else"]) == "other"
+
+
+# -- A-5: configuration warnings ------------------------------------------------------------------
+
+
+def test_health_warns_while_clinic_phone_is_the_placeholder(admin_client, seeded, monkeypatch):
+    monkeypatch.delenv("CLINIC_PHONE", raising=False)
+    body = admin_client.get("/admin/health", headers=bearer(seeded.users["admin"])).json()
+    assert body["config_warnings"] == [
+        {"code": "clinic_phone_placeholder", "setting": "CLINIC_PHONE"}
+    ]
+    monkeypatch.setenv("CLINIC_PHONE", "+920042000001")
+    body = admin_client.get("/admin/health", headers=bearer(seeded.users["admin"])).json()
+    assert body["config_warnings"] == []

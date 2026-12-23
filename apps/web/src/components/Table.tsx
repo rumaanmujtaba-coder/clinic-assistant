@@ -73,7 +73,9 @@ export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
           {sorted.map((row) => (
             <tr key={rowKey(row)} tabIndex={-1} onKeyDown={(e) => onKey(e, row)} onFocus={(e) => e.currentTarget.setAttribute("tabindex", "0")} onBlur={(e) => e.currentTarget.setAttribute("tabindex", "-1")}>
               {columns.map((c) => (
-                <td key={c.key}>{c.render(row)}</td>
+                <td key={c.key} data-label={c.header}>
+                  {c.render(row)}
+                </td>
               ))}
             </tr>
           ))}

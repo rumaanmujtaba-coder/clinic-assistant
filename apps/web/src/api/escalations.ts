@@ -28,6 +28,8 @@ export interface ClinicianEscalation {
   conversation_channel: string | null;
   assignee: { id: string; name: string } | null;
   assigned_to_me: boolean;
+  /** A-4: the front desk assigned it to "Any clinician" and no clinician is named yet. */
+  any_clinician?: boolean;
   triage: EscTriage | null;
   floor: TriageLevel;
 }
@@ -54,7 +56,22 @@ export interface EscalationView extends ClinicianEscalation {
 
 type Tok = string | null;
 const enc = encodeURIComponent;
-export const getClinicianEscalations = (tok: Tok) => apiJson<ClinicianEscalation[]>("/escalations/clinician", { staffToken: tok });
+/** A-6 server-side filters; empty values are not sent. */
+export interface EscFilters {
+  date_from?: string;
+  date_to?: string;
+  channel?: string;
+  verified?: "true" | "false" | "";
+  assigned?: string; // "me" | "unassigned" | a clinician's user id
+}
+export interface ClinicianOption {
+  id: string;
+  name: string;
+}
+export const getClinicianEscalations = (tok: Tok, filters: EscFilters = {}) =>
+  apiJson<ClinicianEscalation[]>("/escalations/clinician", { staffToken: tok, query: { ...filters } });
+/** Active clinician-role users (front desk + clinician may read it). */
+export const getClinicians = (tok: Tok) => apiJson<ClinicianOption[]>("/escalations/clinicians", { staffToken: tok });
 export const getAssignedCount = (tok: Tok) => apiJson<{ count: number }>("/escalations/assigned/count", { staffToken: tok });
 export const getEscalationView = (tok: Tok, id: string) => apiJson<EscalationView>(`/escalations/${enc(id)}/view`, { staffToken: tok });
 export const assignEscalation = (tok: Tok, id: string, assigneeId?: string) =>

@@ -3,15 +3,35 @@
 Emergency numbers are configuration, never hard-coded template text. Defaults: Rescue 1122 and
 Edhi 115. Override with a YAML file named by CLINIC_SAFETY_CONFIG (same shape as DEFAULTS).
 The clinic name and phone below are synthetic placeholders (rule 6).
+
+The clinic phone (owner item A-5, 2026-12-23) comes from the environment variable CLINIC_PHONE
+(deploy/.env, gitignored), which overrides the YAML / default value. It must look like a phone
+number (`+` and 7-15 digits; spaces, dashes, dots and brackets are removed first); anything else
+is ignored and the placeholder stays. The admin Service health page warns while the configured
+number is still the placeholder.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+
+PLACEHOLDER_CLINIC_PHONE = "+920000000000"
+# Same shape as the `phone_number` slot type (services/safety/slots.py), so the configured number
+# always passes the gate's slot validation.
+_PHONE_RE = re.compile(r"^\+?[0-9]{7,15}$")
+
+
+def normalise_phone(raw: str | None) -> str | None:
+    """`+92 42 111-222-333` -> `+9242111222333`; None if it is not a phone number."""
+    if raw is None:
+        return None
+    v = re.sub(r"[\s\-.()]", "", raw)
+    return v if _PHONE_RE.match(v) else None
 
 
 @dataclass(frozen=True)
@@ -52,6 +72,10 @@ class SafetyConfig:
     def emergency_numbers(self) -> frozenset[str]:
         return frozenset(s.number for s in self.emergency_services)
 
+    @property
+    def clinic_phone_is_placeholder(self) -> bool:
+        return self.clinic_phone == PLACEHOLDER_CLINIC_PHONE
+
 
 DEFAULTS = {
     "emergency_services": [
@@ -67,7 +91,7 @@ DEFAULTS = {
         },
     ],
     "clinic_name": {"en": "Clinic", "ur_display": "کلینک", "ur_tts": "क्लिनिक"},
-    "clinic_phone": "+920000000000",
+    "clinic_phone": PLACEHOLDER_CLINIC_PHONE,
 }
 
 
@@ -82,10 +106,15 @@ def load_config(path: Path | None = None, deploy_profile: str | None = None) -> 
     )
     if len(services) < 1 or any(not s.number.isdigit() for s in services):
         raise ValueError("emergency_services must list at least one all-digit number")
+    phone = (
+        normalise_phone(os.environ.get("CLINIC_PHONE"))
+        or normalise_phone(str(data.get("clinic_phone", "")))
+        or PLACEHOLDER_CLINIC_PHONE
+    )
     return SafetyConfig(
         emergency_services=services,
         clinic_name=NamedForms(**data["clinic_name"]),
-        clinic_phone=str(data["clinic_phone"]),
+        clinic_phone=phone,
         deploy_profile=deploy_profile
         or os.environ.get("CLINIC_DEPLOY_PROFILE", "dev").strip().lower(),
     )

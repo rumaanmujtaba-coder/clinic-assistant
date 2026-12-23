@@ -59,6 +59,19 @@ describe("nurse triage console", () => {
     expect(await within(card).findByRole("alert")).toBeTruthy();
   });
 
+  it("T-17: a draft from an unverified chat or call shows Unverified; a later verification links it", async () => {
+    signInAs("nurse");
+    const linked = { ...DRAFT, id: "t2", patient: { id: "p1", name: "Synthetic Patient", mrn: "MRN-SYN-1", linked_via: "conversation" } };
+    mockApi({ "GET /api/triage/drafts": [DRAFT, linked] });
+    renderApp("/staff/clinician/triage");
+    const cards = await screen.findAllByTestId("triage-draft");
+    expect(within(cards[0]).getByTestId("triage-unverified").textContent).toBe("Unverified");
+    expect(within(cards[0]).queryByTestId("triage-linked")).toBeNull();
+    expect(within(cards[1]).queryByTestId("triage-unverified")).toBeNull();
+    expect(within(cards[1]).getByText(/Synthetic Patient/)).toBeTruthy();
+    expect(within(cards[1]).getByTestId("triage-linked")).toBeTruthy();
+  });
+
   it("is not open to the front desk", async () => {
     signInAs("front_desk");
     mockApi({ ...PUBLIC_ROUTES, "GET /api/triage/drafts": [DRAFT] });

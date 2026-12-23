@@ -11,6 +11,8 @@
 - The client-side limiter (ADR 0020 §8): queue depth, in flight, rejections since start.
 - Memory: /proc/meminfo against the ADR 0002 envelope; per-service footprints come from the
   operator snapshot (the backend cannot see other containers).
+- Configuration warnings (owner item A-5): the clinic phone patients are told to call is still
+  the synthetic placeholder (set CLINIC_PHONE in deploy/.env and restart backend + voice).
 """
 
 from __future__ import annotations
@@ -253,3 +255,16 @@ def egress_from_endpoints(endpoints: list[dict[str, Any]]) -> dict[str, Any]:
 
 def now_utc() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
+
+
+def config_warnings(load: Callable[[], Any] | None = None) -> list[dict[str, str]]:
+    """Configuration that patients would notice. Never raises: a failed read is a warning too."""
+    try:
+        from services.safety.config import load_config
+
+        cfg = (load or load_config)()
+        if cfg.clinic_phone_is_placeholder:
+            return [{"code": "clinic_phone_placeholder", "setting": "CLINIC_PHONE"}]
+        return []
+    except Exception:  # noqa: BLE001
+        return [{"code": "safety_config_unreadable", "setting": "CLINIC_SAFETY_CONFIG"}]
