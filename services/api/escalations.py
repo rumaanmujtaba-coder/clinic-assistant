@@ -96,8 +96,9 @@ async def resolve(
 # the triage floor computed by clinic.triage_floor() from OPEN escalations only, so resolving one
 # escalation lowers the floor only by that escalation. Closing uses POST /{id}/resolve above
 # (clinic.resolve_escalation(): clinician only, a new row + an audit entry; the escalation row is
-# never changed). Reading, assigning and closing are clinician-only; the clinician list for the
-# front desk's "assign clinician" picker is front desk + clinician. Every assignment and every
+# never changed). Reading and assigning are clinician + nurse (A-12: a nurse names a clinician,
+# never "assign to me"); closing is clinician-only; the clinician list for the pickers is front
+# desk + nurse + clinician. Every assignment and every
 # transcript view is audited.
 from datetime import date, time, timedelta  # noqa: E402
 
@@ -111,6 +112,9 @@ from services.safety.provenance import CLINIC_TZ  # noqa: E402
 
 SyncConn = Annotated[psycopg.Connection, Depends(get_conn)]
 Clinician = Annotated[CurrentUser, Depends(require_roles("clinician"))]
+# A-12 (owner 2026-12-23): nurses VIEW escalations and assign them to a clinician; only a
+# clinician closes (POST /{id}/resolve above, and clinic.resolve_escalation() in the database).
+ClinicalStaff = Annotated[CurrentUser, Depends(require_roles("clinician", "nurse"))]
 
 _SEVERITY_ORDER = "array_position(ARRAY['emergency', 'urgent', 'review'], e.severity)"
 _ASSIGNEE = (
@@ -189,7 +193,7 @@ _CHANNELS = ("chat", "voice", "web", "sms", "phone", "staff")
 @router.get("/clinician")
 def clinician_escalations(
     conn: SyncConn,
-    user: Clinician,
+    user: ClinicalStaff,
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,
     channel: Annotated[str | None, Query(max_length=10)] = None,
@@ -253,7 +257,7 @@ def assigned_count(conn: SyncConn, user: Clinician) -> dict[str, int]:
 @router.get("/clinicians")
 def clinicians(
     conn: SyncConn,
-    _: Annotated[CurrentUser, Depends(require_roles("front_desk", "clinician"))],
+    _: Annotated[CurrentUser, Depends(require_roles("front_desk", "nurse", "clinician"))],
 ) -> list[dict]:
     rows = conn.execute(
         "SELECT id, display_name FROM clinic.users WHERE role = 'clinician' AND is_active "
@@ -301,8 +305,11 @@ def record_assignment(
 
 
 @router.post("/{escalation_id}/assign")
-def assign(escalation_id: uuid.UUID, body: AssignIn, conn: SyncConn, user: Clinician) -> dict:
-    """A clinician takes an escalation ("assign to me") or names another clinician."""
+def assign(escalation_id: uuid.UUID, body: AssignIn, conn: SyncConn, user: ClinicalStaff) -> dict:
+    """A clinician takes an escalation ("assign to me") or names another clinician. A nurse
+    (A-12) names a clinician; "assign to me" is refused (422 `assignee_required`)."""
+    if user.role == "nurse" and body.assignee_id is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "assignee_required")
     is_open = conn.execute(
         "SELECT is_open FROM clinic.escalation_status WHERE id = %s", (escalation_id,)
     ).fetchone()
@@ -317,7 +324,7 @@ def assign(escalation_id: uuid.UUID, body: AssignIn, conn: SyncConn, user: Clini
 
 
 @router.get("/{escalation_id}/view")
-def escalation_view(escalation_id: uuid.UUID, conn: SyncConn, user: Clinician) -> dict:
+def escalation_view(escalation_id: uuid.UUID, conn: SyncConn, user: ClinicalStaff) -> dict:
     """One escalation with its conversation / call transcript (staff view), the other
     escalations of the same conversation, its triage results and the current floor."""
     e = conn.execute(

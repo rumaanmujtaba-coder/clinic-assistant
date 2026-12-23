@@ -56,7 +56,7 @@ def _item(api, hs, esc, **params):  # noqa: ANN001, ANN202
 
 
 # -- A-8: role checks ---------------------------------------------------------------------------
-@pytest.mark.parametrize("role", ["nurse", "front_desk", "admin"])
+@pytest.mark.parametrize("role", ["front_desk", "admin"])  # nurse: A-12, see the safety test
 def test_a8_non_clinicians_cannot_assign_or_close(
     api, conn, factory, worker_conn, su, role
 ) -> None:  # noqa: ANN001, E501

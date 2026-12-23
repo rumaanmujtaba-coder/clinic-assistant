@@ -1,7 +1,7 @@
 # ADR 0035: Owner retest 2026-12-23 (15:08–15:50 PKT): intake answers, ended conversations, patient "End chat", Escalations filters, nurses on Escalations
 
-- **Status:** Accepted for §1–§4. §5 (A-12 server side) is **waiting on the owner**: it needs a change
-  to a safety test (CLAUDE.md rule 7).
+- **Status:** Accepted. §5 A-12 server side: the owner approved the rule-7 safety-test change
+  described there on 2026-12-23.
 - **Date:** 2026-12-23
 - **Deciders:** Rumaan Mujtaba (owner); implemented by Claude Code
 - **Builds on:** ADR 0031, 0032, 0033 and 0034. Nothing in them is undone.
@@ -130,7 +130,7 @@ Copy change: "No phone number on record" is now "Number not known (the patient i
 - **A-12, web (done).** The page is role-aware. A nurse sees no "Assign to me", no "Assigned to me"
   filter and no "Close with reason", and gets a note that only a clinician closes. Clinicians are
   unchanged.
-- **A-12, server (NOT applied; owner decision needed).** The change is ready as a patch:
+- **A-12, server (applied after the owner's approval, see below).** The change:
   - list and view for `nurse` + `clinician`;
   - assign for `nurse` + `clinician`; a nurse must name a clinician (`assignee_required`); the DB
     already rejects a non-clinician assignee;
@@ -144,6 +144,22 @@ Copy change: "No phone number on record" is now "Number not known (the patient i
   owner. The proposed test change keeps every "nurse cannot close" assertion and moves the nurse's
   read / assign checks into a new positive test. `test_a8_non_clinicians_cannot_assign_or_close
   [nurse]` (not a safety test) would change the same way.
+
+  **Owner-approved rule-7 change (Rumaan Mujtaba, 2026-12-23).** The owner approved the change "so
+  nurses can VIEW and ASSIGN escalations, keeping every 'nurse cannot close' check exactly as it
+  is". Applied:
+
+  - `test_only_a_clinician_reads_assigns_or_closes` now runs for `front_desk` and `admin` only.
+    Its body is unchanged.
+  - New safety test `test_a_nurse_reads_and_assigns_but_never_closes`:
+    - a nurse lists and views;
+    - "assign to me" gets 422 `assignee_required`;
+    - assigning to a named clinician succeeds; assigning to a non-clinician (the nurse) gets 422;
+    - `/assigned/count` stays clinician-only (403).
+  - The close checks are copied verbatim: resolve 403, the escalation still open, the escalation
+    row unchanged.
+  - `test_a8_non_clinicians_cannot_assign_or_close` drops its `nurse` case. Front desk and admin are
+    unchanged.
 
 ## Consequences
 

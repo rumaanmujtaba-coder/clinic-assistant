@@ -36,25 +36,20 @@ A-9 filters were tested against an API without them.
   are ignored.
 - **A-12 (web part):** a role-aware page; nurses see no "Assign to me" / "Close".
 
-**STOPPED (rule 7), owner decision needed: A-12 server part.**
-- Opening list / view / assign to nurses fails the safety test
-  `tests/api/test_clinician_escalations.py::test_only_a_clinician_reads_assigns_or_closes[nurse]`
-  (`assert 200 == 403`, GET /escalations/clinician). That test asserts nurses cannot read or
-  assign.
-- The server change is NOT applied. It is kept as `/tmp/claude-1000/s/864961934940/scratchpad/
-  a12-server.patch` (scratch; also described in ADR 0035 §5).
-- If the owner approves amending that safety test, keep all "nurse cannot close" assertions and add
-  a positive nurse read / assign test. Until then nurses see the API error on the page.
+**A-12 server part: owner-approved rule-7 change (2026-12-23), applied.**
+- Nurses list, view and assign escalations to a named clinician; only clinicians close.
+- The safety test `test_only_a_clinician_reads_assigns_or_closes` runs for front desk and admin
+  (body unchanged). The new safety test `test_a_nurse_reads_and_assigns_but_never_closes` keeps
+  every "nurse cannot close" check. Details: ADR 0035 §5.
 
 **For the owner (in this order):**
-1. Decide A-12 (above).
-2. Deploy: migrate the dev DB to 0023, rebuild the backend image, restart backend + voice, rebuild
+1. Deploy: migrate the dev DB to 0023, rebuild the backend image, restart backend + voice, rebuild
    the web app (commands in the session's final message).
-3. Native-speaker check of the new Urdu:
+2. Native-speaker check of the new Urdu:
    - `chat.end*`, `chat.ended`, `chat.new`;
    - `fd.chat.endedPatient`, `fd.chat.noPhone`;
    - `esc.updated*`, `esc.nurseNote`.
-4. Still open from ADR 0033: the §5 decision, the triage_floor migration, the ASR language lock.
+3. Still open from ADR 0033: the §5 decision, the triage_floor migration, the ASR language lock.
 
 **Not done / partial:** the owner's call findings (English / Urdu) had not arrived by the end of
 this session.

@@ -99,7 +99,7 @@ def test_view_carries_latest_triage(api, conn, factory, worker_conn, su) -> None
 
 
 @pytest.mark.safety
-@pytest.mark.parametrize("role", ["nurse", "front_desk", "admin"])
+@pytest.mark.parametrize("role", ["front_desk", "admin"])
 def test_only_a_clinician_reads_assigns_or_closes(
     api,
     conn,
@@ -119,6 +119,35 @@ def test_only_a_clinician_reads_assigns_or_closes(
     r = api.post(f"/escalations/{esc}/resolve", headers=hs, json={"reason": "seen and safe"})
     assert r.status_code == 403
     assert api.get("/escalations/clinician").status_code == 401
+    assert su.execute("SELECT is_open FROM escalation_status WHERE id = %s",
+                      (esc,)).fetchone()[0] is True  # fmt: skip
+    assert _snapshot(su, esc) == before
+
+
+# Owner-approved rule-7 change (A-12, 2026-12-23, ADR 0035 §5): a nurse VIEWS escalations and
+# ASSIGNS them to a named clinician; every "nurse cannot close" check is kept exactly as before.
+@pytest.mark.safety
+def test_a_nurse_reads_and_assigns_but_never_closes(api, conn, factory, worker_conn, su) -> None:  # noqa: ANN001
+    chat, _ = create_conversation(conn, "en")
+    esc = _esc(worker_conn, chat.ref, "emergency", ["chest_pain"])
+    before = _snapshot(su, esc)
+    target, _ = _hs(factory, "clinician")
+    _, hs = _hs(factory, "nurse")
+    assert any(i["id"] == str(esc) for i in
+               api.get("/escalations/clinician", headers=hs).json())  # fmt: skip
+    assert api.get(f"/escalations/{esc}/view", headers=hs).status_code == 200
+    assert api.get("/escalations/assigned/count", headers=hs).status_code == 403
+    # "assign to me" is a clinician's only; a nurse names a clinician
+    r = api.post(f"/escalations/{esc}/assign", headers=hs, json={})
+    assert r.status_code == 422 and r.json()["detail"] == "assignee_required"
+    r = api.post(f"/escalations/{esc}/assign", headers=hs, json={"assignee_id": str(target.id)})
+    assert r.status_code == 200, r.text
+    nurse_self = api.get("/auth/me", headers=hs).json()["id"]
+    r = api.post(f"/escalations/{esc}/assign", headers=hs, json={"assignee_id": nurse_self})
+    assert r.status_code == 422  # never assigned to a non-clinician
+    # the "nurse cannot close" checks, unchanged
+    r = api.post(f"/escalations/{esc}/resolve", headers=hs, json={"reason": "seen and safe"})
+    assert r.status_code == 403
     assert su.execute("SELECT is_open FROM escalation_status WHERE id = %s",
                       (esc,)).fetchone()[0] is True  # fmt: skip
     assert _snapshot(su, esc) == before
