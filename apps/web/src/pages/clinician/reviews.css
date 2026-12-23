@@ -1,0 +1,20 @@
+/* Clinician review queue (ADR 0007, ADR 0034): the approved source note beside the AI draft,
+ * one panel per language. Two columns on wide screens, stacked on narrow ones. */
+
+.review-head { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.review-model { font-size: 0.85em; }
+.review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+@media (max-width: 60rem) { .review-grid { grid-template-columns: minmax(0, 1fr); } }
+.review-body {
+  white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+  padding: var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.review-lang { padding: var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
+.review-lang__head { align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.review-lang h4, .review-source h4 { margin: 0; }
+.review-text { white-space: pre-wrap; inline-size: 100%; }
+.review-check { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.review-check p { margin: 0; }
+.review-codes { font-size: 0.85em; }
+.review-codes code { white-space: normal; overflow-wrap: anywhere; }

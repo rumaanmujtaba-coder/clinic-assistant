@@ -31,6 +31,7 @@ from services.staff_messages import api as staff_messages_api
 from services.staff_messages import quick_replies as staff_quick_replies
 from services.staff_messages.guard import StaffGuardProvider
 from services.triage import api as triage_api
+from services.visit_summary import api as visit_summary_api
 
 
 def create_app(settings: Settings | None = None, db_name: str | None = None) -> FastAPI:
@@ -49,6 +50,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
         app.state.chat_model_provider = ChatModelProvider()
         # Clinician Q&A (Phase 11): shared models + Valkey built lazily on first use.
         app.state.qa_provider = qa_api.QAProvider()
+        # After-visit summary drafting (ADR 0034): the shared 30B, built lazily on first draft.
+        app.state.avs_drafter_provider = visit_summary_api.DrafterProvider()
         # H-1: the shared-endpoint identity check runs from startup and every 180 s, not only
         # after the first chat turn. Non-blocking; on only where compose sets the env flag.
         app.state.endpoint_monitor = autostart_process_monitor()
@@ -81,6 +84,8 @@ def create_app(settings: Settings | None = None, db_name: str | None = None) -> 
     app.include_router(triage_api.router)
     app.include_router(qa_api.router)
     app.include_router(admin_api.router)
+    app.include_router(visit_summary_api.router)
+    app.include_router(visit_summary_api.patient)
 
     @app.middleware("http")
     async def access_log(

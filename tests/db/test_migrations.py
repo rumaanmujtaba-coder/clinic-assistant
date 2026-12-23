@@ -20,6 +20,8 @@ EXPECTED_TABLES = {
     "waitlist",
     "waitlist_offers",
     "waitlist_removals",
+    "visit_summaries",
+    "visit_summary_texts",
     "staff_alerts",
     "staff_messages",
     "patient_web_sessions",
@@ -92,7 +94,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0021"
+    assert _version(settings, db) == "0022"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
     assert _tables(settings, db) == EXPECTED_TABLES - {
@@ -116,6 +118,8 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
         "voice_call_events",
         "callback_outcomes",
         "waitlist_removals",
+        "visit_summaries",
+        "visit_summary_texts",
     }
     command.upgrade(cfg, "head")
 

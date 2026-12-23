@@ -5,6 +5,12 @@
 - **Deciders:** Rumaan Mujtaba
 - **Note:** requested as "ADR 0005"; renumbered because 0005 is already taken (dataset review).
 
+- **Amended by:** ADR 0034 (2026-12-23): the model drafts only the administrative next steps
+  (each cited to a note span or a fact row); dates, names, tests, referrals, follow-ups and the
+  next appointment come from the database; each language is its own `draft -> approved` artifact
+  in Postgres; the evaluation method is in ADR 0034 §7 and metrics-spec. Waitlist web
+  acceptance (b) was already built (ADR 0021).
+
 ## Context
 
 Phase 15 adds two features of our own choosing. They must deliver clinic value **without

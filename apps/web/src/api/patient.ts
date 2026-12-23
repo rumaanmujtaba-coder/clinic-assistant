@@ -3,6 +3,7 @@ import type {
   PatientAppointment,
   PatientBookingResult,
   PatientMessage,
+  PatientVisitSummaries,
   Provider,
   PublicStatus,
   Slot,
@@ -39,6 +40,8 @@ export const cancel = (tok: string, id: string) =>
   apiJson<PatientBookingResult>(`/patient/appointments/${encodeURIComponent(id)}/cancel`, { method: "POST", patientToken: tok });
 
 export const listMyMessages = (tok: string) => apiJson<PatientMessage[]>("/patient/messages", { patientToken: tok });
+export const listVisitSummaries = (tok: string) =>
+  apiJson<PatientVisitSummaries>("/patient/visit-summaries", { patientToken: tok });
 
 export const listWaitlist = (tok: string) => apiJson<WaitlistEntry[]>("/patient/waitlist", { patientToken: tok });
 export const joinWaitlist = (tok: string, body: { specialty?: string; provider_id?: string; earliest: string; latest: string }) =>

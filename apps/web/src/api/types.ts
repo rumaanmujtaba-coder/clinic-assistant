@@ -67,6 +67,20 @@ export interface PatientMessage {
   created_at: string;
 }
 
+// Clinician-approved after-visit summary (ADR 0007, ADR 0034). `texts` holds ONLY the languages
+// a clinician approved; an unapproved language is never returned by the server.
+export interface PatientVisitSummary {
+  id: string;
+  visit_date: string;
+  clinician_name: string;
+  texts: { en?: string; ur?: string };
+  delivered_at: string | null;
+}
+export interface PatientVisitSummaries {
+  preferred_language: "en" | "ur";
+  summaries: PatientVisitSummary[];
+}
+
 export type WaitlistStatus = "waiting" | "offered" | "accepted" | "declined" | "expired" | "cancelled";
 export interface WaitlistOffer {
   id: string;

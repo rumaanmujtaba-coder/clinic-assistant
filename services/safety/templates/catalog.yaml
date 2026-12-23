@@ -1204,3 +1204,33 @@ templates:
         tts: >-
           आप की {appt_date} को {appt_time} बजे {provider} के साथ अपॉइंटमेंट मंसूख़ हो जाएगी। तस्दीक़
           के लिए एक दबाएँ या जी हाँ कहें। उसे रखने के लिए दो दबाएँ या नहीं कहें।
+
+  # -- After-visit summary (own feature 2, ADR 0007 (a), ADR 0034) ------------------------------
+  - key: avs.safety_net
+    purpose: >-
+      Fixed safety-net line at the end of every after-visit summary (web, verified patient):
+      emergency numbers only, no clinical content (ADR 0034 §2)
+    channels: [web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: If you feel worse or have an emergency, call 1122 or 115 straight away.
+      ur:
+        display: اگر آپ کی طبیعت زیادہ خراب ہو یا کوئی ایمرجنسی ہو تو فوراً 1122 یا 115 پر کال کریں۔
+        tts: अगर आप की तबीअत ज़्यादा ख़राब हो या कोई इमरजेंसी हो तो फ़ौरन ग्यारह बाईस या एक सौ पंद्रह पर कॉल करें।
+
+  - key: avs.ready_sms
+    purpose: >-
+      After-visit summary is ready on the clinic website - clinic name only, no clinical content
+      (ADR 0008, ADR 0034 §5)
+    channels: [sms]
+    phi_level: none
+    slots:
+      clinic_name: clinic_name
+    forms:
+      en:
+        display: '{clinic_name}: your visit summary is ready on the clinic website. Verify your details there to read it.'
+      ur:
+        display: '{clinic_name}: آپ کی ملاقات کا خلاصہ کلینک کی ویب سائٹ پر تیار ہے۔ پڑھنے کے لیے وہاں اپنی تفصیلات کی تصدیق کریں۔'
+        tts: '{clinic_name}: आप की मुलाक़ात का ख़ुलासा क्लिनिक की वेबसाइट पर तैयार है। पढ़ने के लिए वहाँ अपनी तफ़सीलात की तस्दीक़ करें।'

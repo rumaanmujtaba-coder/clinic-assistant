@@ -120,3 +120,6 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 /* Clinician Escalations (E-y / E-z): compact lists and the "assigned to me" nav count. */
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1, 0.25rem); }
 .nav-count { margin-inline-start: var(--space-2, 0.5rem); }
+
+/* Patient visit summaries on /book (approved languages only; ADR 0034). */
+.visit-summary__body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }

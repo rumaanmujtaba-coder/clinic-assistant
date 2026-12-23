@@ -1,5 +1,62 @@
 # Progress
 
+## Session handoff (2026-12-23, own feature 2: clinician-approved bilingual after-visit summary; ADR 0034)
+
+No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
+session rule). Docker: nothing created, started, stopped or removed. `apps/web/dist` NOT rebuilt
+(the owner's rebuild commands do it). One sub-agent built the web part against the API contract.
+
+**Done (ADR 0034):**
+- **Migration 0022**:
+  - `visit_summaries` (append-only draft runs);
+  - `visit_summary_texts`: one draft → approved artifact per language. A Postgres CHECK allows
+    approval only on a passing check of the exact body hash. The service role has no UPDATE
+    grant; edits and checks go through SECURITY DEFINER functions;
+  - `patient_messages.visit_summary_text_id`, with a trigger: an approved, unchanged text of the
+    same patient only.
+- **Drafting:** the 30B writes only ≤ 3 administrative next steps (EN + UR, prompt
+  `avs-next-steps-v1`), each citing a fact ref or a verbatim note span. Unsupported steps are
+  dropped and counted. Visit date, clinician, tests by name, referral specialties, approved
+  follow-ups and the next appointment come from the database. The safety-net line is the
+  template `avs.safety_net`.
+- **Checks on every draft, edit and approval:**
+  - structure (safety net present and approved);
+  - AVS result checks (lab value, BP reading, result words);
+  - detectors and widened checks;
+  - guard B.
+
+  Fail closed; the clinician sees the reason.
+- **Review queue page** `/staff/clinician/reviews`: candidates → "Draft summary"; source note
+  side by side; edit; approve or reject per language.
+- **Delivery:** an approved language appears in "Messages from the clinic" on /book (preferred
+  language first, a toggle to the other one). On the first approved language, the approved SMS
+  `avs.ready_sms` is sent once (clinic name only).
+- **Waitlist web offers (item 6):** already built (ADR 0021/0022), with the same
+  `Waitlist.accept` as SMS "1"; checked again, no change.
+- **Eval script** `eval/avs/avs_eval.py`: dev half only, DB read-only, no writes. It reports the
+  block rate, reasons, unsupported-claim rate and the independent leakage oracle. The method is
+  in metrics-spec and ADR 0034 §7.
+
+**Results:** see the commit message.
+
+**For the owner (in this order):**
+1. **Done 2026-12-23:** guard B approved `avs.safety_net` v1 and `avs.ready_sms` v1 (B=safe;
+   owner run). Still open: the
+   native-speaker check of the new Urdu: summary labels in
+   `services/visit_summary/compose.py`, both templates, web `reviews.*` and `book.summary.*`.
+2. Deploy: migrate the dev DB to 0022, rebuild the backend image, restart the backend, rebuild
+   the web app.
+3. Run `uv run python -m eval.avs.avs_eval --n 20` (shared 30B) and review
+   `eval/results/avs/<date>/report.md`.
+
+**Not done / partial:**
+- English back-translation of the Urdu;
+- printing at checkout;
+- auto-draft on Phase 9 note approval;
+- Urdu provider names;
+- edit-distance / time-to-approve metrics (the data is stored).
+- Test names that name a condition (e.g. "Diabetes panel") block conservatively.
+
 ## Session handoff (2026-12-23, owner manual test 11:17–12:14 PKT: escalations, live chats, triage, calls; ADR 0033)
 
 No model called, no 4B started (rule 15), no GPU, live, Playwright, gateway or load tests (owner's
@@ -1603,6 +1660,8 @@ frozen; not recorded yet). Safety tests in `tests/speech/test_drugnames_safety.p
 prompt biasing) not started.
 
 ## Phase 15: Own features
+
+- 2026-12-23: feature 2, the clinician-approved bilingual after-visit summary, and the review queue (ADR 0034); waitlist backfill on the web already in place (ADR 0021). Eval script ready; the owner runs it.
 
 ## Phase 16: Resilience/load/deploy
 

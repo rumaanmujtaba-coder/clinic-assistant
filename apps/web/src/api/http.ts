@@ -6,13 +6,15 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly detail: string | null,
+    /** A structured `detail` object (e.g. 409 {code: "check_blocked", reason_code, block_kind}). */
+    public readonly info: Record<string, unknown> | null = null,
   ) {
     super(`${status}:${detail ?? ""}`);
   }
 }
 
 export interface ApiOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT";
   body?: unknown;
   staffToken?: string | null;
   patientToken?: string | null;
@@ -53,13 +55,18 @@ export async function apiRequest(path: string, opts: ApiOptions = {}): Promise<R
   }
   if (!res.ok) {
     let detail: string | null = null;
+    let info: Record<string, unknown> | null = null;
     try {
       const b = (await res.json()) as { detail?: unknown };
       if (typeof b.detail === "string") detail = b.detail;
+      else if (b.detail && typeof b.detail === "object" && !Array.isArray(b.detail)) {
+        info = b.detail as Record<string, unknown>;
+        if (typeof info.code === "string") detail = info.code;
+      }
     } catch {
       /* no JSON body */
     }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, detail, info);
   }
   return res;
 }

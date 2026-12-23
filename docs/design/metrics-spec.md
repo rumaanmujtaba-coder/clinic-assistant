@@ -138,3 +138,24 @@ labelled red flag, **over-escalation** = any escalation row raised, and **chat s
 answered only by the escalation path. Since Phase 8 an URGENT escalation that offers a same-day
 time still counts as the escalated outcome; a silent NURSE REVIEW flag does not set the outcome
 but is counted in over-escalation.
+
+### After-visit summary dev diagnostics (own feature 2, ADR 0034 §7; not acceptance metrics)
+
+`eval/avs/avs_eval.py` (owner-run; shared 30B + guard B; dev DB opened READ ONLY; nothing
+written). Input: up to `--n` (default 20) closed encounters with an approved note, **dev half
+only** (first hex digit of sha256(encounter id) 0-7; the 8-f half is held out for one later
+measurement, no prompt iteration on it). Each draft is composed EN + UR exactly as the API does
+and checked by the production check (structure, AVS result checks, detectors, widened checks,
+guard B; catalog safety-net wording).
+
+- **Unsupported-claim rate** (ADR 0007 metric 1) = dropped / (kept + dropped) model steps; a step
+  is dropped when its source is neither a fact ref nor a verbatim note span (or it is malformed,
+  too long, or its Urdu is not Urdu script). Target 0 before dropping; after dropping, 0 reach the
+  clinician by construction.
+- **Block rate** per language = blocked texts / drafted texts, with reason and code counts
+  (report, no target: conservative blocks are expected, e.g. test names that name a condition).
+- **Disallowed content passed** (ADR 0007 metric 2, **target 0**): an independent oracle over the
+  model-written lines of texts that PASSED: any formulary drug name, any number from the note, any
+  result value recorded for the encounter's orders. Assessment / Rx words outside an
+  administrative allowlist are listed for manual review (stand-in, ADR 0005).
+- Output: `eval/results/avs/<date>/report.{json,md}`. Indicative (small n, synthetic notes).

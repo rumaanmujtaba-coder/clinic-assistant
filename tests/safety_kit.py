@@ -151,6 +151,10 @@ def slots_for(kit: Kit, key: str, patient_id: uuid.UUID = PATIENT.patient_id) ->
         "clinic_name": config_slot(kit.config, "clinic_name")
     }
     builders["staff.quick.call_shortly"] = builders["staff.quick.please_hold"] = lambda: {}
+    # ADR 0034 (after-visit summary): the ready SMS carries the clinic name only; the safety-net
+    # line has no slots.
+    builders["avs.ready_sms"] = builders["waitlist.removed_sms"]
+    builders["avs.safety_net"] = lambda: {}
     if key == "chat.staff_will_reply":  # owner 2026-12-22 (ADR 0031 §3): emergency numbers
         return emergency_slots(kit.config)
     # Phase 6 part 2b chat and FAQ templates (ADR 0023), Phase 8 intake (ADR 0024): no slots.

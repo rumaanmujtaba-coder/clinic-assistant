@@ -96,8 +96,11 @@ describe("login", () => {
     await user.type(screen.getByLabelText("Password"), "pw-synthetic");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/clinician/reviews"));
-    // + the clinician nav's "assigned to me" badge count (owner items E-y / E-z)
-    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual(["/api/auth/login", "/api/auth/me", "/api/escalations/assigned/count"]);
+    // + the clinician nav's "assigned to me" badge count (owner items E-y / E-z) and the review
+    // queue landing page's two lists (ADR 0034)
+    expect(fetchMock.mock.calls.map((c) => String(c[0])).sort()).toEqual(
+      ["/api/auth/login", "/api/auth/me", "/api/escalations/assigned/count", "/api/reviews/queue", "/api/reviews/visit-summaries/candidates"].sort(),
+    );
     expect(screen.getByText(`Signed in as ${USERS.clinician.display_name}`)).toBeTruthy();
   });
 

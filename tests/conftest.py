@@ -27,7 +27,12 @@ from services.api.settings import Settings, get_settings
 _counter = itertools.count(1)
 
 # The in-memory safety-core kit fixture (tests/safety_kit.py) is available to every test.
-pytest_plugins = ["tests.safety_kit", "tests.frontdesk.fixtures", "tests.chat.fixtures"]
+pytest_plugins = [
+    "tests.safety_kit",
+    "tests.frontdesk.fixtures",
+    "tests.chat.fixtures",
+    "tests.visit_summary.fixtures",
+]
 
 
 @pytest.fixture(scope="session")

@@ -13,6 +13,7 @@ import { CallPage } from "./pages/patient/CallPage";
 import { TriagePage } from "./pages/clinician/TriagePage";
 import { QaPage } from "./pages/clinician/QaPage";
 import { EscalationsPage } from "./pages/clinician/EscalationsPage";
+import { ReviewsPage } from "./pages/clinician/ReviewsPage";
 import { ComponentsGallery } from "./pages/staff/ComponentsGallery";
 import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
 import { FindSlotPage } from "./pages/book/FindSlotPage";
@@ -78,7 +79,7 @@ export function AppRoutes() {
       <Route element={<RequireArea area="clinician" />}>
         <Route path="/staff/clinician" element={<StaffLayout area="clinician" />}>
           <Route index element={<Navigate to="reviews" replace />} />
-          <Route path="reviews" element={<Placeholder title="page.clinician.reviews.title" body="page.clinician.reviews.body" />} />
+          <Route path="reviews" element={<ReviewsPage />} />
           <Route path="triage" element={<TriagePage />} />
           <Route path="qa" element={<QaPage />} />
           <Route path="escalations" element={<EscalationsPage />} />
