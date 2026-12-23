@@ -1,5 +1,59 @@
 # Progress
 
+## Session handoff (2026-12-23 evening, owner disconnected; READ THIS FIRST)
+
+**Committed and pushed** (`main` = `origin/main`, clean tree):
+- `ed20cc6`: R-1/R-2 call choices, keyboard digits, push-to-talk, Type instead (ADR 0036,
+  migration 0024). **DEPLOYED** (dev DB at 0024; backend + voice rebuilt and restarted; web built).
+- `3b325b3`: A-13 password reset, triage visibility, T-note analysis (ADR 0037).
+  **NOT DEPLOYED.**
+  - Rebuild after the step-0 check prints `OK <HEAD>`: build backend; `up -d --no-deps backend
+    voice`; `(cd apps/web && npm ci && npm run build)`. No migration.
+  - Tests at `3b325b3`: pytest -m "not live" 2179 passed, 2 xfailed; vitest 238; pre-commit clean.
+
+**Half-done or uncommitted:** nothing. No code change is in progress.
+
+**Owner decisions** (as the owner stated on 2026-12-23; their details were NOT received in this
+session, so confirm the wording with the owner before acting):
+1. **Urdu meningitis fix: approved.**
+   - Change: in `services/safety/redflag/lexicon.yaml`, `meningitis_signs` → `ur`, change
+     `'گردن .. (اکڑ|سخت)'` to `'گردن .. (اکڑ|سخت)\w*'`.
+   - Then regenerate the H20-C3 golden: `uv run python -m scripts.safety.normalise_golden --write`.
+     The owner reviews the diff; it should be the `patterns` field only.
+   - Remove the two strict `xfail` marks in `tests/safety/test_t_note_neck_stiffness_denied_fever.py`.
+   - Re-check train/dev: expect 0 route changes, 0 lowered, 149 EMERGENCY.
+   - Update ADR 0037 §3 and the hazard log (H01 entry: OPEN → closed).
+2. **C-e: option (c)**, change the red-flag classifier prompt (`redflag-classifier-30b-v5` → v6),
+   with the owner-approved train/dev check.
+   - Never the frozen test splits (rule 8).
+   - The shared 30B is not a 4B model, so rule 15 does not apply.
+   - Acceptance: no emergency case on train/dev is lowered. Report before/after per split.
+   - New ADR needed.
+3. **C-a: add a hazard note.** Typed MRN + DOB in chat reached the 30B inbound guard (conversation
+   6a2e956b, 17:40:09), so the "identity details never go to a model" exclusion did not cover this
+   path. Add it to the hazard log; the fix parses identity in code before any model call.
+4. **U-1–U-6: the owner says the list was sent, but its text never reached this session.** Ask
+   the owner to paste it again.
+
+**Chat findings C-a to C-f** (owner test 17:39–17:41; causes confirmed read-only from conversation
+6a2e956b and its audit rows; see the final report of this session):
+- **C-a:** the inbound guard labelled the typed identity "unsafe" → reask → same `chat.verify_needed`.
+  There is no typed-identity parser.
+- **C-b:** intent `verify_identity` → the same prompt again; no repeat cap.
+- **C-c:** intent `report_symptoms` alone starts the intake ("my blood group is A"). The
+  classifier result is audited only on escalation.
+- **C-d:** any reply is accepted as an intake answer ("hello" = onset).
+- **C-e:** the classifier v5 raised EMERGENCY `classifier.other_red_flag` on severity "3". The
+  intake's rule-based proposal would have been urgent.
+- **C-f:** needs a per-turn audit of the classifier result for the staff "checks ran" view.
+
+**Exact next action:**
+1. Get the U-1–U-6 list from the owner.
+2. Apply decision 1 and run the full suite.
+3. Then build C-a, C-b, C-c, C-d and C-f, with unit tests, chat and calls where shared.
+4. Then C-e (c), with the train/dev check.
+5. Commit, push, give the step-0 and rebuild commands, and WAIT for approval (Docker rule).
+
 ## Session handoff (2026-12-23, A-13 password reset, triage visibility, T-note; ADR 0037)
 
 No model called, no 4B started (rule 15), no Docker change; unit tests and pre-commit only.
