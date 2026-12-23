@@ -30,6 +30,20 @@ export function UrgencyBadge({ level }: { level: Urgency | Priority }) {
   );
 }
 
+export type TriageLevel = "emergency" | "urgent" | "soon" | "routine";
+
+/** Triage visibility (ADR 0037): the nurse-confirmed level, else the proposed one (marked). */
+export function TriageBadge({ level, confirmed }: { level: TriageLevel; confirmed: boolean }) {
+  const { t } = useI18n();
+  return (
+    <span className={`badge triage-badge${confirmed ? "" : " triage-badge--proposed"}`} data-testid="triage-badge" data-level={level} data-confirmed={confirmed}>
+      <span className="badge__text">
+        {t("fd.triage.badge", { level: t(`urgency.${level}` as MessageKey) })} · {t(confirmed ? "fd.triage.confirmed" : "fd.triage.proposed")}
+      </span>
+    </span>
+  );
+}
+
 export function useStaffToken(): string | null {
   return useAuth().token;
 }

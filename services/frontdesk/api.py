@@ -899,12 +899,69 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
             for r in triage
         ]
     )
-    # H17-C3 order is kept (escalations, then urgency, then oldest); a waiting call is MARKED
-    # ("waiting_staff") and linked, not re-ordered (ADR 0030 §5).
-    items.sort(key=lambda i: (i["_pin"], _URGENCY.get(i["urgency"], 9), i["created_at"]))
+    _attach_triage(conn, items)
+    # H17-C3 order is kept (escalations by severity first, then urgency, then oldest); a waiting
+    # call is MARKED ("waiting_staff") and linked, not re-ordered (ADR 0030 §5). Triage
+    # visibility (owner 2026-12-23, ADR 0037): after the escalations, the conversation's triage
+    # level (confirmed, else proposed) orders the rest. An item's queue urgency is RAISED to its
+    # triage level when that is higher (never lowered), and a confirmed level sorts before a
+    # proposed one of the same urgency.
+    for i in items:
+        lvl = i.get("triage_level")
+        if i["_pin"] and lvl and _URGENCY[_TRIAGE_URGENCY[lvl]] < _URGENCY.get(i["urgency"], 9):
+            i["urgency"] = _TRIAGE_URGENCY[lvl]
+    items.sort(
+        key=lambda i: (
+            i["_pin"],
+            _URGENCY.get(i["urgency"], 9),
+            _TRIAGE_STATUS[i.get("triage_confirmed")],
+            i["created_at"],
+        )
+    )
     for i in items:
         del i["_pin"]
     return items
+
+
+_TRIAGE_STATUS = {True: 0, False: 1, None: 2}  # confirmed, proposed, no triage
+
+
+def _attach_triage(conn, items: list[dict[str, Any]]) -> None:  # noqa: ANN001
+    """The triage level badge of every queue item (owner 2026-12-23, ADR 0037): its
+    conversation's latest nurse-confirmed level, else the latest proposed draft (the same rule as
+    Live chats); an item without a conversation takes its patient's (last 24 h)."""
+    convs = {i["conversation_id"] for i in items if i.get("conversation_id")}
+    by_conv = {
+        r[0]: (r[1], r[2])
+        for r in conn.execute(
+            "SELECT DISTINCT ON (c.id) c.id, t.urgency, t.state = 'approved' "
+            "FROM clinic.chat_conversations c JOIN clinic.triage_results t "
+            "ON t.intake_ref = c.ref AND t.state IN ('approved', 'draft') "
+            "WHERE c.id = ANY(%s) ORDER BY c.id, (t.state = 'approved') DESC, t.created_at DESC",
+            (list(convs),),
+        ).fetchall()
+    } if convs else {}  # fmt: skip
+    pats = {i["patient_id"] for i in items if i.get("patient_id") and not i.get("conversation_id")}
+    by_pat = {
+        r[0]: (r[1], r[2])
+        for r in conn.execute(
+            "SELECT DISTINCT ON (t.patient_id) t.patient_id, t.urgency, t.state = 'approved' "
+            "FROM clinic.triage_results t WHERE t.patient_id = ANY(%s) "
+            "AND t.state IN ('approved', 'draft') AND t.created_at > now() - interval '24 hours' "
+            "ORDER BY t.patient_id, (t.state = 'approved') DESC, t.created_at DESC",
+            (list(pats),),
+        ).fetchall()
+    } if pats else {}  # fmt: skip
+    for i in items:
+        if i["kind"] == "triage":
+            i["triage_confirmed"] = i.pop("confirmed")
+            i["confirmed"] = i["triage_confirmed"]  # kept for existing clients
+            continue
+        hit = by_conv.get(i.get("conversation_id")) or (
+            by_pat.get(i.get("patient_id")) if not i.get("conversation_id") else None
+        )
+        if hit:
+            i["triage_level"], i["triage_confirmed"] = hit
 
 
 class AlertActionIn(BaseModel):
@@ -1160,10 +1217,22 @@ def patient_lookup_view(patient_id: uuid.UUID, conn: Conn, user: FrontDesk) -> d
         "WHERE w.patient_id = %s AND w.status IN ('waiting', 'offered') ORDER BY w.created_at",
         (patient_id,),
     ).fetchall()
+    # Triage visibility (owner 2026-12-23, ADR 0037): the latest NURSE-CONFIRMED level of this
+    # verified patient (their own triage, or an intake of a conversation bound to them). A
+    # proposed (unapproved) level never shows here (rule 3).
+    tri = conn.execute(
+        "SELECT t.urgency, t.approved_at FROM clinic.triage_results t "
+        "WHERE t.state = 'approved' AND (t.patient_id = %s OR t.intake_ref IN "
+        "(SELECT c.ref FROM clinic.chat_conversations c WHERE c.patient_id = %s)) "
+        "ORDER BY t.approved_at DESC LIMIT 1",
+        (patient_id, patient_id),
+    ).fetchone()
     with conn.transaction():
         _audit_lookup(conn, user, "frontdesk.patient_viewed", str(patient_id), patient_id,
-                      {"appointments": len(appts), "waitlist": len(wl)})  # fmt: skip
+                      {"appointments": len(appts), "waitlist": len(wl),
+                       "triage_shown": tri is not None})  # fmt: skip
     return {
+        "triage": {"level": tri[0], "confirmed_at": tri[1]} if tri else None,
         "id": p[0],
         "name": p[1],
         "mrn": p[2],

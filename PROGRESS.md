@@ -1,5 +1,33 @@
 # Progress
 
+## Session handoff (2026-12-23, A-13 password reset, triage visibility, T-note; ADR 0037)
+
+No model called, no 4B started (rule 15), no Docker change; unit tests and pre-commit only.
+
+- **A-13:** `scripts/db/reset_password.py` (owner-run).
+  - Hidden prompt, typed twice, at least 12 characters.
+  - Every session of the account is revoked, and the reset is audited as `user.password_reset`.
+  - Deactivated and unknown accounts are refused.
+- **Triage visibility:** a level badge (confirmed / proposed) in the Live queue, Live chats and
+  Patient lookup (confirmed only).
+  - Queue order: escalations first, then the triage level. An item's urgency is raised to its
+    level, never lowered.
+  - ADR 0030 §8 is amended for the confirmed level.
+- **T-note:** the EMERGENCY came from a live headache earlier in the same chat (rules, session
+  context), which is correct.
+  - Alone, the sentence goes to nurse review (fever denied).
+  - Isolated neck stiffness is NOT made urgent: no guideline support, and the dev case is
+    labelled routine.
+  - **PENDING OWNER (rule 7):** the Urdu-script "گردن اکڑی" misses `meningitis_signs`
+    (whole-word anchoring), so fever + stiff neck in Urdu script is ROUTINE.
+    - The fix is one pattern (`\w*`). With it on train/dev: 0 changes, 0 lowered, 149 = 149
+      emergencies.
+    - It fails the H20-C3 golden on `patterns` only, so it is reverted, and the gap is pinned by a
+      strict xfail. It needs owner approval plus a golden regeneration.
+
+**For the owner:** rebuild the backend, restart backend + voice, rebuild the web app (no
+migration). The reset command: `uv run python -m scripts.db.reset_password --username NAME`.
+
 ## Session handoff (2026-12-23, R-1 / R-2 call-choice regression; ADR 0036)
 
 No model called, no 4B started (rule 15), no live, Playwright or load tests. Docker: nothing

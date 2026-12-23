@@ -931,5 +931,10 @@
   "call.type.help": "Browser call only: on a real phone line only the keypad works.",
   "call.type.label": "Your message",
   "call.type.send": "Send",
-  "call.type.sent": "You typed"
+  "call.type.sent": "You typed",
+  "fd.triage.badge": "Triage: {level}",
+  "fd.triage.confirmed": "confirmed",
+  "fd.triage.proposed": "proposed, not yet confirmed",
+  "fd.lookup.triage": "Triage (confirmed by a nurse)",
+  "fd.lookup.noTriage": "None confirmed"
 }

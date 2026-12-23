@@ -7,10 +7,10 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Table } from "../../components/Table";
 import { EscalationBanner } from "./EscalationBanner";
-import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Live queue (GET /frontdesk/queue). Shown EXACTLY in the server's order: escalations first by
-// severity, then urgency, then oldest (H17-C3 is enforced server-side; the table is not
+// severity, then the triage level (confirmed, else proposed; ADR 0037) / urgency, then oldest (H17-C3 is enforced server-side; the table is not
 // re-sortable so the pinned order cannot be lost).
 export function QueuePage() {
   const { t, tOr, lang } = useI18n();
@@ -75,7 +75,16 @@ export function QueuePage() {
           rows={items}
           rowKey={(i) => i.id}
           columns={[
-            { key: "urgency", header: t("fd.col.urgency"), render: (i) => <UrgencyBadge level={i.urgency} /> },
+            {
+              key: "urgency",
+              header: t("fd.col.urgency"),
+              render: (i) => (
+                <span className="stack-tight">
+                  <UrgencyBadge level={i.urgency} />
+                  {i.triage_level && <TriageBadge level={i.triage_level} confirmed={Boolean(i.triage_confirmed)} />}
+                </span>
+              ),
+            },
             {
               key: "kind",
               header: t("fd.col.kind"),

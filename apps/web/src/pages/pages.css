@@ -124,3 +124,8 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 
 /* Patient visit summaries on /book (approved languages only; ADR 0034). */
 .visit-summary__body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+
+/* Triage visibility (ADR 0037): the confirmed level is a solid badge; a proposed one is dashed. */
+.triage-badge { border: 1px solid var(--color-border-control); }
+.triage-badge--proposed { border-style: dashed; }
+.stack-tight { display: inline-flex; flex-direction: column; gap: var(--space-1, 0.25rem); align-items: flex-start; }

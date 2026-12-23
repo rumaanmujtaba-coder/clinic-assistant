@@ -931,5 +931,10 @@
   "call.type.help": "یہ سہولت صرف براؤزر کال میں ہے: اصل فون لائن پر صرف کی پیڈ کام کرتا ہے۔",
   "call.type.label": "آپ کا پیغام",
   "call.type.send": "بھیجیں",
-  "call.type.sent": "آپ نے لکھا"
+  "call.type.sent": "آپ نے لکھا",
+  "fd.triage.badge": "ٹرائج: {level}",
+  "fd.triage.confirmed": "تصدیق شدہ",
+  "fd.triage.proposed": "تجویز کردہ، ابھی تصدیق نہیں ہوئی",
+  "fd.lookup.triage": "ٹرائج (نرس کی تصدیق شدہ)",
+  "fd.lookup.noTriage": "کوئی تصدیق شدہ نہیں"
 }

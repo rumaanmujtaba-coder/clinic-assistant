@@ -7,10 +7,11 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
-import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, TriageBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Patient lookup (ADR 0030 §8): small and read-only. Search by MRN, phone or name; contact
-// details, upcoming appointments and open waitlist entries. No clinical data. Every search and
+// details, upcoming appointments and open waitlist entries. No clinical data, except the latest
+// NURSE-CONFIRMED triage level (ADR 0037, amends ADR 0030 §8). Every search and
 // view is audited on the server. Opened from the Callback queue and Live queue with ?id= or ?q=.
 export function PatientLookupPage() {
   const { t, lang } = useI18n();
@@ -116,6 +117,17 @@ export function PatientLookupPage() {
             <dd>{view.phone ? <bdi dir="ltr">{view.phone}</bdi> : t("fd.none")}</dd>
             <dt>{t("fd.lookup.language")}</dt>
             <dd>{langLabel(view.preferred_language)}</dd>
+            {/* ADR 0037 (amends ADR 0030 §8): only a NURSE-CONFIRMED level is ever shown here */}
+            <dt>{t("fd.lookup.triage")}</dt>
+            <dd data-testid="lookup-triage">
+              {view.triage ? (
+                <>
+                  <TriageBadge level={view.triage.level} confirmed /> <bdi>{fmtDateTime(view.triage.confirmed_at, lang)}</bdi>
+                </>
+              ) : (
+                t("fd.lookup.noTriage")
+              )}
+            </dd>
           </dl>
           <h3>{t("fd.lookup.appointments")}</h3>
           {view.appointments.length === 0 ? (

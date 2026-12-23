@@ -40,8 +40,11 @@ def test_view_contact_appointments_waitlist_and_no_clinical_data(api, factory, w
     )
     factory.encounter(pid)  # clinical data exists for this patient...
     v = api.get(f"/frontdesk/lookup/{pid}", headers=hs).json()
+    # ADR 0037 (owner 2026-12-23) amends ADR 0030 §8: the latest NURSE-CONFIRMED triage level
+    # (level + time only) is shown; none here (no triage for this patient).
     assert set(v) == {"id", "name", "mrn", "phone", "preferred_language", "appointments",
-                      "waitlist"}  # fmt: skip
+                      "waitlist", "triage"}  # fmt: skip
+    assert v["triage"] is None
     assert len(v["appointments"]) == 1
     assert set(v["appointments"][0]) == {"id", "starts_at", "provider_name", "status"}
     assert v["waitlist"][0]["specialty"] == world.specialty

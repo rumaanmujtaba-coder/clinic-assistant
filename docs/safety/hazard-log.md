@@ -321,6 +321,17 @@
   not catch that", and expected short answers are accepted. Only `short_fragment` is lifted, and
   only for an answer to the pending question; H01-C10 (rules run on every final, unclear audio
   never acted on otherwise) and the V-3 / V-6 noise checks are unchanged.
+- **2026-12-23 (ADR 0037):**
+  - **H01 (missed red flag), OPEN, PENDING OWNER:** the Urdu-script `meningitis_signs` stems
+    miss "اکڑی", so fever + stiff neck in Urdu script routes ROUTINE. A one-pattern fix is ready
+    (train/dev: 0 route changes, 0 lowered). It needs owner approval because it changes the
+    H20-C3 golden `patterns`. Pinned by strict xfail tests.
+  - **H01:** denied fever with neck stiffness stays at nurse review (never routine). The same
+    stiffness with a live headache, vomiting or photophobia in the session stays EMERGENCY
+    (pinned by `tests/safety/test_t_note_neck_stiffness_denied_fever.py`).
+  - **H17-C3:** the queue raises an item's urgency to its conversation's triage level (never
+    lowers it). Escalations stay pinned.
+  - **Patient lookup:** shows only a nurse-confirmed level (rule 3).
 - **2026-12-23 (ADR 0036 addendum A, browser call):**
   - Push-to-talk: a press cuts only unprotected playback (emergency advice and the disclosure
     are never cut). Speech goes through the same rules on every partial and final.

@@ -10,7 +10,7 @@ import { Button } from "../../components/Button";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
 import { EscalationBanner } from "./EscalationBanner";
-import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Live patient chats (ADR 0023 §4). The list is shown in the server's order: escalated chats
 // first by severity, then chats that asked for a person, then the most recent. Staff can take a
@@ -179,6 +179,11 @@ export function ConversationsPage() {
                     }}
                   >
                     <UrgencyBadge level={c.urgency === "routine" ? "info" : c.urgency} />{" "}
+                    {c.triage && (
+                      <>
+                        <TriageBadge level={c.triage} confirmed={Boolean(c.triage_confirmed)} />{" "}
+                      </>
+                    )}
                     <span dir="auto">{who(c)}</span>
                     <span className="muted">
                       {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}

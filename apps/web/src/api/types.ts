@@ -158,6 +158,9 @@ export interface QueueItem {
   /** Alerts (ADR 0030 §5): the chat / call it came from, and whether it still waits for staff. */
   channel?: "chat" | "voice" | null;
   waiting_staff?: boolean;
+  /** ADR 0037: the conversation's triage level (nurse-confirmed, else proposed). */
+  triage_level?: "emergency" | "urgent" | "soon" | "routine";
+  triage_confirmed?: boolean;
 }
 
 /** Patient lookup (ADR 0030 §8): contact details and bookings only, no clinical data. */
@@ -171,6 +174,8 @@ export interface LookupHit {
 export interface LookupView extends LookupHit {
   appointments: { id: string; starts_at: string; provider_name: string; status: string }[];
   waitlist: { id: string; specialty: string | null; provider_name: string | null; earliest: string; latest: string; status: string }[];
+  /** ADR 0037 (amends ADR 0030 §8): the latest NURSE-CONFIRMED triage level only. */
+  triage?: { level: "emergency" | "urgent" | "soon" | "routine"; confirmed_at: string } | null;
 }
 
 /** Callback queue (ADR 0030 §5): minimal data, no name or clinical text. */
@@ -277,6 +282,9 @@ export interface ChatSummary {
   /** A-3: a call after hang-up, or a chat idle for the configured time. Staff cannot act on it. */
   ended?: boolean;
   ended_reason?: EndedReason | null;
+  /** Phase 8 / ADR 0037: the triage level (nurse-confirmed, else proposed). */
+  triage?: "emergency" | "urgent" | "soon" | "routine" | null;
+  triage_confirmed?: boolean;
 }
 export type EndedReason = "call_ended" | "idle" | "patient_ended";
 export interface ChatEscalation {
