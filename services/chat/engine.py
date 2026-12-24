@@ -91,6 +91,7 @@ from psycopg.types.json import Jsonb
 from services.api.log import log_event
 from services.chat import typed_identity
 from services.chat.intent import IntentOutcome
+from services.chat.understanding import NluMixin, clarify_doctor_answer
 from services.frontdesk.outbound import PgOutbound, _PgTransport
 from services.frontdesk.scheduling import local_day_bounds
 from services.intake import flow
@@ -132,7 +133,8 @@ CLINICAL = {"report_symptoms", "medication_question", "medication_refill_request
             "lab_result_query"}  # fmt: skip
 NEEDS_IDENTITY = {"reschedule_appointment", "cancel_appointment", "verify_identity"}
 ADMIN = {"book_appointment", "reschedule_appointment", "cancel_appointment", "verify_identity",
-         "request_human", "goodbye", *FAQ}  # fmt: skip
+         "request_human", "goodbye", *FAQ,
+         "list_appointments", "choose_option", "repeat"}  # fmt: skip  # ADR 0040
 STAFF_WORDS = {"staff", "0", "human", "person", "operator", "عملہ", "स्टाफ़"}
 # Owner decision 2026-12-22 (ADR 0031): the classifier and guard B see EVERY patient message. A
 # closed keyword / button is shown to them as fixed English text (like ADR 0030 §6 on calls).
@@ -290,7 +292,7 @@ def _lang(text: str, fallback: str) -> str:
         return fallback
 
 
-class ChatEngine:
+class ChatEngine(NluMixin):
     channel = "chat"  # the voice brain (services.voice.brain) is this engine with channel voice
 
     def __init__(
@@ -444,6 +446,8 @@ class ChatEngine:
         pt = PatientText(text)
         m = self.models
         typed = getattr(self, "_typed", None)
+        self._nlu_provider: str | None = None
+        self._appt_hint = None
         if self.conv.mode == "human":
             # Staff hold the conversation: continuous red-flag monitoring (owner 2026-12-22,
             # ADR 0031): rules ∪ classifier and guard B, alerts only. Never an auto-reply.
@@ -496,10 +500,17 @@ class ChatEngine:
             return
         before = ctx.latch.route
         last = self._last_assistant()
+        # ADR 0040: ONE understanding call (intent + entities + references) with the call state
+        # (question, options offered as ids + labels, doctors); built here, outside the pool.
+        state = self._nlu_state(offer, last) if getattr(m.intent, "understands", False) else None
+        kw = {"state": state} if state is not None else {}
+        self._nlu_text = text
         with ThreadPoolExecutor(max_workers=2) as pool:  # model calls only; no DB in the pool
             f_guard = pool.submit(m.inbound.check, text) if m.inbound else None
             f_intent = (
-                pool.submit(m.intent.classify, text, last_assistant=last, today=self.today())
+                pool.submit(
+                    m.intent.classify, text, last_assistant=last, today=self.today(), **kw
+                )  # fmt: skip
                 if m.intent
                 else None
             )
@@ -578,6 +589,8 @@ class ChatEngine:
             return
         if pending:
             self._intake_close(language, res, reply=False)  # an admin request ends the intake
+        if self._nlu_act(intent, offer, language, res, state):
+            return  # ADR 0040: a reference, a clarifying question, out of scope, abuse, repeat
         self._act(intent, language, res)
 
     # -- after an emergency (owner 2026-12-22: S-1, C-1, C-2) ------------------------------------
@@ -827,6 +840,9 @@ class ChatEngine:
 
     def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
         kind, value = c
+        if kind == "clarify_doctor":  # ADR 0040: "Did you mean Dr X?" yes / no
+            self._clarify_doctor_answer(value[0], value[1], language, res)
+            return
         if self._do_appointment_choice(c, language, res):
             return
         if kind == "slot":
@@ -1049,7 +1065,12 @@ class ChatEngine:
                 entity_type="chat_conversation",
                 entity_id=str(self.conv.id),
                 patient_id=self.conv.patient_id,
-                details={"intent": o.intent, "slot_keys": sorted(o.slots), "call_id": o.call_id},
+                details={
+                    "intent": o.intent,
+                    "slot_keys": sorted(o.slots),
+                    "call_id": o.call_id,
+                    **nlu_audit(o),
+                },
                 model_id=o.model_id,
                 prompt_version=o.prompt_version,
                 source_links=(f"{self.conv.ref}:msg:{self._last_patient_id()}",),
@@ -1069,7 +1090,10 @@ class ChatEngine:
         i = o.intent or "other"
         res.action = i
         if i == "book_appointment":
-            slots = free_slots(self.conn, o.slots, self.today())
+            q = dict(o.slots)
+            if getattr(self, "_nlu_provider", None):
+                q["provider_id"] = self._nlu_provider  # ADR 0040: the doctor named (resolved)
+            slots = free_slots(self.conn, q, self.today())
             if slots:
                 self._reply("chat.slots_offered", language, res)
                 if res.action == i:
@@ -1147,6 +1171,12 @@ class ChatEngine:
             # straight to that action's read-back and confirmation; without an action, the
             # read-back with "1 change, 2 cancel"
             self._appointment_chosen(appts[0]["appointment_id"], action, language, res, only=True)
+            return
+        pick = self._pick_described(appts) if offset == 0 else None
+        if pick is not None:
+            # ADR 0040: "cancel the one on the 26th": exactly one own appointment fits what was
+            # said -> its read-back (the confirmation stays mandatory)
+            self._appointment_chosen(pick, action, language, res)
             return
         offset = offset if 0 <= offset < len(appts) else 0
         page = appts[offset : offset + APPT_PAGE]
@@ -1515,6 +1545,9 @@ OPTION_TEXT: dict[str, str] = {
     "menu:language": "Please speak in the other language.",
     "menu:other": "I pressed a key that is not one of the options.",
     "menu:repeat": "Please repeat the options.",
+    # ADR 0040: "Did you mean Dr X?"
+    "clarify_doctor:yes": "Yes, that is the doctor I meant.",
+    "clarify_doctor:no": "No, that is not the doctor I meant.",
 }
 
 
@@ -1552,7 +1585,20 @@ def option_text(c: tuple[str, Any]) -> str | None:
         return OPTION_TEXT[f"intake_offer:{value[0]}"]
     if kind == "menu":
         return OPTION_TEXT.get(f"menu:{value}", OPTION_TEXT["menu:other"])
+    if kind == "clarify_doctor":
+        return OPTION_TEXT[f"clarify_doctor:{value[0]}"]
     return OPTION_TEXT.get(kind)
+
+
+def nlu_audit(o: IntentOutcome) -> dict[str, Any]:
+    """ADR 0040, rule 4: what the understanding call returned, as codes (no words, no ids)."""
+    from services.chat.nlu import NluOutcome  # noqa: PLC0415
+
+    if not isinstance(o, NluOutcome):
+        return {}
+    return {"nlu": {"confidence": o.confidence, "option": o.option_ref is not None,
+                    "doctor": o.doctor_id is not None, "date_kind": o.date_expr.kind,
+                    "part_of_day": o.part_of_day}}  # fmt: skip
 
 
 def _staff_word(text: str) -> bool:
@@ -1577,6 +1623,9 @@ def _match_constrained(text: str, offer: tuple[str, dict] | None) -> tuple[str, 
     if kind == "intake_offer":
         code = flow.match_question(text, flow.INTAKE_OFFER)
         return ("intake_offer", (code, payload.get("complaint_message_id"))) if code else None
+    if kind == "clarify_doctor":  # ADR 0040
+        yn = clarify_doctor_answer(text)
+        return ("clarify_doctor", (yn, payload)) if yn else None
     return match_appointment_offer(text, offer, flow.match_number, flow.match_choice)
 
 
@@ -1618,6 +1667,8 @@ def free_slots(
     if slots.get("date"):
         day = dt.date.fromisoformat(slots["date"])
         start, end = local_day_bounds(day)
+        if slots.get("week"):  # ADR 0040: "next week" = the 7 days from that Monday
+            _, end = local_day_bounds(day + dt.timedelta(days=6))
     else:
         start, _ = local_day_bounds(today)
         _, end = local_day_bounds(today + dt.timedelta(days=14))
@@ -1625,8 +1676,9 @@ def free_slots(
         "SELECT s.id, p.display_name, s.starts_at, s.ends_at FROM clinic.slots s "
         "JOIN clinic.providers p ON p.id = s.provider_id WHERE s.status = 'open' AND p.active "
         "AND s.starts_at > now() AND s.starts_at >= %(a)s AND s.starts_at < %(b)s "
-        "AND (%(sp)s::text IS NULL OR p.specialty = %(sp)s) ORDER BY s.starts_at LIMIT %(n)s",
-        {"a": start, "b": end, "sp": spec, "n": limit},
+        "AND (%(sp)s::text IS NULL OR p.specialty = %(sp)s) "
+        "AND (%(pv)s::uuid IS NULL OR p.id = %(pv)s::uuid) ORDER BY s.starts_at LIMIT %(n)s",
+        {"a": start, "b": end, "sp": spec, "n": limit, "pv": slots.get("provider_id")},
     ).fetchall()
     return [
         {

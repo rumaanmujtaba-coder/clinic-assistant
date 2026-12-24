@@ -1686,3 +1686,171 @@ templates:
       ur:
         display: '{clinic_name}: آپ کی ملاقات کا خلاصہ کلینک کی ویب سائٹ پر تیار ہے۔ پڑھنے کے لیے وہاں اپنی تفصیلات کی تصدیق کریں۔'
         tts: '{clinic_name}: आप की मुलाक़ात का ख़ुलासा क्लिनिक की वेबसाइट पर तैयार है। पढ़ने के लिए वहाँ अपनी तफ़सीलात की तस्दीक़ करें।'
+
+  # -- ADR 0040: natural-language understanding on calls and chat. Out-of-scope reply, one abuse
+  # warning, clarifying questions. No clinical content; the doctor's name in voice.clarify_doctor
+  # is minted from the provider list. Urdu forms need the native-speaker check.
+  - key: voice.out_of_scope
+    purpose: >-
+      Voice ADR 0040 - the caller asked for something the assistant cannot or should not handle
+      (not clinical); a polite refusal that names what it can do and key 0; never more than twice
+      in a row (the third time a person is offered)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, I can't help with that on this line. I can book, change or cancel appointments,
+          or answer questions about the clinic. Or press 0 to speak to a person.
+      ur:
+        display: >-
+          معاف کیجیے، میں اس لائن پر اس میں مدد نہیں کر سکتا۔ میں اپائنٹمنٹ بک، تبدیل یا منسوخ کر
+          سکتا ہوں، یا کلینک کے بارے میں سوالوں کے جواب دے سکتا ہوں۔ یا کسی فرد سے بات کرنے کے لیے 0
+          دبائیں۔
+        tts: >-
+          माफ़ कीजिए, मैं इस लाइन पर इस में मदद नहीं कर सकता। मैं अपॉइंटमेंट बुक, तब्दील या मंसूख़
+          कर सकता हूँ, या क्लिनिक के बारे में सवालों के जवाब दे सकता हूँ। या किसी फ़र्द से बात करने
+          के लिए ज़ीरो दबाएँ।
+
+  - key: chat.out_of_scope
+    purpose: >-
+      Chat ADR 0040 - the patient asked for something the assistant cannot or should not handle
+      (not clinical); a polite refusal that names what it can do; never more than twice in a row
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, I can't help with that here. I can book, change or cancel appointments, or
+          answer questions about the clinic. Or type STAFF to talk to a person.
+      ur:
+        display: >-
+          معاف کیجیے، میں یہاں اس میں مدد نہیں کر سکتا۔ میں اپائنٹمنٹ بک، تبدیل یا منسوخ کر سکتا ہوں،
+          یا کلینک کے بارے میں سوالوں کے جواب دے سکتا ہوں۔ یا کسی فرد سے بات کے لیے STAFF لکھیں۔
+        tts: >-
+          माफ़ कीजिए, मैं यहाँ इस में मदद नहीं कर सकता। मैं अपॉइंटमेंट बुक, तब्दील या मंसूख़ कर सकता
+          हूँ, या क्लिनिक के बारे में सवालों के जवाब दे सकता हूँ। या किसी फ़र्द से बात के लिए स्टाफ़
+          लिखें।
+
+  - key: voice.abuse_warning
+    purpose: >-
+      Voice ADR 0040 - the caller was abusive; ONE polite warning (again -> a person / staff)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I want to help you, so please keep our conversation polite. You can also press 0 to
+          speak to a person.
+      ur:
+        display: >-
+          میں آپ کی مدد کرنا چاہتا ہوں، اس لیے براہ کرم بات چیت شائستگی سے کریں۔ آپ کسی فرد سے بات
+          کرنے کے لیے 0 بھی دبا سکتے ہیں۔
+        tts: >-
+          मैं आप की मदद करना चाहता हूँ, इस लिए बराहे करम बातचीत शाइस्तगी से करें। आप किसी फ़र्द से
+          बात करने के लिए ज़ीरो भी दबा सकते हैं।
+
+  - key: chat.abuse_warning
+    purpose: >-
+      Chat ADR 0040 - the patient was abusive; ONE polite warning (again -> staff)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I want to help you, so please keep our conversation polite. You can also type STAFF
+          to talk to a person.
+      ur:
+        display: >-
+          میں آپ کی مدد کرنا چاہتا ہوں، اس لیے براہ کرم بات چیت شائستگی سے کریں۔ آپ کسی فرد سے بات
+          کے لیے STAFF بھی لکھ سکتے ہیں۔
+        tts: >-
+          मैं आप की मदद करना चाहता हूँ, इस लिए बराहे करम बातचीत शाइस्तगी से करें। आप किसी फ़र्द से
+          बात के लिए स्टाफ़ भी लिख सकते हैं।
+
+  - key: voice.clarify_day
+    purpose: >-
+      Voice ADR 0040 - the caller named a day the assistant could not pin down; asks again
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which day did you mean? For example, say Monday, or the 28th.
+      ur:
+        display: >-
+          آپ کی مراد کون سا دن تھی؟ مثال کے طور پر کہیں پیر، یا 28 تاریخ۔
+        tts: >-
+          आप की मुराद कौन सा दिन थी? मिसाल के तौर पर कहें पीर, या अट्ठाईस तारीख़।
+
+  - key: chat.clarify_day
+    purpose: >-
+      Chat ADR 0040 - the patient named a day the assistant could not pin down; asks again
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which day did you mean? For example, type Monday, or the 28th.
+      ur:
+        display: >-
+          آپ کی مراد کون سا دن تھی؟ مثال کے طور پر لکھیں پیر، یا 28 تاریخ۔
+        tts: >-
+          आप की मुराद कौन सा दिन थी? मिसाल के तौर पर लिखें पीर, या अट्ठाईस तारीख़।
+
+  - key: voice.clarify_option
+    purpose: >-
+      Voice ADR 0040 - the caller referred to one of the choices just read out, but not clearly
+      enough to know which; the choices stay on the line
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, I'm not sure which one you meant. Please press or say its number.
+      ur:
+        display: >-
+          معاف کیجیے، مجھے یقین نہیں کہ آپ کی مراد کون سا تھا۔ براہ کرم اس کا نمبر دبائیں یا بولیں۔
+        tts: >-
+          माफ़ कीजिए, मुझे यक़ीन नहीं कि आप की मुराद कौन सा था। बराहे करम उस का नंबर दबाएँ या बोलें।
+
+  - key: chat.clarify_option
+    purpose: >-
+      Chat ADR 0040 - the patient referred to one of the choices shown, but not clearly enough
+      to know which; the choices are shown again
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, I'm not sure which one you meant. Please choose it below.
+      ur:
+        display: >-
+          معاف کیجیے، مجھے یقین نہیں کہ آپ کی مراد کون سا تھا۔ براہ کرم نیچے سے چن لیں۔
+        tts: >-
+          माफ़ कीजिए, मुझे यक़ीन नहीं कि आप की मुराद कौन सा था। बराहे करम नीचे से चुन लें।
+
+  - key: chat.clarify_doctor
+    purpose: >-
+      Chat ADR 0040 - the doctor's name was not clear; asks whether the patient meant the
+      doctor shown in the card below (from the clinic's provider list); 1 yes / 2 no
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you mean the doctor shown below? Reply 1 for yes or 2 for no.
+      ur:
+        display: >-
+          کیا آپ کی مراد نیچے دکھائے گئے ڈاکٹر ہیں؟ ہاں کے لیے 1 یا نہیں کے لیے 2 لکھیں۔
+        tts: >-
+          क्या आप की मुराद नीचे दिखाए गए डॉक्टर हैं? हाँ के लिए एक या नहीं के लिए दो लिखें।

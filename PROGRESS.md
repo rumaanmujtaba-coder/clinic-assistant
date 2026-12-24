@@ -1,5 +1,75 @@
 # Progress
 
+## Session handoff (2026-12-24, ADR 0040 natural-language understanding: WIP, owner disconnected; READ THIS FIRST)
+
+Stopped early at the owner's request. Nothing deployed, no model called (rule 15 not triggered),
+the NLU evaluation was NOT run. ADR 0040 itself is not written yet.
+
+**Items 1-9**
+1. NLU (one constrained 30B call): **partly done.** `services/chat/nlu.py` (prompt
+   `call-nlu-30b-v1`, JSON schema, temperature 0; intent + confidence + option id + doctor id +
+   specialty + date EXPRESSION + time / part of day; dates computed in code; the deterministic
+   parser wins; digit runs of 6+ masked). `services/chat/understanding.py` (`NluMixin`, used by
+   chat and calls): references resolved in code against the offer on the line and the verified
+   caller's own appointments; a yes / no only the model heard never confirms (re-asked);
+   unresolved -> clarifying template. Wired: `ChatModels` now builds `NluClassifier` instead of
+   `IntentClassifier`; `ChatEngine._turn` passes the call state; `_nlu_act` runs AFTER the
+   safety checks and before `_act`. Missing: dedicated unit tests for nlu.py / understanding.py
+   (state-machine flows EN / UR, voice and keypad, AI unavailable); the existing 722 chat + voice
+   tests pass with it.
+2. Doctor names: **partly done.** `provider_match.best_provider` (score) + `nlu.resolve_doctor`
+   (strong phonetic match or model agreeing -> ok; otherwise "Did you mean Dr X?"; name minted
+   by the new `provenance.provider_slots`). Double Metaphone not added (would be a new dependency
+   + ADR; the ADR 0029 skeleton is used). Whisper priming: **not started** (plan: an ASR
+   `{"type":"prompt"}` control with provider names / specialties / clinic words, finals only,
+   OFF by default until measured on the ASR dev set, because priming can bias red-flag words).
+3. Out of scope / abuse: **built, untested.** Out of scope at most twice in a row, then a person;
+   abuse: one warning, then staff. Clinical questions unchanged.
+4 + 5. Turn-taking / key-only barge-in: **partly done, NOT in the code.** Saved as
+   `docs/wip/adr0040-keyonly-barge-in.patch` (orchestrator + app: spoken barge-in off by default,
+   `barge_mode` control, replies held while the caller speaks, emergency batches never held).
+   It breaks the existing spoken barge-in tests (e.g. `tests/voice/test_orchestrator.py::
+   test_barge_in_stops_playback_and_listens`), which need `o.speech_barge = True` in their
+   setup. Before applying, check which of them are safety-marked (rule 7: owner approval).
+   Web toggle and "Press any key to interrupt" hint: not started.
+6. Confirmations echo DB details: existing read-backs already do; nothing new.
+7. Safety order: unchanged (NLU only after rules + classifier + guard B; cannot lower anything).
+8. Chat uses the same engine: yes (mixin); chat card for `doctor_confirm` not in the web app yet.
+9. Dev set + eval script + metrics-spec: **not started.** Not run.
+
+**Also in this commit:** migration **0027** (offer kind `clarify_doctor`; event kinds
+`barge_mode`, `reply_held`, `asr_prompt`); 10 new templates in the catalog, NOT approved:
+`voice.out_of_scope chat.out_of_scope voice.abuse_warning chat.abuse_warning voice.clarify_day
+chat.clarify_day voice.clarify_option chat.clarify_option chat.clarify_doctor` (each falls back
+to the earlier approved behaviour until approved). `voice.clarify_doctor` ("Did you mean
+{provider}?") was REMOVED from the catalog before committing: as written (phi_level none with a
+`provider_name` slot) it failed two safety tests, which I did NOT edit (rule 7):
+`test_h03_dose_diagnosis_to_patient.py::test_h03_c3_runtime_deterministic_checks` (gate
+`slot.set_mismatch`: the test's slot helper has no value for it) and
+`test_h12_c4_voice_appointment.py::test_h12_c4_voice_templates_slots_are_none_or_admin_and_verified`
+(`{'provider': 'provider_name'} == {}`). Without the template, a doubtful doctor name on a call
+falls back to the request without a doctor filter (never a guess). The code
+(`VoiceBrain._send_clarify_doctor`, `provenance.provider_slots`) is in place.
+
+**Committed / pushed:** one WIP commit with all of the above (see git log). Uncommitted:
+nothing.
+
+**Decisions needed from the owner**
+- `voice.clarify_doctor`: (a) a slot-free wording ("Did you mean the doctor I just said?" is
+  not possible without the name), (b) make it a PHI template for VERIFIED callers only (the
+  doctor-name confirmation then comes after identity), or (c) an owner-approved rule-7 change to
+  H03-C3 / H12-C4 allowing a `provider_name` slot on a non-PHI voice template. Recommended: (b).
+- Key-only barge-in breaks the existing spoken barge-in tests: OK to set `speech_barge = True`
+  in those tests (and is any of them a safety test)?
+- Whisper priming OFF by default until measured: OK?
+- The commit step stays deterministic (a model-only "yes" never confirms): OK?
+- T-a / L-1 / L-2 / L-3 findings: none were received this session (nothing queued).
+
+**Exact next action:** write the nlu / understanding unit tests; apply the patch and adapt the
+barge-in tests (after the decision above); the web toggle + hint; the dev set + eval script
+(give the owner the command; do not run it); ADR 0040 + hazard log + metrics-spec; then the
+template approval command (`--approver rumaan`, B only) and the step-0 / rebuild commands.
+
 ## Session handoff (2026-12-24, ADR 0039: AVS labels, LAN access, call gaps; READ THIS FIRST)
 
 **Done this session (all three parts; ADR 0039; migration 0026)**

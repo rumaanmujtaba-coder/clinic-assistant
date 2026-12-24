@@ -1,0 +1,178 @@
+diff --git a/services/voice/app.py b/services/voice/app.py
+index 1b0a073..d67695e 100644
+--- a/services/voice/app.py
++++ b/services/voice/app.py
+@@ -15,7 +15,8 @@ WebSocket `/voice/call` (one call):
+   `{"type": "ptt", "mode": bool}` (push-to-talk on / off; hands-free is the default),
+   `{"type": "ptt", "down": bool}` (hold / release: press = barge-in, release = end of turn;
+   outside the hold microphone frames are dropped here), `{"type": "text", "value": "..."}` (a
+-  typed caller turn, same pipeline as a clear spoken final).
++  typed caller turn, same pipeline as a clear spoken final); `{"type": "barge_mode", "speech":
++  bool}` (ADR 0040: spoken barge-in for this call; off by default = interruption by key only).
+ - server -> browser: binary = PCM16 LE mono 24 kHz audio of gate-passed utterances ONLY; text
+   JSON control: `state`, `speaking`, `listening`, `stop` (flush playback now), `emergency`,
+   `unavailable` (no AI: show the non-AI front-desk paths), `keypad` (keypad menu mode), `busy`,
+@@ -273,6 +274,8 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
+                     await orch.on_key(digit)
+                 elif ev.get("type") == "interrupt":
+                     await orch.on_interrupt(str(ev.get("source", "keyboard"))[:16])
++                elif ev.get("type") == "barge_mode":  # ADR 0040: "Let me interrupt by speaking"
++                    await orch.set_speech_barge(ev.get("speech") is True)
+                 elif ev.get("type") == "ptt":
+                     if "mode" in ev:
+                         ms = await orch.set_ptt(bool(ev["mode"]))
+diff --git a/services/voice/orchestrator.py b/services/voice/orchestrator.py
+index d9c3caa..f0e5dab 100644
+--- a/services/voice/orchestrator.py
++++ b/services/voice/orchestrator.py
+@@ -90,6 +90,7 @@ import asyncio
+ import contextlib
+ import enum
+ import inspect
++import os
+ import re
+ import time
+ import unicodedata
+@@ -147,6 +148,15 @@ TASK_DONE_KEYS = frozenset({"booking.appointment_confirmed", "voice.appointment_
+ # keypad keys already stop playback; both keep the protected set (emergency advice, urgent
+ # notice, AI-unavailable hand-off) playing, and the consent introduction is never cut (V-1).
+ INTERRUPT_KEPT = PROTECTED
++# ADR 0040 (owner 2026-12-24): interruption by KEY. By default the caller's voice (and noise, and
++# our own echo) never stops the assistant: any keypad key, keyboard key or Space does (except
++# the protected set and the consent introduction). "Let me interrupt by speaking" on /call turns
++# spoken barge-in back on for that call ({"type": "barge_mode", "speech": true}); push-to-talk
++# always interrupts (a deliberate press). CLINIC_VOICE_SPEECH_BARGE=1 makes "on" the default.
++SPEECH_BARGE_DEFAULT = os.environ.get("CLINIC_VOICE_SPEECH_BARGE", "0") == "1"
++# ADR 0040: the assistant never starts speaking while the caller is still speaking: a reply waits
++# for the end of the caller's turn (their final), at most max_speech_s. The emergency advice and
++# what is sent with it never wait.
+
+
+ class State(enum.Enum):
+@@ -341,6 +351,10 @@ class CallOrchestrator:
+         self._quiet_since = time.perf_counter()  # our last word or the caller's last input
+         self._strikes = 0  # consecutive re-prompts without caller input
+         self._speech_since: float | None = None  # a caller "turn" is open (speech_start)
++        self.speech_barge = SPEECH_BARGE_DEFAULT  # ADR 0040: key-only barge-in by default
++        self._spoken_over = False  # the open turn started while we spoke, not cut (key-only)
++        self._caller_turn_open = False  # the caller started speaking while we were silent
++        self._no_hold: set[str] = set()  # emergency batches: never held
+         self._overlap = False  # the open turn started during a protected message
+         # V-6 (2026-12-23): the open turn started in the first `barge_grace_ms` of our speaking
+         self._grace_overlap = False
+@@ -470,6 +484,8 @@ class CallOrchestrator:
+     # -- output ----------------------------------------------------------------------------------
+     def say(self, utts: list[Utterance], gen: int | None = None) -> None:
+         g = self.gen if gen is None else gen
++        if any(u.template_key in PROTECTED for u in utts):
++            self._no_hold |= {u.message_id for u in utts}  # sent with the advice: never held
+         for u in utts:
+             if g != self.gen and u.template_key not in PROTECTED:
+                 continue  # a barge-in happened since this turn started: the reply is dropped
+@@ -570,7 +586,12 @@ class CallOrchestrator:
+                 if not self.queue:
+                     await self._wake.wait()
+                 continue
+-            u, _ = self.queue.pop(0)
++            u, _ = self.queue[0]
++            if (self._caller_turn_open and u.template_key not in PROTECTED
++                    and u.message_id not in self._no_hold):  # fmt: skip
++                await self._hold_for_caller()
++                continue  # the queue may have changed (barge-in, emergency) while waiting
++            self.queue.pop(0)
+             self.current = u
+             self._cancel_tail()
+             await self._asr_profile("barge")  # only clear speech into the phone cuts us
+@@ -596,6 +617,27 @@ class CallOrchestrator:
+                 await self._normal_after_tail()
+                 await self.client.control({"type": "listening"})
+
++    async def _hold_for_caller(self) -> None:
++        """ADR 0040: the caller is still speaking: our reply waits for the end of their turn
++        (their final), at most max_speech_s from its start; an emergency batch never waits."""
++        t0 = time.perf_counter()
++        started = self._speech_since or t0
++        while (self._caller_turn_open and self.state is not State.ENDED
++               and time.perf_counter() - started < self.max_speech_s
++               and not any(u.template_key in PROTECTED or u.message_id in self._no_hold
++                           for u, _ in self.queue)):  # fmt: skip
++            await asyncio.sleep(0.05)
++        self._caller_turn_open = False
++        with contextlib.suppress(Exception):
++            await self._rules("event", "reply_held",
++                              ms=round((time.perf_counter() - t0) * 1000, 1))  # fmt: skip
++
++    async def set_speech_barge(self, on: bool) -> None:
++        """ADR 0040: the caller's "Let me interrupt by speaking" switch (this call only)."""
++        self.speech_barge = bool(on)
++        with contextlib.suppress(Exception):
++            await self._rules("event", "barge_mode", speech=self.speech_barge)
++
+     # -- call lifecycle --------------------------------------------------------------------------
+     async def start(self) -> None:
+         self._player = asyncio.create_task(self.player())
+@@ -914,7 +956,8 @@ class CallOrchestrator:
+         self._speech_since = t0
+         self._utt_advised = set()  # a new caller utterance starts
+         if not self.playing:
+-            self._overlap = self._grace_overlap = False
++            self._overlap = self._grace_overlap = self._spoken_over = False
++            self._caller_turn_open = True  # ADR 0040: replies wait for this turn's end
+             return
+         if self.state is State.CONSENT:
+             # V-1: speech over the disclosure is never consent (it may be our own audio): the
+@@ -925,6 +968,13 @@ class CallOrchestrator:
+         # Speech over a protected message is not cut and is never a normal turn (item 4).
+         self._overlap = protected
+         self._grace_overlap = False
++        self._spoken_over = False
++        if not protected and not self.speech_barge and not (ev.get("ptt") or self.ptt_held):
++            # ADR 0040: key-only barge-in (the default). Voice, noise and echo never cut us; what
++            # was said over us is "[unclear audio]" (never acted on; the rules run on it and the
++            # classifier and guard B see it in the background, as for the V-6 grace window).
++            self._spoken_over = True
++            return
+         if not protected and self._in_grace() and not (ev.get("ptt") or self.ptt_held):
+             # V-6: speech that starts in the first second of our speaking does not cut it (echo
+             # onset, the browser's echo canceller re-converging); "[unclear audio]", never acted
+@@ -1000,12 +1050,15 @@ class CallOrchestrator:
+             reasons = (*reasons, "over_protected_audio")
+         if self._grace_overlap:
+             reasons = (*reasons, "barge_grace")
++        if self._spoken_over:
++            reasons = (*reasons, "spoken_over")
+         return reasons
+
+     async def _final(self, ev: dict) -> None:
+         text = ev.get("text") or ""
+         advised: frozenset[str] = ev.get("_advised") or frozenset()
+         self._speech_since = None
++        self._caller_turn_open = False
+         if self._mid_number:
+             self._mid_number = False
+             await self._refresh_profile()
+@@ -1044,13 +1097,14 @@ class CallOrchestrator:
+                     self.say(await self._brain(self.brain.repeat, self.language))
+                 return
+             turn = await self._unclear(text, reasons, advised)
+-            if set(reasons) == {"barge_grace"} and not turn.emergency:
++            if set(reasons) <= {"barge_grace", "spoken_over"} and not turn.emergency:
+                 # V-6: clear audio, held back only because of WHEN it started (it may be the
+                 # caller): the classifier and guard B see it too (background, can only raise).
+                 self._monitor(text, advised | turn.advised)
+             # V-6: speech over the start of our own prompt is not answered with "please repeat"
+             # (we have just asked; the idle re-prompt covers a caller who then stays silent).
+-            if not turn.emergency and "barge_grace" not in reasons and self.state not in (
++            if not turn.emergency and not {"barge_grace", "spoken_over"} & set(reasons) \
++                    and self.state not in (
+                     State.STAFF, State.TRANSFERRED, State.KEYPAD):  # fmt: skip
+                 self._caller_input()
+                 self.say(await self._brain(self.brain.repeat, self.language))
+@@ -1182,6 +1236,7 @@ class CallOrchestrator:
+             if now - self._speech_since < self.max_speech_s:
+                 return  # the caller is talking
+             self._speech_since = None  # a "turn" that never ended: treated as silence
++            self._caller_turn_open = False
+         if st is State.TRANSFERRED:
+             if self._transferred_at is not None and now - self._transferred_at >= self.staff_wait_s:
+                 await self.keypad_mode("staff_unavailable")  # + callback-queue entry

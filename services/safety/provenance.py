@@ -204,6 +204,8 @@ class SystemDataReader(Protocol):
 
     def slot_provider(self, slot_id: uuid.UUID) -> str | None: ...
 
+    def provider_name(self, provider_id: uuid.UUID) -> str | None: ...
+
 
 _READERS: set[type] = set()
 
@@ -233,6 +235,9 @@ class InMemorySystemData:
 
     def slot_provider(self, slot_id: uuid.UUID) -> str | None:
         return self.slot_providers.get(slot_id)
+
+    def provider_name(self, provider_id: uuid.UUID) -> str | None:
+        return getattr(self, "provider_names", {}).get(provider_id)
 
 
 CLINIC_TZ = dt.timezone(dt.timedelta(hours=5))  # Pakistan Standard Time, no DST
@@ -292,6 +297,21 @@ def slot_offer_slots(reader: SystemDataReader, slot_id: uuid.UUID) -> dict[str, 
         raise ProvenanceError("slot.lookup_not_found")
     out["provider"] = _mint("provider_name", name, f"db:slots:{slot_id}")
     return out
+
+
+def provider_slots(reader: SystemDataReader, provider_id: uuid.UUID) -> dict[str, SystemSlot]:
+    """`provider`: an ACTIVE clinic doctor's display name, read from the provider list by id
+    ("Did you mean Dr X?", ADR 0040). The caller never supplies the value: the id comes from the
+    phonetic match / the model's choice among the listed ids. Raises ProvenanceError if not
+    found or inactive."""
+    if type(reader) not in _READERS:
+        raise ProvenanceError("slot.reader_not_registered")
+    if not isinstance(provider_id, uuid.UUID):
+        raise ProvenanceError("slot.lookup_key")
+    name = reader.provider_name(provider_id)
+    if type(name) is not str or not name:
+        raise ProvenanceError("slot.lookup_not_found")
+    return {"provider": _mint("provider_name", name, f"db:providers:{provider_id}")}
 
 
 # -- validated parsers ----------------------------------------------------------------------------

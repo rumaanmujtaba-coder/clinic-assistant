@@ -94,3 +94,18 @@ def match_provider(text: str, providers: Iterable[Provider]) -> uuid.UUID | None
     top = max(scores.values())
     hits = [pid for pid, s in scores.items() if s == top]
     return hits[0] if len(hits) == 1 else None
+
+
+def best_provider(text: str, providers: Iterable[Provider]) -> tuple[uuid.UUID | None, int]:
+    """(the ONE best-scoring provider, its score 1..4) or (None, 0) if none or a tie (ADR 0040:
+    the NLU combines the score with the model's choice; a weak score is asked back, "Did you
+    mean Dr X?", never taken as is)."""
+    tw = words(text)
+    if not tw:
+        return None, 0
+    scores = {p.id: s for p in providers if (s := _score(tw, p)) > 0}
+    if not scores:
+        return None, 0
+    top = max(scores.values())
+    hits = [pid for pid, s in scores.items() if s == top]
+    return (hits[0], top) if len(hits) == 1 else (None, 0)

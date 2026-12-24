@@ -248,6 +248,13 @@ class PgSystemData:
         ).fetchone()
         return row[0] if row else None
 
+    def provider_name(self, provider_id: uuid.UUID) -> str | None:
+        """An ACTIVE provider's display name (ADR 0040)."""
+        row = self.conn.execute(
+            "SELECT display_name FROM clinic.providers WHERE id = %s AND active", (provider_id,)
+        ).fetchone()
+        return row[0] if row else None
+
 
 class PgAlertSink:
     """Front-desk queue items (clinic.staff_alerts, append-only; migration 0009). Codes and ids

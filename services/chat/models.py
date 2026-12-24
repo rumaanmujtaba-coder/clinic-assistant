@@ -52,7 +52,7 @@ def _default_build(
     channel: str = "chat",
 ) -> tuple[ChatModels, Callable[[], bool], Callable[[], object]]:
     """`channel` selects the per-channel timeouts (voice: 2 s safety calls, 1 s queue wait)."""
-    from services.chat.intent import IntentClassifier
+    from services.chat.nlu import NluClassifier
     from services.models.shared import CHAT, SharedModelClient, process_monitor
     from services.safety.classifier import RedFlagClassifier
     from services.safety.inbound import InboundSafetyCheck
@@ -64,6 +64,6 @@ def _default_build(
     models = ChatModels(
         RedFlagClassifier(client, channel=channel),
         InboundSafetyCheck(client, channel=channel),
-        IntentClassifier(client, channel=channel),
+        NluClassifier(client, channel=channel),  # ADR 0040: one understanding call
     )
     return models, lambda: monitor.available("chat"), lambda: monitor.check("chat")

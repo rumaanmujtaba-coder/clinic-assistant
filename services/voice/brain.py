@@ -73,6 +73,7 @@ from services.safety.provenance import (
     appointment_slots,
     config_slot,
     formulary_drug_slot,
+    provider_slots,
     slot_offer_slots,
     slot_time_slots,
 )
@@ -98,6 +99,12 @@ VOICE_KEYS = {
     "chat.cancel_confirm": "voice.cancel_confirm",
     "chat.change_confirm": "voice.change_confirm",
     "chat.appointment_chosen": "voice.appointment_chosen",  # C-c (ADR 0038 §3)
+    # ADR 0040: understanding (out of scope, abuse, clarifying questions)
+    "chat.out_of_scope": "voice.out_of_scope",
+    "chat.abuse_warning": "voice.abuse_warning",
+    "chat.clarify_day": "voice.clarify_day",
+    "chat.clarify_option": "voice.clarify_option",
+    "chat.clarify_doctor": "voice.clarify_doctor",
 }
 EVENT_KINDS = frozenset({
     "call_started", "disclosure_played", "consent_given", "consent_declined", "consent_timeout",
@@ -106,7 +113,7 @@ EVENT_KINDS = frozenset({
     "identity_verified", "identity_locked", "staff_spoken", "asr_down", "turn_hold",
     "turn_timeout", "reprompt", "staff_hold", "staff_key", "consent_early_key",
     "ptt_mode", "typed_turn", "menu_repeat", "still_there", "digit_hold", "key_interrupt",
-    "end_of_turn_profile",
+    "end_of_turn_profile", "barge_mode", "reply_held", "asr_prompt",
 })  # fmt: skip
 STAFF_HOLD_KEY = "voice.staff_hold"
 # Staff quick replies (ADR 0031 §9, on calls ADR 0032 §7): the same closed list as
@@ -143,6 +150,8 @@ DAY_PAGE = 3
 DAY_HORIZON = 21  # days ahead searched for free times
 APPT_CHOICE_KEYS = ("voice.appt_choice_1", "voice.appt_choice_2", "voice.appt_choice_3")  # U-1
 NEAREST_DAYS = 7  # nothing free on the day asked for: the nearest free times within a week
+# ADR 0040: "subah / dopahar / shaam" (clinic-local hours, [from, to))
+PARTS = {"morning": (None, 12), "afternoon": (12, 16), "evening": (16, None)}
 NEXT_WORDS = frozenset({"next", "next please", "more", "more times", "other times", "9",
                         "agla", "agle", "aur", "aur time", "aur waqt", "mazeed", "اگلا", "اگلے",
                         "اور", "مزید", "اور وقت", "अगला", "और"})  # fmt: skip
@@ -938,7 +947,9 @@ class VoiceBrain(ChatEngine):
     # the SAME question, so it never replaces the pending offer; a key or a spoken answer after
     # it still answers the question on the line (before, it fell through to the menu keys).
     TRANSPARENT = ("voice.repeat", "voice.repeat_short", "voice.still_there",
-                   "voice.reask_number", "voice.reask_yes_no")  # fmt: skip
+                   "voice.reask_number", "voice.reask_yes_no",
+                   # ADR 0040: a clarifying question / a polite refusal keeps the question open
+                   "voice.clarify_option", "voice.out_of_scope", "voice.abuse_warning")  # fmt: skip
 
     def _current_offer(self) -> tuple[str, dict] | None:
         r = self.conn.execute(
@@ -1047,8 +1058,21 @@ class VoiceBrain(ChatEngine):
         i = o.intent or "other"
         # U-6: a day / specialty / doctor said on this call is remembered for the booking or
         # change (system values only: the parsed date, the specialty code, the provider id).
-        said = {k: o.slots[k] for k in ("date", "specialty") if (o.slots or {}).get(k)}
-        prov = self._provider_in(getattr(self, "_turn_text", "") or "")
+        said = {k: o.slots[k] for k in ("date", "specialty", "week", "time")
+                if (o.slots or {}).get(k)}  # fmt: skip
+        if (o.slots or {}).get("date") and not (o.slots or {}).get("week"):
+            self._memory.pop("week", None)
+        if getattr(o, "part_of_day", None):
+            said["part"] = o.part_of_day
+        # ADR 0040: with the understanding call the doctor is the RESOLVED one (a doubtful name
+        # was asked back first); otherwise (keypad / clarified answers) the phonetic match.
+        from services.chat.nlu import NluOutcome  # noqa: PLC0415
+
+        nlu_prov = getattr(self, "_nlu_provider", None)
+        if nlu_prov is not None or isinstance(o, NluOutcome):
+            prov = uuid.UUID(nlu_prov) if nlu_prov else None
+        else:
+            prov = self._provider_in(getattr(self, "_turn_text", "") or "")
         if prov is not None:
             said["provider_id"] = str(prov)
         self._memory.update(said)
@@ -1246,6 +1270,11 @@ class VoiceBrain(ChatEngine):
         if q.get("date"):
             day = dt.date.fromisoformat(q["date"])
             center, end = local_day_bounds(day)
+            if q.get("week"):  # ADR 0040: "next week": the 7 days from that Monday
+                _, end = local_day_bounds(day + dt.timedelta(days=6))
+            if q.get("time"):  # ADR 0040: "around 10:30": nearest to that time that day
+                hh, mm = (int(x) for x in q["time"].split(":"))
+                center = center + dt.timedelta(hours=hh, minutes=mm)
             if nearest:
                 start, _ = local_day_bounds(max(today, day - dt.timedelta(days=NEAREST_DAYS)))
                 _, end = local_day_bounds(day + dt.timedelta(days=NEAREST_DAYS))
@@ -1261,10 +1290,14 @@ class VoiceBrain(ChatEngine):
             "AND p.active AND s.starts_at > now() AND s.starts_at >= %(a)s AND s.starts_at < %(b)s "
             "AND (%(sp)s::text IS NULL OR p.specialty = %(sp)s) "
             "AND (%(pv)s::uuid IS NULL OR p.id = %(pv)s::uuid) "
+            "AND (%(lo)s::int IS NULL OR extract(hour FROM s.starts_at AT TIME ZONE "
+            "'Asia/Karachi') >= %(lo)s) AND (%(hi)s::int IS NULL OR extract(hour FROM "
+            "s.starts_at AT TIME ZONE 'Asia/Karachi') < %(hi)s) "
             "ORDER BY abs(extract(epoch FROM s.starts_at - %(c)s)), s.starts_at "
             "OFFSET %(o)s LIMIT %(n)s",
             {"a": start, "b": end, "c": center, "sp": spec, "pv": q.get("provider_id"),
-             "o": offset, "n": SLOT_PAGE},
+             "o": offset, "n": SLOT_PAGE, "lo": PARTS.get(q.get("part") or "", (None, None))[0],
+             "hi": PARTS.get(q.get("part") or "", (None, None))[1]},
         ).fetchall()  # fmt: skip
         return [{"slot_id": str(r[0]), "provider_name": r[1], "starts_at": r[2].isoformat(),
                  "ends_at": r[3].isoformat()} for r in rows]  # fmt: skip
@@ -1345,6 +1378,39 @@ class VoiceBrain(ChatEngine):
             self.handoff(language, "chat.blocked.voice.cancel_confirm")
             return
         self._offer("cancel_confirm", {"appointment_id": appointment_id})
+
+    # -- ADR 0040: understanding, the voice forms -------------------------------------------------
+    def _send_clarify_doctor(self, provider_id: str, name: str, language: str, res: TurnResult
+                             ) -> bool:  # fmt: skip
+        """'Did you mean Dr X?': the name minted from the provider list (never the heard words)."""
+        try:
+            minted = provider_slots(PgSystemData(self.conn), uuid.UUID(provider_id))
+        except (ProvenanceError, ValueError):
+            return False
+        return self.send("voice.clarify_doctor", language, minted).allowed
+
+    def _send_clarify_option(self, offer: tuple[str, dict], language: str, res: TurnResult
+                             ) -> None:  # fmt: skip
+        """'Which one did you mean?' (transparent: the choices stay on the line); until
+        approved: the short re-ask, then the earlier re-ask."""
+        if self.send("voice.clarify_option", language).allowed:
+            return
+        if not self.send("voice.reask_number", language).allowed:
+            self._reask(offer, False, language, res)
+
+    def _nlu_reask_yes_no(self, offer: tuple[str, dict], language: str, res: TurnResult) -> None:
+        """A yes / no only the model heard: the short yes / no question (transparent)."""
+        if offer[0] == "clarify_doctor" or not self.send("voice.reask_yes_no", language).allowed:
+            if offer[0] == "clarify_doctor":
+                pid = offer[1].get("provider_id")
+                name = next((d.name for d in self._doctors() if d.id == pid), None)
+                if name and self._send_clarify_doctor(pid, name, language, res):
+                    self._offer("clarify_doctor", offer[1])
+                    return
+            self._reask(offer, False, language, res)
+
+    def _repeat_menu(self, language: str, res: TurnResult) -> None:
+        self._menu_repeat(language, res)
 
     # -- K-2: keypad booking by kind of doctor and day (ADR 0039 §8) ------------------------------
     def _templates_ready(self, keys) -> bool:  # noqa: ANN001
