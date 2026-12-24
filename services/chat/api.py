@@ -7,7 +7,8 @@ Patient (no login; a conversation token in `X-Chat-Token`, only its hash is stor
 - `POST /chat/conversations/current/verified` (+ `X-Patient-Session`) -> binds the chat to the
   verified patient, once (never to another patient);
 - `POST /chat/conversations/current/book` (+ `X-Patient-Session`) -> books a slot shown in the
-  chat through the scheduling engine; the confirmation is the gated PHI template;
+  chat through the scheduling engine (or, with `reschedule_of`, moves the verified patient's own
+  appointment to it, U-1); the confirmation is the gated PHI template;
 - `GET /chat/status` -> whether the AI assistant is available (degraded mode banner);
 - `POST /chat/conversations/current/end` -> the patient ends the chat (A-10, ADR 0035): one
   append-only `chat_end_events` row + audit; staff then see it Ended. Escalations are never
@@ -211,6 +212,9 @@ def verified(
 
 class BookIn(BaseModel):
     slot_id: uuid.UUID
+    # U-1 (ADR 0038 §6): change an appointment chosen in the chat; the scheduler checks it is
+    # the verified patient's own (another patient's appointment is "not found")
+    reschedule_of: uuid.UUID | None = None
 
 
 @patient.post("/conversations/current/book")
@@ -227,9 +231,11 @@ def book(
     before = max([m["id"] for m in messages(conn, conv.id)] or [0])
     ui: dict[str, Any] | None = None
     try:
-        appt, _c = Scheduler(conn, outbound=engine.out).book(
-            pid, body.slot_id, via="chat", actor=Actor("patient_session", ver[1], pid)
-        )
+        sched, actor = Scheduler(conn, outbound=engine.out), Actor("patient_session", ver[1], pid)
+        if body.reschedule_of is not None:
+            appt, _c = sched.reschedule(body.reschedule_of, body.slot_id, actor=actor, via="chat")
+        else:
+            appt, _c = sched.book(pid, body.slot_id, via="chat", actor=actor)
     except SchedulingError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, exc.code) from None
     try:

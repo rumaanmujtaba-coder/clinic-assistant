@@ -921,7 +921,7 @@
   "chat.new": "نئی چیٹ شروع کریں",
   "fd.call.typed": "کال پر لکھا گیا",
   "fd.call.key": "کی پیڈ",
-  "call.keyboard.help": "آپ کی بورڈ پر 0 سے 9 بھی دبا سکتے ہیں۔",
+  "call.keyboard.help": "آپ کی بورڈ پر 0 سے 9 اور * بھی دبا سکتے ہیں۔",
   "call.ptt.title": "دبا کر بولیں",
   "call.ptt.toggle": "دبا کر بولیں: اسسٹنٹ صرف تب سنے گا جب آپ اسپیس بار یا بٹن دبائے رکھیں",
   "call.ptt.help": "بند (پہلے سے طے شدہ): اسسٹنٹ ہر وقت سنتا ہے۔",
@@ -936,5 +936,18 @@
   "fd.triage.confirmed": "تصدیق شدہ",
   "fd.triage.proposed": "تجویز کردہ، ابھی تصدیق نہیں ہوئی",
   "fd.lookup.triage": "ٹرائج (نرس کی تصدیق شدہ)",
-  "fd.lookup.noTriage": "کوئی تصدیق شدہ نہیں"
+  "fd.lookup.noTriage": "کوئی تصدیق شدہ نہیں",
+  "chat.appointments.title": "آپ کی آنے والی اپائنٹمنٹس",
+  "chat.appointments.more": "مزید اپائنٹمنٹس",
+  "fd.checks.label": "چیکس جو چلے",
+  "fd.checks.rules": "قواعد",
+  "fd.checks.classifier": "خطرے کی علامات کا ماڈل",
+  "fd.checks.guard_b": "حفاظتی گارڈ",
+  "fd.checks.models_skipped": "ماڈل نہیں چلے (شناختی تفصیلات)",
+  "fd.checks.input.redacted": "شناختی تفصیلات ہٹا دی گئیں",
+  "fd.checks.input.option_text": "بٹن کا متن",
+  "call.repeat": "آپشنز دوبارہ سنیں",
+  "call.repeat.help": "یا کی پیڈ یا کی بورڈ پر * (سٹار) دبائیں، یا “دوبارہ” کہیں۔",
+  "call.keyboard.interrupt": "کوئی اور کی یا اسپیس دبانے سے اسسٹنٹ بولنا بند کر دیتا ہے (ہنگامی ہدایات نہیں)۔",
+  "call.keypad.star": "سٹار، آپشنز دوبارہ سنیں"
 }

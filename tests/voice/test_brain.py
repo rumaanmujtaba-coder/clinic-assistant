@@ -146,7 +146,9 @@ def test_own_appointments_need_identity_first(conn) -> None:
 
 def test_menu_when_not_understood(conn) -> None:
     b = _brain(conn, fake_models(intent=FakeIntent("other")))
-    assert _keys(b.final("hmm").utterances) == ["voice.menu"]
+    assert _keys(b.final("hmm").utterances) == [
+        "voice.not_understood"
+    ]  # U-2: a short line, not the menu
 
 
 def test_classifier_urgent_on_final(conn, su) -> None:

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link } from "react-router";
 import { ApiError } from "../api/http";
 import { chatBook, chatVerified, endChat, getChat, getChatStatus, sayChat, startChat } from "../api/chat";
-import type { ChatMessage, ChatSlot, ChatUi } from "../api/types";
+import type { ChatAppointment, ChatMessage, ChatSlot, ChatUi } from "../api/types";
 import { fmtDateTime } from "../format";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { AlertBanner } from "../components/AlertBanner";
@@ -34,6 +34,20 @@ function writeChatToken(t: string | null): void {
   } catch {
     /* the chat lasts for this page only */
   }
+}
+
+function AppointmentLabel({ a, n }: { a: ChatAppointment; n?: number }) {
+  const { lang } = useI18n();
+  return (
+    <>
+      {n !== undefined && (
+        <>
+          <span className="slot-num" aria-hidden="true">{n}.</span>{" "}
+        </>
+      )}
+      <bdi>{fmtDateTime(a.starts_at, lang)}</bdi> · <span dir="auto">{a.provider_name}</span>
+    </>
+  );
 }
 
 export function ChatPanel() {
@@ -162,7 +176,7 @@ export function ChatPanel() {
     setBusy(true);
     setError(null);
     try {
-      const r = await chatBook(chatToken, ptok, slot.slot_id);
+      const r = await chatBook(chatToken, ptok, slot.slot_id, slot.reschedule_of);
       setMessages(r.messages);
       // E-z: after a same-day booking the nurse's intake questions may follow (option buttons)
       setUi(r.ui ?? null);
@@ -228,9 +242,37 @@ export function ChatPanel() {
           </ul>
         </section>
       )}
+      {ui?.kind === "appointments" && ui.appointments && ui.appointments.length > 0 && (
+        <section className="card stack" aria-labelledby="chat-appts-h" data-testid="chat-appointments">
+          <h2 id="chat-appts-h">{t("chat.appointments.title")}</h2>
+          {/* U-1: each button sends its number, a constrained reply (ADR 0024 §2); the server
+              maps it to the appointment it listed. */}
+          <ul className="slot-list">
+            {ui.appointments.map((a, i) => (
+              <li key={a.appointment_id}>
+                <Button variant="secondary" patient disabled={busy} onClick={() => void say(String(i + 1))}>
+                  <AppointmentLabel a={a} n={i + 1} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {ui.more && (
+            <div className="row">
+              <Button variant="secondary" patient disabled={busy} onClick={() => void say("next")} data-testid="chat-appointments-more">
+                {t("chat.appointments.more")}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
       {ui?.kind === "options" && (
         <section className="card stack" aria-labelledby="chat-options-h" data-testid="chat-options">
           <h2 id="chat-options-h">{t("chat.options.title")}</h2>
+          {ui.appointment && (
+            <p className="note" data-testid="chat-chosen-appointment">
+              <AppointmentLabel a={ui.appointment} />
+            </p>
+          )}
           {/* Number buttons send exactly the offered number: a constrained reply (ADR 0024 §2). */}
           <ul className="slot-list option-list">
             {ui.options.map((n) => (
@@ -246,10 +288,10 @@ export function ChatPanel() {
       {ui?.kind === "verify" && !session.token && (
         <section className="card stack" aria-labelledby="chat-verify-h" data-testid="chat-verify">
           <h2 id="chat-verify-h">{t("chat.verify.title")}</h2>
-          <VerifyIdentity onVerified={() => void onVerified()} />
+          <VerifyIdentity key={ui.verification_id ?? "form"} verificationId={ui.verification_id} onVerified={() => void onVerified()} />
         </section>
       )}
-      {(ui?.kind === "appointments" || (ui?.kind === "verify" && session.token)) && (
+      {((ui?.kind === "appointments" && !ui.appointments?.length) || (ui?.kind === "verify" && session.token)) && (
         <p>
           <Link to="/book/appointments">{t("chat.link.appointments")}</Link>
         </p>

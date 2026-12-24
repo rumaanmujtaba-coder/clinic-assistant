@@ -345,6 +345,25 @@
     every recorded text and session is identical. Train/dev: 0 route changes, 0 lowered,
     149 EMERGENCY before and after (2,240 train/dev messages incl. calls and consultations:
     0 changes). The strict xfails are now ordinary passing safety tests.
+- **2026-12-24 (ADR 0038, owner chat / call test findings):**
+  - **H12 / rule 5 (identity details to a model), finding C-a:** a typed MRN + date of birth
+    in chat (conversation 6a2e956b, 17:40:09) reached the shared 30B inbound guard, so the
+    "identity details never go to a model" exclusion did not cover free text. Fixed: identity
+    is parsed in code (`services/chat/typed_identity.py`) before any model call; the classifier
+    and guard B see the text with `[MRN]` / `[phone number]` / `[date of birth]`, the transcript
+    stores only that, and the rules still run on what was typed (a red flag with the identity
+    still escalates first). The verification itself goes through the non-AI verifier.
+  - **H01 / rule 2 (C-e), NOT changed:** giving an intake answer to the classifier with its
+    context was evaluated on train/dev and lowered emergency items (owner stop condition); not
+    shipped. The classifier still sees the option text. Every classifier answer is now recorded
+    per message (C-f, `chat_message_checks`, and an audited `redflag.classifier_checked`).
+  - **C-c:** the intake starts at once only on a message that names a symptom; otherwise it is
+    offered (yes / no). The red-flag rules and the classifier run on the message either way.
+  - **U-4:** a keyboard key or Space stops only unprotected playback (emergency advice, urgent
+    notice, AI-unavailable hand-off and the consent introduction keep playing).
+  - **U-3:** the end-of-turn silence is longer (0.8 / 0.9 s; 1.2 / 1.3 s for digits). Partial
+    transcripts still go to the rules at once, so an emergency phrase is acted on mid-turn as
+    before.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

@@ -6,7 +6,7 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { ClinicPhone } from "../../patient/ClinicPhone";
 import { CallSession, TYPED_MAX, keypadDigit, type CallStatus } from "../../patient/call/callClient";
 
-const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0"];
 const STATUS_KEY: Record<CallStatus, MessageKey> = {
   idle: "call.status.idle",
   connecting: "call.status.connecting",
@@ -68,6 +68,13 @@ export function CallPage() {
       if (ptt && e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) press();
+        return;
+      }
+      // U-4: any other key (Space included) stops the assistant speaking; the server keeps a
+      // protected message (emergency advice) playing. Tab / Shift stay keyboard navigation.
+      if (!e.repeat && !["Tab", "Shift", "CapsLock", "Escape"].includes(e.key)) {
+        if (e.code === "Space") e.preventDefault();
+        session.current?.interrupt(e.code === "Space" ? "space" : "keyboard");
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -194,7 +201,7 @@ export function CallPage() {
 
       <section className="card stack" aria-labelledby="call-keypad-h">
         <h2 id="call-keypad-h">{t("call.keypad.title")}</h2>
-        <p className="muted">{t("call.keypad.help")} {t("call.keyboard.help")}</p>
+        <p className="muted">{t("call.keypad.help")} {t("call.keyboard.help")} {t("call.keyboard.interrupt")}</p>
         <div className="keypad" role="group" aria-label={t("call.keypad.title")}>
           {KEYS.map((k) => (
             <Button
@@ -203,12 +210,19 @@ export function CallPage() {
               variant={k === "0" ? "primary" : "secondary"}
               disabled={!inCall}
               onClick={() => session.current?.key(k)}
-              aria-label={k === "0" ? t("call.keypad.zero") : t("call.keypad.key", { n: k })}
+              aria-label={k === "0" ? t("call.keypad.zero") : k === "*" ? t("call.keypad.star") : t("call.keypad.key", { n: k })}
             >
               <bdi dir="ltr">{k}</bdi>
             </Button>
           ))}
         </div>
+        <div className="row">
+          {/* U-2: the options are read once per call; this (or *, or saying "repeat") replays them */}
+          <Button patient variant="secondary" disabled={!inCall} onClick={() => session.current?.key("*")} data-testid="call-repeat">
+            {t("call.repeat")}
+          </Button>
+        </div>
+        <p className="muted">{t("call.repeat.help")}</p>
         <div className="row">
           <Button patient variant="secondary" disabled={!inCall} onClick={() => session.current?.keypadMenu()} data-testid="call-keypad-menu">
             {t("call.keypadMenu")}

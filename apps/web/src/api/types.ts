@@ -231,6 +231,8 @@ export interface ChatMessage {
   unclear?: boolean;
   /** Staff view (ADR 0036): typed on the browser call, or a keypad digit, instead of spoken. */
   input?: "typed" | "key";
+  /** Staff view only (C-f, ADR 0038 §5): the checks that ran on this patient line. */
+  checks?: MessageCheck[];
 }
 export interface DrugNames {
   unavailable?: boolean;
@@ -242,15 +244,34 @@ export interface ChatSlot {
   slot_id: string;
   provider_name: string;
   starts_at: string;
+  /** U-1: choosing this time moves that appointment (the patient's own; checked server-side). */
+  reschedule_of?: string;
+}
+/** U-1 (ADR 0038 §6): one of the verified patient's upcoming appointments (clinic records). */
+export interface ChatAppointment {
+  appointment_id: string;
+  provider_name: string;
+  starts_at: string;
 }
 export type ChatUi =
-  | { kind: "slots"; slots: ChatSlot[] }
-  | { kind: "verify" }
-  | { kind: "appointments" }
+  | { kind: "slots"; slots: ChatSlot[]; reschedule_of?: string }
+  /** C-a: identity typed in the chat already started the verification: the code stage. */
+  | { kind: "verify"; verification_id?: string }
+  /** U-1: "which appointment?" (at most 3 at a time; `more`: "More" asks for the next ones). */
+  | { kind: "appointments"; appointments?: ChatAppointment[]; more?: boolean }
   | { kind: "booking_link" }
   | { kind: "menu" }
-  | { kind: "options"; options: string[] }
+  | { kind: "options"; options: string[]; appointment?: ChatAppointment | null }
   | null;
+/** C-f (ADR 0038 §5): which checks ran on a patient line (staff view only). */
+export interface MessageCheck {
+  kind: "rules" | "classifier" | "guard_b" | "models_skipped";
+  input: string;
+  outcome: string;
+  status: string | null;
+  category: string | null;
+  prompt_version: string | null;
+}
 export interface ChatView {
   id: string;
   mode: "ai" | "human";

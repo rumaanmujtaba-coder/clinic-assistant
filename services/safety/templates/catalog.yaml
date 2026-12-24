@@ -676,6 +676,67 @@ templates:
           आज ही की अपॉइंटमेंट बुक करने के लिए पहले मुझे आप की शनाख़्त की तसदीक़ करनी है। इस के बजाय
           किसी फ़र्द से बात करने के लिए सिफ़र दबाएँ।
 
+  # -- Owner chat test 2026-12-23, C-a / C-c (ADR 0038 §1, §3) ---------------------------------
+  - key: chat.verify_code_sent
+    purpose: >-
+      Chat - identity details typed into the chat (C-a) started the verification; the same
+      answer whether or not they matched (H12); the code is entered in the form below
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Thank you. If these details match our records, a code has been sent by SMS to your
+          registered phone number. Please enter the code below.
+      ur:
+        display: >-
+          شکریہ۔ اگر یہ تفصیلات ہمارے ریکارڈ سے ملتی ہیں تو آپ کے رجسٹرڈ فون نمبر پر ایس ایم ایس کے
+          ذریعے ایک کوڈ بھیج دیا گیا ہے۔ براہ کرم کوڈ نیچے درج کریں۔
+        tts: >-
+          शुक्रिया। अगर ये तफ़सीलात हमारे रिकॉर्ड से मिलती हैं तो आप के रजिस्टर्ड फ़ोन नंबर पर एस एम एस
+          के ज़रिए एक कोड भेज दिया गया है। बराहे करम कोड नीचे दर्ज करें।
+
+  - key: chat.intake_offer
+    purpose: >-
+      Chat - a message about a symptom with no red flag (C-c): the patient is ASKED whether to
+      answer the nurse's three intake questions (1 yes / 2 no); nothing clinical is said
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Would you like to answer three short questions about this for the nurse? Reply 1 for
+          yes or 2 for no.
+      ur:
+        display: >-
+          کیا آپ نرس کے لیے اس بارے میں تین مختصر سوالوں کے جواب دینا چاہیں گے؟ ہاں کے لیے 1 یا
+          نہیں کے لیے 2 لکھیں۔
+        tts: >-
+          क्या आप नर्स के लिए इस बारे में तीन मुख़्तसर सवालों के जवाब देना चाहेंगे? हाँ के लिए एक या
+          नहीं के लिए दो लिखें।
+
+  - key: voice.intake_offer
+    purpose: >-
+      Voice - a symptom with no red flag (C-c): the caller is ASKED whether to answer the
+      nurse's three intake questions (1 / yes, 2 / no); nothing clinical is said
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Would you like to answer three short questions about this for the nurse? Press 1 or
+          say yes. Press 2 or say no.
+      ur:
+        display: >-
+          کیا آپ نرس کے لیے اس بارے میں تین مختصر سوالوں کے جواب دینا چاہیں گے؟ جی ہاں کے لیے 1
+          دبائیں، نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप नर्स के लिए इस बारे में तीन मुख़्तसर सवालों के जवाब देना चाहेंगे? जी हाँ के लिए एक
+          दबाएँ, नहीं के लिए दो दबाएँ।
+
   # -- Voice call (Phase 7 part 2, ADR 0026). Pre-synthesised template audio (ADR 0025 §4); the
   # Urdu forms need the native-speaker check like every other template. Seeded in dev/test;
   # production needs the owner's guard B approval run.
@@ -1204,6 +1265,311 @@ templates:
         tts: >-
           आप की {appt_date} को {appt_time} बजे {provider} के साथ अपॉइंटमेंट मंसूख़ हो जाएगी। तस्दीक़
           के लिए एक दबाएँ या जी हाँ कहें। उसे रखने के लिए दो दबाएँ या नहीं कहें।
+
+  # -- Owner call test 2026-12-24, U-1 / U-2 / U-5 (ADR 0038 §6-10) ---------------------------
+  - key: voice.appt_choice_1
+    purpose: >-
+      Voice U-1 - the VERIFIED caller's upcoming appointment 1 of up to 3 read out to choose from (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          Appointment 1: {appt_date} at {appt_time} with {provider}.
+      ur:
+        display: >-
+          پہلی اپائنٹمنٹ: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔
+        tts: >-
+          पहली अपॉइंटमेंट: {appt_date} को {appt_time} बजे {provider} के साथ।
+
+  - key: voice.appt_choice_2
+    purpose: >-
+      Voice U-1 - the VERIFIED caller's upcoming appointment 2 of up to 3 read out to choose from (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          Appointment 2: {appt_date} at {appt_time} with {provider}.
+      ur:
+        display: >-
+          دوسری اپائنٹمنٹ: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔
+        tts: >-
+          दूसरी अपॉइंटमेंट: {appt_date} को {appt_time} बजे {provider} के साथ।
+
+  - key: voice.appt_choice_3
+    purpose: >-
+      Voice U-1 - the VERIFIED caller's upcoming appointment 3 of up to 3 read out to choose from (H12-C3 administrative slots only)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          Appointment 3: {appt_date} at {appt_time} with {provider}.
+      ur:
+        display: >-
+          تیسری اپائنٹمنٹ: {appt_date} کو {appt_time} بجے {provider} کے ساتھ۔
+        tts: >-
+          तीसरी अपॉइंटमेंट: {appt_date} को {appt_time} बजे {provider} के साथ।
+
+  - key: voice.appt_choose
+    purpose: >-
+      Voice U-1 - after the appointments read out: which one (number, key or voice), next for more, 0 for a person
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which appointment? Press or say its number. For more, press 9 or say next. To speak to a person, press 0.
+      ur:
+        display: >-
+          کون سی اپائنٹمنٹ؟ اس کا نمبر دبائیں یا بولیں۔ مزید کے لیے 9 دبائیں یا اگلا کہیں۔ کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          कौन सी अपॉइंटमेंट? उस का नंबर दबाएँ या बोलें। मज़ीद के लिए नौ दबाएँ या अगला कहें। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+
+  - key: voice.change_confirm
+    purpose: >-
+      Voice U-1 - the chosen appointment read back to a VERIFIED caller before changing it (H12-C3 administrative slots only); 1 / yes then free times, 2 / no back
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          You chose {appt_date} at {appt_time} with {provider}. To change it, press 1 or say yes. If this is not the one, press 2 or say no.
+      ur:
+        display: >-
+          آپ نے {appt_date} کو {appt_time} بجے {provider} کے ساتھ اپائنٹمنٹ چنی ہے۔ اسے تبدیل کرنے کے لیے 1 دبائیں یا جی ہاں کہیں۔ اگر یہ وہ نہیں ہے تو 2 دبائیں یا نہیں کہیں۔
+        tts: >-
+          आप ने {appt_date} को {appt_time} बजे {provider} के साथ अपॉइंटमेंट चुनी है। उसे तब्दील करने के लिए एक दबाएँ या जी हाँ कहें। अगर ये वो नहीं है तो दो दबाएँ या नहीं कहें।
+
+  - key: voice.appointment_chosen
+    purpose: >-
+      Voice U-1 - the chosen appointment read back to a VERIFIED caller (H12-C3 administrative slots only); change (1) or cancel (2)
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name, appt_date: date, appt_time: time}
+    forms:
+      en:
+        display: >-
+          You chose {appt_date} at {appt_time} with {provider}. To change it, press 1 or say change. To cancel it, press 2 or say cancel.
+      ur:
+        display: >-
+          آپ نے {appt_date} کو {appt_time} بجے {provider} کے ساتھ اپائنٹمنٹ چنی ہے۔ تبدیل کرنے کے لیے 1 دبائیں یا تبدیل کہیں۔ منسوخ کرنے کے لیے 2 دبائیں یا منسوخ کہیں۔
+        tts: >-
+          आप ने {appt_date} को {appt_time} बजे {provider} के साथ अपॉइंटमेंट चुनी है। तब्दील करने के लिए एक दबाएँ या तब्दील कहें। मंसूख़ करने के लिए दो दबाएँ या मंसूख़ कहें।
+
+  - key: voice.anything_else
+    purpose: >-
+      Voice U-2 - after a finished task, instead of the whole menu; * replays the options
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Anything else? Say it, or press star to hear the options again.
+      ur:
+        display: >-
+          کچھ اور؟ بتائیں، یا آپشنز دوبارہ سننے کے لیے سٹار دبائیں۔
+        tts: >-
+          कुछ और? बताएँ, या ऑप्शंस दोबारा सुनने के लिए स्टार दबाएँ।
+
+  - key: voice.still_there
+    purpose: >-
+      Voice U-2 - the caller has been silent; a short check instead of a menu
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Are you still there?
+      ur:
+        display: >-
+          کیا آپ لائن پر ہیں؟
+        tts: >-
+          क्या आप लाइन पर हैं?
+
+  - key: voice.not_understood
+    purpose: >-
+      Voice U-2 - a request the assistant cannot act on, with no question pending; short, instead of the whole menu
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, I can't help with that here. Say it another way, or press star for the options.
+      ur:
+        display: >-
+          معاف کیجیے، اس میں یہاں مدد نہیں ہو سکتی۔ کسی اور طرح بتائیں، یا آپشنز کے لیے سٹار دبائیں۔
+        tts: >-
+          माफ़ कीजिए, इस में यहाँ मदद नहीं हो सकती। किसी और तरह बताएँ, या ऑप्शंस के लिए स्टार दबाएँ।
+
+  - key: voice.reask_number
+    purpose: >-
+      Voice U-5 - a short re-ask while a numbered choice is pending (the choices are not read again)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Please press or say the number of your choice.
+      ur:
+        display: >-
+          براہ کرم اپنی پسند کا نمبر دبائیں یا بولیں۔
+        tts: >-
+          बराहे करम अपनी पसंद का नंबर दबाएँ या बोलें।
+
+  - key: voice.reask_yes_no
+    purpose: >-
+      Voice U-5 - a short re-ask while a yes / no read-back is pending
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Please press 1 or say yes, or press 2 or say no.
+      ur:
+        display: >-
+          براہ کرم جی ہاں کے لیے 1 دبائیں، یا نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          बराहे करम जी हाँ के लिए एक दबाएँ, या नहीं के लिए दो दबाएँ।
+
+  - key: voice.repeat_short
+    purpose: >-
+      Voice U-5 - the speech was not recognised reliably again (the first time is voice.repeat, which also names key 0)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Sorry, please say that again.
+      ur:
+        display: >-
+          معاف کیجیے، براہ کرم دوبارہ کہیں۔
+        tts: >-
+          माफ़ कीजिए, बराहे करम दोबारा कहें।
+
+  - key: voice.staff_hold_short
+    purpose: >-
+      Voice U-5 - the repeated hold while waiting for staff (the first hold is voice.staff_hold)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Please stay on the line.
+      ur:
+        display: >-
+          براہ کرم لائن پر رہیں۔
+        tts: >-
+          बराहे करम लाइन पर रहें।
+
+  - key: chat.appointment_choose
+    purpose: >-
+      Chat U-1 - the verified patient's upcoming appointments are shown below as buttons; choose one
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which appointment? Choose one below.
+      ur:
+        display: >-
+          کون سی اپائنٹمنٹ؟ نیچے سے ایک منتخب کریں۔
+        tts: >-
+          कौन सी अपॉइंटमेंट? नीचे से एक मुंतख़ब करें।
+
+  - key: chat.cancel_confirm
+    purpose: >-
+      Chat U-1 - cancel the appointment shown in the card below (the card comes from the clinic's records; no patient details in this text)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Cancel the appointment shown below? Reply 1 to cancel it or 2 to keep it.
+      ur:
+        display: >-
+          نیچے دکھائی گئی اپائنٹمنٹ منسوخ کریں؟ منسوخ کرنے کے لیے 1 یا رکھنے کے لیے 2 لکھیں۔
+        tts: >-
+          नीचे दिखाई गई अपॉइंटमेंट मंसूख़ करें? मंसूख़ करने के लिए एक या रखने के लिए दो लिखें।
+
+  - key: chat.change_confirm
+    purpose: >-
+      Chat U-1 - change the appointment shown in the card below (the card comes from the clinic's records; no patient details in this text)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Change the appointment shown below to another time? Reply 1 to change it or 2 if this is not the one.
+      ur:
+        display: >-
+          نیچے دکھائی گئی اپائنٹمنٹ کا وقت تبدیل کریں؟ تبدیل کرنے کے لیے 1 یا اگر یہ وہ نہیں ہے تو 2 لکھیں۔
+        tts: >-
+          नीचे दिखाई गई अपॉइंटमेंट का वक़्त तब्दील करें? तब्दील करने के लिए एक या अगर ये वो नहीं है तो दो लिखें।
+
+  - key: chat.appointment_chosen
+    purpose: >-
+      Chat U-1 - the appointment chosen is shown in the card below (from the clinic's records; no patient details in this text); 1 change, 2 cancel
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          What would you like to do with the appointment shown below? Reply 1 to change it or 2 to cancel it.
+      ur:
+        display: >-
+          نیچے دکھائی گئی اپائنٹمنٹ کے ساتھ آپ کیا کرنا چاہیں گے؟ تبدیل کرنے کے لیے 1 یا منسوخ کرنے کے لیے 2 لکھیں۔
+        tts: >-
+          नीचे दिखाई गई अपॉइंटमेंट के साथ आप क्या करना चाहेंगे? तब्दील करने के लिए एक या मंसूख़ करने के लिए दो लिखें।
+
+  - key: chat.appointment_cancelled
+    purpose: >-
+      Chat U-1 - the verified patient's appointment was cancelled (an SMS confirmation also goes out)
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Your appointment has been cancelled.
+      ur:
+        display: >-
+          آپ کی اپائنٹمنٹ منسوخ کر دی گئی ہے۔
+        tts: >-
+          आप की अपॉइंटमेंट मंसूख़ कर दी गई है।
+
+  - key: chat.no_appointment
+    purpose: >-
+      Chat U-1 - the verified patient has no upcoming appointment; booking is offered below
+    channels: [chat, web]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          You have no upcoming appointments. You can book one below.
+      ur:
+        display: >-
+          آپ کی کوئی آنے والی اپائنٹمنٹ نہیں ہے۔ آپ نیچے سے بک کر سکتے ہیں۔
+        tts: >-
+          आप की कोई आने वाली अपॉइंटमेंट नहीं है। आप नीचे से बुक कर सकते हैं।
 
   # -- After-visit summary (own feature 2, ADR 0007 (a), ADR 0034) ------------------------------
   - key: avs.safety_net

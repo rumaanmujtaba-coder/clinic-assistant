@@ -14,16 +14,20 @@ def _h(factory, role: str = "front_desk") -> dict:  # noqa: ANN001
     return {"Authorization": f"Bearer {factory.user(role).token}"}
 
 
-def test_search_by_mrn_phone_and_name(api, factory, world) -> None:  # noqa: ANN001
+def test_search_by_mrn_phone_and_name(api, factory, world, su) -> None:  # noqa: ANN001
     hs = _h(factory)
     pid, mrn, phone, _dob = world.patients[2]
+    # a name no other test's world shares (every world has a "Syn Patient2"; the search returns
+    # at most 20, so a shared name depends on how many tests ran before)
+    family = f"Patient2x{str(pid)[:8]}"
+    su.execute("UPDATE patients SET family_name = %s WHERE id = %s", (family, pid))
     by_mrn = api.get("/frontdesk/lookup", headers=hs, params={"q": mrn}).json()
     assert [r["id"] for r in by_mrn] == [str(pid)]
     # the national form 0xxx… finds the registered +92… number (last 9 digits)
     national = "0" + phone[3:]
     by_phone = api.get("/frontdesk/lookup", headers=hs, params={"q": national}).json()
     assert str(pid) in [r["id"] for r in by_phone]
-    by_name = api.get("/frontdesk/lookup", headers=hs, params={"q": "syn patient2"}).json()
+    by_name = api.get("/frontdesk/lookup", headers=hs, params={"q": f"syn {family}"}).json()
     assert str(pid) in [r["id"] for r in by_name]
     assert set(by_mrn[0]) == {"id", "name", "mrn", "phone", "preferred_language"}
 

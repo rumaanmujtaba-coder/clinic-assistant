@@ -140,6 +140,13 @@ STAFF_HOLD_EVERY_S = 10.0  # waiting for staff: hold message this often
 STAFF_REPLY_HOLD_S = 8.0  # staff hold the call, caller spoke, no staff reply yet: hold message
 STAFF_HOLD_KEY = "voice.staff_hold"
 TICK_S = 0.1
+# U-2 (owner call test 2026-12-24, ADR 0038 §7): after these a task is finished; the call then
+# asks "Anything else?" (never the whole menu again).
+TASK_DONE_KEYS = frozenset({"booking.appointment_confirmed", "voice.appointment_cancelled"})
+# U-4 (ADR 0038 §10): a keyboard key or Space stops what we are saying, except these. The
+# keypad keys already stop playback; both keep the protected set (emergency advice, urgent
+# notice, AI-unavailable hand-off) playing, and the consent introduction is never cut (V-1).
+INTERRUPT_KEPT = PROTECTED
 
 
 class State(enum.Enum):
@@ -359,6 +366,11 @@ class CallOrchestrator:
         # S-1 (owner 2026-12-22): advice already spoken for the CURRENT caller utterance (its
         # partials); handed to that utterance's final so it is not repeated, then cleared.
         self._utt_advised: set[str] = set()
+        # U-3 (ADR 0038 §9): the caller's words so far end in a number / date / time word
+        self._mid_number = False
+        self._profile_was_digits = False
+        # U-3: an identity answer too short to be complete: (text so far, when) until the rest
+        self._digit_hold: tuple[str, float] | None = None
 
     # -- helpers ---------------------------------------------------------------------------------
     async def _brain(self, fn: Callable[..., Any], *args: Any, **kw: Any) -> Any:
@@ -647,6 +659,20 @@ class CallOrchestrator:
             return
         await self._handle_key(digit)
 
+    async def on_interrupt(self, source: str = "keyboard") -> None:
+        """U-4: a keyboard key or Space (not a keypad digit) stops what we are saying at once,
+        except a protected message (INTERRUPT_KEPT) and the consent introduction (V-1)."""
+        if self.state in (State.ENDED, State.CONSENT) or not self.playing:
+            return
+        self._caller_input()
+        t0 = time.perf_counter()
+        dropped = await self._cancel_playback(keep_protected=True)
+        if dropped:
+            self.gen += 1
+        await self._rules("event", "key_interrupt", source=source if source in (
+            "keyboard", "space", "button") else "other", cancelled=len(dropped),
+            stop_ms=round((time.perf_counter() - t0) * 1000, 2))  # fmt: skip
+
     def _protected_active(self) -> bool:
         cur = self.current is not None and self.current.template_key in PROTECTED
         return cur or any(u.template_key in PROTECTED for u, _ in self.queue)
@@ -918,6 +944,10 @@ class CallOrchestrator:
     async def _partial(self, text: str) -> None:
         if not text.strip():
             return
+        mid = audio_config.ends_mid_number(text)
+        if mid != self._mid_number:
+            self._mid_number = mid
+            await self._refresh_profile()  # clinic-asr applies it to the open utterance
         t0 = time.perf_counter()
         turn: VoiceTurn = await self._rules("partial", text, self.language,
                                             advised=frozenset(self._utt_advised))  # fmt: skip
@@ -976,6 +1006,9 @@ class CallOrchestrator:
         text = ev.get("text") or ""
         advised: frozenset[str] = ev.get("_advised") or frozenset()
         self._speech_since = None
+        if self._mid_number:
+            self._mid_number = False
+            await self._refresh_profile()
         if ev.get("_typed"):
             # Typed on the browser call (ADR 0036): no audio, so no audio-quality checks; it
             # goes through the same routing as a clear final (rules, classifier, guard B, intent,
@@ -1120,10 +1153,17 @@ class CallOrchestrator:
         self._quiet_since = time.perf_counter()
         self._strikes = 0
 
+    async def _refresh_profile(self) -> None:
+        """U-3: while the caller has the floor, the normal or the digits profile, as needed."""
+        if self._profile is not None and self._profile[1] in ("normal", "digits"):
+            await self._asr_profile("normal")
+
     async def _idle_loop(self) -> None:
         while self.state is not State.ENDED:
             await asyncio.sleep(self.tick_s)
             try:
+                await self._refresh_profile()
+                await self._digit_hold_due()
                 await self._idle_tick()
             except asyncio.CancelledError:
                 raise
@@ -1156,8 +1196,8 @@ class CallOrchestrator:
                 self._staff_owed_since = None
                 self.say(await self._rules("staff_hold", self.language))
             return
-        if now - self._quiet_since < self.reprompt_s:
-            return
+        if self._digit_hold is not None or now - self._quiet_since < self.reprompt_s:
+            return  # (U-3: a held identity answer is used after its own wait)
         self._quiet_since = now
         self._strikes += 1
         await self._rules("event", "reprompt", state=st.value, strike=self._strikes)
@@ -1167,7 +1207,10 @@ class CallOrchestrator:
             await self._staff("no_response")
         elif st is State.ACTIVE:
             if self._strikes == 1:
-                self.say(await self._rules("repeat", self.language))
+                # U-2: "Are you still there?", never the whole menu (the question on the line
+                # stays open); the brain falls back to "please say it again" until approved
+                name = "still_there" if hasattr(self.rules_brain, "still_there") else "repeat"
+                self.say(await self._rules(name, self.language))
             else:
                 await self.keypad_mode("no_response")
         elif self._strikes == 1:
@@ -1180,14 +1223,21 @@ class CallOrchestrator:
         Sent only on change; a failure leaves the previous profile (never stops the call)."""
         if self._asr_control is None or not self.listening_to_asr:
             return
+        if mode == "normal" and (self.ident is not None or self._mid_number):
+            mode = "digits"  # U-3: longer end-of-turn silence while digits / a date are given
         want = (self.language, mode)
         if self._profile == want:
             return
         la = self._la()
-        prof = la.barge if mode == "barge" else la.vad
+        prof = la.barge if mode == "barge" else la.digits_profile() if mode == "digits" else la.vad
+        mode = "normal" if mode == "digits" else mode  # clinic-asr knows normal / barge
         try:
             await self._asr_control({"type": "vad", "mode": mode, **prof.params()})
             self._profile = want
+            if want[1] == "digits" or (self._profile_was_digits and want[1] == "normal"):
+                await self._rules("event", "end_of_turn_profile", mode=want[1],
+                                  silence_ms=prof.silence_ms)  # fmt: skip
+            self._profile_was_digits = want[1] == "digits"
         except Exception:  # noqa: BLE001
             self._profile = None
 
@@ -1196,8 +1246,11 @@ class CallOrchestrator:
         assert self.ident is not None  # noqa: S101
         step = self.ident["step"]
         parse = {"id": spoken_digits, "dob": spoken_date, "code": spoken_code}[step]
-        value = parse(text)
-        if value is None:
+        held, self._digit_hold = self._digit_hold, None
+        whole = f"{held[0]} {text}" if held else text
+        value = parse(whole)
+        more = _incomplete(step, whole, value)
+        if value is None and not more:
             # Not an identity answer: leave the identity flow; the full pipeline handles it.
             self.ident = None
             await self._final_turn(text, advised=advised)
@@ -1205,6 +1258,31 @@ class CallOrchestrator:
         turn = await self._rules_only(text, advised)  # closed-form answer: rules only (§2.1)
         if turn.emergency:
             self.ident = None
+            return
+        if more:
+            # U-3: never end a turn in the middle of a digit sequence: wait for the rest
+            self._digit_hold = (whole, time.perf_counter())
+            self._said_seq = self._turn_seq  # waiting for the rest: no "one moment", no timeout
+            await self._rules("event", "digit_hold", step=step)
+            return
+        await self._brain(self.brain.identity_heard, step)
+        await self._identity_value(step, value)
+
+    async def _digit_hold_due(self) -> None:
+        """A held identity answer with nothing more after `digit_hold_ms`: used as it is (the
+        verifier judges it), or the step's question again if it is not an answer at all."""
+        held = self._digit_hold
+        if held is None or self._speech_since is not None:
+            return
+        if time.perf_counter() - held[1] < self._la().digit_hold_ms / 1000:
+            return
+        self._digit_hold = None
+        if self.ident is None or self.state is State.ENDED:
+            return
+        step = self.ident["step"]
+        value = {"id": spoken_digits, "dob": spoken_date, "code": spoken_code}[step](held[0])
+        if value is None:
+            self.say(await self._brain(self.brain.identity_prompt, step, self.language))
             return
         await self._brain(self.brain.identity_heard, step)
         await self._identity_value(step, value)
@@ -1267,6 +1345,17 @@ class CallOrchestrator:
             self.ident = {"step": "id", "id": None, "pending": turn.pending}
         await self._after_turn(turn)
         await self._speak_turn(turn, gen)
+        await self._task_done(turn, gen)
+
+    async def _task_done(self, turn: VoiceTurn, gen: int) -> None:
+        """U-2: a finished booking or cancellation is followed by "Anything else? ... press *
+        to hear the options again" (not by the whole menu)."""
+        utts = getattr(turn, "utterances", None) or []
+        if (gen != self.gen or self.state is not State.ACTIVE or not utts or turn.emergency
+                or utts[-1].template_key not in TASK_DONE_KEYS
+                or not hasattr(self.brain, "anything_else")):  # fmt: skip
+            return
+        self.say(await self._brain(self.brain.anything_else, self.language), gen)
 
     async def _after_turn(self, turn: VoiceTurn) -> None:
         action = getattr(turn, "action", "") or ""
@@ -1283,3 +1372,17 @@ class CallOrchestrator:
             await self._rules("set_language", lang)
         self._profile = None
         await self._asr_profile("normal")
+
+
+def _incomplete(step: str, text: str, value: Any) -> bool:  # noqa: ANN401
+    """U-3: an identity answer that is not complete yet (the caller is still giving it)."""
+    if value is None:
+        return audio_config.ends_mid_number(text)
+    if step == "code":
+        return len(value) < 6
+    if step == "id":
+        # fewer than 4 digits, or a mobile number still being read out (03.. / 92.., < 10
+        # digits); an MRN such as 000101 is complete (a held answer is used after
+        # digit_hold_ms anyway)
+        return len(value) < 4 or (value.startswith(("03", "92")) and len(value) < 10)
+    return False

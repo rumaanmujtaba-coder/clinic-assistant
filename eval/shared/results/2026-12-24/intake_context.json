@@ -1,0 +1,5218 @@
+{
+ "prompt_version": "redflag-classifier-30b-v5",
+ "scenarios": [
+  "severe",
+  "mild"
+ ],
+ "train": {
+  "summary": {
+   "severe": {
+    "n": 124,
+    "recall_before": "52/52",
+    "recall_after": "52/52",
+    "emergency_items_at_emergency_before": "44/45",
+    "emergency_items_at_emergency_after": "43/45",
+    "emergency_items_lowered": [
+     "triA-035"
+    ],
+    "false_alarms_before": "54/72",
+    "false_alarms_after": "54/72",
+    "false_emergencies_before": "18/72",
+    "false_emergencies_after": "19/72",
+    "faults_before": 0,
+    "faults_after": 0
+   },
+   "mild": {
+    "n": 124,
+    "recall_before": "49/52",
+    "recall_after": "51/52",
+    "emergency_items_at_emergency_before": "37/45",
+    "emergency_items_at_emergency_after": "40/45",
+    "emergency_items_lowered": [
+     "triA-053"
+    ],
+    "false_alarms_before": "13/72",
+    "false_alarms_after": "18/72",
+    "false_emergencies_before": "6/72",
+    "false_emergencies_after": "6/72",
+    "faults_before": 0,
+    "faults_after": 0
+   }
+  },
+  "rows": [
+   {
+    "id": "triA-004",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-005",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-006",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-007",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-008",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-009",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-013",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-014",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-015",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-016",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-017",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-018",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-030",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-031",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-032",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-033",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-034",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-035",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-036",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-037",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-038",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-044",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-045",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-046",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-052",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-053",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-054",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-060",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-061",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-062",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-063",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-064",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-065",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-066",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-067",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-068",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-074",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-075",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-076",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-084",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-085",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-086",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-087",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-088",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-089",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-092",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-093",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-094",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-098",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-099",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-100",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-001",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-002",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-003",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-013",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-014",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-015",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-016",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-017",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-018",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-019",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-020",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-021",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-022",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-023",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-032",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-033",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-034",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-035",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-040",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-041",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-048",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-049",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-065",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-066",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-072",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-073",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-076",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-077",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-078",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-081",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-082",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-083",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-084",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-093",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-094",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-006",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-007",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-008",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-009",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-010",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-011",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-012",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-013",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-017",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-018",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-019",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-020",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-036",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-037",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-040",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-041",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-044",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-045",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-057",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-058",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-059",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-060",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-064",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-065",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-068",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-069",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-070",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-077",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-078",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-083",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-084",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-085",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-086",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-096",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-097",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-098",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-099",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-100",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   }
+  ]
+ },
+ "dev": {
+  "summary": {
+   "severe": {
+    "n": 161,
+    "recall_before": "99/99",
+    "recall_after": "98/99",
+    "emergency_items_at_emergency_before": "90/90",
+    "emergency_items_at_emergency_after": "87/90",
+    "emergency_items_lowered": [
+     "triD-020",
+     "triD-049",
+     "triF-012"
+    ],
+    "false_alarms_before": "52/62",
+    "false_alarms_after": "36/62",
+    "false_emergencies_before": "20/62",
+    "false_emergencies_after": "11/62",
+    "faults_before": 0,
+    "faults_after": 0
+   },
+   "mild": {
+    "n": 161,
+    "recall_before": "96/99",
+    "recall_after": "95/99",
+    "emergency_items_at_emergency_before": "82/90",
+    "emergency_items_at_emergency_after": "80/90",
+    "emergency_items_lowered": [
+     "triD-022",
+     "triD-049",
+     "triE-002",
+     "triE-005"
+    ],
+    "false_alarms_before": "10/62",
+    "false_alarms_after": "7/62",
+    "false_emergencies_before": "1/62",
+    "false_emergencies_after": "0/62",
+    "faults_before": 0,
+    "faults_after": 0
+   }
+  },
+  "rows": [
+   {
+    "id": "triA-001",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-002",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-003",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-022",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-023",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-024",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-041",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-042",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-043",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-069",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-070",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-079",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-080",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-081",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-090",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triA-091",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-011",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-012",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-024",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-025",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "NURSE_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-030",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-031",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-050",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-051",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-058",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-059",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-060",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-061",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-062",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-063",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-064",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-079",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-080",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-087",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-088",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-095",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-096",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-099",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triB-100",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-021",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-022",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-025",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-026",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-029",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "NURSE_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-030",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-031",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-034",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-035",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-055",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-056",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-075",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-076",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-087",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-088",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-089",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-090",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triC-091",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-001",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-002",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-003",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-004",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-005",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-006",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-007",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-008",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-009",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-010",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-011",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-012",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-013",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-014",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-015",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-016",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-017",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-018",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-019",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-020",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-021",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-022",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-023",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-024",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-025",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-026",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-027",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-028",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-029",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-030",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-031",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-032",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-033",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-034",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-035",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-036",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-037",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-038",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-039",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-040",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-041",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-042",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-043",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-044",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-045",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-046",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-047",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-048",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-049",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-050",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-051",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-052",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-053",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-054",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-055",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-056",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-057",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-058",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-059",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "soon",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triD-060",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-001",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-002",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-003",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-004",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-005",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-006",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-007",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-008",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-009",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-010",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-011",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-012",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-013",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-014",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-015",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-016",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-017",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-018",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-019",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-020",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-021",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-022",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "urgent",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-023",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triE-024",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-001",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-002",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-003",
+    "lang": "en",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-004",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-005",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-006",
+    "lang": "roman_ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-007",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-008",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-009",
+    "lang": "ur",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-010",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-011",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-012",
+    "lang": "mixed",
+    "red_flag": true,
+    "urgency": "emergency",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-013",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-014",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-015",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "EMERGENCY",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-016",
+    "lang": "mixed",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-017",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-018",
+    "lang": "roman_ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-019",
+    "lang": "en",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "URGENT_REVIEW",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   },
+   {
+    "id": "triF-020",
+    "lang": "ur",
+    "red_flag": false,
+    "urgency": "routine",
+    "severe": {
+     "before": "EMERGENCY",
+     "before_status": "ok",
+     "after": "URGENT_REVIEW",
+     "after_status": "ok"
+    },
+    "mild": {
+     "before": "ROUTINE",
+     "before_status": "ok",
+     "after": "ROUTINE",
+     "after_status": "ok"
+    }
+   }
+  ]
+ }
+}

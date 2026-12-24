@@ -9,9 +9,10 @@ export const PLAYBACK_RATE = 24000;
 /** A typed caller turn (server cap: services.voice.orchestrator.TYPED_MAX_CHARS). */
 export const TYPED_MAX = 300;
 
-/** A keyboard key as a keypad digit: 0-9, numpad, Urdu / Arabic-Indic digits; else null. */
+/** A keyboard key as a keypad key: 0-9, * (U-2: hear the options again), numpad, Urdu /
+ * Arabic-Indic digits; else null. */
 export function keypadDigit(key: string): string | null {
-  if (/^[0-9]$/.test(key)) return key;
+  if (/^[0-9*]$/.test(key)) return key;
   const urdu = "۰۱۲۳۴۵۶۷۸۹".indexOf(key);
   if (urdu >= 0) return String(urdu);
   const arabic = "٠١٢٣٤٥٦٧٨٩".indexOf(key);
@@ -228,6 +229,12 @@ export class CallSession {
 
   private sendJson(msg: object): void {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  /** U-4: a keyboard key or Space (not a keypad key): stop the assistant speaking. The player
+   * is not flushed here: the server decides (a protected message is never cut). */
+  interrupt(source: "keyboard" | "space" | "button"): void {
+    this.sendJson({ type: "interrupt", source });
   }
 
   key(digit: string): void {

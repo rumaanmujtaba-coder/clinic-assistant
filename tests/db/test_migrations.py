@@ -65,6 +65,7 @@ EXPECTED_TABLES = {
     "voice_call_events",
     "callback_outcomes",
     "chat_end_events",
+    "chat_message_checks",
 }
 
 
@@ -95,7 +96,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
 
     command.upgrade(cfg, "head")
     assert _tables(settings, db) == EXPECTED_TABLES
-    assert _version(settings, db) == "0024"
+    assert _version(settings, db) == "0025"
 
     command.downgrade(cfg, "0004")  # 0005 down restores the 0004 template shape
     assert _tables(settings, db) == EXPECTED_TABLES - {
@@ -122,6 +123,7 @@ def test_upgrade_downgrade_upgrade(settings: Settings, fresh_db) -> None:
         "visit_summaries",
         "visit_summary_texts",
         "chat_end_events",
+        "chat_message_checks",
     }
     command.upgrade(cfg, "head")
 

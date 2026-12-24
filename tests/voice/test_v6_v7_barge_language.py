@@ -46,7 +46,7 @@ def _starts(ep: Endpointer, frames) -> list:  # noqa: ANN001
 @pytest.mark.parametrize("lang", ["en", "ur"])
 @pytest.mark.parametrize("sound", [
     _frames(400, *LOUD),  # a cough, "yes", "ji", a door: loud but short
-    _frames(550, *LOUD),  # a back-channel ("haan ji", "okay sure")
+    _frames(480, *LOUD),  # a back-channel ("haan ji", "okay sure"; U-4 2026-12-24: < 500 ms)
     _frames(2000, 0.8, -28.0),  # echo / noise that Silero is not sure about
     _frames(2000, 0.97, -34.0),  # speech-like echo residue / room speech below the floor
     # two short sounds with a real pause between them never add up
@@ -77,18 +77,22 @@ def test_v6_real_speech_with_short_dips_between_syllables_still_barges_in(lang) 
 
 
 def test_v6_values_per_language() -> None:
+    """U-4 (owner call test 2026-12-24, ADR 0038 §10): between V-6's strict values and the
+    earlier ones (0.8 / 400 ms / -35 dBFS / no grace)."""
     en, ur = audio_config.DEFAULTS["en"], audio_config.DEFAULTS["ur"]
     for la in (en, ur):
         b = la.barge
-        assert b.threshold >= 0.85 and b.min_rms_dbfs >= -32.0 and b.min_speech_ms >= 600
+        assert b.threshold == 0.82 and b.min_rms_dbfs == -33.0
+        assert 0.8 < b.threshold < 0.85 and -35.0 < b.min_rms_dbfs < -32.0
         assert b.onset_gap_ms == 64
         # stricter than while the caller has the floor, in every respect
         assert b.threshold > la.vad.threshold and b.min_speech_ms > la.vad.min_speech_ms
         assert b.min_rms_dbfs > la.vad.min_rms_dbfs and la.vad.onset_gap_ms == 0
-        assert la.barge_grace_ms == 1000 and la.barge_tail_ms == 400
+        assert la.barge_grace_ms == 700 and la.barge_tail_ms == 400
     # Urdu back-channels ("ji", "haan ji", "achha") while we speak: longer minimum
     assert ur.barge.min_speech_ms > en.barge.min_speech_ms
-    assert en.barge.min_speech_ms == 600 and ur.barge.min_speech_ms == 700
+    assert en.barge.min_speech_ms == 500 and ur.barge.min_speech_ms == 600
+    assert 400 < en.barge.min_speech_ms < 600 and 400 < ur.barge.min_speech_ms < 700
 
 
 def test_v6_normal_profile_unchanged() -> None:

@@ -112,7 +112,7 @@ def test_verified_caller_hears_own_appointment_after_booking(conn, su, world) ->
     assert _keys(turn.utterances) == ["voice.appointment_next"]  # verified: self-service
     # cancelling is read back first; "no" keeps it, "yes" cancels (ADR 0032)
     assert _keys(b.final("2").utterances) == ["voice.cancel_confirm"]
-    assert _keys(b.final("no").utterances) == ["voice.menu"]
+    assert _keys(b.final("no").utterances) == ["voice.anything_else"]  # U-2
     b.final("cancel my appointment")
     b.final("2")
     assert _keys(b.final("ji haan").utterances) == ["voice.appointment_cancelled"]

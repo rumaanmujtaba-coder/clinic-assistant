@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
 from services.api.log import log_event
 from services.safety.config import SafetyConfig
@@ -80,6 +81,9 @@ class TurnContext:
     # what its partials already spoke); `turn_route` is this message's own highest route.
     advised: set[str] = field(default_factory=set)
     turn_route: Route = Route.ROUTINE
+    # C-f (ADR 0038 §5): the stored patient message this turn is about ("<conv ref>:msg:<id>"),
+    # carried into the per-call classifier audit so staff can see which checks ran on a message.
+    message_ref: str | None = None
 
     @property
     def advice_fired(self) -> bool:
@@ -99,6 +103,9 @@ class EscalationOutcome:
     # Structural fix 1 (owner 2026-12-07): why this turn counts as health content (rules term,
     # classifier category/symptoms/uncertainty); consumed by the inbound guard path.
     health_reasons: tuple[str, ...] = ()
+    # C-f (ADR 0038 §5): what the classifier answered on this turn (codes only, never text):
+    # status, route, category, model id, prompt version and what it was shown (`model_input`).
+    classifier: dict[str, Any] = field(default_factory=dict)
 
     @property
     def auto_handle_allowed(self) -> bool:
@@ -153,6 +160,7 @@ class EscalationService:
         *,
         partial: bool = False,
         model_text_only: bool = False,
+        model_input: str | None = None,
     ) -> EscalationOutcome:
         """Rules ∪ classifier (Phase 5 part 2, ADR 0018; H01-C2/C3, H19-C4).
 
@@ -162,7 +170,10 @@ class EscalationService:
            the rules. A failed, timed-out, unparseable or low-confidence classifier result
            leaves a rules hit's path as it is; without a rules hit it takes the "AI check
            unavailable" path (`_ai_unavailable`; owner decision 2026-12-04): never routine.
-        3. The latch only rises, so the classifier can add an escalation, never remove one."""
+        3. The latch only rises, so the classifier can add an escalation, never remove one.
+
+        Every classifier call is audited with its answer (C-f, rule 4, ADR 0038 §5);
+        `model_input` names what it was shown (message | option_text | fixed_text | redacted)."""
         from services.safety.classifier import MIN_CONFIDENCE, UnionResult, health_reasons
         from services.safety.redflag.engine import combine
 
@@ -191,6 +202,11 @@ class EscalationService:
             outcome = ClassifierOutcome(ClassifierStatus.ERROR)
         union = UnionResult(rules, outcome, combine(rules, outcome, min_confidence=MIN_CONFIDENCE))
         health = health_reasons(rules, outcome)
+        checked = self._classifier_checked(
+            outcome, rules, union.route, ctx,
+            model_input or ("option_text" if model_text_only else "message"),
+        )  # fmt: skip
+        first.classifier = checked
         if union.route <= rules.route:
             first.health_reasons = health
             return first  # includes: rules flagged anything -> their path stands, unaffected
@@ -223,7 +239,54 @@ class EscalationService:
         second.patient_messages[:0] = first.patient_messages
         second.acted = second.acted or first.acted
         second.health_reasons = health
+        second.classifier = checked
         return second
+
+    def _classifier_checked(self, outcome: object, rules: RedFlagResult, union: Route,
+                            ctx: TurnContext, model_input: str) -> dict[str, Any]:  # fmt: skip
+        """C-f (owner chat test 2026-12-23, ADR 0038 §5): EVERY classifier call is audited with
+        its answer (before, only a call that raised a route was), so staff can see that the
+        check ran and what it said. Codes only: never the message or the symptom phrases
+        (H11-C6). A failed audit write never changes the safety outcome (the rules and the
+        union already acted)."""
+        o = outcome
+        status = getattr(getattr(o, "status", None), "value", "error")
+        route = getattr(o, "route", None)
+        conf = getattr(o, "confidence", 0.0) or 0.0
+        checked = {
+            "status": status,
+            "route": route.name.lower() if route is not None and status == "ok" else None,
+            "category": getattr(o, "category", None) if status == "ok" else None,
+            "confidence": ("high" if conf >= 0.5 else "low") if status == "ok" else None,
+            "model_id": getattr(o, "model_id", None),
+            "prompt_version": getattr(o, "prompt_version", None),
+            "call_id": getattr(o, "call_id", None),
+            "model_input": model_input,
+            "rules_route": rules.route.name.lower(),
+            "union_route": union.name.lower(),
+        }
+        if self.audit is not None:
+            turn = max(len(ctx.history) - 1, 0)
+            link = ctx.message_ref or f"{ctx.session.session_ref}:turn:{turn}"
+            try:
+                self.audit.write(
+                    AuditEntry(
+                        actor_type="ai" if checked["model_id"] and checked["prompt_version"]
+                        else "service",
+                        actor_id="safety.redflag",
+                        action="redflag.classifier_checked",
+                        entity_type="conversation",
+                        entity_id=ctx.session.session_ref,
+                        patient_id=ctx.patient_id,
+                        details={"channel": ctx.channel, **checked},
+                        model_id=checked["model_id"],
+                        prompt_version=checked["prompt_version"],
+                        source_links=(link,),
+                    )
+                )  # fmt: skip
+            except Exception:  # noqa: BLE001 - the union already acted; staff alerts stand
+                log_event("escalation.audit_failed", reason_code="classifier_checked")
+        return checked
 
     def _own_message_route(
         self, raw: object, rules: RedFlagResult, classifier: object, ctx: TurnContext, ai: dict

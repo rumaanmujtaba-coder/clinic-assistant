@@ -46,6 +46,8 @@ from psycopg.types.json import Jsonb
 
 from services.api.log import log_event
 from services.chat.engine import (
+    APPT_INTENT_ACTION,
+    NEXT_REPLIES,
     SPECIALTY_DB,
     URGENT_VERIFY,
     ChatEngine,
@@ -90,6 +92,12 @@ VOICE_KEYS = {
     "chat.staff_joined": "voice.staff_joined",
     "chat.ai_resumed": "voice.ai_resumed",
     "chat.urgent_verify_for_same_day": "voice.urgent_verify_for_same_day",  # T-15
+    "chat.intake_offer": "voice.intake_offer",
+    "chat.no_appointment": "voice.no_appointment",
+    "chat.appointment_cancelled": "voice.appointment_cancelled",
+    "chat.cancel_confirm": "voice.cancel_confirm",
+    "chat.change_confirm": "voice.change_confirm",
+    "chat.appointment_chosen": "voice.appointment_chosen",  # C-c (ADR 0038 §3)
 }
 EVENT_KINDS = frozenset({
     "call_started", "disclosure_played", "consent_given", "consent_declined", "consent_timeout",
@@ -97,7 +105,8 @@ EVENT_KINDS = frozenset({
     "tts_fallback", "call_ended", "keypad_mode", "keypad_choice", "identity_step",
     "identity_verified", "identity_locked", "staff_spoken", "asr_down", "turn_hold",
     "turn_timeout", "reprompt", "staff_hold", "staff_key", "consent_early_key",
-    "ptt_mode", "typed_turn",
+    "ptt_mode", "typed_turn", "menu_repeat", "still_there", "digit_hold", "key_interrupt",
+    "end_of_turn_profile",
 })  # fmt: skip
 STAFF_HOLD_KEY = "voice.staff_hold"
 # Staff quick replies (ADR 0031 §9, on calls ADR 0032 §7): the same closed list as
@@ -120,6 +129,7 @@ CHANGE_WORDS = {"change", "change it", "reschedule", "1", "۱", "badal dein", "t
 # -- call / chat parity (owner 2026-12-22, ADR 0032) -------------------------------------------
 SLOT_PAGE = 3  # free times read out at a time ("say next for more")
 SLOT_CHOICE_KEYS = ("voice.slot_choice_1", "voice.slot_choice_2", "voice.slot_choice_3")
+APPT_CHOICE_KEYS = ("voice.appt_choice_1", "voice.appt_choice_2", "voice.appt_choice_3")  # U-1
 NEAREST_DAYS = 7  # nothing free on the day asked for: the nearest free times within a week
 NEXT_WORDS = frozenset({"next", "next please", "more", "more times", "other times", "9",
                         "agla", "agle", "aur", "aur time", "aur waqt", "mazeed", "اگلا", "اگلے",
@@ -157,6 +167,18 @@ def language_switch(text: str) -> str | None:
 def _key(text: str) -> str | None:
     t = (flow.normalise_reply(text) or "").strip()
     return t if len(t) == 1 and t.isdigit() else None
+
+
+# U-2 (owner call test 2026-12-24, ADR 0038 §7): the full menu plays ONCE per call (after
+# consent); only * or one of these words (the WHOLE reply) plays it again.
+REPEAT_WORDS = frozenset({"*", "star", "repeat", "repeat please", "menu", "the menu", "options",
+                          "the options", "repeat the options", "dobara", "dubara", "dobara bataein",
+                          "دوبارہ", "دوبارہ بتائیں", "مینو", "آپشنز", "दोबारा", "मेन्यू"})  # fmt: skip
+
+
+def repeat_request(text: str) -> bool:
+    raw = (text or "").strip()
+    return raw == "*" or (flow.normalise_reply(text) or "").strip().rstrip(".!?") in REPEAT_WORDS
 
 
 # Reading / cancelling / changing the next appointment by voice (verified callers only): the PHI
@@ -292,6 +314,11 @@ class VoiceBrain(ChatEngine):
     # Advice given by this brain's partials for the current utterance, used when the caller does
     # not pass `advised` (direct use). The orchestrator always passes it (two brains share it).
     _utt_mem: frozenset[str] = frozenset()
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._memory: dict[str, str] = {}  # U-6: day / specialty / doctor said on this call
+        self._appt_action: str | None = None  # U-1: cancel / change asked for (identity first)
 
     def make_outbound(self, conn: psycopg.Connection, conv: Conversation) -> VoiceOutbound:
         return VoiceOutbound(conn, conv.id)
@@ -474,6 +501,11 @@ class VoiceBrain(ChatEngine):
         `voice.staff_hold` is approved the gate refuses it and the approved transfer message is
         spoken instead (never silence, never an unapproved text)."""
         self.event("staff_hold")
+        if (
+            self._last_key() in (STAFF_HOLD_KEY, "voice.staff_hold_short")
+            and self.send("voice.staff_hold_short", language).allowed
+        ):
+            return self.take_spoken()  # U-5: the repeated hold is short
         if not self.send(STAFF_HOLD_KEY, language).allowed:
             self.send("voice.transfer", language)
         return self.take_spoken()
@@ -539,10 +571,29 @@ class VoiceBrain(ChatEngine):
                          advised=frozenset(ctx.advised))  # fmt: skip
 
     def repeat(self, language: str) -> list[Utterance]:
-        """ASR flagged the final as suspect: the rules already ran on it; ask again."""
+        """ASR flagged the final as suspect: the rules already ran on it; ask again. U-5: the
+        full line (it names key 0) once; again right after it, the short line."""
         self.event("asr_suspect")
-        self.send("voice.repeat", language)
+        if not (self._last_key() in ("voice.repeat", "voice.repeat_short")
+                and self.send("voice.repeat_short", language).allowed):  # fmt: skip
+            self.send("voice.repeat", language)
         return self.take_spoken()
+
+    def still_there(self, language: str) -> list[Utterance]:
+        """U-2: the caller has been silent: "Are you still there?" (never the whole menu). The
+        question on the line stays open (TRANSPARENT). Until approved: voice.repeat."""
+        self.event("still_there")
+        if not self.send("voice.still_there", language).allowed:
+            self.send("voice.repeat", language)
+        return self.take_spoken()
+
+    def _last_key(self) -> str | None:
+        r = self.conn.execute(
+            "SELECT template_key FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'assistant' ORDER BY id DESC LIMIT 1",
+            (self.conv.id,),
+        ).fetchone()
+        return r[0] if r else None
 
     def listen(self, text: str, advised: frozenset[str] | None = None) -> VoiceTurn:
         """Waiting for / talking to staff: the transcript is recorded (staff see it live) and
@@ -688,7 +739,7 @@ class VoiceBrain(ChatEngine):
         if pending is not None:
             self._resume(pending, language, res)
         else:
-            self._reply("chat.menu", language, res)
+            self._task_done(language, res)
         return "verified", self.take_spoken()
 
     def _resume(self, pending: tuple[str, dict], language: str, res: TurnResult) -> None:
@@ -700,7 +751,7 @@ class VoiceBrain(ChatEngine):
         elif kind == "cancel":
             self._cancel_confirm(payload["appointment_id"], language, res)
         else:
-            self._read_appointment(language, res)
+            self._appointments(self._appt_action, language, res)
 
     # -- verified self-service ------------------------------------------------------------------
     def _actor(self) -> Actor:
@@ -724,6 +775,7 @@ class VoiceBrain(ChatEngine):
             self._reply("chat.no_slots", language, res)
             return
         res.action = "rescheduled" if reschedule_of else "booked"
+        self._memory = {}  # U-6: what the caller asked for is used up by the booking
         try:
             slots = appointment_slots(PgSystemData(self.conn), appt, pid)
             if not self.send("booking.appointment_confirmed", language, slots).allowed:
@@ -742,42 +794,112 @@ class VoiceBrain(ChatEngine):
         ).fetchone()
         return r[0] if r else None
 
-    def _read_appointment(self, language: str, res: TurnResult) -> None:
-        appt = self._next_appointment()
-        res.action = "appointment_read"
-        if appt is None:
-            self._reply("voice.no_appointment", language, res)
-            return
+    # -- U-1: choosing which appointment (shared flow in ChatEngine; the voice forms) --------
+    def _appointments(self, action: str | None, language: str, res: TurnResult,
+                      offset: int = 0) -> None:  # fmt: skip
         if not APPOINTMENT_SELF_SERVICE:
-            res.action = "appointment_handoff"
+            appt = self._next_appointment()
+            res.action = "appointment_handoff" if appt else "no_appointment"
+            if appt is None:
+                self._reply("voice.no_appointment", language, res)
+                return
             self.alert("voice_callback_request", "review",
                        ("voice.appointment_change", f"appointment:{appt}"))  # fmt: skip
             self._reply("voice.appointment_handoff", language, res)
             return
-        try:
-            slots = appointment_slots(PgSystemData(self.conn), appt, self.verified)
-        except ProvenanceError:
+        super()._appointments(action, language, res, offset)
+
+    def _present_appointments(self, page: list[dict], payload: dict, language: str,
+                              res: TurnResult) -> None:  # fmt: skip
+        """Up to 3 appointments read out (date, time, doctor from the rows), then "which one?".
+        Until voice.appt_choice_1 is approved: the earlier behaviour (the soonest one read out
+        with "1 change, 2 cancel")."""
+        for i, (key, a) in enumerate(zip(APPT_CHOICE_KEYS, page, strict=False)):
+            minted = self._appt_slots(a["appointment_id"], res, language)
+            if minted is None:
+                return
+            if not self.send(key, language, minted).allowed:
+                if i == 0:
+                    self._appointment_read(page[0]["appointment_id"], language, res)
+                    return
+                res.action = "handoff"
+                self.handoff(language, f"chat.blocked.{key}")
+                return
+        if not self.send("voice.appt_choose", language).allowed:
             res.action = "handoff"
-            self.handoff(language, "voice.appointment_unavailable")
+            self.handoff(language, "chat.blocked.voice.appt_choose")
             return
-        if not self.send("voice.appointment_next", language, slots).allowed:
+        self._offer("appt_list", payload)
+
+    def _appointment_read(self, appointment_id: str, language: str, res: TurnResult, *,
+                          only: bool = False) -> None:  # fmt: skip
+        """Read back with "1 change, 2 cancel": voice.appointment_chosen after a choice from the
+        list; voice.appointment_next (approved earlier) when it is the only one, or until the
+        new template is approved."""
+        key = "voice.appointment_next" if only else "voice.appointment_chosen"
+        minted = self._appt_slots(appointment_id, res, language)
+        if minted is None:
+            return
+        res.action = "appointment_read"
+        if not self.send(key, language, minted).allowed and (
+            key == "voice.appointment_next"
+            or not self.send("voice.appointment_next", language, minted).allowed
+        ):
             res.action = "handoff"
             self.handoff(language, "chat.blocked.voice.appointment_next")
             return
-        self._offer("appointment", {"appointment_id": str(appt)})
+        self._offer("appointment", {"appointment_id": appointment_id})
 
-    def _cancel(self, appointment_id: str, language: str, res: TurnResult) -> None:
-        try:
-            Scheduler(self.conn, outbound=self.out).cancel(uuid.UUID(appointment_id),
-                                                           actor=self._actor())  # fmt: skip
-        except (SchedulingError, ValueError):
-            res.action = "handoff"
-            self.handoff(language, "voice.cancel_failed")
-            return
-        res.action = "cancelled"
-        self._reply("voice.appointment_cancelled", language, res)
+    def _read_back_slots(self, minted: dict) -> dict:
+        return minted  # spoken: provider, date, time (H12-C3), verified callers only
+
+    def _read_back_refused(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        """A new read-back not approved yet: the "1 change, 2 cancel" one (approved earlier)."""
+        self._appointment_read(appointment_id, language, res, only=True)
+
+    def _change_slots(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        # U-6: a day / specialty / doctor the caller already gave on this call is used
+        self._offer_slots(dict(self._memory), 0, language, res, reschedule_of=appointment_id)
+
+    def _need_verified(self, language: str, res: TurnResult) -> None:
+        self._need_identity("appointments", {}, language, res)
+
+    def _next_appointment(self) -> uuid.UUID | None:
+        r = self.conn.execute(
+            "SELECT a.id FROM clinic.appointments a JOIN clinic.slots s ON s.id = a.slot_id "
+            "WHERE a.patient_id = %s AND a.status = 'booked' AND s.starts_at > now() "
+            "ORDER BY s.starts_at LIMIT 1",
+            (self.verified,),
+        ).fetchone()
+        return r[0] if r else None
+
+    # -- U-2: the menu once per call ------------------------------------------------------------
+    def _task_done(self, language: str, res: TurnResult) -> None:
+        self._anything_else(language, res)
+
+    def _anything_else(self, language: str, res: TurnResult) -> None:
+        """'Anything else? Say it, or press * to hear the options again.' Until approved: the
+        menu (the earlier behaviour)."""
+        if not self.send("voice.anything_else", language).allowed:
+            self._reply("chat.menu", language, res)
+
+    def _not_understood(self, language: str, res: TurnResult) -> None:
+        if not self.send("voice.not_understood", language).allowed:
+            self._reply("chat.menu", language, res)
+
+    def anything_else(self, language: str) -> list[Utterance]:
+        """U-2: the orchestrator's "Anything else?" after a finished booking or cancellation."""
+        self._anything_else(language, TurnResult())
+        return self.take_spoken()
+
+    def _menu_repeat(self, language: str, res: TurnResult) -> None:
+        self.event("menu_repeat")
+        res.action = "menu_repeat"
+        self._reply("chat.menu", language, res)
 
     def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
+        if repeat_request(text):
+            return ("menu", "repeat")  # U-2: only * / "repeat" plays the menu again
         c = self._match_offer(text, offer)
         if c is None and _key(text) is not None:
             # V-2: a key (or a spoken single digit) that fits no offered question is a menu
@@ -788,7 +910,8 @@ class VoiceBrain(ChatEngine):
     # R-1 / R-2 (owner call test 2026-12-23, ADR 0036): "Sorry, I did not catch that" re-asks
     # the SAME question, so it never replaces the pending offer; a key or a spoken answer after
     # it still answers the question on the line (before, it fell through to the menu keys).
-    TRANSPARENT = ("voice.repeat",)
+    TRANSPARENT = ("voice.repeat", "voice.repeat_short", "voice.still_there",
+                   "voice.reask_number", "voice.reask_yes_no")  # fmt: skip
 
     def _current_offer(self) -> tuple[str, dict] | None:
         r = self.conn.execute(
@@ -818,11 +941,21 @@ class VoiceBrain(ChatEngine):
             if t in CONFIRM_NO or yn == "no":
                 return ("confirm_no", offer[1])  # type: ignore[index]
             return None
-        if kind == "cancel_confirm":
+        if kind in ("cancel_confirm", "change_confirm"):
+            pre = kind.split("_")[0]
             if t in CONFIRM_YES or yn == "yes":
-                return ("cancel_yes", offer[1]["appointment_id"])  # type: ignore[index]
+                return (f"{pre}_yes", offer[1]["appointment_id"])  # type: ignore[index]
             if t in CONFIRM_NO or yn == "no":
-                return ("cancel_no", offer[1]["appointment_id"])  # type: ignore[index]
+                return (f"{pre}_no", offer[1]["appointment_id"])  # type: ignore[index]
+            return None
+        if kind == "appt_list":
+            p = offer[1]  # type: ignore[index]
+            ids = p.get("ids") or []
+            if (t in NEXT_WORDS or t in NEXT_REPLIES) and p.get("more"):
+                return ("appt_next", p)
+            n = choices.option_number(text, len(ids))
+            if n is not None:
+                return ("appt_pick", {"appointment_id": ids[n - 1], "action": p.get("action")})
             return None
         if kind == "slots" and t in NEXT_WORDS and offer[1].get("query") is not None:  # type: ignore[index]
             return ("slots_next", offer[1])  # type: ignore[index]
@@ -870,13 +1003,17 @@ class VoiceBrain(ChatEngine):
 
     def _act(self, o, language: str, res: TurnResult) -> None:  # noqa: ANN001
         i = o.intent or "other"
+        # U-6: a day / specialty / doctor said on this call is remembered for the booking or
+        # change (system values only: the parsed date, the specialty code, the provider id).
+        said = {k: o.slots[k] for k in ("date", "specialty") if (o.slots or {}).get(k)}
+        prov = self._provider_in(getattr(self, "_turn_text", "") or "")
+        if prov is not None:
+            said["provider_id"] = str(prov)
+        self._memory.update(said)
         if i == "book_appointment":
             # ADR 0032: day / specialty from the intent (deterministic date parser first),
             # doctor from the clinic's provider list; identity first, then up to 3 free times.
-            q = {k: o.slots[k] for k in ("date", "specialty") if o.slots.get(k)}
-            prov = self._provider_in(getattr(self, "_turn_text", "") or "")
-            if prov is not None:
-                q["provider_id"] = str(prov)
+            q = dict(self._memory)
             res.action = i
             if self.verified is None:
                 self._need_identity("slots", {"query": q}, language, res)
@@ -884,10 +1021,13 @@ class VoiceBrain(ChatEngine):
                 self._offer_slots(q, 0, language, res)
             return
         if i in ("reschedule_appointment", "cancel_appointment", "verify_identity"):
+            self._appt_action = APPT_INTENT_ACTION.get(i)
             if self.verified is None:
                 self._need_identity("appointments", {}, language, res)
+            elif i == "verify_identity":
+                self._task_done(language, res)
             else:
-                self._read_appointment(language, res)
+                self._appointments(self._appt_action, language, res)
             return
         if i == "medication_refill_request" and self._drug_readback(language, res):
             return
@@ -975,21 +1115,8 @@ class VoiceBrain(ChatEngine):
             self._offer_slots(value.get("query") or {}, int(value.get("offset") or 0) + step,
                               language, res, reschedule_of=value.get("reschedule_of"))  # fmt: skip
             return
-        if kind in ("appt_cancel", "appt_change", "cancel_yes") and self.verified is None:
-            self._need_identity("appointments", {}, language, res)  # never act unverified
-            return
-        if kind == "appt_cancel":
-            self._cancel_confirm(value, language, res)  # read back before cancelling
-            return
-        if kind == "cancel_yes":
-            self._cancel(value, language, res)
-            return
-        if kind == "cancel_no":
-            res.action = "kept"
-            self._reply("chat.menu", language, res)
-            return
-        if kind == "appt_change":
-            self._offer_slots({}, 0, language, res, reschedule_of=value)
+        if kind == "menu" and value == "repeat":
+            self._menu_repeat(language, res)
             return
         if kind == "menu":
             self._menu(value, language, res)
@@ -1005,12 +1132,29 @@ class VoiceBrain(ChatEngine):
             self._confirm(offer[1], language, res)
             res.action = "reask" if res.action == "confirm_asked" else res.action
             return
+        if not repeat and offer and offer[0] in ("cancel_confirm", "change_confirm", "confirm",
+                                                  "appt_list", "slots"):  # fmt: skip
+            # U-5: a short re-ask; the question on the line stays open (TRANSPARENT)
+            key = "voice.reask_number" if offer[0] in ("appt_list", "slots") else \
+                "voice.reask_yes_no"  # fmt: skip
+            if self.send(key, language).allowed:
+                res.action = "reask"
+                return
         if not repeat and offer and offer[0] == "cancel_confirm":
             self._cancel_confirm(offer[1]["appointment_id"], language, res)
             res.action = "reask" if res.action == "cancel_confirm" else res.action
             return
+        if not repeat and offer and offer[0] == "change_confirm":
+            self._change_confirm(offer[1]["appointment_id"], language, res)
+            res.action = "reask" if res.action == "change_confirm" else res.action
+            return
+        if not repeat and offer and offer[0] == "appt_list":
+            self._appointments(offer[1].get("action"), language, res,
+                               int(offer[1].get("offset") or 0))  # fmt: skip
+            res.action = "reask" if res.action == "appointments" else res.action
+            return
         if not repeat and offer and offer[0] == "appointment":
-            self._read_appointment(language, res)
+            self._appointment_read(offer[1]["appointment_id"], language, res)
             res.action = "reask" if res.action == "appointment_read" else res.action
             return
         if not repeat and offer and offer[0] == "slots" and offer[1].get("slots"):
@@ -1165,7 +1309,7 @@ class VoiceBrain(ChatEngine):
             if self.verified is None:
                 self._need_identity("appointments", {}, language, res)
             else:
-                self._read_appointment(language, res)
+                self._appointments(None, language, res)
         elif choice == "language":
             new = "en" if language == "ur" else "ur"
             self._switch(new, res)
@@ -1205,8 +1349,10 @@ class VoiceBrain(ChatEngine):
         res = TurnResult()
         offer = self._current_offer()
         c = self._match(digit, offer)
-        if c is None or c[0] in ("otp", "intake", "drug_readback"):
-            c = ("menu", "other")
+        if c is None or c[0] in ("otp", "intake", "drug_readback", "intake_offer") or c == (
+            "menu", "repeat"
+        ):  # fmt: skip
+            c = ("menu", "other")  # keypad mode: its own menu (no AI)
         try:
             self._do_constrained(c, language, res)
         except Exception:  # noqa: BLE001 - any fault: a person, never silence

@@ -269,8 +269,10 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                     continue
                 ev = json.loads(msg.get("text") or "{}")
                 digit = str(ev.get("digit", ""))
-                if ev.get("type") == "key" and len(digit) == 1 and digit in "0123456789":
+                if ev.get("type") == "key" and len(digit) == 1 and digit in "0123456789*":
                     await orch.on_key(digit)
+                elif ev.get("type") == "interrupt":
+                    await orch.on_interrupt(str(ev.get("source", "keyboard"))[:16])
                 elif ev.get("type") == "ptt":
                     if "mode" in ev:
                         ms = await orch.set_ptt(bool(ev["mode"]))

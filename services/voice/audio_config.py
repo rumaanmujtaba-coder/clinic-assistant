@@ -49,6 +49,31 @@ Why each value, in short (the full reasoning is in ADR 0030 §3):
     the end of our audio (and its echo) reaches clinic-asr ~0.15-0.4 s later; the caller's answer
     cannot arrive that early (human reaction ~0.2 s on top), and speech that starts in the tail
     still opens a turn, with its audio kept, as soon as the normal profile is back.
+- U-3 / U-4 (owner call test 2026-12-24, ADR 0038 §9-10; starting points, NOT measured on a noise
+  set; owner manual testing is the evidence):
+  - `silence_ms` (end of turn) English **800**, Urdu **900** (was 400 for both): callers were cut
+    off mid-sentence. Ordinary within-sentence pauses (breath, "uh", looking for a word) run
+    200-600 ms; end-of-turn gaps in conversation are typically 500-1000 ms. 800 ms waits out
+    nearly all within-sentence pauses and adds ~0.4 s to each reply. Urdu +100 ms: callers often
+    pause before the verb, which comes last in Urdu ("mujhe ... appointment ... cancel karni hai").
+  - `digits_silence_ms` English **1200**, Urdu **1300**: used while the caller gives an MRN,
+    phone number, date of birth, code, date or time (an identity step is open, or the words so
+    far end in a number, a month or a time word). People read numbers in groups ("0300 ...
+    1234 ... 567") and look at a card between groups: 0.8-1.2 s pauses are usual. Urdu number
+    words are longer and compound ("انیس سو پچاسی"). A turn never ends in the middle of a digit
+    sequence: an identity answer that is too short to be complete is held (up to
+    `digit_hold_ms`, 2500) and joined with what the caller says next.
+  - Barge-in (while we speak), between V-6's strict values and the earlier ones: `threshold`
+    **0.82** (V-6 0.85, earlier 0.8), `min_speech_ms` English **500** / Urdu **600** (V-6 600 /
+    700, earlier 400), `min_rms_dbfs` **-33** (V-6 -32, earlier -35), `barge_grace_ms` **700**
+    (V-6 1000, earlier 0). Clear speech into the phone (Silero 0.9+, -30 to -20 dBFS) still
+    passes every gate, and the prompt now stops ~0.5 s (Urdu ~0.6 s) after the caller starts
+    instead of ~0.6-0.7 s. A deliberate interruption is a phrase ("no wait", "ruko", "I want to
+    cancel"); single-word back-channels ("ji", "haan", "ok": 150-400 ms) stay below both minima,
+    and Urdu keeps 100 ms more for "haan ji" / "achha ji". Echo onset is covered by the 700 ms
+    grace (our audio comes back after ~0.15-0.4 s); Silero-uncertain echo (< 0.82) and room
+    speech or echo residue at -35 to -34 dBFS stay out. The 64 ms onset gap and the 400 ms tail
+    are unchanged.
 - Whisper confidence (`QualityLimits`): Whisper's own decoding defaults are no-speech
   probability > 0.6 together with average log-probability < -1.0 ("silence"), and compression
   ratio > 2.4 ("repetitive"); we keep those, add a minimum duration and a minimum energy for the
@@ -141,6 +166,9 @@ class LanguageAudio:
     # V-6 (2026-12-23), applied by clinic-voice (not sent to clinic-asr):
     barge_grace_ms: int = 0  # speech that starts this soon after we start speaking never cuts
     barge_tail_ms: int = 0  # the barge profile stays this long after we stop (echo tail)
+    # U-3 (2026-12-24): end of turn while the caller gives digits, a date or a time
+    digits_silence_ms: int = 1200
+    digit_hold_ms: int = 2500  # an incomplete identity answer waits this long for the rest
 
     def check(self) -> None:
         self.vad.check()
@@ -150,26 +178,36 @@ class LanguageAudio:
             raise ValueError("barge_grace_ms must be in [0, 3000]")
         if not 0 <= self.barge_tail_ms <= 1000:
             raise ValueError("barge_tail_ms must be in [0, 1000]")
+        if not self.vad.silence_ms <= self.digits_silence_ms <= 3000:
+            raise ValueError("digits_silence_ms must be in [vad.silence_ms, 3000]")
+        if not 500 <= self.digit_hold_ms <= 8000:
+            raise ValueError("digit_hold_ms must be in [500, 8000]")
+
+    def digits_profile(self) -> VadProfile:
+        """The caller's profile while digits / a date / a time are being given (U-3)."""
+        return replace(self.vad, silence_ms=self.digits_silence_ms)
 
 
 DEFAULTS: dict[str, LanguageAudio] = {
     "en": LanguageAudio(
-        vad=VadProfile(threshold=0.5, min_speech_ms=250, silence_ms=400, min_rms_dbfs=-50.0),
+        vad=VadProfile(threshold=0.5, min_speech_ms=250, silence_ms=800, min_rms_dbfs=-50.0),
         barge=VadProfile(
-            threshold=0.85, min_speech_ms=600, silence_ms=400, min_rms_dbfs=-32.0, onset_gap_ms=64
+            threshold=0.82, min_speech_ms=500, silence_ms=400, min_rms_dbfs=-33.0, onset_gap_ms=64
         ),  # fmt: skip
         quality=QualityLimits(min_duration_s=0.25, min_rms_dbfs=-50.0),
-        barge_grace_ms=1000,
+        barge_grace_ms=700,
         barge_tail_ms=400,
+        digits_silence_ms=1200,
     ),
     "ur": LanguageAudio(
-        vad=VadProfile(threshold=0.6, min_speech_ms=300, silence_ms=400, min_rms_dbfs=-45.0),
+        vad=VadProfile(threshold=0.6, min_speech_ms=300, silence_ms=900, min_rms_dbfs=-45.0),
         barge=VadProfile(
-            threshold=0.85, min_speech_ms=700, silence_ms=400, min_rms_dbfs=-32.0, onset_gap_ms=64
+            threshold=0.82, min_speech_ms=600, silence_ms=400, min_rms_dbfs=-33.0, onset_gap_ms=64
         ),  # fmt: skip
         quality=QualityLimits(no_speech_prob_max=0.5, min_duration_s=0.3, min_rms_dbfs=-45.0),
-        barge_grace_ms=1000,
+        barge_grace_ms=700,
         barge_tail_ms=400,
+        digits_silence_ms=1300,
     ),
 }
 
@@ -282,3 +320,31 @@ def suspect_reasons(ev: dict, q: QualityLimits,
     if isinstance(rms, (int, float)) and rms < q.min_rms_dbfs:
         out.append("too_quiet")
     return tuple(dict.fromkeys(out))
+
+
+# -- U-3: does the caller's turn so far end in the middle of a number, a date or a time? --------
+_NUMBERISH = frozenset({
+    "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+    "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    "hundred", "thousand", "double", "triple", "first", "second", "third", "fourth", "fifth",
+    "january", "february", "march", "april", "may", "june", "july", "august", "september",
+    "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep",
+    "sept", "oct", "nov", "dec", "at", "half", "past", "quarter", "o'clock", "am", "pm",
+    "ek", "do", "teen", "char", "chaar", "panch", "paanch", "chhe", "che", "saat", "aath", "nau",
+    "das", "sau", "hazaar", "hazar", "baje", "bajay", "sifar",
+    "صفر", "ایک", "دو", "تین", "چار", "پانچ", "چھ", "سات", "آٹھ", "نو", "دس", "سو", "ہزار",
+    "جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر",
+    "نومبر", "دسمبر", "بجے", "ساڑھے", "سوا", "پونے",
+})  # fmt: skip
+_TOKEN = re.compile(r"[\w']+")
+
+
+def ends_mid_number(text: str) -> bool:
+    """True if the last word heard is a digit, a number word, a month or a time word: the
+    caller is probably still giving a number, a date or a time (U-3, ADR 0038 §9)."""
+    toks = _TOKEN.findall(unicodedata.normalize("NFKC", text or "").casefold())
+    if not toks:
+        return False
+    last = toks[-1]
+    return any(ch.isdigit() for ch in last) or last in _NUMBERISH

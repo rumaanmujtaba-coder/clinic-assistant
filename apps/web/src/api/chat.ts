@@ -17,8 +17,13 @@ export const endChat = (chatToken: string) =>
   apiJson<ChatView>("/chat/conversations/current/end", { method: "POST", chatToken });
 export const chatVerified = (chatToken: string, patientToken: string) =>
   apiJson<ChatView>("/chat/conversations/current/verified", { method: "POST", chatToken, patientToken });
-export const chatBook = (chatToken: string, patientToken: string, slot_id: string) =>
-  apiJson<ChatView & { appointment_id: string; ui?: ChatUi }>("/chat/conversations/current/book", { method: "POST", body: { slot_id }, chatToken, patientToken });
+export const chatBook = (chatToken: string, patientToken: string, slot_id: string, reschedule_of?: string) =>
+  apiJson<ChatView & { appointment_id: string; ui?: ChatUi }>("/chat/conversations/current/book", {
+    method: "POST",
+    body: reschedule_of ? { slot_id, reschedule_of } : { slot_id },
+    chatToken,
+    patientToken,
+  });
 
 // Patient: leave the waitlist (verified session).
 export const leaveWaitlist = (patientToken: string, waitlistId: string) =>

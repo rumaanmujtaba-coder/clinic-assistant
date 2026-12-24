@@ -60,7 +60,9 @@ def test_urdu_profile_is_stricter_than_english() -> None:
     assert ur.vad.min_speech_ms > en.vad.min_speech_ms
     assert ur.vad.min_rms_dbfs > en.vad.min_rms_dbfs
     assert ur.quality.no_speech_prob_max < en.quality.no_speech_prob_max
-    assert ur.vad.silence_ms == en.vad.silence_ms == 400  # measured end-of-turn (ADR 0004)
+    # U-3 (owner call test 2026-12-24, ADR 0038 §9): callers were cut off at 400 ms
+    assert en.vad.silence_ms == 800 and ur.vad.silence_ms == 900
+    assert en.digits_silence_ms == 1200 and ur.digits_silence_ms == 1300
     # Urdu noise that English would accept is refused
     noise = [(0.55, -42.0)] * 30
     assert _run(Endpointer(**{k: v for k, v in ur.vad.params().items()}), noise) == []

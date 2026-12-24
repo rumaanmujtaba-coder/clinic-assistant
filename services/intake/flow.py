@@ -78,6 +78,25 @@ HISTORY = Question(
     },
 )
 QUESTIONS: tuple[Question, ...] = (ONSET, SEVERITY, HISTORY)
+# C-e (ADR 0038 §4): each question in plain English, for the classifier's view of an answer
+# (the complaint, the question and the answer together; never a bare option number).
+QUESTION_TEXT = {
+    "onset": "When did this start?",
+    "severity": "How bad is it now?",
+    "history": "Are you under a doctor's long-term care, or are you pregnant?",
+}
+# C-c (ADR 0038 §3): "Would you like to answer a few questions about it for the nurse?" (yes / no)
+INTAKE_OFFER = Question(
+    "intake_offer",
+    "chat.intake_offer",
+    {
+        "yes": ("1", "yes", "yes please", "ok", "okay", "haan", "han", "haan ji", "ji", "jee",
+                "ji haan", "jee haan", "theek hai", "ہاں", "ہاں جی", "جی", "جی ہاں", "ٹھیک ہے",
+                "हाँ", "जी", "जी हाँ"),
+        "no": ("2", "no", "no thanks", "nahi", "nahin", "nai", "ji nahi", "jee nahi", "نہیں",
+               "جی نہیں", "नहीं", "जी नहीं"),
+    },
+)  # fmt: skip
 QUESTION_BY_TEMPLATE = {q.template_key: q for q in QUESTIONS}
 COMPLETE_TEMPLATE = "intake.complete"
 
@@ -206,6 +225,56 @@ def match_question(text: str, question: Question) -> str | None:
         return code
     n = match_choice(text, len(question.options))
     return list(question.options)[n - 1] if n else None
+
+
+def is_bare_reply(text: str) -> bool:
+    """A reply that means nothing without the question it answered: a number, a listed option
+    keyword, an acknowledgement or an ordinal ("1", "haan", "pehla wala")."""
+    t = normalise_reply(text)
+    if t is None:
+        return False
+    t = re.sub(r"\s+", " ", t)
+    if re.fullmatch(r"\d{1,2}", t) or t in CHOICE_REPLIES:
+        return True
+    return any(t in replies for q in (*QUESTIONS, INTAKE_OFFER) for replies in q.options.values())
+
+
+# C-c (ADR 0038 §3): a message the intent model calls a symptom report starts the intake at
+# once only if it NAMES a symptom; otherwise ("my blood group is A") the intake is offered
+# (yes / no). Words, not a diagnosis: matched whole, after normalisation. The red-flag rules and
+# the classifier run on the message either way (rule 2 unchanged); this only decides whether
+# the clinic's own questions start without asking.
+SYMPTOM_WORDS = frozenset({
+    # English
+    "pain", "painful", "ache", "aches", "aching", "hurt", "hurts", "hurting", "sore", "fever",
+    "temperature", "cough", "coughing", "flu", "rash", "itch", "itching", "itchy",
+    "vomit", "vomiting", "nausea", "nauseous", "dizzy", "dizziness", "headache",
+    "migraine", "diarrhoea", "diarrhea", "constipation", "bleeding", "swelling",
+    "swollen", "lump", "breathless", "breathing", "wheeze", "wheezing", "weak",
+    "weakness", "numb", "numbness", "burning", "infection", "throat", "chest", "stomach",
+    "tummy", "tooth", "toothache", "injury", "injured", "burn", "sprain", "cramp", "cramps",
+    "discharge", "faint", "fainted", "palpitations",
+    "sneezing", "runny", "allergy", "allergic", "insomnia", "anxious", "anxiety",
+    "depressed", "symptom", "symptoms", "unwell",
+    # Roman Urdu
+    "dard", "bukhar", "bukhaar", "khansi", "khaansi", "zukam", "nazla", "ulti", "ultiyan",
+    "chakkar", "kamzori", "kharish", "jalan", "sujan", "soojan", "dast", "qabz", "saans",
+    "gala", "galay", "pait", "kamar", "zakhm", "chot", "behoshi",
+    "thakan", "takleef", "bimar", "beemar", "tabiyat", "tabiat",
+    # Urdu script
+    "درد", "بخار", "کھانسی", "زکام", "نزلہ", "الٹی", "الٹیاں", "چکر", "کمزوری", "خارش", "جلن",
+    "سوجن", "دست", "قبض", "سانس", "گلا", "گلے", "پیٹ", "کمر", "زخم", "چوٹ", "بےہوشی", "بیہوشی",
+    "تھکن", "تکلیف", "بیمار", "طبیعت", "الرجی", "انفیکشن",
+})  # fmt: skip
+_WORD = re.compile(r"[\w\u0600-\u06ff]+")
+
+
+def mentions_symptom(text: str | None) -> bool:
+    """True if `text` names a common symptom or body complaint (whole words, case folded)."""
+    if not text:
+        return False
+    t = unicodedata.normalize("NFKC", text).casefold()
+    return any(w in SYMPTOM_WORDS for w in _WORD.findall(t))
 
 
 def next_question(answers: dict[str, str]) -> Question | None:

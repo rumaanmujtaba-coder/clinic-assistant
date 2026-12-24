@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
 import { QUICK_REPLY_KEYS, addToCallbacks, getStaffChat, handBack, listChats, staffQuickReply, staffSay, takeOver, type QuickReplyKey } from "../../api/chat";
 import { ApiError } from "../../api/http";
-import type { ChatSummary, DrugNames, StaffChatView } from "../../api/types";
+import type { ChatSummary, DrugNames, MessageCheck, StaffChatView } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -261,6 +261,7 @@ export function ConversationsPage() {
                       </span>
                     )}
                     {m.drug_names && <DrugNameNote dn={m.drug_names} />}
+                    {m.checks && m.checks.length > 0 && <ChecksNote checks={m.checks} />}
                   </div>
                 ))}
               </ChatLog>
@@ -352,6 +353,36 @@ function EndedPanel({ view, busy, refused, callback, onCallback }: {
 
 /** Staff-only drug-name check of a patient line (ADR 0029 §6, H08-C2/C5): corrections are
  * suggestions with the heard words shown; flags are "possible medicine" items to confirm. */
+// C-f (ADR 0038 §5): which checks ran on a patient line and what each answered (staff only).
+const CHECK_LABEL = {
+  rules: "fd.checks.rules",
+  classifier: "fd.checks.classifier",
+  guard_b: "fd.checks.guard_b",
+  models_skipped: "fd.checks.models_skipped",
+} as const;
+const INPUT_LABEL: Partial<Record<string, MessageKey>> = {
+  redacted: "fd.checks.input.redacted",
+  option_text: "fd.checks.input.option_text",
+};
+function ChecksNote({ checks }: { checks: MessageCheck[] }) {
+  const { t } = useI18n();
+  return (
+    <p className="muted checks-note" data-testid="checks-note">
+      {t("fd.checks.label")}:{" "}
+      {checks.map((c, i) => {
+        const inp = INPUT_LABEL[c.input];
+        return (
+          <span key={i}>
+            {i > 0 && " · "}
+            {t(CHECK_LABEL[c.kind])} <bdi dir="ltr">{c.outcome}</bdi>
+            {inp && ` (${t(inp)})`}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
 function DrugNameNote({ dn }: { dn: DrugNames }) {
   const { t } = useI18n();
   if (dn.unavailable) {

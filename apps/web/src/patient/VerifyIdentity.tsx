@@ -21,16 +21,18 @@ const NOTICE: Record<Exclude<Notice, null | "locked">, { kind: "info" | "warning
 // Identity verification before any appointment details (frontdesk-api.md): MRN or phone +
 // date of birth → a one-time code to the REGISTERED phone → session token (sessionStorage).
 // The start answer is the same whether or not the details matched, and so is our text.
-export function VerifyIdentity({ onVerified }: { onVerified?: () => void }) {
+export function VerifyIdentity({ onVerified, verificationId: started }: { onVerified?: () => void; verificationId?: string }) {
   const { t, lang } = useI18n();
   const session = usePatientSession();
   const [method, setMethod] = useState<Method>("mrn");
   const [ident, setIdent] = useState("");
   const [dob, setDob] = useState("");
   const [code, setCode] = useState("");
-  const [stage, setStage] = useState<"start" | "code" | "failed">("start");
-  const [verificationId, setVerificationId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  // C-a (ADR 0038 §1): identity typed in the chat already started the verification: the code
+  // stage at once (the code went to the registered phone, the same answer either way).
+  const [stage, setStage] = useState<"start" | "code" | "failed">(started ? "code" : "start");
+  const [verificationId, setVerificationId] = useState<string | null>(started ?? null);
+  const [notice, setNotice] = useState<Notice>(started ? "sent" : null);
   const [errors, setErrors] = useState<{ ident?: string; dob?: string; code?: string }>({});
   const [busy, setBusy] = useState(false);
   const codeRef = useRef<HTMLDivElement>(null);

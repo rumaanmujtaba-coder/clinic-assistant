@@ -1,6 +1,45 @@
 # Progress
 
-## Session handoff (2026-12-23 evening, owner disconnected; READ THIS FIRST)
+## Session handoff (2026-12-24, owner chat/call findings C-a..C-f, U-1..U-6; ADR 0038; READ THIS FIRST)
+
+**Done this session**
+- Owner decision 1: deployed 3b325b3. The step-0 check printed `OK 576af46`; then backend
+  build, `up -d --no-deps backend voice`, web build.
+- Owner decision 2: `8c2749b` is the Urdu meningitis_signs fix and the H20-C3 golden
+  (patterns only). Owner-approved rule-7 change.
+- C-e (decision 3): evaluated on train/dev with the shared 30B. It LOWERED emergency items
+  (train triA-035, triA-053; dev triD-020, triD-022, triD-049, triE-002, triE-005, triF-012).
+  That is the owner's stop condition, so it is **NOT shipped**: the classifier input is
+  unchanged. Table in ADR 0038 §4; raw results in `eval/shared/results/2026-12-24/`.
+- C-a, C-b, C-c, C-d, C-f, U-1..U-6: built with unit tests (EN + UR) and web changes. The C-a
+  hazard note is in the hazard log. New migration **0025** (`chat_message_checks`, offer and
+  event kinds).
+- Rule-7 collisions, avoided by shaping the behaviour (no safety test edited):
+  - H01-C9: a named symptom starts the intake at once.
+  - H12-C4: a single appointment is read back with "1 change / 2 cancel"; "Anything else?" is
+    added by the orchestrator.
+  - H03-C3: chat read-backs carry no slots (an appointment card instead).
+  - Owner to decide whether to change these (ADR 0038 "Rule-7 collisions").
+- U-4: keys keep the urgent notice and the AI-unavailable hand-off protected, as before (the
+  conservative choice; the owner's wording named only the emergency advice and the consent
+  introduction). Owner to confirm.
+
+- Tests:
+  - `pytest -m "not live"`: 2249 passed, 1 failed, 28 skipped. The failure was the frontdesk
+    lookup test; its name search depended on other tests' data, and it now uses a unique
+    synthetic name. After that fix the lookup test passed in the order that reproduced the
+    failure; the full suite was not re-run.
+  - Safety suites: 849 passed, none edited.
+  - vitest: 244 passed.
+  - pre-commit: clean.
+  - No live, Playwright or load tests.
+
+**Waiting for the owner**
+1. Approve the new templates (command in the session report; guard A optional per ADR 0016).
+2. Then the step-0 check and rebuild: migrate the dev DB to 0025 (`uv run python -m scripts.db.bootstrap`); backend build;
+   `up -d --no-deps backend voice`; web build. No Docker change has been made for this commit.
+
+## Session handoff (2026-12-23 evening, owner disconnected; superseded by the entry above)
 
 **Committed and pushed** (`main` = `origin/main`, clean tree):
 - `ed20cc6`: R-1/R-2 call choices, keyboard digits, push-to-talk, Type instead (ADR 0036,

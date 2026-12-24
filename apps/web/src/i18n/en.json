@@ -921,7 +921,7 @@
   "chat.new": "Start a new chat",
   "fd.call.typed": "typed on the call",
   "fd.call.key": "keypad",
-  "call.keyboard.help": "You can also press 0–9 on your keyboard.",
+  "call.keyboard.help": "You can also press 0–9 and * on your keyboard.",
   "call.ptt.title": "Push to talk",
   "call.ptt.toggle": "Push to talk: the assistant hears you only while you hold Space or the button",
   "call.ptt.help": "Off (the default): hands-free, the assistant listens all the time.",
@@ -936,5 +936,18 @@
   "fd.triage.confirmed": "confirmed",
   "fd.triage.proposed": "proposed, not yet confirmed",
   "fd.lookup.triage": "Triage (confirmed by a nurse)",
-  "fd.lookup.noTriage": "None confirmed"
+  "fd.lookup.noTriage": "None confirmed",
+  "chat.appointments.title": "Your upcoming appointments",
+  "chat.appointments.more": "More appointments",
+  "fd.checks.label": "Checks ran",
+  "fd.checks.rules": "rules",
+  "fd.checks.classifier": "red-flag model",
+  "fd.checks.guard_b": "safety guard",
+  "fd.checks.models_skipped": "models skipped (identity details)",
+  "fd.checks.input.redacted": "identity details removed",
+  "fd.checks.input.option_text": "button text",
+  "call.repeat": "Repeat options",
+  "call.repeat.help": "Or press * (star) on the keypad or keyboard, or say “repeat”.",
+  "call.keyboard.interrupt": "Any other key or Space stops the assistant speaking (not the emergency advice).",
+  "call.keypad.star": "Star, hear the options again"
 }

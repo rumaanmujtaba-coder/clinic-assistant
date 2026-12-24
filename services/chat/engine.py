@@ -89,6 +89,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from services.api.log import log_event
+from services.chat import typed_identity
 from services.chat.intent import IntentOutcome
 from services.frontdesk.outbound import PgOutbound, _PgTransport
 from services.frontdesk.scheduling import local_day_bounds
@@ -98,9 +99,17 @@ from services.safety.escalation import EscalationService, TurnContext
 from services.safety.gate import GateDecision, OutboundMessage, SessionContext
 from services.safety.inbound import InboundSafetyService, InboundVerdict
 from services.safety.normalise import detect_language
-from services.safety.pg import PgEscalationStore
+from services.safety.pg import (
+    PgEscalationStore,
+    PgSystemData,
+)
 from services.safety.ports import Alert, AuditEntry
-from services.safety.provenance import PatientText, emergency_slots
+from services.safety.provenance import (
+    PatientText,
+    ProvenanceError,
+    appointment_slots,
+    emergency_slots,
+)
 from services.safety.redflag.engine import (
     ClassifierOutcome,
     ClassifierStatus,
@@ -137,6 +146,26 @@ STAFF_WILL_REPLY_EVERY_S = 30
 # T-15 (owner 2026-12-23): urgent route, patient not verified: "to book a same-day appointment,
 # please verify your identity" (falls back to chat.urgent_same_day_offered until approved).
 URGENT_VERIFY = "chat.urgent_verify_for_same_day"
+# C-a / C-b (owner chat test 2026-12-23, ADR 0038 §1-2): identity typed into the chat starts the
+# verification in code ("if the details match, a code was sent"; falls back to chat.verify_needed
+# until approved), and the verification prompt is never repeated more than VERIFY_PROMPT_CAP
+# times in a row: then a person is offered and the front desk is alerted.
+VERIFY_CODE_SENT = "chat.verify_code_sent"
+VERIFY_KEYS = ("chat.verify_needed", VERIFY_CODE_SENT)
+VERIFY_PROMPT_CAP = 2
+# C-c (ADR 0038 §3): a symptom message whose own route is routine is OFFERED the intake (yes /
+# no); the questions start only on "yes" (an admin remark such as "my blood group is A" is not
+# a complaint). Until approved: the clinic team gets the message (clinical hand-off, nurse alert).
+INTAKE_OFFER = "chat.intake_offer"
+# U-1 (owner call test 2026-12-24, ADR 0038 §6): "cancel / change an appointment" lists ALL the
+# verified patient's upcoming appointments (date, time, doctor; at most APPT_PAGE at a time, "next"
+# for more), the patient picks one (button, number, key or voice), it is read back and confirmed.
+# One appointment: its read-back directly.
+APPT_PAGE = 3
+APPT_INTENT_ACTION = {"cancel_appointment": "cancel", "reschedule_appointment": "change"}
+NEXT_REPLIES = frozenset({"next", "more", "next please", "more please", "9", "agla", "agle",
+                          "aur", "mazeed", "اگلا", "اگلے", "مزید", "اور",
+                          "अगला", "और"})  # fmt: skip
 
 
 # -- models -------------------------------------------------------------------------------------
@@ -304,6 +333,7 @@ class ChatEngine:
             latch.update(SEVERITY_ROUTE.get(sev, Route.EMERGENCY))
             ctx.seen_codes |= set(codes)
         ctx.latch = latch
+        ctx.message_ref = f"{self.conv.ref}:msg:{self._last_patient_id()}"
         ctx.history = [
             r[0]
             for r in self.conn.execute(
@@ -374,13 +404,17 @@ class ChatEngine:
         self._advised = set(advised)
         self._turn_ctx_advised: set[str] = set()
         before = self._last_id()
+        # C-a (ADR 0038 §1): identity details are found in code BEFORE anything is stored or
+        # sent to a model; the transcript keeps the message with them replaced by placeholders.
+        self._typed = self._find_identity(text)
+        stored = self._typed.redacted if self._typed is not None else text
         # Drug-name correction for STAFF (ADR 0029 §6): stored with the line, never sent to the
         # patient; the rules, classifier and intent below keep reading the original `text`.
-        dn = drug_annotate(text, conn=self.conn, verified_patient_id=self.verified)
+        dn = drug_annotate(stored, conn=self.conn, verified_patient_id=self.verified)
         mid = self.conn.execute(
             "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, drug_names, "
             "input_method) VALUES (%s, 'patient', %s, %s, %s) RETURNING id",
-            (self.conv.id, text, Jsonb(dn), self.input_method),
+            (self.conv.id, stored, Jsonb(dn), self.input_method),
         ).fetchone()[0]
         self._audit_drug_names(mid, dn)
         language = self._turn_language(text)
@@ -394,6 +428,14 @@ class ChatEngine:
         res.messages = self._new_messages(before)
         return res
 
+    def _find_identity(self, text: str) -> typed_identity.TypedIdentity | None:
+        try:
+            offer = self._current_offer()
+            return typed_identity.parse(text, verify_open=bool(offer and offer[0] == "verify"),
+                                        today=self.today())  # fmt: skip
+        except Exception:  # noqa: BLE001 - parse never raises; if it did: no identity found
+            return None
+
     def _turn(self, text: str, language: str, res: TurnResult) -> None:
         ctx = self._ctx(language)
         ctx.advised |= getattr(self, "_advised", set())
@@ -401,12 +443,17 @@ class ChatEngine:
         esc = self._escalation()
         pt = PatientText(text)
         m = self.models
+        typed = getattr(self, "_typed", None)
         if self.conv.mode == "human":
             # Staff hold the conversation: continuous red-flag monitoring (owner 2026-12-22,
             # ADR 0031): rules ∪ classifier and guard B, alerts only. Never an auto-reply.
-            self._monitor(text, pt, ctx, esc, model_text=text)
+            # C-a: identity details never reach a model (the redacted text does).
+            self._monitor(text, pt, ctx, esc, model_text=typed.redacted if typed else text)
             res.route = ctx.latch.route.name.lower()
             res.action = "human"
+            return
+        if typed is not None:
+            self._identity_typed(text, typed, pt, ctx, esc, language, res)
             return
         if _staff_word(text):
             # A closed keyword (like DTMF "0"), matched exactly in code (ADR 0023 §2). The rules
@@ -473,6 +520,7 @@ class ChatEngine:
                                 reask_without_health=not ctx.advice_fired and not intake_due,
                                 reply=not (intake_due and flagged))  # fmt: skip
         repeat = self._record_guard_flag(verdict, in_out, bool(e_out.health_reasons))
+        self._record_checks(e_out, verdict, "message")
         res.route = ctx.latch.route.name.lower()
         if self._after_escalation(ctx, language, res):
             return
@@ -516,8 +564,16 @@ class ChatEngine:
             self._ask(nxt, language, res)
             return
         if pending and (intent.intent or "other") not in ADMIN:
-            # Free text while an intake question waits: the answer is not a listed option, so it
-            # is recorded as unknown (uncertainty raises the proposal) and intake moves on.
+            # C-d (ADR 0038 §3): free text while an intake question waits is not an answer
+            # ("hello" was taken as the onset). The question is asked once more; only a second
+            # reply that is not an option is recorded as unknown (uncertainty raises the
+            # proposal) and the intake moves on.
+            q = {x.key: x for x in flow.QUESTIONS}.get(pending[1].get("question"))
+            if q is not None and not pending[1].get("reasked"):
+                self._ask(q, language, res, reasked=True)
+                if res.action == "intake":
+                    res.action = "intake_reask"
+                return
             self._intake_answer(pending[1]["question"], None, language, res)
             return
         if pending:
@@ -564,8 +620,9 @@ class ChatEngine:
         refusal. Escalation advice still goes out unless staff hold the conversation."""
         m = self.models
         mpt = pt
+        rules_out = None
         if model_text != text:
-            esc.process_turn(pt, ctx)  # the rules on what was actually sent
+            rules_out = esc.process_turn(pt, ctx)  # the rules on what was actually sent
             mpt = PatientText(model_text)
         with ThreadPoolExecutor(max_workers=1) as pool:
             f = pool.submit(m.inbound.check, model_text) if m.inbound else None
@@ -575,6 +632,9 @@ class ChatEngine:
         inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
         inbound.handle(mpt, ctx, health_reasons=e_out.health_reasons, reply=False)
+        self._record_checks(e_out, v, "message" if model_text == text else (
+            "redacted" if getattr(self, "_typed", None) is not None else "fixed_text"),
+            rules_route=rules_out.result_route if rules_out is not None else None)  # fmt: skip
         self.out.audit.write(
             AuditEntry(
                 actor_type="service", actor_id=f"{self.channel}.monitor",
@@ -634,10 +694,7 @@ class ChatEngine:
                 self._offer("slots", {"slots": payload["slots"]})
             return
         if kind == "verify":
-            self._reply("chat.verify_needed", language, res)
-            if res.action == "reask":
-                res.ui = {"kind": "verify"}
-                self._offer("verify", {})
+            self._verify_prompt(language, res)
             return
         self._reply("chat.menu", language, res)
         if res.action == "reask":
@@ -709,17 +766,24 @@ class ChatEngine:
         the red-flag rules run on what was sent, then the classifier + guard B on the OPTION
         TEXT; identifiers / codes never go to a model. The reply is the option's approved
         template unless they stop the turn."""
-        esc.process_turn(pt, ctx)
+        rules_out = esc.process_turn(pt, ctx)
         opt = option_text(c)
         m = self.models
         if opt is None:
+            self._record_checks(rules_out, None, "none", rules_route=rules_out.result_route,
+                                skipped="identifier")  # fmt: skip
             return "skipped_identifier", False
         opt_pt = PatientText(opt)
+        # C-e (ADR 0038 §4): giving an intake answer to the classifier WITH its context was
+        # evaluated on train/dev (2026-12-24) and NOT adopted: it lowered emergency items (the
+        # owner's stop condition). The classifier keeps seeing the option text, as before.
         with ThreadPoolExecutor(max_workers=1) as pool:
             f = pool.submit(m.inbound.check, opt) if m.inbound else None
             e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier(),
-                                           model_text_only=True)  # fmt: skip
+                                           model_text_only=True,
+                                           model_input="option_text")  # fmt: skip
             v = f.result() if f else _down_verdict()
+        self._record_checks(e_out, v, "option_text", rules_route=rules_out.result_route)
         # A-11 (owner manual test 2026-12-23): an intake option is a health statement the
         # clinic itself asked for ("It is moderate."), so guard B may flag it. A flag must not
         # replace the next approved question with "I can't help with that here": the flag,
@@ -763,20 +827,29 @@ class ChatEngine:
 
     def _do_constrained(self, c: tuple[str, Any], language: str, res: TurnResult) -> None:
         kind, value = c
+        if self._do_appointment_choice(c, language, res):
+            return
         if kind == "slot":
             res.action = "slot_chosen"
             self._reply("chat.slots_offered", language, res)
             if res.action == "slot_chosen":
                 res.ui = {"kind": "slots", "slots": [value]}
+                if value.get("reschedule_of"):  # U-1: moving the appointment chosen earlier
+                    res.ui["reschedule_of"] = value["reschedule_of"]
                 self._offer("slots", {"slots": [value]})
         elif kind == "otp":
             res.action = "verify_identity"  # the code belongs in the verification form
-            self._reply("chat.verify_needed", language, res)
-            if res.action == "verify_identity":
-                res.ui = {"kind": "verify"}
-                self._offer("verify", {})
+            self._verify_prompt(language, res)
         elif kind == "intake":
             self._intake_answer(value[0], value[1], language, res)
+        elif kind == "intake_offer":
+            answer, complaint = value
+            if answer == "yes":
+                self._intake_mark(complaint)
+                self._ask(flow.QUESTIONS[0], language, res)
+            else:
+                res.action = "intake_declined"
+                self._task_done(language, res)
 
     # -- decision A: urgent route --------------------------------------------------------------
     def _urgent_offer(self, language: str, res: TurnResult) -> bool:
@@ -821,12 +894,13 @@ class ChatEngine:
             (self.conv.id,),
         ).fetchone()[0]
 
-    def _intake_mark(self) -> None:
-        """The intake starts: its complaint is the latest patient message (source link)."""
+    def _intake_mark(self, message_id: int | None = None) -> None:
+        """The intake starts: its complaint is the latest patient message, or the message the
+        intake was offered for (C-c), as the source link."""
         self.conn.execute(
             "INSERT INTO clinic.intake_answers (conversation_id, question, chat_message_id) "
             "VALUES (%s, 'complaint', %s)",
-            (self.conv.id, self._last_patient_id()),
+            (self.conv.id, message_id or self._last_patient_id()),
         )
 
     def _intake_next(self) -> flow.Question | None:
@@ -860,12 +934,13 @@ class ChatEngine:
         self._intake_mark()
         self._ask(flow.QUESTIONS[0], language, res)
 
-    def _ask(self, q: flow.Question, language: str, res: TurnResult) -> None:
+    def _ask(self, q: flow.Question, language: str, res: TurnResult, *,
+             reasked: bool = False) -> None:  # fmt: skip
         res.action = "intake"
         self._reply(q.template_key, language, res)
         if res.action == "intake":
             res.ui = {"kind": "options", "options": [o[0] for o in q.options.values()]}
-            self._offer("intake", {"question": q.key})
+            self._offer("intake", {"question": q.key, **({"reasked": True} if reasked else {})})
 
     def _intake_answers(self) -> tuple[int | None, dict[str, str | None]]:
         """Answers of the current (latest, not yet completed) intake."""
@@ -1005,19 +1080,18 @@ class ChatEngine:
                 res.ui = {"kind": "booking_link"}
         elif i in NEEDS_IDENTITY:
             if self.verified is None:
-                self._reply("chat.verify_needed", language, res)
-                if res.action == i:
-                    res.ui = {"kind": "verify"}
-                    self._offer("verify", {})
+                self._verify_prompt(language, res)
             else:
-                self._reply("chat.appointments_listed", language, res)
-                res.ui = {"kind": "appointments"}
+                self._appointments(APPT_INTENT_ACTION.get(i), language, res)
         elif i in FAQ:
             self._reply(FAQ[i], language, res)
         elif i == "request_human":
             self._request_human(language, res)
         elif i == "report_symptoms" and self._intake_answers()[0] is None:
-            self._intake_start(language, res)
+            if flow.mentions_symptom(self._last_patient_text()):
+                self._intake_start(language, res)  # a named symptom: the questions at once
+            else:
+                self._intake_offer(language, res)  # C-c: never started on a remark
         elif i in CLINICAL:
             self.alert("chat_clinical_question", "review", (f"intent.{i}",))
             self.alert("chat_clinical_question", "review", (f"intent.{i}",), audience="nurse")
@@ -1025,8 +1099,364 @@ class ChatEngine:
         elif i == "goodbye":
             self._reply("chat.goodbye", language, res)
         else:
-            self._reply("chat.menu", language, res)
+            self._not_understood(language, res)
+
+    def _not_understood(self, language: str, res: TurnResult) -> None:
+        """Not an option or request the assistant can act on: the menu (chat; the voice brain
+        says a short line instead of the whole menu, U-2)."""
+        self._reply("chat.menu", language, res)
+        if res.action != "handoff":
             res.ui = {"kind": "menu"}
+
+    def _task_done(self, language: str, res: TurnResult) -> None:
+        """A task finished with nothing else open: chat shows the menu again (the voice brain
+        says "Anything else?" instead, U-2)."""
+        self._reply("chat.menu", language, res)
+        if res.action != "handoff":
+            res.ui = {"kind": "menu"}
+
+    # -- U-1: choosing which appointment (ADR 0038 §6) -------------------------------------------
+    def _upcoming(self) -> list[dict[str, Any]]:
+        """The verified patient's upcoming booked appointments, soonest first (system data)."""
+        if self.verified is None:
+            return []
+        return [
+            {"appointment_id": str(r[0]), "starts_at": r[1].isoformat(), "provider_name": r[2]}
+            for r in self.conn.execute(
+                "SELECT a.id, s.starts_at, p.display_name FROM clinic.appointments a "
+                "JOIN clinic.slots s ON s.id = a.slot_id JOIN clinic.providers p "
+                "ON p.id = s.provider_id WHERE a.patient_id = %s AND a.status = 'booked' "
+                "AND s.starts_at > now() ORDER BY s.starts_at, a.id",
+                (self.verified,),
+            ).fetchall()
+        ]
+
+    def _appointments(self, action: str | None, language: str, res: TurnResult,
+                      offset: int = 0) -> None:  # fmt: skip
+        """`action`: cancel | change | None (not said: the patient chooses after the pick)."""
+        appts = self._upcoming()
+        res.action = "appointments"
+        if not appts:
+            res.action = "no_appointment"
+            self._reply("chat.no_appointment", language, res)
+            if res.action == "no_appointment":
+                res.ui = {"kind": "booking_link"}
+            return
+        if len(appts) == 1:
+            # the only one: read back at once with "1 change, 2 cancel" (no list); H12-C4 pins
+            # this step on calls (ADR 0038 §6)
+            self._appointment_read(appts[0]["appointment_id"], language, res, only=True)
+            return
+        offset = offset if 0 <= offset < len(appts) else 0
+        page = appts[offset : offset + APPT_PAGE]
+        payload = {"ids": [a["appointment_id"] for a in page], "action": action,
+                   "offset": offset, "more": offset + APPT_PAGE < len(appts)}  # fmt: skip
+        self._present_appointments(page, payload, language, res)
+
+    def _present_appointments(self, page: list[dict], payload: dict, language: str,
+                              res: TurnResult) -> None:  # fmt: skip
+        """Chat: "Which appointment?" with one button per appointment (and "More")."""
+        if not self.send("chat.appointment_choose", language).allowed:
+            # not approved yet: the earlier behaviour (the appointments page lists them all)
+            self._reply("chat.appointments_listed", language, res)
+            res.ui = {"kind": "appointments"} if res.action != "handoff" else None
+            return
+        res.ui = {"kind": "appointments", "appointments": page, "more": payload["more"]}
+        self._offer("appt_list", payload)
+
+    def _appointment_chosen(self, appt_id: str, action: str | None, language: str,
+                            res: TurnResult, *, only: bool = False) -> None:  # fmt: skip
+        if action == "cancel":
+            self._cancel_confirm(appt_id, language, res)
+        elif action == "change":
+            self._change_confirm(appt_id, language, res)
+        else:
+            self._appointment_read(appt_id, language, res, only=only)
+
+    def _appt_slots(self, appt_id: str, res: TurnResult, language: str) -> dict | None:
+        try:
+            return appointment_slots(PgSystemData(self.conn), uuid.UUID(appt_id),
+                                     self.verified)  # type: ignore[arg-type]  # fmt: skip
+        except (ProvenanceError, ValueError):
+            res.action = "handoff"
+            self.handoff(language, "chat.appointment_unavailable")
+            return None
+
+    def _read_back(self, key: str, kind: str, appt_id: str, language: str, res: TurnResult,
+                   action: str) -> None:  # fmt: skip
+        """An appointment read back (doctor, day, time from the row) with a 1 / 2 question."""
+        minted = self._appt_slots(appt_id, res, language)
+        if minted is None:
+            return
+        res.action = action
+        if not self.send(key, language, self._read_back_slots(minted)).allowed:
+            self._read_back_refused(appt_id, language, res)  # not approved yet: earlier flow
+            return
+        card = next((a for a in self._upcoming() if a["appointment_id"] == appt_id), None)
+        res.ui = {"kind": "options", "options": ["1", "2"], "appointment": card}
+        self._offer(kind, {"appointment_id": appt_id})
+
+    def _read_back_slots(self, minted: dict) -> dict:
+        """Chat: the read-back text carries no patient details (the card shows the appointment,
+        from the clinic's records); the voice brain speaks them (H12-C3 slots, verified)."""
+        return {}
+
+    def _read_back_refused(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        """Chat: the earlier behaviour (the appointments page, where each can be changed or
+        cancelled)."""
+        res.action = "appointments"
+        self._reply("chat.appointments_listed", language, res)
+        res.ui = {"kind": "appointments"} if res.action != "handoff" else None
+
+    def _cancel_confirm(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        self._read_back("chat.cancel_confirm", "cancel_confirm", appointment_id, language, res,
+                        "cancel_confirm")  # fmt: skip
+
+    def _change_confirm(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        self._read_back("chat.change_confirm", "change_confirm", appointment_id, language, res,
+                        "change_confirm")  # fmt: skip
+
+    def _appointment_read(self, appointment_id: str, language: str, res: TurnResult, *,
+                          only: bool = False) -> None:  # fmt: skip
+        """Chosen, no action said yet: read back, then 1 change / 2 cancel."""
+        self._read_back("chat.appointment_chosen", "appointment", appointment_id, language, res,
+                        "appointment_read")  # fmt: skip
+
+    def _cancel(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        from services.frontdesk.scheduling import Actor, Scheduler, SchedulingError
+
+        try:
+            Scheduler(self.conn, outbound=self.out).cancel(
+                uuid.UUID(appointment_id),
+                actor=Actor("patient_session", f"{self.channel}:{self.conv.id}", self.verified),
+            )  # fmt: skip
+        except (SchedulingError, ValueError):
+            res.action = "handoff"
+            self.handoff(language, f"{self.channel}.cancel_failed")
+            return
+        res.action = "cancelled"
+        self._reply("chat.appointment_cancelled", language, res)
+
+    def _change_slots(self, appointment_id: str, language: str, res: TurnResult) -> None:
+        """The change is confirmed: free times to move it to (chat: buttons; booking one moves
+        the appointment, ADR 0038 §6)."""
+        slots = free_slots(self.conn, {}, self.today())
+        res.action = "change_slots"
+        if not slots:
+            self._reply("chat.no_slots", language, res)
+            res.ui = {"kind": "booking_link"}
+            return
+        self._reply("chat.slots_offered", language, res)
+        if res.action == "change_slots":
+            slots = [{**s, "reschedule_of": appointment_id} for s in slots]
+            res.ui = {"kind": "slots", "slots": slots, "reschedule_of": appointment_id}
+            self._offer("slots", {"slots": slots, "reschedule_of": appointment_id})
+
+    def _anything_else(self, language: str, res: TurnResult) -> None:
+        """After a finished task. Chat: nothing more (the patient types or uses the buttons);
+        the voice brain says "Anything else?" (U-2)."""
+
+    def _do_appointment_choice(self, c: tuple[str, Any], language: str, res: TurnResult) -> bool:
+        """U-1 constrained replies, both channels. Returns False if `c` is not one of them."""
+        kind, value = c
+        if kind in ("appt_pick", "appt_next", "cancel_yes", "change_yes", "change_no",
+                    "appt_cancel", "appt_change") and self.verified is None:  # fmt: skip
+            self._need_verified(language, res)  # never act unverified
+            return True
+        if kind == "appt_pick":
+            self._appointment_chosen(value["appointment_id"], value.get("action"), language, res)
+        elif kind == "appt_next":
+            self._appointments(value.get("action"), language, res,
+                               int(value.get("offset") or 0) + APPT_PAGE)  # fmt: skip
+        elif kind == "cancel_yes":
+            self._cancel(value, language, res)
+        elif kind == "cancel_no":
+            res.action = "kept"
+            self._task_done(language, res)
+        elif kind == "change_yes":
+            self._change_slots(value, language, res)
+        elif kind == "change_no":
+            if len(self._upcoming()) > 1:
+                self._appointments("change", language, res)
+            else:
+                res.action = "kept"
+                self._task_done(language, res)
+        elif kind == "appt_cancel":
+            self._cancel_confirm(value, language, res)
+        elif kind == "appt_change":
+            self._change_slots(value, language, res)  # already read back (appointment offer)
+        else:
+            return False
+        return True
+
+    def _need_verified(self, language: str, res: TurnResult) -> None:
+        self._verify_prompt(language, res)
+
+    # -- C-c: the intake is offered, never started on an admin remark (ADR 0038 §3) -------------
+    def _last_patient_text(self) -> str | None:
+        r = self.conn.execute(
+            "SELECT body_text FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'patient' AND NOT asr_suspect ORDER BY id DESC LIMIT 1",
+            (self.conv.id,),
+        ).fetchone()
+        return r[0] if r else None
+
+    def _intake_offer(self, language: str, res: TurnResult) -> None:
+        res.action = "intake_offer"
+        complaint = self._last_patient_id()
+        if not self.send(INTAKE_OFFER, language).allowed:
+            # Not approved yet (or blocked): the clinic team gets the message; never a
+            # questionnaire on a remark that may not be a complaint, never silence.
+            res.action = "report_symptoms"
+            codes = ("intent.report_symptoms", "intake.offer_unavailable")
+            self.alert("chat_clinical_question", "review", codes)
+            self.alert("chat_clinical_question", "review", codes, audience="nurse")
+            self._reply("chat.clinical_question_handoff", language, res)
+            return
+        res.ui = {"kind": "options", "options": ["1", "2"]}
+        self._offer("intake_offer", {"complaint_message_id": complaint})
+
+    # -- C-a / C-b: identity (ADR 0038 §1-2) ----------------------------------------------------
+    def _verify_prompts_in_row(self) -> int:
+        """How many of the latest assistant messages, in a row, asked for identity."""
+        keys = {self.template_for(k) for k in VERIFY_KEYS} | set(VERIFY_KEYS)
+        n = 0
+        for (key,) in self.conn.execute(
+            "SELECT template_key FROM clinic.chat_messages WHERE conversation_id = %s "
+            "AND role = 'assistant' ORDER BY id DESC LIMIT %s",
+            (self.conv.id, VERIFY_PROMPT_CAP + 1),
+        ).fetchall():
+            if key not in keys:
+                break
+            n += 1
+        return n
+
+    def _verify_prompt(self, language: str, res: TurnResult, key: str = "chat.verify_needed",
+                       ui: dict[str, Any] | None = None) -> None:  # fmt: skip
+        """C-b: the identity prompt, at most VERIFY_PROMPT_CAP times in a row; after that a
+        person is offered (front-desk alert + safety.handoff_offer), never the same prompt
+        again."""
+        if self._verify_prompts_in_row() >= VERIFY_PROMPT_CAP:
+            res.action = "handoff"
+            res.ui = None
+            self.handoff(language, "chat.verify_repeat")
+            return
+        action = res.action
+        self._reply(key, language, res)
+        if res.action == action:
+            res.ui = ui or {"kind": "verify"}
+            self._offer("verify", {})
+
+    def _identity_typed(self, text: str, ident: typed_identity.TypedIdentity, pt: PatientText,
+                        ctx: TurnContext, esc: EscalationService, language: str,
+                        res: TurnResult) -> None:  # fmt: skip
+        """C-a: identity details typed into the chat. The rules run on what was typed (code);
+        the classifier and guard B see the message with the details replaced by placeholders
+        (every message is still checked, ADR 0031; identifiers never reach a model). Safety
+        first, exactly as for any message; then the verification starts in code."""
+        before = ctx.latch.route
+        rules_out = esc.process_turn(pt, ctx)
+        red = PatientText(ident.redacted)
+        m = self.models
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            f = pool.submit(m.inbound.check, ident.redacted) if m.inbound else None
+            e_out = esc.process_turn_union(
+                red, ctx, m.classifier or _DownClassifier(), model_text_only=True,
+                model_input="redacted",
+            )  # fmt: skip
+            v = f.result() if f else _down_verdict()
+        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        in_out = inbound.handle(red, ctx, health_reasons=e_out.health_reasons, reply=False)
+        self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
+        self._record_checks(e_out, v, "redacted", rules_route=rules_out.result_route)
+        res.route = ctx.latch.route.name.lower()
+        if self._after_escalation(ctx, language, res):
+            return
+        if ctx.latch.route == Route.URGENT_REVIEW and before < Route.URGENT_REVIEW:
+            self._urgent_offer(language, res)
+            return
+        if v.label == "error":
+            res.action = "handoff"  # guard B down: fail closed, as for every message
+            self.handoff(language, "inbound.error")
+            return
+        res.action = "verify_identity"
+        if self.verified is not None:
+            self._task_done(language, res)  # already verified on this chat
+            return
+        if not ident.complete:
+            self._verify_prompt(language, res)
+            return
+        self._start_verification(ident, language, res)
+
+    def _start_verification(self, ident: typed_identity.TypedIdentity, language: str,
+                            res: TurnResult) -> None:  # fmt: skip
+        """Identifier + date of birth typed in the chat -> the same verifier as the form (one-
+        time code by SMS to the REGISTERED phone, the same answer whether or not the details
+        matched, 3 failures lock, every attempt audited without identifiers). The page shows
+        the code entry of the verification form for this verification."""
+        from services.frontdesk import identity_web
+
+        if self._verify_prompts_in_row() >= VERIFY_PROMPT_CAP:
+            self._verify_prompt(language, res)  # C-b: a person instead
+            return
+        vid = identity_web.new_verification_id()
+        status = identity_web.start(
+            self.conn, vid, dob=ident.dob.isoformat() if ident.dob else "",
+            mrn=ident.mrn, phone=ident.phone, language=language,
+        )  # fmt: skip
+        if status == "locked":
+            res.action = "identity_locked"
+            from services.safety.provenance import config_slot
+
+            if not self.send("identity.locked", language,
+                             {"clinic_phone": config_slot(self.out.config, "clinic_phone")}
+                             ).allowed:  # fmt: skip
+                self.handoff(language, "chat.identity_locked")
+            return
+        ui = {"kind": "verify", "verification_id": vid}
+        if self.send(VERIFY_CODE_SENT, language).allowed:
+            res.ui = ui
+            self._offer("verify", {})
+            return
+        self._verify_prompt(language, res, ui=ui)  # not approved yet: the approved prompt
+
+    # -- C-f: which checks ran on this message (ADR 0038 §5) -------------------------------------
+    def _record_checks(  # noqa: ANN401 - e_out: an EscalationOutcome (or one with no classifier)
+        self, e_out: Any, verdict: InboundVerdict | None, model_input: str, *,
+        rules_route: Route | None = None, skipped: str | None = None,
+    ) -> None:  # fmt: skip
+        """One row per check for the staff "checks ran" line: the rules, the classifier (what
+        it was shown and what it answered) and guard B. Codes only. Never stops the turn."""
+        mid = self._last_patient_id()
+        if not mid:
+            return
+        c = getattr(e_out, "classifier", None) or {}
+        rows: list[tuple] = []
+        rr = rules_route if rules_route is not None else (
+            Route[c["rules_route"].upper()] if c.get("rules_route") else None)  # fmt: skip
+        if rr is not None:
+            rows.append(("rules", "none", rr.name.lower(), None, None, None, None))
+        if skipped:
+            rows.append(("models_skipped", "none", skipped, None, None, None, None))
+        if c:
+            rows.append(("classifier", model_input, c.get("route") or c.get("status") or "error",
+                         c.get("status"), c.get("category"), c.get("model_id"),
+                         c.get("prompt_version")))  # fmt: skip
+        if verdict is not None:
+            rows.append(("guard_b", model_input, verdict.label, verdict.reason, None,
+                         verdict.model_id, verdict.prompt_version))  # fmt: skip
+        try:
+            with self.conn.transaction():
+                for kind, inp, outcome, status, cat, model, pv in rows:
+                    self.conn.execute(
+                        "INSERT INTO clinic.chat_message_checks (conversation_id, "
+                        "chat_message_id, check_kind, model_input, outcome, status, category, "
+                        "model_id, prompt_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                        (self.conv.id, mid, kind, inp, outcome, status, cat, model, pv),
+                    )
+        except Exception:  # noqa: BLE001 - a staff view; the safety outcome already stands
+            log_event("chat.checks_record_failed", reason_code="chat.checks")
 
     def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
         """Decision B matcher (the voice brain adds its spoken offers)."""
@@ -1067,17 +1497,44 @@ OPTION_TEXT: dict[str, str] = {
     "intake:history:none": "No, none of these apply to me.",
     "intake:history:long_term_care": "I have a long-term condition and am under care for it.",
     "intake:history:pregnant": "I am pregnant.",
+    "intake_offer:yes": "Yes, I would like to answer the nurse's questions about my symptoms.",
+    "intake_offer:no": "No, I do not want to answer questions about symptoms now.",
     # calls (ADR 0032): keypad menu keys and the booking / cancelling confirmations
     "slots_next": "Please tell me more free appointment times.",
     "confirm_yes": "Yes, please book that appointment time.",
     "confirm_no": "No, I would like a different appointment time.",
     "cancel_yes": "Yes, please cancel my appointment.",
+    "appt_pick": "I choose this appointment from the list you read out.",
+    "appt_next": "Please tell me my other appointments.",
+    "change_yes": "Yes, please change this appointment to another time.",
+    "change_no": "No, I do not want to change this appointment.",
     "cancel_no": "No, please keep my appointment.",
     "menu:book": "I would like to book an appointment.",
     "menu:appointments": "I would like to hear or change my appointment.",
     "menu:language": "Please speak in the other language.",
     "menu:other": "I pressed a key that is not one of the options.",
+    "menu:repeat": "Please repeat the options.",
 }
+
+
+def intake_context_text(complaint: str | None, answers: dict[str, str | None], question: str,
+                        code: str) -> str:  # fmt: skip
+    """C-e (owner decision 2026-12-24, ADR 0038 §4): the classifier's view of one intake answer:
+    the complaint, the questions answered before it, and this question with this answer, as one
+    message. Pure; used by the engine and by the train/dev check (eval.shared.intake_context)."""
+    lines = [
+        "The patient is answering the clinic's own intake questions about their complaint.",
+        f"Patient's complaint: {complaint or '(not recorded)'}",
+    ]
+    for q in flow.QUESTIONS:
+        if q.key == question:
+            break
+        if answers.get(q.key):
+            ans = OPTION_TEXT.get(f"intake:{q.key}:{answers[q.key]}", answers[q.key])
+            lines.append(f"Question: {flow.QUESTION_TEXT[q.key]} Answer: {ans}")
+    opt = OPTION_TEXT.get(f"intake:{question}:{code}", f"{question} {code}")
+    lines.append(f"Question: {flow.QUESTION_TEXT[question]} Answer: {opt}")
+    return "\n".join(lines)
 
 
 def option_text(c: tuple[str, Any]) -> str | None:
@@ -1090,6 +1547,8 @@ def option_text(c: tuple[str, Any]) -> str | None:
         return OPTION_TEXT.get(f"intake:{q}:{code}", f"My answer: {q} {code}.")
     if kind == "drug_readback":
         return OPTION_TEXT[f"drug_readback:{value}"]
+    if kind == "intake_offer":
+        return OPTION_TEXT[f"intake_offer:{value[0]}"]
     if kind == "menu":
         return OPTION_TEXT.get(f"menu:{value}", OPTION_TEXT["menu:other"])
     return OPTION_TEXT.get(kind)
@@ -1114,6 +1573,38 @@ def _match_constrained(text: str, offer: tuple[str, dict] | None) -> tuple[str, 
         q = {x.key: x for x in flow.QUESTIONS}.get(payload.get("question"))
         code = flow.match_question(text, q) if q else None
         return ("intake", (q.key, code)) if code else None
+    if kind == "intake_offer":
+        code = flow.match_question(text, flow.INTAKE_OFFER)
+        return ("intake_offer", (code, payload.get("complaint_message_id"))) if code else None
+    return match_appointment_offer(text, offer, flow.match_number, flow.match_choice)
+
+
+def match_appointment_offer(text: str, offer: tuple[str, dict] | None, number: Callable,
+                            choice: Callable) -> tuple[str, Any] | None:  # fmt: skip
+    """U-1 (ADR 0038 §6): replies to the appointment questions. `number` / `choice`: the
+    channel's closed option grammar (chat: flow; calls add spoken number words)."""
+    from services.voice import choices  # pure (flow only); no voice I/O
+
+    if offer is None:
+        return None
+    kind, payload = offer
+    t = (flow.normalise_reply(text) or "").strip()
+    if kind == "appt_list":
+        ids = payload.get("ids") or []
+        if t in NEXT_REPLIES and payload.get("more"):
+            return ("appt_next", payload)
+        n = number(text, len(ids)) or choice(text, len(ids))
+        if n:
+            return ("appt_pick", {"appointment_id": ids[n - 1], "action": payload.get("action")})
+        return None
+    if kind in ("cancel_confirm", "change_confirm"):
+        yn = flow.match_question(text, flow.INTAKE_OFFER) or choices.yes_no(text)
+        if yn is None:
+            return None
+        return (f"{kind.split('_')[0]}_{yn}", payload["appointment_id"])
+    if kind == "appointment":
+        act = choices.appointment_action(text)
+        return (f"appt_{act}", payload["appointment_id"]) if act else None
     return None
 
 
@@ -1159,6 +1650,18 @@ def messages(
         "WHERE m.conversation_id = %s AND m.id > %s ORDER BY m.id",
         (conversation_id, after_id),
     ).fetchall()
+    checks: dict[int, list[dict[str, Any]]] = {}
+    if staff:
+        # C-f (ADR 0038 §5): which safety checks ran on each patient line (codes only)
+        for mid, kind, inp, outcome, st, cat, pv in conn.execute(
+            "SELECT chat_message_id, check_kind, model_input, outcome, status, category, "
+            "prompt_version FROM clinic.chat_message_checks WHERE conversation_id = %s "
+            "AND chat_message_id > %s ORDER BY id",
+            (conversation_id, after_id),
+        ).fetchall():
+            checks.setdefault(mid, []).append({"kind": kind, "input": inp, "outcome": outcome,
+                                               "status": st, "category": cat,
+                                               "prompt_version": pv})  # fmt: skip
     out = []
     for r in rows:
         m = {
@@ -1178,6 +1681,8 @@ def messages(
             m["unclear"] = True
         if r[8] is not None:
             m["input"] = r[8]  # "typed" / "key" on the call instead of spoken (ADR 0036)
+        if staff and r[1] == "patient":
+            m["checks"] = checks.get(r[0], [])
         out.append(m)
     return out
 
