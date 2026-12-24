@@ -130,7 +130,11 @@ def test_change_and_cancel_by_call_every_answer_after_a_repeat(conn, su, world, 
 
 
 def test_keypad_mode_keys_survive_a_repeat_too(conn, su, world) -> None:
-    """Keypad without the AI (no model): the key answers the pending question after a repeat."""
+    """Keypad without the AI (no model): the key answers the pending question after a repeat
+    (K-2, ADR 0039 §8: kind of doctor, then day, then time)."""
+    from tests.voice.test_call_parity import _gp_doctor
+
+    _gp_doctor(su)
     conv, _ = create_conversation(conn, "en", channel="voice")
     b = VoiceBrain(conn, conv, fake_models())
     b.consent(True, "key", "en")
@@ -138,7 +142,11 @@ def test_keypad_mode_keys_survive_a_repeat_too(conn, su, world) -> None:
     _pid, _mrn, phone, dob = world.patients[1]
     b.identity_check(phone.lstrip("+"), dob, "en")
     status, utts = b.identity_code(otp_for(su, phone), turn.pending, "en")
-    assert status == "verified" and [u.template_key for u in utts][1:] == CHOICES
+    assert status == "verified" and [u.template_key for u in utts][1:] == ["voice.specialty_menu_1"]
+    b.repeat("en")
+    assert _keys(b.key_noai("1", "en"))[-1] == "voice.days_choose"
+    b.repeat("en")
+    assert _keys(b.key_noai("1", "en"))[-1] == "voice.slots_choose"
     b.repeat("en")
     assert _keys(b.key_noai("2", "en")) == ["voice.booking_confirm"]
     b.repeat("en")

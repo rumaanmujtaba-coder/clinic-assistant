@@ -22,6 +22,7 @@ No text is logged (H11-C6); audit rows carry ids, codes, hashes, the model id an
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import threading
 import uuid
@@ -174,6 +175,51 @@ def _block_kind(result: str | None, reason: str | None) -> str | None:
     return AvsCheck("block", reason).block_kind
 
 
+def previous_rejected(
+    conn: psycopg.Connection,
+    encounter_id: uuid.UUID,
+    lang: str,
+    summary_id: uuid.UUID,
+    body: str,
+) -> dict[str, Any] | None:
+    """The latest REJECTED text of the same visit and language from an earlier draft run, and how
+    the new text differs from it (D-2, ADR 0039 §2). `identical` is the "same text as the one you
+    rejected" warning; approving such a text needs an explicit confirmation."""
+    row = conn.execute(
+        "SELECT t.id, t.body, t.rejection_reason, t.rejected_at FROM clinic.visit_summary_texts t "
+        "JOIN clinic.visit_summaries s ON s.id = t.summary_id WHERE s.encounter_id = %s "
+        "AND t.language = %s AND t.state = 'rejected' AND t.summary_id <> %s "
+        "AND s.created_at <= (SELECT created_at FROM clinic.visit_summaries WHERE id = %s) "
+        "ORDER BY t.rejected_at DESC NULLS LAST, t.created_at DESC LIMIT 1",
+        (encounter_id, lang, summary_id, summary_id),
+    ).fetchone()
+    if row is None:
+        return None
+    pid, pbody, reason, at = row
+    diff = [
+        {"op": "-" if ln[0] == "-" else "+", "line": ln[2:]}
+        for ln in difflib.ndiff(pbody.splitlines(), body.splitlines())
+        if ln[:1] in ("-", "+")
+    ]
+    return {
+        "id": pid,
+        "body": pbody,
+        "rejection_reason": reason,
+        "rejected_at": at,
+        "identical": pbody.strip() == body.strip(),
+        "changes": diff,
+    }
+
+
+def live_languages(conn: psycopg.Connection, encounter_id: uuid.UUID) -> set[str]:
+    rows = conn.execute(
+        "SELECT DISTINCT t.language FROM clinic.visit_summaries s JOIN clinic.visit_summary_texts "
+        "t ON t.summary_id = s.id WHERE s.encounter_id = %s AND t.state IN ('draft', 'approved')",
+        (encounter_id,),
+    ).fetchall()
+    return {r[0] for r in rows}
+
+
 def load_item(conn: psycopg.Connection, summary_id: uuid.UUID) -> dict[str, Any]:
     s = conn.execute(
         "SELECT s.id, s.encounter_id, s.patient_id, pa.given_name || ' ' || pa.family_name, "
@@ -194,6 +240,7 @@ def load_item(conn: psycopg.Connection, summary_id: uuid.UUID) -> dict[str, Any]
         (summary_id,),
     ).fetchall()
     facts = s[6]
+    prev = {t[1]: previous_rejected(conn, s[1], t[1], s[0], t[2]) for t in texts}
     return {
         "kind": "after_visit_summary",
         "summary_id": s[0],
@@ -210,7 +257,8 @@ def load_item(conn: psycopg.Connection, summary_id: uuid.UUID) -> dict[str, Any]
         "dropped_steps": s[10],
         "source_note": {"note_version_id": s[11], "body": s[12]},
         "facts": {
-            k: facts.get(k) for k in ("tests", "referrals", "follow_ups", "next_appointment")
+            k: facts.get(k)
+            for k in ("tests", "test_labels", "referrals", "follow_ups", "next_appointment")
         },
         "texts": [
             {
@@ -229,6 +277,7 @@ def load_item(conn: psycopg.Connection, summary_id: uuid.UUID) -> dict[str, Any]
                 "approved_by_name": t[9],
                 "approved_at": t[10],
                 "rejection_reason": t[11],
+                "previous_rejected": prev.get(t[1]),
             }
             for t in texts
         ],
@@ -256,22 +305,39 @@ def candidates(conn: Conn, _: Clinician) -> list[dict[str, Any]]:
         "JOIN clinic.providers pr ON pr.id = e.provider_id "
         "JOIN clinic.notes n ON n.encounter_id = e.id "
         "JOIN clinic.note_versions nv ON nv.note_id = n.id AND nv.state = 'approved' "
-        "WHERE e.status = 'closed' AND NOT EXISTS (SELECT 1 FROM clinic.visit_summaries s "
-        "JOIN clinic.visit_summary_texts t ON t.summary_id = s.id WHERE s.encounter_id = e.id "
-        "AND t.state IN ('draft', 'approved')) ORDER BY e.ended_at DESC NULLS LAST LIMIT 20"
+        "WHERE e.status = 'closed' AND (SELECT count(DISTINCT t.language) FROM "
+        "clinic.visit_summaries s JOIN clinic.visit_summary_texts t ON t.summary_id = s.id "
+        "WHERE s.encounter_id = e.id AND t.state IN ('draft', 'approved')) < 2 "
+        "ORDER BY e.ended_at DESC NULLS LAST LIMIT 20"
     ).fetchall()
-    return [
-        {
-            "encounter_id": r[0],
-            "patient_id": r[1],
-            "patient_name": r[2],
-            "mrn": r[3],
-            "visit_date": r[4].isoformat(),
-            "clinician_name": r[5],
-            "note_version_id": r[6],
-        }
-        for r in rows
-    ]
+    out = []
+    for r in rows:
+        live = live_languages(conn, r[0])
+        rej = conn.execute(
+            "SELECT t.language, t.rejection_reason FROM clinic.visit_summary_texts t "
+            "JOIN clinic.visit_summaries s ON s.id = t.summary_id WHERE s.encounter_id = %s "
+            "AND t.state = 'rejected' ORDER BY t.rejected_at DESC NULLS LAST",
+            (r[0],),
+        ).fetchall()
+        reasons: dict[str, str] = {}
+        for lang, reason in rej:
+            reasons.setdefault(lang, reason)
+        out.append(
+            {
+                "encounter_id": r[0],
+                "patient_id": r[1],
+                "patient_name": r[2],
+                "mrn": r[3],
+                "visit_date": r[4].isoformat(),
+                "clinician_name": r[5],
+                "note_version_id": r[6],
+                # D-2: a visit whose summary was rejected is offered again as "Draft again"
+                "redraft": bool(rej),
+                "missing_languages": [lang for lang in LANGS if lang not in live],
+                "rejection_reasons": reasons,
+            }
+        )
+    return out
 
 
 class DraftIn(BaseModel):
@@ -286,14 +352,20 @@ def create_draft(
         f = load_facts(conn, body.encounter_id)
     except FactsError as exc:
         raise HTTPException(404 if exc.code == "not_found" else 409, exc.code) from exc
-    live = conn.execute(
-        "SELECT 1 FROM clinic.visit_summaries s JOIN clinic.visit_summary_texts t "
-        "ON t.summary_id = s.id WHERE s.encounter_id = %s AND t.state IN ('draft', 'approved') "
-        "LIMIT 1",
-        (f.encounter_id,),
-    ).fetchone()
-    if live:
+    # D-2: draft only the languages with no draft or approved text; after a rejection this is
+    # "Draft again" for the rejected language(s). Both live: nothing to draft.
+    live = live_languages(conn, f.encounter_id)
+    langs = [lang for lang in LANGS if lang not in live]
+    if not langs:
         raise HTTPException(409, "summary_exists")
+    redraft_of = [
+        str(r[0])
+        for r in conn.execute(
+            "SELECT DISTINCT s.id FROM clinic.visit_summaries s JOIN clinic.visit_summary_texts t "
+            "ON t.summary_id = s.id WHERE s.encounter_id = %s AND t.state = 'rejected'",
+            (f.encounter_id,),
+        ).fetchall()
+    ]
     client, model_id = drafter if drafter else (None, "unavailable")
     try:
         d = draft_steps(client, f, model_id)
@@ -332,7 +404,7 @@ def create_draft(
             ),
         ).fetchone()[0]
         text_ids = []
-        for lang in LANGS:
+        for lang in langs:
             # A missing safety-net approval still drafts (with the catalog wording) but blocks.
             text = compose(f, d.steps, {k: v or _catalog_net(k) for k, v in nets.items()}, lang)
             text_ids.append(
@@ -359,12 +431,30 @@ def create_draft(
                 "dropped_steps": d.dropped,
                 "drop_reasons": d.drop_reasons,
                 "requested_by": str(user.id),
+                "languages": langs,
+                "redraft_of": redraft_of,
             },
         )
     for tid in text_ids:
         run_check(conn, tid, guard)
-    log_event("visit_summary.drafted", summary_id=sid, dropped=d.dropped)
-    return load_item(conn, sid)
+    item = load_item(conn, sid)
+    same = [t["language"] for t in item["texts"] if (t["previous_rejected"] or {}).get("identical")]
+    if same:
+        # Never silently offer an already-rejected identical text again (D-2).
+        _audit(
+            conn,
+            AuditEntry(
+                "user",
+                str(user.id),
+                "visit_summary.redraft_identical",
+                "visit_summary",
+                str(sid),
+                f.patient_id,
+                {"languages": same, "redraft_of": redraft_of},
+            ),
+        )
+    log_event("visit_summary.drafted", summary_id=sid, dropped=d.dropped, identical=len(same))
+    return item
 
 
 def _catalog_net(lang: str) -> str:
@@ -440,14 +530,36 @@ def _notify_ready(conn: psycopg.Connection, patient_id: uuid.UUID) -> dict[str, 
     return {"sent": bool(d.allowed), "reason_code": None if d.allowed else d.reason_code}
 
 
+class ApproveIn(BaseModel):
+    # D-2: required to approve a text identical to one this visit already had rejected.
+    confirm_identical_to_rejected: bool = False
+
+
 @router.post("/visit-summaries/texts/{text_id}/approve")
 def approve_text(
-    text_id: uuid.UUID, conn: Conn, user: Clinician, guard: StaffGuard
+    text_id: uuid.UUID,
+    conn: Conn,
+    user: Clinician,
+    guard: StaffGuard,
+    body: ApproveIn | None = None,
 ) -> dict[str, Any]:
     t = _text(conn, text_id)
     tid, sid, pid, lang, text, state, model_id, pv, links = t
     if state != "draft":
         raise HTTPException(409, "not_draft")
+    enc = conn.execute(
+        "SELECT encounter_id FROM clinic.visit_summaries WHERE id = %s", (sid,)
+    ).fetchone()[0]
+    prev = previous_rejected(conn, enc, lang, sid, text)
+    if prev and prev["identical"] and not (body and body.confirm_identical_to_rejected):
+        raise HTTPException(
+            409,
+            {
+                "code": "identical_to_rejected",
+                "rejected_text_id": str(prev["id"]),
+                "rejection_reason": prev["rejection_reason"],
+            },
+        )
     chk = run_check(conn, tid, guard)  # the exact body that will be sent
     if chk.result != "pass":
         raise HTTPException(
@@ -497,6 +609,7 @@ def approve_text(
                         "patient_message_id": str(mid),
                         "gate": result,
                         "channel": "web",
+                        "confirmed_identical_to_rejected": bool(prev and prev["identical"]),
                     },
                 ),
             )

@@ -160,8 +160,17 @@ uv run python -m scripts.db.add_clinician --username NAME --display-name "Full n
 ```
 
 It refuses in production and without a terminal, and it records `user.created` in the audit log.
-**[VERIFY]** There is no tool yet for nurse or front-desk accounts beyond the seed users
-(`scripts.db.seed_users`, one per role, passwords only in `deploy/.env`).
+
+### Add any staff account: front desk, nurse, clinician, admin (ADR 0039 §6)
+
+```bash
+uv run python -m scripts.db.add_staff --username NAME --role front_desk --display-name "Full name" --requested-by rumaan
+```
+
+Same rules: the account holder types the password twice at a hidden prompt (at least 12
+characters, not the username or name); refused in production, without a terminal, and for a
+username that already exists. Audited (`user.created`). After 5 wrong passwords in 15 minutes a
+username is locked for up to 15 minutes; `scripts.db.reset_password` also unlocks it.
 
 ### Deactivate an account
 

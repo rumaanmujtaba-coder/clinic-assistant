@@ -21,6 +21,13 @@ import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } fr
 // A-3: an ended call (hang-up) or idle chat shows "Ended"; take-over and sending are off (the
 // server refuses them too: 409 conversation_ended) and "Call patient" / "Add to callback queue"
 // are offered instead.
+const URDU_REFUSAL: Record<string, MessageKey> = {
+  "voice.urdu_mixed_script": "fd.chat.voice.urdu.mixed",
+  "voice.urdu_unsupported_character": "fd.chat.voice.urdu.character",
+  "voice.urdu_unfamiliar_words": "fd.chat.voice.urdu.unfamiliar",
+  "voice.urdu_empty": "fd.chat.voice.urdu.empty",
+};
+
 export function ConversationsPage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -111,7 +118,11 @@ export function ConversationsPage() {
       setGuardDown(r.status === "blocked" && r.block_kind === "unavailable");
     } catch (err) {
       if (isEnded(err)) endedNow();
-      else setError(staffErrorKey(err));
+      else if (err instanceof ApiError && err.status === 422 && err.detail === "voice_english_only") setBlocked(t("fd.chat.voice.englishOnly"));
+      else if (err instanceof ApiError && err.status === 422 && err.detail === "voice_urdu_not_convertible") {
+        // K-3 (ADR 0039 §9): the reason the Urdu text cannot be spoken, in the console's language.
+        setBlocked(t(URDU_REFUSAL[String(err.info?.reason_code ?? "")] ?? "fd.chat.voice.urdu.other"));
+      } else setError(staffErrorKey(err));
     } finally {
       setBusy(false);
     }

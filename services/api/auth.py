@@ -61,6 +61,32 @@ class MeOut(BaseModel):
     display_name: str
 
 
+# L-2 (ADR 0039 §5): after LOCK_AFTER failed sign-ins for one username within LOCK_WINDOW, that
+# username is locked until the oldest of them is LOCK_WINDOW old. Counted from the append-only
+# audit log (by the sha256 of the username, so unknown usernames lock the same way and nothing
+# reveals whether an account exists). A successful sign-in or a password reset starts the count
+# again. While locked the password is not even checked. The gateway also rate-limits sign-in
+# requests on the LAN origin.
+LOCK_AFTER = 5
+LOCK_WINDOW = timedelta(minutes=15)
+
+_LOCKED = HTTPException(
+    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+    detail="locked",
+    headers={"Retry-After": str(int(LOCK_WINDOW.total_seconds()))},
+)
+
+
+async def _recent_failures(session: AsyncSession, username_sha: str, user_id: object) -> int:
+    # SECURITY DEFINER (migration 0026): the backend role cannot read the audit log itself.
+    return (
+        await session.execute(
+            text("SELECT clinic.login_failures_recent(:h, :uid, :win)"),
+            {"h": username_sha, "win": int(LOCK_WINDOW.total_seconds()), "uid": str(user_id or "")},
+        )
+    ).scalar_one()
+
+
 _UNAUTHORISED = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="invalid credentials",
@@ -78,6 +104,20 @@ async def login(
             {"u": body.username.lower()},
         )
     ).one_or_none()
+    uname_sha = token_sha256(body.username.lower())
+    if await _recent_failures(session, uname_sha, row.id if row else None) >= LOCK_AFTER:
+        await append_audit(
+            session,
+            actor_type="system",
+            actor_id="api",
+            action="auth.login_locked",
+            entity_type="user",
+            entity_id=str(row.id) if row else None,
+            details={"username_sha256": uname_sha},
+        )
+        await session.commit()
+        log_event("auth.login_locked", user_id=row.id if row else None)
+        raise _LOCKED
     ok = verify_password(row.password_hash if row else None, body.password)
     if not row or not ok or not row.is_active:
         await append_audit(
@@ -87,7 +127,7 @@ async def login(
             action="auth.login_failed",
             entity_type="user",
             entity_id=str(row.id) if row else None,
-            details={"username_sha256": token_sha256(body.username.lower())},
+            details={"username_sha256": uname_sha},
         )
         await session.commit()
         log_event("auth.login_failed", user_id=row.id if row else None)

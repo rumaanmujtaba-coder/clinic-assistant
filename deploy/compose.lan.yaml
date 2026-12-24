@@ -1,0 +1,17 @@
+# LAN access to the web app over HTTPS (ADR 0039 §4; owner items L-1..L-3). OFF by default.
+#
+#   scripts/gateway/make_lan_cert.sh            # once: local CA + server certificate (gitignored)
+#   docker compose -f deploy/compose.yaml -f deploy/compose.lan.yaml up -d --no-deps gateway
+#
+# Adds to the gateway ONLY: the TLS server (deploy/gateway/lan-tls.conf), the certificate folder
+# (read-only, outside committed config) and ONE port on the Spark's LAN address:
+# 10.170.1.132:28443 -> 8443 (HTTPS; plain HTTP to it is redirected to HTTPS). Every existing
+# port stays on 127.0.0.1 exactly as before (28000 web, 25432, 26379, 28080). No other service
+# changes. H11-C1 checks the merged result (tests/safety/test_h11_phi_leaves_premises.py).
+services:
+  gateway:
+    volumes:
+      - ./gateway/lan-tls.conf:/etc/nginx/clinic.d/lan-tls.conf:ro
+      - ../.local/gateway-tls:/etc/nginx/lan-tls:ro
+    ports:
+      - "10.170.1.132:28443:8443"

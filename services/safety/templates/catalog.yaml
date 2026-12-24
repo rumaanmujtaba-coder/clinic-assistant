@@ -1220,6 +1220,92 @@ templates:
         tts: >-
           वक़्त चुनने के लिए उस का नंबर दबाएँ या बोलें, जैसे पहला। मज़ीद औक़ात के लिए नौ दबाएँ या
           अगला कहें। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  # -- K-2 (ADR 0039 §8): keypad booking by day and kind of doctor, max 3 options at a time --------
+  - key: voice.specialty_menu_1
+    purpose: Voice keypad booking - first page of the kind of doctor (3 numbered options, 9 for more, 0 for a person); fixed text, no slots
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which doctor would you like to see? For a general doctor, press 1. For internal
+          medicine, press 2. For a children's doctor, press 3. For more choices, press 9. To
+          speak to a person, press 0.
+      ur:
+        display: >-
+          آپ کس ڈاکٹر سے ملنا چاہتے ہیں؟ جنرل ڈاکٹر کے لیے 1 دبائیں۔ میڈیسن کے ڈاکٹر کے لیے 2
+          دبائیں۔ بچوں کے ڈاکٹر کے لیے 3 دبائیں۔ مزید کے لیے 9 دبائیں۔ کسی فرد سے بات کے لیے 0
+          دبائیں۔
+        tts: >-
+          आप किस डॉक्टर से मिलना चाहते हैं? जनरल डॉक्टर के लिए एक दबाएँ। मेडिसिन के डॉक्टर के लिए दो
+          दबाएँ। बच्चों के डॉक्टर के लिए तीन दबाएँ। मज़ीद के लिए नौ दबाएँ। किसी फ़र्द से बात के लिए
+          सिफ़र दबाएँ।
+  - key: voice.specialty_menu_2
+    purpose: Voice keypad booking - second page of the kind of doctor (3 numbered options, 9 back to the first page, 0 for a person); fixed text, no slots
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          For a women's health doctor, press 1. For a heart doctor, press 2. For a skin doctor,
+          press 3. For the first choices again, press 9. To speak to a person, press 0.
+      ur:
+        display: >-
+          خواتین کی صحت کے ڈاکٹر کے لیے 1 دبائیں۔ دل کے ڈاکٹر کے لیے 2 دبائیں۔ جلد کے ڈاکٹر کے
+          لیے 3 دبائیں۔ پہلے انتخاب دوبارہ سننے کے لیے 9 دبائیں۔ کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          ख़वातीन की सेहत के डॉक्टर के लिए एक दबाएँ। दिल के डॉक्टर के लिए दो दबाएँ। जिल्द के डॉक्टर के
+          लिए तीन दबाएँ। पहले इंतिख़ाब दोबारा सुनने के लिए नौ दबाएँ। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  - key: voice.day_choice_1
+    purpose: Voice keypad booking - a day with free times, option 1 of up to 3 (date from a free schedule slot), to a VERIFIED caller
+    channels: [voice]
+    phi_level: phi
+    slots: {appt_date: date}
+    forms:
+      en:
+        display: "For {appt_date}, press 1."
+      ur:
+        display: "{appt_date} کے لیے 1 دبائیں۔"
+        tts: "{appt_date} के लिए एक दबाएँ।"
+  - key: voice.day_choice_2
+    purpose: Voice keypad booking - a day with free times, option 2 of up to 3 (date from a free schedule slot), to a VERIFIED caller
+    channels: [voice]
+    phi_level: phi
+    slots: {appt_date: date}
+    forms:
+      en:
+        display: "For {appt_date}, press 2."
+      ur:
+        display: "{appt_date} کے لیے 2 دبائیں۔"
+        tts: "{appt_date} के लिए दो दबाएँ।"
+  - key: voice.day_choice_3
+    purpose: Voice keypad booking - a day with free times, option 3 of up to 3 (date from a free schedule slot), to a VERIFIED caller
+    channels: [voice]
+    phi_level: phi
+    slots: {appt_date: date}
+    forms:
+      en:
+        display: "For {appt_date}, press 3."
+      ur:
+        display: "{appt_date} کے لیے 3 دبائیں۔"
+        tts: "{appt_date} के लिए तीन दबाएँ।"
+  - key: voice.days_choose
+    purpose: >-
+      Voice keypad booking - after the days, which key picks a day, how to hear later days or reach a person (re-worded once 2026-12-24 with context after a guard B refusal of the shorter first wording)
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Which day would you like for your appointment? Press the number for that day, or press 9 to hear more days. To speak to a person at the clinic, press 0.
+      ur:
+        display: >-
+          آپ اپنی اپائنٹمنٹ کس دن چاہیں گے؟ اس دن کا نمبر دبائیں، یا مزید دن سننے کے لیے 9 دبائیں۔ کلینک میں کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          आप अपनी अपॉइंटमेंट किस दिन चाहें गे? उस दिन का नंबर दबाएँ, या मज़ीद दिन सुनने के लिए नौ दबाएँ। क्लिनिक में किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
   - key: voice.no_slots_that_day
     purpose: Voice - nothing free on the day asked for; the nearest free times follow
     channels: [voice]

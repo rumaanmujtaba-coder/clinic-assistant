@@ -35,6 +35,7 @@ Front desk (role front_desk; admin may read):
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 import uuid
 from typing import Annotated, Any, Literal
@@ -533,18 +534,75 @@ class StaffChatIn(BaseModel):
     body: str = Field(min_length=1, max_length=1000)
 
 
+def voice_staff_urdu_enabled(request: Request) -> bool:
+    """K-3 (ADR 0039 §9) is OFF by default (owner decision 2026-12-24: on only after a native
+    Urdu speaker has heard converted samples). On: CLINIC_VOICE_STAFF_URDU=1 in deploy/.env (or
+    app.state.voice_staff_urdu in tests). The takeover safety test covers both states."""
+    flag = getattr(request.app.state, "voice_staff_urdu", None)
+    if flag is not None:
+        return bool(flag)
+    return os.environ.get("CLINIC_VOICE_STAFF_URDU", "").strip() == "1"
+
+
 @staff.post("/conversations/{conversation_id}/messages")
 def staff_message(
-    conversation_id: uuid.UUID, body: StaffChatIn, conn: Conn, user: FrontDesk, guard: StaffGuard
+    conversation_id: uuid.UUID,
+    body: StaffChatIn,
+    conn: Conn,
+    user: FrontDesk,
+    guard: StaffGuard,
+    request: Request,
 ) -> dict[str, Any]:
     conv = _staff_conv(conn, conversation_id)
     refuse_if_ended(conn, conv, user.id, "staff_message")
     if conv.mode != "human":
         raise HTTPException(status.HTTP_409_CONFLICT, "take_over_first")
-    if conv.channel == "voice" and re.search(r"[\u0600-\u06FF]", body.body):
+    tts_form = None
+    urdu_on_call = conv.channel == "voice" and re.search(r"[\u0600-\u06FF]", body.body)
+    if urdu_on_call and not voice_staff_urdu_enabled(request):
         # Spoken by TTS: Urdu needs the Devanagari TTS form, which staff text does not have.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "voice_english_only")
+    if urdu_on_call:
+        # K-3 (ADR 0039 §9): Urdu-script staff text on a call is spoken by the Urdu voice from a
+        # converted TTS form; if it cannot be converted reliably it is refused with the reason.
+        from services.voice.urdu_tts import NotConvertible, to_tts  # noqa: PLC0415
+
+        try:
+            tts_form, _known, _guessed = to_tts(body.body)
+        except NotConvertible as exc:
+            PgAuditSink(conn).write(
+                AuditEntry(
+                    "user",
+                    str(user.id),
+                    "voice.staff_urdu_refused",
+                    "chat_conversation",
+                    str(conv.id),
+                    conv.patient_id,
+                    {"reason_code": exc.code, "chars": len(body.body)},
+                )  # fmt: skip
+            )
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                {
+                    "code": "voice_urdu_not_convertible",
+                    "reason_code": exc.code,
+                    "reason": exc.message,
+                },  # fmt: skip
+            ) from exc
+    # The same checks as English staff text, on the text as written (detectors + guard B) ...
     chk = check_staff_text(body.body, guard)
+    if tts_form is not None and chk.result == "pass":
+        # ... and the deterministic detectors on the form that will actually be spoken.
+        from services.safety import advice_detectors, detectors  # noqa: PLC0415
+
+        try:
+            spoken = tuple(dict.fromkeys(
+                f.code for f in (*detectors.scan(tts_form), *advice_detectors.scan(tts_form))
+            ))  # fmt: skip
+        except Exception:  # noqa: BLE001 - a detector fault is not a pass
+            spoken = ("detector.error",)
+        if spoken:
+            chk = type(chk)("block", spoken[0], spoken, chk.verdict)
     with conn.transaction():
         mid = None
         if chk.result == "pass":

@@ -11,7 +11,7 @@ export interface User {
 }
 
 export class AuthError extends Error {
-  constructor(public readonly kind: "invalid" | "network") {
+  constructor(public readonly kind: "invalid" | "locked" | "network") {
     super(kind);
   }
 }
@@ -34,6 +34,8 @@ export async function login(username: string, password: string): Promise<string>
     body: JSON.stringify({ username, password }),
   });
   if (res.status === 401 || res.status === 422) throw new AuthError("invalid");
+  // L-2 (ADR 0039 §5): too many failed sign-ins for this username; it unlocks by itself.
+  if (res.status === 429) throw new AuthError("locked");
   if (!res.ok) throw new AuthError("network");
   const body = (await res.json()) as { token?: unknown };
   if (typeof body.token !== "string") throw new AuthError("network");

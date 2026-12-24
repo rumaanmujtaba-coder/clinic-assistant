@@ -43,7 +43,13 @@ export function LoginPage() {
       const area = from ? AREA_OF_PATH.find(([p]) => from.startsWith(p))?.[1] : undefined;
       navigate(from && area && canAccess(u.role, area) ? from : homePath(u.role), { replace: true });
     } catch (err) {
-      setError(err instanceof AuthError && err.kind === "invalid" ? "login.error.invalid" : "login.error.network");
+      setError(
+        err instanceof AuthError && err.kind === "invalid"
+          ? "login.error.invalid"
+          : err instanceof AuthError && err.kind === "locked"
+            ? "login.error.locked"
+            : "login.error.network",
+      );
       setBusy(false);
     }
   }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { getAssignedCount } from "../api/escalations";
 import { useAuth } from "../auth/AuthProvider";
-import { canAccess, homeArea, type Area } from "../auth/roles";
+import { canAccess, canSeePage, homeArea, type Area } from "../auth/roles";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { Header, SkipLink } from "./Header";
 
@@ -67,7 +67,8 @@ export function StaffLayout({ area }: { area: Exclude<Area, "patient"> }) {
   const { t } = useI18n();
   const { user, token } = useAuth();
   const own = user ? homeArea(user.role) : null;
-  const items = own && own !== "patient" && own !== "components" ? STAFF_NAV[own] : [];
+  const all = own && own !== "patient" && own !== "components" ? STAFF_NAV[own] : [];
+  const items = user ? all.filter((i) => canSeePage(user.role, i.to)) : [];
   const assigned = useAssignedCount(user?.role === "clinician", token);
   return (
     <>

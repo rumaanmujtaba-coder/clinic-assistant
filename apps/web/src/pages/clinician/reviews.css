@@ -18,3 +18,29 @@
 .review-check p { margin: 0; }
 .review-codes { font-size: 0.85em; }
 .review-codes code { white-space: normal; overflow-wrap: anywhere; }
+
+/* D-2 (ADR 0039 §2): changes since the rejected text. Marked by text (+/-, ins/del), not colour alone. */
+.review-diff {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.95em;
+}
+.review-diff li {
+  padding: 0.15rem 0.5rem;
+  border-inline-start: 3px solid var(--color-border-control);
+}
+.review-diff__add {
+  border-inline-start-style: solid;
+}
+.review-diff__del {
+  border-inline-start-style: dashed;
+}
+.review-diff ins {
+  text-decoration: none;
+  font-weight: 600;
+}
+.review-confirm {
+  align-items: center;
+  gap: 0.5rem;
+}

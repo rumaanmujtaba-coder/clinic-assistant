@@ -1,10 +1,11 @@
 """The fixed structure of an after-visit summary, in English and Urdu (ADR 0034 §2).
 
-Order: heading; visit date and clinician; what was arranged (tests ordered BY NAME, referrals BY
-SPECIALTY, approved follow-ups, the next booked appointment); next steps (the model's
+Order: heading; visit date and clinician; what was arranged (tests ordered, as neutral KINDS,
+referrals BY SPECIALTY, approved follow-ups, the next booked appointment); next steps (the model's
 administrative steps, or a fixed fallback line); the safety-net line (approved template
 `avs.safety_net`). Every date, name and item here comes from the database (`facts.py`); the
-model writes only the next-step lines. Test names stay as recorded (English) in the Urdu text.
+model writes only the next-step lines. Tests appear only as neutral kinds ("a blood test",
+"خون کا ٹیسٹ"), never by their recorded name, which can reveal a condition (ADR 0039 §1).
 """
 
 from __future__ import annotations
@@ -99,7 +100,8 @@ def compose(f: VisitFacts, steps: list[Step], safety_net: dict[str, str], lang: 
     out.append(L["arranged"])
     arranged: list[str] = []
     if f.tests:
-        arranged.append(L["tests"].format(items=", ".join(n for _, n in f.tests)))
+        # Neutral labels only, never the recorded test name (D-1, ADR 0039 §1).
+        arranged.append(L["tests"].format(items=", ".join(f.test_labels(lang))))
     arranged += [L["referral"].format(item=_specialty(s, lang)) for _, s in f.referrals]
     for fu in f.follow_ups:
         en, ur = FOLLOW_UP.get(fu.kind, FOLLOW_UP["other"])

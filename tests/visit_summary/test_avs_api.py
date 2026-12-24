@@ -41,7 +41,8 @@ def test_candidate_listed_then_drafted_with_database_facts(api, visit) -> None: 
     assert en["check"]["result"] == "pass" and ur["check"]["result"] == "pass", item
     # facts from the database, never the model
     assert "with Dr Test Provider" in en["body"].splitlines()[1]  # the encounter's provider
-    assert "Complete blood count" in en["body"]
+    assert "Tests ordered: a blood test" in en["body"]  # neutral label (D-1, ADR 0039 §1)
+    assert "Complete blood count" not in en["body"] and "Complete blood count" not in ur["body"]
     assert "Cardiology" in en["body"] and "Review visit" in en["body"]
     assert "Next appointment:" in en["body"] and "Dr Test Provider" in en["body"]
     assert "1122 or 115" in en["body"] and "1122 یا 115" in ur["body"]
@@ -167,7 +168,7 @@ def test_edit_rechecks_and_blocks_results_and_safety_net_removal(api, visit) -> 
     r = api.put(
         url,
         headers=hs,
-        json={"body": en["body"].replace("Complete blood count", "Complete blood count (normal)")},
+        json={"body": en["body"].replace("a blood test", "a blood test (normal)")},
     )
     assert "content.result_word" in _lang(r.json(), "en")["check"]["codes"]
     no_net = "\n".join(x for x in en["body"].splitlines() if "1122" not in x)
@@ -296,7 +297,7 @@ def test_prompt_escapes_the_note_and_parser_rules(su, visit) -> None:  # noqa: A
     msgs = build_messages(f)
     assert (
         "<note>" in msgs[1]["content"]
-        and "F1: Test ordered: Complete blood count" in msgs[1]["content"]
+        and "F1: Test ordered: a blood test" in msgs[1]["content"]  # D-1 neutral label
     )
     raw = json.dumps(
         {

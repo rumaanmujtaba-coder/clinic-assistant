@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 import os
+import uuid
 
 import psycopg
 import pytest
@@ -172,15 +173,40 @@ def test_nothing_bookable_goes_to_the_callback_list(conn, su, world) -> None:
     assert CALLBACK_REASONS["voice.no_slots"] == "no_slots"
 
 
+def _gp_doctor(su) -> uuid.UUID:  # noqa: ANN001
+    """A general-practice doctor (K-2 keypad menu, key 1) with three free times on day +2."""
+    pid = su.execute(
+        "INSERT INTO providers (display_name, specialty) VALUES (%s, 'general_practice') "
+        "RETURNING id",
+        # letters only: provider names in spoken slots are validated (slot.provider_invalid)
+        (f"Dr Gp {''.join(chr(97 + int(c)) for c in f'{os.getpid()}{next(_N)}')}",),
+    ).fetchone()[0]
+    day = dt.date.today() + dt.timedelta(days=2)
+    tz = dt.timezone(dt.timedelta(hours=5))
+    for h in (9, 10, 11):
+        start = dt.datetime.combine(day, dt.time(h, 0), tz)
+        su.execute("INSERT INTO slots (provider_id, starts_at, ends_at) VALUES (%s, %s, %s)",
+                   (pid, start, start + dt.timedelta(minutes=20)))  # fmt: skip
+    return pid
+
+
 def test_keypad_booking_without_any_model(conn, su, world) -> None:
+    """K-2 (ADR 0039 §8): key 1 -> identity -> kind of doctor -> day -> time -> read-back ->
+    booked, all by keys, no model."""
+    _gp_doctor(su)
     never = _Never()
     b = _brain(conn, fake_models(classifier=never, inbound=never, intent=never))
     turn = b.key_noai("1", "en")  # 1 = book
-    assert _keys(turn.utterances) == ["voice.identity_ask_id"] and turn.pending[0] == "slots"
+    assert _keys(turn.utterances) == ["voice.identity_ask_id"] and turn.pending[0] == "spec_menu"
     status, utts = _verify(b, su, world, 3, turn.pending)  # typed digits in the orchestrator
-    assert status == "verified" and _keys(utts)[1:] == CHOICES
-    assert _keys(b.key_noai("9", "en").utterances) == CHOICES  # 9 = more times
-    assert _keys(b.key_noai("2", "en").utterances) == ["voice.booking_confirm"]
+    assert status == "verified" and _keys(utts)[1:] == ["voice.specialty_menu_1"]
+    assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_2"]  # 9 = more
+    assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_1"]  # and back
+    days = _keys(b.key_noai("1", "en").utterances)  # 1 = a general doctor
+    assert days[0] == "voice.day_choice_1" and days[-1] == "voice.days_choose" and len(days) <= 4
+    times = _keys(b.key_noai("1", "en").utterances)  # the first day
+    assert times[0] == "voice.slot_choice_1" and times[-1] == "voice.slots_choose"
+    assert _keys(b.key_noai("1", "en").utterances) == ["voice.booking_confirm"]
     assert _keys(b.key_noai("7", "en").utterances) == ["voice.booking_confirm"]  # re-asked
     assert _keys(b.key_noai("1", "en").utterances) == ["booking.appointment_confirmed"]
     assert su.execute("SELECT count(*) FROM appointments WHERE patient_id = %s",

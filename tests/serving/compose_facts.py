@@ -13,6 +13,9 @@ COMPOSE = REPO / "deploy" / "compose.yaml"
 COMPOSE_4B = REPO / "deploy" / "compose.standalone-4b.yaml"
 GATEWAY_4B_CONF = REPO / "deploy" / "gateway" / "standalone-4b.conf"
 MANIFEST = REPO / "deploy" / "models" / "manifest.yaml"
+# LAN HTTPS for the gateway (ADR 0039 §4): only with this override (not by default).
+COMPOSE_LAN = REPO / "deploy" / "compose.lan.yaml"
+GATEWAY_LAN_CONF = REPO / "deploy" / "gateway" / "lan-tls.conf"
 
 
 def compose() -> dict:
@@ -35,6 +38,11 @@ def merge(base: dict, over: dict) -> dict:
 def compose_standalone_4b() -> dict:
     """deploy/compose.yaml with the deploy/compose.standalone-4b.yaml override applied."""
     return merge(compose(), yaml.safe_load(COMPOSE_4B.read_text(encoding="utf-8")))
+
+
+def compose_lan() -> dict:
+    """deploy/compose.yaml with the deploy/compose.lan.yaml override applied."""
+    return merge(compose(), yaml.safe_load(COMPOSE_LAN.read_text(encoding="utf-8")))
 
 
 def default(value: str) -> str:

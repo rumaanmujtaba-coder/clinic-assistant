@@ -42,11 +42,14 @@ describe("route guards (rendered app)", () => {
   for (const role of ROLES) {
     for (const area of AREAS) {
       const allowed = canAccess(role, area);
-      it(`${role} → ${AREA_HOME[area]} ${allowed ? "is shown" : "redirects to own home"}`, async () => {
+      // D-3 (ADR 0039 §3): front desk opening the clinician-only review queue sees a
+      // "Clinicians only" notice at that URL instead of a silent bounce.
+      const notice = role === "front_desk" && AREA_HOME[area] === "/staff/clinician/reviews";
+      it(`${role} → ${AREA_HOME[area]} ${allowed ? "is shown" : notice ? "shows Clinicians only" : "redirects to own home"}`, async () => {
         mockBackend();
         signInAs(role);
         renderApp(AREA_HOME[area]);
-        const expected = allowed ? AREA_HOME[area] : homePath(role);
+        const expected = allowed || notice ? AREA_HOME[area] : homePath(role);
         await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(expected));
         await screen.findByRole("main");
       });

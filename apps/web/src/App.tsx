@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { useAuth } from "./auth/AuthProvider";
 import { RequireArea } from "./auth/RequireArea";
 import { homePath } from "./auth/roles";
+
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { PatientLayout } from "./layouts/PatientLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
@@ -30,6 +31,12 @@ import { PatientLookupPage } from "./pages/frontdesk/PatientLookupPage";
 import { OperationsPage } from "./pages/admin/OperationsPage";
 import { QualityPage } from "./pages/admin/QualityPage";
 import { HealthPage } from "./pages/admin/HealthPage";
+
+// Nurses start on Triage, clinicians on the review queue (D-3, ADR 0039 §3).
+function ClinicianIndex() {
+  const { user } = useAuth();
+  return <Navigate to={user ? homePath(user.role) : "/login"} replace />;
+}
 
 function Home() {
   const { status, user } = useAuth();
@@ -78,7 +85,7 @@ export function AppRoutes() {
 
       <Route element={<RequireArea area="clinician" />}>
         <Route path="/staff/clinician" element={<StaffLayout area="clinician" />}>
-          <Route index element={<Navigate to="reviews" replace />} />
+          <Route index element={<ClinicianIndex />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="triage" element={<TriagePage />} />
           <Route path="qa" element={<QaPage />} />

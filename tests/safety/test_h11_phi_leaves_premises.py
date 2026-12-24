@@ -35,6 +35,38 @@ GATEWAY_MOUNTS = {
 }
 GATEWAY_4B_MOUNT = "./gateway/standalone-4b.conf:/etc/nginx/clinic.d/standalone-4b.conf:ro"
 GATEWAY_INCLUDES = ["/etc/nginx/mime.types", "/etc/nginx/clinic.d/*.conf"]
+# H11-C1 owner exception L-3 (2026-12-24, ADR 0039 §4): the GATEWAY alone may publish ONE port on
+# the Spark's LAN address, the TLS port, only through deploy/compose.lan.yaml, and only with
+# deploy/gateway/lan-tls.conf (checked here) and the read-only certificate folder. That server
+# listens on 8443 with TLS only, TLS 1.2/1.3 only, and routes only to the web backend and the
+# voice service. Every other condition in this file is unchanged.
+GATEWAY_LAN_PORT = "10.170.1.132:28443:8443"
+GATEWAY_LAN_MOUNT = "./gateway/lan-tls.conf:/etc/nginx/clinic.d/lan-tls.conf:ro"
+GATEWAY_LAN_TLS_MOUNT = "../.local/gateway-tls:/etc/nginx/lan-tls:ro"
+GATEWAY_MOUNTS |= {GATEWAY_LAN_MOUNT, GATEWAY_LAN_TLS_MOUNT}
+GATEWAY_LAN_TARGETS = {"clinic-backend", "clinic-voice"}
+
+
+def _lan_conf_violations(conf: str) -> list[str]:
+    """The LAN TLS server (L-3): one server, `listen 8443 ssl` only, certificate from the mounted
+    folder, TLS 1.2/1.3 only, HSTS, routes only to the backend and voice service."""
+    bad = []
+    body = re.sub(r"#[^\n]*", "", conf)
+    listens = [x.strip() for x in re.findall(r"\blisten\s+([^;]+);", body)]
+    if listens != ["8443 ssl"]:
+        bad.append(f"lan conf listens {listens} (only '8443 ssl')")
+    certs = re.findall(r"\bssl_certificate(?:_key)?\s+([^;]+);", body)
+    if len(certs) != 2 or not all(c.strip().startswith("/etc/nginx/lan-tls/") for c in certs):
+        bad.append(f"lan conf certificates {certs}")
+    protos = re.findall(r"\bssl_protocols\s+([^;]+);", body)
+    if [p.split() for p in protos] != [["TLSv1.2", "TLSv1.3"]]:
+        bad.append(f"lan conf ssl_protocols {protos}")
+    if "Strict-Transport-Security" not in body:
+        bad.append("lan conf without HSTS")
+    targets = set(re.findall(r"set \$\w+ (?:http://)?([\w.-]+):\d+;", body))
+    if not targets or not targets <= GATEWAY_LAN_TARGETS:
+        bad.append(f"lan conf targets {sorted(targets)}")
+    return bad
 
 
 def h11_c1_violations(
@@ -63,13 +95,23 @@ def h11_c1_violations(
                 bad.append("gateway networks")
             if svc.get("network_mode") is not None:
                 bad.append("gateway network_mode")
-            bad += [f"gateway port {p}" for p in svc.get("ports", [])
-                    if not str(p).startswith("127.0.0.1:")]  # fmt: skip
+            ports = [str(p) for p in svc.get("ports", [])]
+            bad += [f"gateway port {p}" for p in ports
+                    if not p.startswith("127.0.0.1:") and p != GATEWAY_LAN_PORT]  # fmt: skip
             vols = [str(v) for v in svc.get("volumes", [])]
             bad += [f"gateway config mount {v}" for v in vols
                     if ":/etc/nginx" in v and v not in GATEWAY_MOUNTS]  # fmt: skip
             if GATEWAY_4B_MOUNT in vols and not extra_gateway_confs:
                 bad.append("gateway mounts standalone-4b.conf but it was not checked")
+            # L-3: the LAN port, the LAN conf and the certificate folder come together, and the
+            # LAN conf must have been checked (exactly one checked conf listens on 8443).
+            lan = [GATEWAY_LAN_PORT in ports, GATEWAY_LAN_MOUNT in vols,
+                   GATEWAY_LAN_TLS_MOUNT in vols]  # fmt: skip
+            if any(lan) and not all(lan):
+                bad.append(f"gateway LAN port/conf/cert mounts incomplete {lan}")
+            lan_confs = [x for x in extra_gateway_confs if re.search(r"\blisten\s+8443\b", x)]
+            if any(lan) and len(lan_confs) != 1:
+                bad.append("gateway LAN conf mounted but not checked")
             continue
         if name == EGRESS_SERVICE:
             bad += _egress_service_violations(svc)
@@ -95,6 +137,9 @@ def h11_c1_violations(
         if i and (re.search(r"\bstream\b", body) or re.findall(
                 r"\bproxy_pass\s+(?!\$\w+;)([^;]+);", body)):  # fmt: skip
             bad.append(f"{name}: stream block or proxy_pass to a literal address")
+        if re.search(r"\blisten\s+8443\b", body):  # L-3: only the LAN TLS server uses 8443
+            bad += [f"{name}: {v}" for v in (["nginx.conf listens on 8443"] if i == 0 else
+                                             _lan_conf_violations(conf))]  # fmt: skip
     if EGRESS_SERVICE in c["services"]:
         bad += _egress_conf_violations(egress_conf, gw)
     return bad
@@ -278,6 +323,107 @@ def test_h11_c1_gateway_include_allowlist(case: str) -> None:
     c, gateway, egress = _h11_c1_inputs()
     assert gateway.count(case) == 1
     assert h11_c1_violations(c, gateway.replace(case, "include /tmp/*.conf;"), egress) != []
+
+
+def _h11_c1_inputs_lan() -> tuple[dict, str, str, str]:
+    """Same, with deploy/compose.lan.yaml applied and lan-tls.conf included (L-3)."""
+    from tests.serving.compose_facts import GATEWAY_LAN_CONF, compose_lan
+
+    _, gateway, egress = _h11_c1_inputs()
+    return compose_lan(), gateway, egress, GATEWAY_LAN_CONF.read_text(encoding="utf-8")
+
+
+def test_h11_c1_lan_exception_gateway_tls_only() -> None:
+    """H11-C1 owner exception L-3 (ADR 0039 §4): by default nothing is on the LAN; with the LAN
+    override exactly one extra port, 10.170.1.132:28443 -> 8443 on the gateway, and the merged
+    result meets every other condition unchanged."""
+    c, gateway, egress = _h11_c1_inputs()
+    assert not any("10.170.1.132" in str(p) for p in c["services"]["gateway"]["ports"])
+    assert "8443" not in gateway and "lan-tls" not in str(c["services"]["gateway"]["volumes"])
+    cl, gateway, egress, lan = _h11_c1_inputs_lan()
+    gw_ports = [str(p) for p in cl["services"]["gateway"]["ports"]]
+    assert [p for p in gw_ports if not p.startswith("127.0.0.1:")] == [GATEWAY_LAN_PORT]
+    assert gw_ports[: len(c["services"]["gateway"]["ports"])] == [
+        str(p) for p in c["services"]["gateway"]["ports"]
+    ]  # every loopback port unchanged
+    assert h11_c1_violations(cl, gateway, egress, [lan]) == []
+    others = {k: v for k, v in cl["services"].items() if k not in ("gateway", EGRESS_SERVICE)}
+    assert all("ports" not in v for v in others.values())
+
+
+def _lan_mut_port_other_service(c):
+    c["services"]["backend"]["ports"] = [GATEWAY_LAN_PORT]
+
+
+def _lan_mut_plain_http_port(c):
+    c["services"]["gateway"]["ports"].append("10.170.1.132:28000:8000")
+
+
+def _lan_mut_all_interfaces(c):
+    ports = c["services"]["gateway"]["ports"]
+    ports[ports.index(GATEWAY_LAN_PORT)] = "0.0.0.0:28443:8443"
+
+
+def _lan_mut_postgres_on_lan(c):
+    c["services"]["gateway"]["ports"].append("10.170.1.132:25432:5432")
+
+
+def _lan_mut_no_conf(c):
+    c["services"]["gateway"]["volumes"].remove(GATEWAY_LAN_MOUNT)
+
+
+def _lan_mut_writable_certs(c):
+    vols = c["services"]["gateway"]["volumes"]
+    vols[vols.index(GATEWAY_LAN_TLS_MOUNT)] = GATEWAY_LAN_TLS_MOUNT.removesuffix(":ro")
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        _lan_mut_port_other_service,
+        _lan_mut_plain_http_port,
+        _lan_mut_all_interfaces,
+        _lan_mut_postgres_on_lan,
+        _lan_mut_no_conf,
+        _lan_mut_writable_certs,
+    ],
+)
+def test_h11_c1_rejects_unsafe_lan_override(mutate) -> None:
+    import copy
+
+    c, gateway, egress, lan = _h11_c1_inputs_lan()
+    c = copy.deepcopy(c)
+    mutate(c)
+    assert h11_c1_violations(c, gateway, egress, [lan]) != [], mutate.__name__
+
+
+LAN_CONF_MUTATIONS = {
+    "no tls": ("listen 8443 ssl;", "listen 8443;"),
+    "second listen": ("listen 8443 ssl;", "listen 8443 ssl;\n    listen 8000;"),
+    "old tls": ("ssl_protocols TLSv1.2 TLSv1.3;", "ssl_protocols TLSv1 TLSv1.2 TLSv1.3;"),
+    "no hsts": ('add_header Strict-Transport-Security "max-age=31536000" always;', ""),
+    "postgres target": ("set $v http://clinic-voice:8000;", "set $v http://clinic-postgres:5432;"),
+    "external target": ("set $v http://clinic-voice:8000;", "set $v http://10.170.0.229:8103;"),
+    "literal proxy_pass": ("proxy_pass $v;", "proxy_pass http://clinic-voice:8000;"),
+    "stream": ("server {\n    listen 8443 ssl;", "stream { }\nserver {\n    listen 8443 ssl;"),
+    "cert elsewhere": ("/etc/nginx/lan-tls/server.key", "/etc/nginx/server.key"),
+    "include": ("    http2 on;\n", "    http2 on;\n    include /tmp/*.conf;\n"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(LAN_CONF_MUTATIONS))
+def test_h11_c1_rejects_unsafe_lan_conf(case: str) -> None:
+    c, gateway, egress, lan = _h11_c1_inputs_lan()
+    old, new = LAN_CONF_MUTATIONS[case]
+    assert old in lan, case
+    assert h11_c1_violations(c, gateway, egress, [lan.replace(old, new)]) != [], case
+
+
+def test_h11_c1_lan_conf_must_be_checked_and_not_in_nginx_conf() -> None:
+    c, gateway, egress, lan = _h11_c1_inputs_lan()
+    assert "gateway LAN conf mounted but not checked" in h11_c1_violations(c, gateway, egress)
+    moved = gateway.replace("listen 8000;", "listen 8443 ssl;")
+    assert "gateway: nginx.conf listens on 8443" in h11_c1_violations(c, moved, egress, [lan])
 
 
 def _mut_second_host_service(c, g, e):

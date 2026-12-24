@@ -129,6 +129,18 @@ CHANGE_WORDS = {"change", "change it", "reschedule", "1", "۱", "badal dein", "t
 # -- call / chat parity (owner 2026-12-22, ADR 0032) -------------------------------------------
 SLOT_PAGE = 3  # free times read out at a time ("say next for more")
 SLOT_CHOICE_KEYS = ("voice.slot_choice_1", "voice.slot_choice_2", "voice.slot_choice_3")
+# K-2 (owner call test, ADR 0039 §8): booking by KEYPAD first offers the kind of doctor, then the
+# next days with free times, as numbered choices (max 3 at a time, 9 for more). Fixed-text menus;
+# the days are read from free schedule slots. Until every one of these templates is approved,
+# key 1 offers the free times straight away (the earlier behaviour).
+SPEC_MENU_PAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("voice.specialty_menu_1", ("general_practice", "internal_medicine", "paediatrics")),
+    ("voice.specialty_menu_2", ("gynaecology", "cardiology", "dermatology")),
+)
+DAY_CHOICE_KEYS = ("voice.day_choice_1", "voice.day_choice_2", "voice.day_choice_3")
+KEYPAD_CHOICE_KEYS = (*(k for k, _ in SPEC_MENU_PAGES), *DAY_CHOICE_KEYS, "voice.days_choose")
+DAY_PAGE = 3
+DAY_HORIZON = 21  # days ahead searched for free times
 APPT_CHOICE_KEYS = ("voice.appt_choice_1", "voice.appt_choice_2", "voice.appt_choice_3")  # U-1
 NEAREST_DAYS = 7  # nothing free on the day asked for: the nearest free times within a week
 NEXT_WORDS = frozenset({"next", "next please", "more", "more times", "other times", "9",
@@ -648,7 +660,18 @@ class VoiceBrain(ChatEngine):
             return Utterance(f"quick-{message_id}", key, lang, body, version, sha)
         if role == "staff":
             if re.search(r"[\u0600-\u06FF]", body):
-                return None  # refused by the backend for calls; never spoken
+                # K-3 (ADR 0039 §9): accepted by the backend only after the staff checks and a
+                # successful conversion; the same deterministic conversion gives the Urdu voice
+                # its TTS form. If it cannot be converted now, it is not spoken (logged).
+                from services.voice.urdu_tts import NotConvertible, to_tts  # noqa: PLC0415
+
+                try:
+                    tts, _k, _g = to_tts(body)
+                except NotConvertible as exc:
+                    log_event("voice.staff_urdu_not_spoken", reason_code=exc.code)
+                    return None
+                self.event("staff_spoken", chat_message_id=message_id)
+                return Utterance(f"staff-{message_id}", "staff.message", "ur", tts)
             self.event("staff_spoken", chat_message_id=message_id)
             return Utterance(f"staff-{message_id}", "staff.message", "en", body)
         lang = "ur" if _DEVANAGARI.search(body) else "en"
@@ -748,6 +771,8 @@ class VoiceBrain(ChatEngine):
             self._confirm(payload, language, res)  # read back before booking (ADR 0032)
         elif kind == "slots":
             self._offer_slots(payload.get("query") or {}, 0, language, res)
+        elif kind == "spec_menu":
+            self._spec_menu(int(payload.get("page") or 0), language, res)
         elif kind == "cancel":
             self._cancel_confirm(payload["appointment_id"], language, res)
         else:
@@ -959,6 +984,21 @@ class VoiceBrain(ChatEngine):
             if n is not None:
                 return ("appt_pick", {"appointment_id": ids[n - 1], "action": p.get("action")})
             return None
+        if kind == "spec_menu":  # K-2
+            p = offer[1]  # type: ignore[index]
+            if t in NEXT_WORDS:
+                return ("spec_more", {"page": (int(p.get("page") or 0) + 1) % len(SPEC_MENU_PAGES)})
+            n = choices.option_number(text, len(p.get("specs") or []))
+            return ("spec_pick", {"specialty": p["specs"][n - 1]}) if n else None
+        if kind == "day_choice":  # K-2
+            p = offer[1]  # type: ignore[index]
+            if t in NEXT_WORDS:
+                return ("day_more", {**p, "offset": int(p.get("offset") or 0) + DAY_PAGE})
+            days = p.get("days") or []
+            n = choices.option_number(text, len(days))
+            if n:
+                return ("day_pick", {"query": {**(p.get("query") or {}), "date": days[n - 1]}})
+            return None
         if kind == "slots" and t in NEXT_WORDS and offer[1].get("query") is not None:  # type: ignore[index]
             return ("slots_next", offer[1])  # type: ignore[index]
         if offer is not None and offer[0] == "drug_readback":
@@ -1117,6 +1157,18 @@ class VoiceBrain(ChatEngine):
             self._offer_slots(value.get("query") or {}, int(value.get("offset") or 0) + step,
                               language, res, reschedule_of=value.get("reschedule_of"))  # fmt: skip
             return
+        if kind == "spec_more":
+            self._spec_menu(int(value["page"]), language, res)
+            return
+        if kind == "spec_pick":
+            self._day_menu({"specialty": value["specialty"]}, 0, language, res)
+            return
+        if kind == "day_more":
+            self._day_menu(value.get("query") or {}, int(value["offset"]), language, res)
+            return
+        if kind == "day_pick":
+            self._offer_slots(value["query"], 0, language, res)
+            return
         if kind == "menu" and value == "repeat":
             self._menu_repeat(language, res)
             return
@@ -1126,6 +1178,15 @@ class VoiceBrain(ChatEngine):
         super()._do_constrained(c, language, res)
 
     def _reask(self, offer, repeat: bool, language: str, res: TurnResult) -> None:  # noqa: ANN001
+        if not repeat and offer and offer[0] == "spec_menu":  # K-2: the same menu page again
+            self._spec_menu(int(offer[1].get("page") or 0), language, res)
+            res.action = "reask"
+            return
+        if not repeat and offer and offer[0] == "day_choice":
+            self._day_menu(offer[1].get("query") or {}, int(offer[1].get("offset") or 0),
+                           language, res)  # fmt: skip
+            res.action = "reask"
+            return
         if not repeat and offer and offer[0] == "slots" and offer[1].get("query") is not None:
             res.action = "reask"
             self._present_slots(offer[1]["slots"], offer[1], language, res, "reask")
@@ -1167,28 +1228,15 @@ class VoiceBrain(ChatEngine):
 
     # -- call / chat parity (owner 2026-12-22, ADR 0032) ----------------------------------------
     def _provider_in(self, text: str) -> uuid.UUID | None:
-        """The ONE active provider whose name (full, or surname alone) the caller said; None if
-        none or ambiguous. Names come from the clinic's provider list, never from the text."""
-        words = fold(text).split()
-        if not words:
-            return None
-        t = " " + " ".join(words) + " "
-        best: dict[uuid.UUID, int] = {}
-        for pid, name in self.conn.execute(
-            "SELECT id, display_name FROM clinic.providers WHERE active"
-        ).fetchall():
-            parts = [w for w in fold(name).split() if w not in ("dr", "doctor") and len(w) >= 3]
-            if not parts:
-                continue
-            if " " + " ".join(parts) + " " in t:
-                best[pid] = 2
-            elif parts[-1] in words:
-                best[pid] = max(best.get(pid, 0), 1)
-        if not best:
-            return None
-        top = max(best.values())
-        hits = [p for p, v in best.items() if v == top]
-        return hits[0] if len(hits) == 1 else None
+        """The ONE active provider whose name (full, or surname alone) the caller said, in Latin
+        or Urdu script, exactly or phonetically (K-1, ADR 0039 §7); None if none or ambiguous.
+        Names come from the clinic's provider list, never from the text."""
+        from services.voice.provider_match import Provider, match_provider  # noqa: PLC0415
+
+        rows = self.conn.execute(
+            "SELECT id, display_name, display_name_ur FROM clinic.providers WHERE active"
+        ).fetchall()
+        return match_provider(text, [Provider(r[0], r[1], r[2]) for r in rows])
 
     def _find_slots(self, q: dict, offset: int, nearest: bool) -> list[dict[str, Any]]:
         """Open future slots for the query, nearest to the day asked for first (system data)."""
@@ -1298,11 +1346,94 @@ class VoiceBrain(ChatEngine):
             return
         self._offer("cancel_confirm", {"appointment_id": appointment_id})
 
+    # -- K-2: keypad booking by kind of doctor and day (ADR 0039 §8) ------------------------------
+    def _templates_ready(self, keys) -> bool:  # noqa: ANN001
+        """True only when every one of these templates is approved and effective."""
+        from services.safety.pg import PgTemplateStore  # noqa: PLC0415
+        from services.safety.templates.registry import TemplateError  # noqa: PLC0415
+
+        store = PgTemplateStore(self.conn)
+        try:
+            for key in keys:
+                store.current(key)
+        except (TemplateError, LookupError, KeyError):
+            return False
+        return True
+
+    def _keypad_choices_ready(self) -> bool:
+        """The kind-of-doctor menus are approved (else key 1 keeps the earlier flow)."""
+        return self._templates_ready(k for k, _ in SPEC_MENU_PAGES)
+
+    def _day_choices_ready(self) -> bool:
+        """The day menu is approved (else: the nearest free times, the earlier approved flow)."""
+        return self._templates_ready((*DAY_CHOICE_KEYS, "voice.days_choose"))
+
+    def _spec_menu(self, page: int, language: str, res: TurnResult) -> None:
+        key, specs = SPEC_MENU_PAGES[page % len(SPEC_MENU_PAGES)]
+        res.action = "spec_menu"
+        if not self.send(key, language).allowed:
+            res.action = "handoff"
+            self.handoff(language, f"chat.blocked.{key}")
+            return
+        self._offer("spec_menu", {"page": page % len(SPEC_MENU_PAGES), "specs": list(specs)})
+
+    def _free_days(self, specialty: str | None) -> list[tuple[str, str]]:
+        """(clinic-local date, the first free slot id that day) for days with free times, from
+        today, for this kind of doctor; system data only."""
+        start, _ = local_day_bounds(self.today())
+        _, end = local_day_bounds(self.today() + dt.timedelta(days=DAY_HORIZON))
+        rows = self.conn.execute(
+            "SELECT DISTINCT ON (d) d, id FROM (SELECT (s.starts_at AT TIME ZONE 'Asia/Karachi')"
+            "::date AS d, s.id, s.starts_at FROM clinic.slots s JOIN clinic.providers p "
+            "ON p.id = s.provider_id WHERE s.status = 'open' AND p.active AND s.starts_at > now() "
+            "AND s.starts_at >= %s AND s.starts_at < %s "
+            "AND (%s::text IS NULL OR p.specialty = %s)) x ORDER BY d, starts_at",
+            (start, end, specialty, specialty),
+        ).fetchall()
+        return [(r[0].isoformat(), str(r[1])) for r in rows]
+
+    def _day_menu(self, q: dict, offset: int, language: str, res: TurnResult) -> None:
+        """Up to 3 days with free times for this kind of doctor; 9 = later days (back to the
+        first after the last). No free day at all -> the "no free times" path (front desk).
+        Until every day-menu template is approved: the nearest free times (never silence)."""
+        if not self._day_choices_ready():
+            self._offer_slots(q, 0, language, res)
+            return
+        days = self._free_days(q.get("specialty"))
+        if not days:
+            self._offer_slots(q, 0, language, res)  # -> no_slots: callback queue, front desk
+            return
+        if offset >= len(days):
+            offset = 0
+        page = days[offset : offset + DAY_PAGE]
+        res.action = "day_menu"
+        for key, (_day, slot_id) in zip(DAY_CHOICE_KEYS, page, strict=False):
+            try:
+                minted = slot_time_slots(PgSystemData(self.conn), uuid.UUID(slot_id))
+            except (ProvenanceError, ValueError):
+                res.action = "handoff"
+                self.handoff(language, "voice.slot_unavailable")
+                return
+            if not self.send(key, language, {"appt_date": minted["appt_date"]}).allowed:
+                res.action = "handoff"
+                self.handoff(language, f"chat.blocked.{key}")
+                return
+        if not self.send("voice.days_choose", language).allowed:
+            res.action = "handoff"
+            self.handoff(language, "chat.blocked.voice.days_choose")
+            return
+        self._offer("day_choice", {"query": q, "offset": offset, "days": [d for d, _ in page]})
+
     def _menu(self, choice: str, language: str, res: TurnResult) -> None:
         """A keypad-menu key (V-2): deterministic, never the intent model."""
         if choice == "book":
             res.action = "book_appointment"
-            if self.verified is None:
+            if self._keypad_choices_ready():  # K-2: kind of doctor, then day, then time
+                if self.verified is None:
+                    self._need_identity("spec_menu", {"page": 0}, language, res)
+                else:
+                    self._spec_menu(0, language, res)
+            elif self.verified is None:
                 self._need_identity("slots", {"query": {}}, language, res)
             else:
                 self._offer_slots({}, 0, language, res)

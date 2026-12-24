@@ -92,3 +92,6 @@ apps/web/e2e-gateway/audio/
 
 # Admin dashboard operator snapshot (scripts.admin.snapshot): counts only, regenerated locally
 deploy/admin/
+
+# LAN TLS certificate, key and local CA (ADR 0039 §4): never committed
+/.local/

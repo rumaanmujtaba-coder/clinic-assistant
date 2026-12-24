@@ -16,6 +16,7 @@ from typing import Any
 import psycopg
 
 from services.safety.provenance import CLINIC_TZ
+from services.visit_summary.order_labels import kind_of, labels_for
 
 
 class FactsError(Exception):
@@ -53,6 +54,17 @@ class VisitFacts:
     referrals: list[tuple[uuid.UUID, str]] = field(default_factory=list)  # (id, specialty)
     follow_ups: list[FollowUp] = field(default_factory=list)
     next_appointment: NextAppointment | None = None
+    # Curated neutral kind per order, parallel to `tests` (D-1, ADR 0039 §1). The patient text
+    # and the drafting model see only these, never the recorded name.
+    test_kinds: list[str] = field(default_factory=list)
+
+    def kinds(self) -> list[str]:
+        if len(self.test_kinds) == len(self.tests):
+            return list(self.test_kinds)
+        return [kind_of(None, d) for _, d in self.tests]
+
+    def test_labels(self, lang: str) -> list[str]:
+        return labels_for(self.kinds(), lang)
 
     def source_links(self) -> list[str]:
         out = [f"encounter:{self.encounter_id}", f"note_version:{self.note_version_id}"]
@@ -69,7 +81,8 @@ class VisitFacts:
         return {
             "visit_date": self.visit_date.isoformat(),
             "clinician_name": self.clinician_name,
-            "tests": [d for _, d in self.tests],
+            "tests": [d for _, d in self.tests],  # clinician-facing only
+            "test_labels": {"en": self.test_labels("en"), "ur": self.test_labels("ur")},
             "referrals": [s for _, s in self.referrals],
             "follow_ups": [
                 {"kind": f.kind, "due_date": f.due_date.isoformat()} for f in self.follow_ups
@@ -104,7 +117,8 @@ def load_facts(conn: psycopg.Connection, encounter_id: uuid.UUID) -> VisitFacts:
     if note is None:
         raise FactsError("no_approved_note")
     tests = conn.execute(
-        "SELECT id, display FROM clinic.orders WHERE encounter_id = %s AND status <> 'cancelled' "
+        "SELECT id, display, code FROM clinic.orders WHERE encounter_id = %s "
+        "AND status <> 'cancelled' "
         "ORDER BY ordered_at, display",
         (eid,),
     ).fetchall()
@@ -137,6 +151,7 @@ def load_facts(conn: psycopg.Connection, encounter_id: uuid.UUID) -> VisitFacts:
         note_version_id=note[0],
         note_body=note[1],
         tests=[(r[0], r[1]) for r in tests],
+        test_kinds=[kind_of(r[2], r[1]) for r in tests],
         referrals=[(r[0], r[1]) for r in refs],
         follow_ups=[FollowUp(r[0], r[1], r[2]) for r in fus],
         next_appointment=NextAppointment(nxt[0], nxt[1], nxt[2]) if nxt else None,

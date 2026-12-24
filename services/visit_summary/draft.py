@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from services.visit_summary.facts import VisitFacts
+from services.visit_summary.order_labels import label
 
 PROMPT_VERSION = "avs-next-steps-v1"
 MAX_STEPS = 3
@@ -104,8 +105,9 @@ class DraftResult:
 def fact_refs(f: VisitFacts) -> list[tuple[str, str, str]]:
     """(ref, text shown to the model, source link)."""
     out: list[tuple[str, str, str]] = []
-    for oid, name in f.tests:
-        out.append((f"F{len(out) + 1}", f"Test ordered: {name}", f"order:{oid}"))
+    # The model sees the neutral kind only, never the recorded test name (D-1, ADR 0039 §1).
+    for (oid, _name), kind in zip(f.tests, f.kinds(), strict=True):
+        out.append((f"F{len(out) + 1}", f"Test ordered: {label(kind, 'en')}", f"order:{oid}"))
     for rid, spec in f.referrals:
         out.append((f"F{len(out) + 1}", f"Referral to: {spec}", f"referral:{rid}"))
     for fu in f.follow_ups:

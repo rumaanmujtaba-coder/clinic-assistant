@@ -372,6 +372,45 @@
   - **U-3:** the end-of-turn silence is longer (0.8 / 0.9 s; 1.2 / 1.3 s for digits). Partial
     transcripts still go to the rules at once, so an emergency phrase is acted on mid-turn as
     before.
+- **2026-12-24 (ADR 0039, AVS labels, LAN access, call gaps):**
+  - **H03-C14 (after-visit summary), D-1:** a recorded test name can name a condition
+    ("Diabetes panel", "HIV test"). The summary and the drafting model now see only a curated
+    neutral kind ("a blood test", "خون کا ٹیسٹ"); an unmapped name becomes "a test ordered by
+    your doctor". The checks are unchanged (deterministic + guard B on every draft, edit and
+    approval). D-2: a re-draft identical to a rejected text is flagged, audited
+    (`visit_summary.redraft_identical`) and needs an explicit confirmation to approve.
+  - **H11-C1 (owner-approved narrow exception L-3):** with `deploy/compose.lan.yaml` only, the
+    gateway alone publishes `10.170.1.132:28443` (TLS 1.2/1.3, HSTS, the same CSP), serving only
+    the web app, `/api/` and `/voice/`. Every other service and port stays as before; the H11
+    test checks the merged config and rejects every breach it mutates. The certificate and the
+    local CA live in the gitignored `.local/`; the CA key is never mounted. **New residual:**
+    a staff PC on the clinic LAN can now reach the app; the data is synthetic (rule 6) and
+    accounts are personal (L-4). HSTS is ignored by browsers for an IP-address host.
+  - **H12 / H15 (account misuse), L-2:** 5 failed sign-ins for one username in 15 minutes lock
+    it (429) until the window passes, a successful sign-in or a password reset; counted from
+    the append-only audit log by a count-only SECURITY DEFINER function. The LAN origin also
+    rate-limits sign-in requests per client. A lockout can be used to keep one person out for
+    15 minutes (accepted: the front desk has non-AI paths and the admin can reset).
+  - **H12-C3 (calls), K-1 / K-2:** a doctor named in Urdu script now matches the provider list
+    (exact Urdu form, else cross-script phonetic skeletons, ambiguity = no match). Keypad
+    booking offers the kind of doctor and the days with free times (dates minted from free
+    slot rows). Read-back and "yes" stay mandatory before any booking.
+  - **H03 (clinical content to a patient), K-3, OFF by default (owner decision):** Urdu-script
+    staff text on a call is checked like English text (detectors + guard B) and the detectors
+    also run on the spoken Devanagari form; spoken only if it converts, else refused with the
+    reason and audited. **Owner-approved rule-7 change:** the takeover safety test now covers
+    both states (off: 422 `voice_english_only` as before; on: the K-3 checks). It stays off
+    (`CLINIC_VOICE_STAFF_URDU`) until a native speaker has heard converted samples.
+  - **H13 (front desk reachable), K-2:** guard B refused `voice.days_choose`; re-worded once
+    with context (no override). Until the day menu is approved, choosing a kind of doctor goes
+    to the nearest free times (the earlier approved flow): never silence, tested.
+  - **Open (owner decision taken, implementation held by rule 7):** the deterministic detectors
+    do not catch the colloquial "sugar" for diabetes ("You have sugar", "آپ کو شوگر ہے", "aap ko
+    sugar hai"); only guard B stops it in staff text (chats too; predates this session). The
+    owner asked for a deterministic rule (ADR 0039 §10). It is built and tested (H03-C15) but not
+    committed: the H20-C3 golden safety test pins the detector patterns and one synthetic
+    consultation question ("Aap ko sugar kitne saal se hai?") would newly be blocked. Waiting
+    for the owner's OK to regenerate the golden.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

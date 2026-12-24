@@ -37,7 +37,20 @@ export function homeArea(role: Role): Area {
   }
 }
 
+// Pages inside an area that only some of its roles may use (D-3, ADR 0039 §3). The review queue
+// is for clinicians only (the API refuses nurses); a nurse therefore starts on Triage and never
+// sees "Review queue" in the menu.
+export const PAGE_ROLES: Record<string, readonly Role[]> = {
+  "/staff/clinician/reviews": ["clinician"],
+};
+
+export function canSeePage(role: Role, path: string): boolean {
+  const only = PAGE_ROLES[path];
+  return !only || only.includes(role);
+}
+
 export function homePath(role: Role): string {
+  if (role === "nurse") return "/staff/clinician/triage";
   return AREA_HOME[homeArea(role)];
 }
 

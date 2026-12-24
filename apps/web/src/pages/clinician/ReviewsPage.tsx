@@ -10,10 +10,13 @@ import {
   type ApproveResult,
   type AvsCheck,
   type AvsText,
+  type PreviousRejected,
   type ReviewItem,
   type SummaryCandidate,
 } from "../../api/reviews";
+import { useAuth } from "../../auth/AuthProvider";
 import { fmtDateTime, fmtDay } from "../../format";
+import { CliniciansOnly } from "../CliniciansOnly";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
@@ -53,6 +56,7 @@ function blockKey(reason: string | null, kind: string | null): MessageKey {
 function textErrKey(err: unknown): MessageKey {
   if (err instanceof ApiError && err.status === 409) {
     if (err.detail === "not_draft") return "reviews.error.notDraft";
+    if (err.detail === "identical_to_rejected") return "reviews.identical.confirmNeeded";
     if (err.detail === "check_blocked") {
       const i = err.info ?? {};
       return blockKey(typeof i.reason_code === "string" ? i.reason_code : null, typeof i.block_kind === "string" ? i.block_kind : null);
@@ -100,6 +104,39 @@ function CheckStatus({ check }: { check: AvsCheck }) {
   );
 }
 
+// D-2 (ADR 0039 §2): what changed since this visit's rejected text, and a clear warning when the
+// new draft is word-for-word the text that was rejected.
+function PreviousRejection({ prev, lang }: { prev: PreviousRejected; lang: AvsText["language"] }) {
+  const { t } = useI18n();
+  const dir = lang === "ur" ? "rtl" : "ltr";
+  return (
+    <div className="stack review-prev" data-testid="review-prev">
+      {prev.identical ? (
+        <div role="alert" data-testid="review-identical">
+          <AlertBanner kind="warning">{t("reviews.identical.warning")}</AlertBanner>
+        </div>
+      ) : (
+        <p className="muted">{t("reviews.changes.title")}</p>
+      )}
+      {prev.rejection_reason && (
+        <p className="muted">
+          {t("reviews.changes.reason")} <span dir="auto">{prev.rejection_reason}</span>
+        </p>
+      )}
+      {!prev.identical && prev.changes.length > 0 && (
+        <ul className="review-diff" dir={dir} lang={lang} data-testid="review-diff">
+          {prev.changes.map((c, i) => (
+            <li key={i} className={c.op === "+" ? "review-diff__add" : "review-diff__del"} data-op={c.op}>
+              <span className="visually-hidden">{c.op === "+" ? t("reviews.changes.added") : t("reviews.changes.removed")}</span>
+              {c.op === "-" ? <del>{c.line}</del> : <ins>{c.line}</ins>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewItem) => void }) {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -111,13 +148,15 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
   const [reason, setReason] = useState("");
   const [reasonErr, setReasonErr] = useState<string | undefined>();
   const [approved, setApproved] = useState<ApproveResult | null>(null);
+  const [confirmSame, setConfirmSame] = useState(false);
+  const identical = Boolean(text.previous_rejected?.identical);
 
   useEffect(() => setBody(text.body), [text.body]);
 
   const langName = t(LANG_LABEL[text.language]);
   const isDraft = text.state === "draft";
   const dirty = body !== text.body;
-  const canApprove = isDraft && text.check.result === "pass" && !dirty && body.trim() !== "";
+  const canApprove = isDraft && text.check.result === "pass" && !dirty && body.trim() !== "" && (!identical || confirmSame);
   const urdu = text.language === "ur";
 
   async function run<T>(kind: "save" | "approve" | "reject", fn: () => Promise<T>, done: (r: T) => void) {
@@ -154,6 +193,7 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
         {text.edited && <span className="muted">{t("reviews.edited")}</span>}
       </div>
       <CheckStatus check={text.check} />
+      {isDraft && text.previous_rejected && <PreviousRejection prev={text.previous_rejected} lang={text.language} />}
       {isDraft ? (
         <TextArea
           label={t("reviews.text.label", { language: langName })}
@@ -214,7 +254,7 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
             disabled={!canApprove}
             loading={busy === "approve"}
             onClick={() =>
-              void run("approve", () => approveSummaryText(token, text.id), (r) => {
+              void run("approve", () => approveSummaryText(token, text.id, identical && confirmSame), (r) => {
                 setApproved(r);
                 onItem(r.item);
               })
@@ -226,6 +266,12 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
             {t("reviews.reject")}
           </Button>
         </div>
+      )}
+      {isDraft && identical && (
+        <label className="row review-confirm">
+          <input type="checkbox" checked={confirmSame} onChange={(e) => setConfirmSame(e.target.checked)} data-testid="review-confirm-same" />
+          {t("reviews.identical.confirm", { language: langName })}
+        </label>
       )}
       {isDraft && dirty && <p className="muted">{t("reviews.unsaved")}</p>}
       {isDraft && rejecting && (
@@ -251,6 +297,22 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
 
 function ReviewCard({ item, onItem }: { item: ReviewItem; onItem: (item: ReviewItem) => void }) {
   const { t, lang } = useI18n();
+  const token = useStaffToken();
+  const [again, setAgain] = useState(false);
+  const [againErr, setAgainErr] = useState<MessageKey | null>(null);
+  const rejected = item.texts.some((x) => x.state === "rejected");
+  const anyDraft = item.texts.some((x) => x.state === "draft");
+  async function draftAgain() {
+    setAgain(true);
+    setAgainErr(null);
+    try {
+      onItem(await draftSummary(token, item.encounter_id));
+    } catch (err) {
+      setAgainErr(draftErrKey(err));
+    } finally {
+      setAgain(false);
+    }
+  }
   const texts = [...item.texts].sort((a, b) => (a.language === b.language ? 0 : a.language === "en" ? -1 : 1));
   const hid = `review-${item.summary_id}-h`;
   return (
@@ -285,6 +347,17 @@ function ReviewCard({ item, onItem }: { item: ReviewItem; onItem: (item: ReviewI
           ))}
         </div>
       </div>
+      {rejected && !anyDraft && (
+        <div className="stack" data-testid="review-draft-again">
+          <p className="muted">{t("reviews.again.help")}</p>
+          <div className="row">
+            <Button variant="secondary" loading={again} onClick={() => void draftAgain()}>
+              {t("reviews.again")}
+            </Button>
+          </div>
+          <Banner k={againErr} />
+        </div>
+      )}
     </section>
   );
 }
@@ -314,16 +387,24 @@ function CandidateRow({ c, onDrafted }: { c: SummaryCandidate; onDrafted: (item:
           <strong dir="auto">{c.patient_name}</strong> · <bdi>{c.mrn}</bdi> · <bdi>{fmtDay(c.visit_date, lang)}</bdi> ·{" "}
           <span dir="auto">{c.clinician_name}</span>
         </p>
-        <Button variant="secondary" loading={busy} aria-label={t("reviews.draft.aria", { name: c.patient_name })} onClick={() => void draft()}>
-          {t("reviews.draft")}
+        <Button variant="secondary" loading={busy} aria-label={t(c.redraft ? "reviews.again.aria" : "reviews.draft.aria", { name: c.patient_name })} onClick={() => void draft()}>
+          {c.redraft ? t("reviews.again") : t("reviews.draft")}
         </Button>
       </div>
+      {c.redraft && <p className="muted">{t("reviews.again.help")}</p>}
       <Banner k={error} />
     </li>
   );
 }
 
 export function ReviewsPage() {
+  const { user } = useAuth();
+  // D-3: only clinicians use the review queue (the API refuses others). No request is made.
+  if (user && user.role !== "clinician") return <CliniciansOnly />;
+  return <ReviewQueue />;
+}
+
+function ReviewQueue() {
   const { t } = useI18n();
   const token = useStaffToken();
   const [candidates, setCandidates] = useState<SummaryCandidate[] | null>(null);
