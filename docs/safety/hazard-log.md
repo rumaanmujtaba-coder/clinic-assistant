@@ -322,7 +322,7 @@
   only for an answer to the pending question; H01-C10 (rules run on every final, unclear audio
   never acted on otherwise) and the V-3 / V-6 noise checks are unchanged.
 - **2026-12-23 (ADR 0037):**
-  - **H01 (missed red flag), OPEN, PENDING OWNER:** the Urdu-script `meningitis_signs` stems
+  - **H01 (missed red flag), CLOSED 2026-12-24 (owner-approved, see below); was OPEN:** the Urdu-script `meningitis_signs` stems
     miss "اکڑی", so fever + stiff neck in Urdu script routes ROUTINE. A one-pattern fix is ready
     (train/dev: 0 route changes, 0 lowered). It needs owner approval because it changes the
     H20-C3 golden `patterns`. Pinned by strict xfail tests.
@@ -338,6 +338,13 @@
   - Typed turns: the same pipeline as a clear spoken final (rules ∪ classifier, guard B, V-1
     consent rule). Stored as typed; the length is audited, never the text.
   - Keyboard digits: equal to the keypad, including key 0 to staff in every state.
+- **2026-12-24 (ADR 0037 §3 addendum, owner-approved rule-7 change):**
+  - **H01 (missed red flag), CLOSED:** the Urdu-script `meningitis_signs` stems take `\w*`
+    (`گردن .. (اکڑ|سخت)\w*`), so "تیز بخار ہے اور گردن اکڑی ہوئی ہے" routes EMERGENCY and the
+    fever-denied form routes NURSE_REVIEW. The H20-C3 golden changed in `patterns.lexicon` only;
+    every recorded text and session is identical. Train/dev: 0 route changes, 0 lowered,
+    149 EMERGENCY before and after (2,240 train/dev messages incl. calls and consultations:
+    0 changes). The strict xfails are now ordinary passing safety tests.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

@@ -307,7 +307,7 @@ categories:
             - 'gardan .. (akr|akar|akd|sakht)\w*'
             - '(gardan|garden) .. (mur|mud|hil)\w* (nahi|nhi)'
           ur:
-            - 'گردن .. (اکڑ|سخت)'
+            - 'گردن .. (اکڑ|سخت)\w*'
             - 'گردن .. نہیں (مڑ|مڑتی|ہل)\w*'
     patterns:
       en:

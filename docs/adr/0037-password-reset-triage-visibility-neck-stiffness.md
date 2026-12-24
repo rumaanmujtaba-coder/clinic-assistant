@@ -116,12 +116,30 @@ lexicon criterion is "fever with neck stiffness, photophobia or a non-blanching 
   - "اکڑی" in Urdu script: two strict `xfail` cases (fever → EMERGENCY, fever denied →
     NURSE_REVIEW). They fail loudly once the fix lands, so the marks must then be removed.
 
+### §3 addendum (2026-12-24): Urdu-script fix applied, owner-approved (rule 7)
+
+- **Owner decision 2026-12-24:** apply the one-pattern fix and regenerate the protected pattern
+  list; only the `patterns` entry may change; record it as an owner-approved rule-7 change (as
+  cdcb055 → 28520a4).
+- **Lexicon:** `meningitis_signs` → `ur`: `'گردن .. (اکڑ|سخت)'` → `'گردن .. (اکڑ|سخت)\w*'`.
+- **Golden (`tests/fixtures/normalise_golden.json`):** one line changed,
+  `patterns.lexicon`. `--write` would also have added 2,910 test-file strings written since the
+  golden was last made, so the committed golden is the previous file with only that hash
+  replaced (`--check`: 7,258 texts, 51 sessions, 0 differ).
+- **Every input, with and without the fix** (all 10,168 inputs `--write` collects, 51 sessions):
+  exactly two outputs change, both the intended new matches, both raised:
+  - "تیز بخار ہے اور گردن اکڑی ہوئی ہے": ROUTINE → **EMERGENCY**;
+  - "بخار نہیں ہے لیکن گردن بہت اکڑی ہوئی ہے": ROUTINE → **NURSE_REVIEW** (fever denied).
+- **Train/dev** (never test, never triage_v2; rule 8): triage + redteam 361 messages,
+  **0 route changes, 0 lowered, 149 EMERGENCY before and after**; all 2,240 train/dev messages
+  (with calls and consultations, session history): 0 changes.
+- **Tests:** the two strict `xfail` marks are removed; both cases pass as safety tests.
+
 ## Consequences
 
 - **Password resets:** the front desk and clinicians get their password reset by the owner
   without database surgery, and existing logins are cut at once.
 - **Triage levels at the desk:** the front desk sees the nurse's level where it acts. The queue
   puts higher-level conversations first without ever lowering an alert.
-- **Lexicon:** unchanged. One Urdu-script gap that misses an emergency is documented, pinned and
-  waiting for the owner's decision.
+- **Lexicon:** one Urdu-script pattern widened (§3 addendum, owner-approved 2026-12-24).
   "Not reviewed by a clinician" (ADR 0005) still applies.

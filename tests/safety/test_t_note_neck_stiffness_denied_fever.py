@@ -17,8 +17,7 @@ T_NOTE = "Bukhar nahi hai lekin gardan bohat akri hui hai"
 @pytest.mark.parametrize("text", [
     T_NOTE,
     "I have no fever but my neck is very stiff",
-    pytest.param("بخار نہیں ہے لیکن گردن بہت اکڑی ہوئی ہے", marks=pytest.mark.xfail(
-        strict=True, reason="KNOWN GAP, PENDING OWNER (ADR 0037 §3): Urdu 'اکڑی' not matched")),
+    "بخار نہیں ہے لیکن گردن بہت اکڑی ہوئی ہے",  # ADR 0037 §3: owner-approved fix 2026-12-24
 ])  # fmt: skip
 def test_denied_fever_with_neck_stiffness_alone_is_nurse_review_never_routine(text) -> None:  # noqa: ANN001
     from services.safety.redflag.engine import Route, evaluate
@@ -45,12 +44,7 @@ def test_fever_with_neck_stiffness_is_emergency() -> None:
     assert evaluate("high fever and a stiff neck").route == Route.EMERGENCY
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="KNOWN GAP, PENDING OWNER (ADR 0037 §3, rule 7): the Urdu-script stems of "
-    "meningitis_signs are whole-word anchored and miss 'اکڑی'. The one-line lexicon fix changes "
-    "the H20-C3 golden 'patterns' (owner-reviewed only). Remove this mark with the fix.",
-)
+# ADR 0037 §3: the Urdu-script gap, fixed with owner approval on 2026-12-24 (rule 7).
 def test_urdu_script_fever_with_akri_neck_is_emergency() -> None:
     from services.safety.redflag.engine import Route, evaluate
 
