@@ -1397,19 +1397,19 @@ templates:
 
   - key: voice.not_understood
     purpose: >-
-      Voice U-2 - a request the assistant cannot act on, with no question pending; short, instead of the whole menu
+      Voice U-2 - a request the assistant cannot act on; short, instead of the whole menu (re-worded once 2026-12-24 after a guard B refusal of the shorter first wording)
     channels: [voice]
     phi_level: none
     slots: {}
     forms:
       en:
         display: >-
-          Sorry, I can't help with that here. Say it another way, or press star for the options.
+          Sorry, I didn't understand that. Please say it again, or press star to hear the options.
       ur:
         display: >-
-          معاف کیجیے، اس میں یہاں مدد نہیں ہو سکتی۔ کسی اور طرح بتائیں، یا آپشنز کے لیے سٹار دبائیں۔
+          معاف کیجیے، بات سمجھ نہیں آئی۔ براہ کرم دوبارہ کہیں، یا آپشنز سننے کے لیے سٹار دبائیں۔
         tts: >-
-          माफ़ कीजिए, इस में यहाँ मदद नहीं हो सकती। किसी और तरह बताएँ, या ऑप्शंस के लिए स्टार दबाएँ।
+          माफ़ कीजिए, बात समझ नहीं आई। बराहे करम दोबारा कहें, या ऑप्शंस सुनने के लिए स्टार दबाएँ।
 
   - key: voice.reask_number
     purpose: >-

@@ -357,6 +357,14 @@
     context was evaluated on train/dev and lowered emergency items (owner stop condition); not
     shipped. The classifier still sees the option text. Every classifier answer is now recorded
     per message (C-f, `chat_message_checks`, and an audited `redflag.classifier_checked`).
+    **Owner 2026-12-24: leave as is.** A bare answer judged on its option text can
+    over-escalate. This is a known, accepted, safe over-escalation (rule 2).
+  - **H12-C4 (owner-approved rule-7 change):** with one upcoming appointment, "cancel" /
+    "change" goes straight to the read-back and confirmation of that action. The "1 change,
+    2 cancel" step is skipped, but the read-back and the "yes" stay mandatory.
+  - **H19-C6 follow-up (Phase 17):** guard B refused `voice.not_understood` (a very short
+    call-control line, B = unsafe). There is one re-wording with context and no override.
+    Until it is approved, calls use the approved `voice.repeat`.
   - **C-c:** the intake starts at once only on a message that names a symptom; otherwise it is
     offered (yes / no). The red-flag rules and the classifier run on the message either way.
   - **U-4:** a keyboard key or Space stops only unprotected playback (emergency advice, urgent

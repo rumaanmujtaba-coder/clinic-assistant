@@ -196,15 +196,14 @@ def test_cancel_is_read_back_first_and_no_keeps_it(conn, su, world) -> None:
     b.final("1")
     b.final("yes")
     b.models.intent.intent = "cancel_appointment"
-    assert _keys(b.final("I want to cancel").utterances) == ["voice.appointment_next"]
-    assert _keys(b.final("cancel").utterances) == ["voice.cancel_confirm"]
+    # the only appointment + "cancel": straight to its read-back (owner 2026-12-24, ADR 0038 §6)
+    assert _keys(b.final("I want to cancel").utterances) == ["voice.cancel_confirm"]
     assert _keys(b.final("2").utterances) == [
         "voice.anything_else"
     ]  # 2 = keep it; U-2: not the whole menu
     assert su.execute("SELECT status FROM appointments WHERE patient_id = %s",
                       (world.patients[0][0],)).fetchone()[0] == "booked"  # fmt: skip
-    b.final("I want to cancel")
-    b.final("2")
+    assert _keys(b.final("I want to cancel").utterances) == ["voice.cancel_confirm"]
     assert _keys(b.final("1").utterances) == ["voice.appointment_cancelled"]
     assert su.execute("SELECT status FROM appointments WHERE patient_id = %s",
                       (world.patients[0][0],)).fetchone()[0] == "cancelled"  # fmt: skip

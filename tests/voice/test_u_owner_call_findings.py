@@ -130,10 +130,35 @@ def test_u1_call_change_reads_back_then_moves_the_chosen_appointment(conn, su, w
     assert st == {ids[0]: "booked", ids[1]: "cancelled"}  # the chosen (second) one moved
 
 
-def test_u1_call_only_one_appointment_is_read_back_at_once(conn, su, world) -> None:  # noqa: ANN001
+@pytest.mark.parametrize(("lang", "intent", "key"), [
+    ("en", "cancel_appointment", "voice.cancel_confirm"),
+    ("ur", "cancel_appointment", "voice.cancel_confirm"),
+    ("en", "reschedule_appointment", "voice.change_confirm"),
+    ("ur", "reschedule_appointment", "voice.change_confirm"),
+])  # fmt: skip
+def test_u1_call_only_one_appointment_goes_straight_to_the_action_read_back(
+    conn,
+    su,
+    world,
+    lang,
+    intent,
+    key,  # noqa: ANN001
+) -> None:
+    """Owner 2026-12-24 (ADR 0038 §6): no list and no "1 change, 2 cancel" step; the read-back
+    and the confirmation stay."""
     _book(conn, world, 2, [0])
-    _b, utts = _verified_call(conn, su, world, 2, "en", "cancel_appointment")
-    assert _keys(utts) == ["voice.identity_verified", "voice.appointment_next"]  # no list
+    b, utts = _verified_call(conn, su, world, 2, lang, intent)
+    assert _keys(utts) == ["voice.identity_verified", key]
+    assert _keys(b.final("no" if lang == "en" else "nahi"))  # declined: nothing done
+    assert _booked(su, world.patients[2][0]) == 1
+
+
+def test_u1_call_key_2_with_one_appointment_reads_it_with_change_or_cancel(conn, su,
+                                                                           world) -> None:  # noqa: ANN001  # fmt: skip
+    _book(conn, world, 2, [0])
+    b, _utts = _verified_call(conn, su, world, 2, "en", "cancel_appointment")
+    b.final("no")
+    assert _keys(b.final("2")) == ["voice.appointment_next"]  # no action said
 
 
 def test_u1_call_no_appointment(conn, su, world) -> None:  # noqa: ANN001
@@ -211,6 +236,30 @@ def test_u1_chat_change_moves_the_chosen_appointment(api, chat_templates, su, wo
     st = dict(su.execute("SELECT id::text, status FROM appointments WHERE id = ANY(%s::uuid[])",
                          (ids,)).fetchall())  # fmt: skip
     assert st == {ids[0]: "booked", ids[1]: "cancelled"}
+
+
+@pytest.mark.parametrize(("lang", "intent", "key"), [
+    ("en", "cancel_appointment", "chat.cancel_confirm"),
+    ("ur", "reschedule_appointment", "chat.change_confirm"),
+])  # fmt: skip
+def test_u1_chat_only_one_appointment_goes_straight_to_the_action_read_back(
+    api,
+    chat_templates,
+    su,
+    world,
+    conn,
+    lang,
+    intent,
+    key,  # noqa: ANN001
+) -> None:
+    """Owner 2026-12-24 (ADR 0038 §6): no list; the read-back with its card and 1/2 stay."""
+    ids = _book(conn, world, 2, [0])
+    h = _chat_verified(api, su, world, 2, lang, intent)
+    out, keys = _ask(api, h, "my appointment")
+    assert keys == [key] and out["ui"]["options"] == ["1", "2"]
+    assert out["ui"]["appointment"]["appointment_id"] == ids[0]
+    _out, _keys2 = _ask(api, h, "2")  # no: nothing done
+    assert _booked(su, world.patients[2][0]) == 1
 
 
 def test_u1_chat_cannot_move_another_patients_appointment(api, chat_templates, su, world,

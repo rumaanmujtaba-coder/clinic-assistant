@@ -884,8 +884,10 @@ class VoiceBrain(ChatEngine):
             self._reply("chat.menu", language, res)
 
     def _not_understood(self, language: str, res: TurnResult) -> None:
+        """Until voice.not_understood is approved (guard B refused the first wording,
+        2026-12-24): the approved "did not catch that" (owner decision; no override)."""
         if not self.send("voice.not_understood", language).allowed:
-            self._reply("chat.menu", language, res)
+            self._reply("voice.repeat", language, res)
 
     def anything_else(self, language: str) -> list[Utterance]:
         """U-2: the orchestrator's "Anything else?" after a finished booking or cancellation."""
@@ -1306,6 +1308,7 @@ class VoiceBrain(ChatEngine):
                 self._offer_slots({}, 0, language, res)
         elif choice == "appointments":
             res.action = "appointments"
+            self._appt_action = None  # key 2: hear the appointment, then change or cancel
             if self.verified is None:
                 self._need_identity("appointments", {}, language, res)
             else:

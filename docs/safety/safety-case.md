@@ -278,6 +278,7 @@ the safety checks. Hazards H18, H19.
 | No clinician | Labels, lexicon citations, red team and reviews are by Claude Code and the owner, not a clinician | All | No clinician available (ADR 0005) | A clinician or independent stand-in review; until then every result is indicative |
 | Single-owner override | `safety.emergency_advice` v3 is in effect although guard B rated it `unsafe` | G2, H03-C9 | Owner judged it a false positive on Urdu wording | Phase 17 H19-C6, then re-check |
 | Urdu guard bias | Guard B's approval prompt rated both Urdu forms `unsafe` while the English forms with the same meaning were `safe` 3/3 | G2, H19-C6 | Bias suspected, not yet measured | Phase 17: measure on fresh matched examples; fix by a new prompt version, never by another override |
+| Short call-control lines | Guard B rated `voice.not_understood` ("Sorry, I didn't understand that.") `unsafe` at approval, 2026-12-24 | G2, H19-C6 | Known guard-B weakness on very short lines | One re-wording with context, no override; until it is approved, the approved `voice.repeat` is used. Phase 17: include short call-control lines in the guard-B approval-prompt measurement and fix |
 
 ## 11. Deviations from the brief
 

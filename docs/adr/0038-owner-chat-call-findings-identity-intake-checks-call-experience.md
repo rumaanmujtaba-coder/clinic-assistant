@@ -65,6 +65,11 @@ Emergency items were lowered on both splits. That meets the owner's stop conditi
 (`intake_context_text`) and the script remain for a future proposal. Raw results:
 `eval/shared/results/2026-12-24/intake_context.json`.
 
+**Owner decision 2026-12-24: leave as is.** Without the context, a bare intake answer
+(for example "yes" to "Is it the worst headache of your life?") is judged on its option text,
+so the classifier can over-escalate. This is a known, accepted, **safe** over-escalation
+(rule 2: uncertainty escalates). It is recorded in the hazard log and PROGRESS, not fixed.
+
 ### §5 C-f: every check, per message (migration 0025)
 
 Migration 0025 adds a new append-only table, `chat_message_checks`. The app role can SELECT and
@@ -102,8 +107,13 @@ soonest first. Each shows date, time and doctor from the rows, with at most 3 at
   card built from the clinic's records.
 - **Changing by chat:** the book endpoint takes `reschedule_of`. The scheduler refuses another
   patient's appointment.
-- **Only one appointment:** it is read back at once (no list) with "1 change, 2 cancel"
-  (`voice.appointment_next` / `chat.appointment_chosen`).
+- **Only one appointment (owner 2026-12-24, H12-C4 change approved):** no list.
+  - With "cancel" or "change", it goes straight to that action's read-back and confirmation
+    (`cancel_confirm` / `change_confirm`). The "1 change, 2 cancel" step is skipped.
+  - With no action (key 2, "my appointment"), it is read back with "1 change, 2 cancel"
+    (`voice.appointment_next` / `chat.appointment_chosen`).
+  - The read-back and the confirmation stay mandatory: nothing is cancelled or moved without a
+    "yes" / 1.
 - **Before approval:** until the new templates are approved, the earlier behaviour is used.
 
 ### §7 U-2: the menu once per call
@@ -174,8 +184,12 @@ for booking and for change times, confirmed in the read-back, and cleared after 
 2. **H12-C4** (`test_h12_c4_voice_appointment.py`) pins three things:
    - the pending identity payload `("appointments", {})`, so the cancel/change action is held on
      the brain;
-   - a single appointment read back with `voice.appointment_next` (not a direct cancel
-     confirm);
+   - ~~a single appointment read back with `voice.appointment_next` (not a direct cancel
+     confirm)~~ **changed with the owner's approval (2026-12-24, rule 7):** with one
+     appointment, "cancel" / "change" now goes straight to `voice.cancel_confirm` /
+     `voice.change_confirm`. The test walk was adapted to match: the "2 = cancel" step was
+     removed, a "no keeps it" check was added and a change walk was added. Every check that the
+     read-back is followed by a "yes" before anything changes was kept;
    - exactly `booking.appointment_confirmed` / `voice.appointment_cancelled` as the turn's
      output, which is why "Anything else?" is added by the orchestrator.
 3. **H03-C3** (`tests/safety_kit.py`) assumes chat templates have no slots, so the chat
@@ -183,16 +197,26 @@ for booking and for change times, confirmed in the read-back, and cleared after 
 
 Each of these can be changed only with the owner's approval of a safety-test change.
 
+**Owner decisions 2026-12-24:**
+- C-c, U-2, the U-1 chat card and U-4 are accepted exactly as built.
+- The H12-C4 single-appointment change is approved (item 2).
+- C-e is left as is: a known, safe over-escalation (§4).
+- **`voice.not_understood`:** guard B refused the first wording at approval (B = unsafe).
+  This is likely the known guard-B weakness on very short call-control lines. There is ONE
+  re-wording with context ("Sorry, I didn't understand that. Please say it again, or press
+  star to hear the options."), and there is no override. Until it is approved, or if it is
+  refused again, calls use the approved `voice.repeat` ("did not catch that"). This is recorded
+  under the Phase 17 guard-B approval-prompt follow-up (H19-C6, safety case §10).
+
 ## Consequences
 
 - **New templates** need the owner's approval (`services.approval_tool.approve`). Until then
   every path falls back to the earlier approved behaviour.
 - **Deploy** needs `alembic upgrade` to 0025.
 - **Owner decisions open:**
-  - whether a single appointment with an explicit cancel or change should skip the "1 change /
-    2 cancel" step (an H12-C4 change);
   - whether keys may cut the urgent notice and the AI-unavailable hand-off (a protection
     removal).
+  - The single-appointment question was decided 2026-12-24 (§6).
 - **Values not measured:** the U-3 and U-4 values are not measured on a noise set. The owner's
   manual calls are the evidence; they can be overridden with `CLINIC_VOICE_AUDIO_CONFIG`.
 

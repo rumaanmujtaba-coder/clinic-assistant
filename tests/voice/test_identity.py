@@ -109,10 +109,9 @@ def test_verified_caller_hears_own_appointment_after_booking(conn, su, world) ->
     _pick_and_confirm(b)  # booked
     b.models.intent.intent = "cancel_appointment"
     turn = b.final("cancel my appointment")
-    assert _keys(turn.utterances) == ["voice.appointment_next"]  # verified: self-service
-    # cancelling is read back first; "no" keeps it, "yes" cancels (ADR 0032)
-    assert _keys(b.final("2").utterances) == ["voice.cancel_confirm"]
+    # verified: self-service; the only appointment + "cancel" is read back first (ADR 0038 §6);
+    # "no" keeps it, "yes" cancels (ADR 0032)
+    assert _keys(turn.utterances) == ["voice.cancel_confirm"]
     assert _keys(b.final("no").utterances) == ["voice.anything_else"]  # U-2
-    b.final("cancel my appointment")
-    b.final("2")
+    assert _keys(b.final("cancel my appointment").utterances) == ["voice.cancel_confirm"]
     assert _keys(b.final("ji haan").utterances) == ["voice.appointment_cancelled"]

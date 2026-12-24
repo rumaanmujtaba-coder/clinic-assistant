@@ -96,22 +96,30 @@ def test_h12_c4_verified_caller_reads_cancels_and_changes_own_appointment(conn, 
     b.identity_check(phone.lstrip("+"), dob, "en")
     status, utts = b.identity_code(otp_for(su, phone), pending, "en")
     assert status == "verified"
-    assert [u.template_key for u in utts] == ["voice.identity_verified", "voice.appointment_next"]
+    # owner-approved change 2026-12-24 (ADR 0038 §6): the only appointment + "cancel" goes
+    # straight to the cancel read-back and confirmation (no "1 change, 2 cancel" step)
+    assert [u.template_key for u in utts] == ["voice.identity_verified", "voice.cancel_confirm"]
     said = utts[-1].text
     assert "Dr Test Provider" in said  # administrative fields only (H12-C3)
-    # change -> 3 free times read out -> "1" -> read back -> "yes" -> rescheduled and confirmed
-    # (owner decision 2026-12-22, ADR 0032 §5-6: read back before any change)
-    t = b.final("change")
+    t = b.final("no")  # not confirmed: nothing cancelled
+    assert su.execute("SELECT count(*) FROM appointments WHERE patient_id = %s AND "
+                      "status = 'booked'", (pid,)).fetchone()[0] == 1  # fmt: skip
+    # change -> read back -> "yes" -> 3 free times read out -> "1" -> read back -> "yes" ->
+    # rescheduled and confirmed (owner decision 2026-12-22, ADR 0032 §5-6: read back before any
+    # change)
+    b.models.intent.intent = "reschedule_appointment"
+    t = b.final("change my appointment")
+    assert _keys(t) == ["voice.change_confirm"]
+    t = b.final("yes")
     assert _keys(t) == ["voice.slot_choice_1", "voice.slot_choice_2", "voice.slot_choice_3",
                         "voice.slots_choose"]  # fmt: skip
     t = b.final("1")
     assert _keys(t) == ["voice.booking_confirm"]
     t = b.final("yes")
     assert _keys(t) == ["booking.appointment_confirmed"] and t.action == "rescheduled"
-    # read again -> cancel -> read back -> "yes" -> cancelled
+    # cancel -> read back -> "yes" -> cancelled
+    b.models.intent.intent = "cancel_appointment"
     t = b.final("cancel my appointment")
-    assert _keys(t) == ["voice.appointment_next"]
-    t = b.final("cancel")
     assert _keys(t) == ["voice.cancel_confirm"]
     t = b.final("yes")
     assert _keys(t) == ["voice.appointment_cancelled"]

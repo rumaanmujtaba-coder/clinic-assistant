@@ -8,6 +8,7 @@ import psycopg
 import pytest
 
 from services.chat.engine import create_conversation
+from services.safety.gate import GateDecision
 from services.safety.redflag.engine import Route
 from services.voice.brain import VoiceBrain, extract_slots
 from tests.chat.fixtures import FakeClassifier, FakeIntent, fake_models
@@ -149,6 +150,21 @@ def test_menu_when_not_understood(conn) -> None:
     assert _keys(b.final("hmm").utterances) == [
         "voice.not_understood"
     ]  # U-2: a short line, not the menu
+
+
+def test_not_understood_falls_back_to_the_approved_did_not_catch_that(conn, monkeypatch) -> None:  # noqa: ANN001, E501
+    """Guard B refused voice.not_understood at approval (2026-12-24); until a wording is
+    approved the caller hears the approved voice.repeat (owner decision, no override)."""
+    b = _brain(conn, fake_models(intent=FakeIntent("other")))
+    send = b.send
+
+    def refuse(key, *a, **kw):  # noqa: ANN001, ANN002, ANN003, ANN202
+        if key == "voice.not_understood":  # as the gate answers for an unapproved template
+            return GateDecision(False, "template.not_approved")
+        return send(key, *a, **kw)
+
+    monkeypatch.setattr(b, "send", refuse)
+    assert _keys(b.final("hmm").utterances) == ["voice.repeat"]
 
 
 def test_classifier_urgent_on_final(conn, su) -> None:

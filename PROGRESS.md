@@ -1,6 +1,27 @@
 # Progress
 
-## Session handoff (2026-12-24, owner chat/call findings C-a..C-f, U-1..U-6; ADR 0038; READ THIS FIRST)
+## Session handoff (2026-12-24, later: owner decisions on ADR 0038; READ THIS FIRST)
+
+**Owner decisions (after approving 21 of 22 templates)**
+- Guard B refused `voice.not_understood` (B = unsafe, very short call-control line). There
+  was ONE re-wording with context (EN, UR, UR TTS) and no override. Until it is approved, or
+  if it is refused again, calls use the approved `voice.repeat` ("did not catch that"). This
+  is recorded under the Phase 17 guard-B approval-prompt follow-up (H19-C6; safety case §10).
+- C-c, U-2, the U-1 chat card and U-4 are accepted as built.
+- **H12-C4 (owner-approved rule-7 change):** with one appointment, "cancel" / "change" goes
+  straight to that action's read-back and confirmation. The read-back and the "yes" stay
+  mandatory. Only the single-appointment step of the test walk was changed; ADR 0038 §6 and
+  the "Rule-7 collisions" section record it.
+- C-e is left as is: a known, safe over-escalation (ADR 0038 §4, hazard log).
+
+**Tests:** full `pytest -m "not live"`: 2257 passed, 28 skipped, 0 failed. Pre-commit clean. Web unchanged. No live, Playwright or load tests.
+
+**Waiting for the owner**
+1. Approve the re-worded `voice.not_understood`.
+2. Then the step-0 check and the rebuild: DB to 0025, backend build, `up -d --no-deps backend
+   voice`, web build.
+
+## Session handoff (2026-12-24, owner chat/call findings C-a..C-f, U-1..U-6; ADR 0038; superseded by the entry above)
 
 **Done this session**
 - Owner decision 1: deployed 3b325b3. The step-0 check printed `OK 576af46`; then backend

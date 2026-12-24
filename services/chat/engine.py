@@ -1143,9 +1143,10 @@ class ChatEngine:
                 res.ui = {"kind": "booking_link"}
             return
         if len(appts) == 1:
-            # the only one: read back at once with "1 change, 2 cancel" (no list); H12-C4 pins
-            # this step on calls (ADR 0038 §6)
-            self._appointment_read(appts[0]["appointment_id"], language, res, only=True)
+            # the only one, no list (owner 2026-12-24, ADR 0038 §6): "cancel" / "change" go
+            # straight to that action's read-back and confirmation; without an action, the
+            # read-back with "1 change, 2 cancel"
+            self._appointment_chosen(appts[0]["appointment_id"], action, language, res, only=True)
             return
         offset = offset if 0 <= offset < len(appts) else 0
         page = appts[offset : offset + APPT_PAGE]

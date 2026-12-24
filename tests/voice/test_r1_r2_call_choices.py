@@ -107,16 +107,17 @@ def test_change_and_cancel_by_call_every_answer_after_a_repeat(conn, su, world, 
     b = _verified_brain(conn, su, world, 0, lang)
     assert _keys(_say(b, "1", lang, "key")) == ["voice.booking_confirm"]
     assert _keys(_say(b, "1", lang, "key")) == ["booking.appointment_confirmed"]
-    # change: read the appointment -> repeat -> "change" -> times -> repeat -> choice -> yes
+    # change: key 2 reads the appointment (no action said: "1 change, 2 cancel", ADR 0038 §6)
+    # -> repeat -> "change" -> times -> repeat -> choice -> yes
     b.models.intent.intent = "cancel_appointment"
-    assert _keys(b.final("my appointment")) == ["voice.appointment_next"]
+    assert _keys(b.final("2")) == ["voice.appointment_next"]
     t = _say(b, a["change"][-1], lang, mode)
     assert _keys(t) == CHOICES, _keys(t)
     assert _keys(_say(b, a["choice"][0], lang, mode)) == ["voice.booking_confirm"]
     t = _say(b, a["yes"][0], lang, mode)
     assert _keys(t) == ["booking.appointment_confirmed"] and t.action == "rescheduled"
     # cancel: read -> repeat -> "cancel" -> read-back -> repeat -> yes -> cancelled
-    assert _keys(b.final("my appointment")) == ["voice.appointment_next"]
+    assert _keys(b.final("2")) == ["voice.appointment_next"]
     assert _keys(_say(b, a["cancel"][-1], lang, mode)) == ["voice.cancel_confirm"]
     assert _keys(_say(b, a["yes"][-1], lang, mode)) == ["voice.appointment_cancelled"]
     assert (
