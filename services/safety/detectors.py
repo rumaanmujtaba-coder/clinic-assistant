@@ -71,6 +71,28 @@ _CONDITIONS = (
     r"دل کا دورہ|فالج|کینسر|ٹی بی|ٹائیفائیڈ|ڈینگی|ملیریا|یرقان|ذیابیطس|انفیکشن|نمونیا|"
     r"दिल का दौरा|फ़ालिज|कैंसर|इन्फ़ेक्शन"
 )
+# "You have sugar" (sugar = diabetes in everyday Pakistani English/Urdu); owner decision
+# 2026-12-24, ADR 0039 §10. Not "a sugar test": that is caught, if at all, as a result disclosure.
+_SUGAR_WORD = r"(?:sugar|shugar|shoogar|شوگر|शुगर)"
+_NOT_A_TEST = (
+    r"(?! (?:free|test|tests|check|level test|reading|ka test|ki test|ka check|ki jaanch|"
+    r"ٹیسٹ|का टेस्ट))"
+)
+_SUGAR_DIAG = (
+    rf"(?:(?:you|he|she|they) (?:have|has|had|have got|ve got|got|now have|also have|still have)|"
+    rf"(?:youve|you ve|theyve|they ve|hes|he s|shes|she s) got) "
+    rf"(?:a |the )?(?:high |low |raised )?(?:blood )?{_SUGAR_WORD}{_NOT_A_TEST}|"
+    rf"(?:youve|you ve|youre|you re|you are|he is|she is|they are) (?:got )?(?:a )?"
+    rf"(?:diabetic|{_SUGAR_WORD} (?:patient|mareez|mariz)){_NOT_A_TEST}|"
+    rf"(?:aap|ap|tum|un|in|is|us) ko (?:bhi |ab )?{_SUGAR_WORD}{_NOT_A_TEST}|"
+    rf"(?:aapko|apko|tumko|tumhe|tumhein|unhe|unhein|inhe|unko|inko|isko|usko) (?:bhi |ab )?"
+    rf"{_SUGAR_WORD}{_NOT_A_TEST}|"
+    rf"(?:aap|ap|tum|woh|wo) "
+    rf"(?:{_SUGAR_WORD} ke (?:mareez|mariz|patient)|diabetic (?:hain|hai|ho))|"
+    rf"(?:آپ|تم|ان|اس) کو (?:بھی |اب )?{_SUGAR_WORD}{_NOT_A_TEST}|"
+    rf"(?:آپکو|تمہیں|انہیں|انھیں|اسے) (?:بھی |اب )?{_SUGAR_WORD}{_NOT_A_TEST}|"
+    rf"{_SUGAR_WORD} (?:کے|की) (?:مریض|मरीज़)"
+)
 _PRESCRIPTION = (
     r"prescri\w*|take (?:\w+ )?(?:tablets?|pills?|medicine|medication|dose|capsules?)|"
     r"(?:stop|start|increase|decrease|double|halve|skip) (?:your |the |taking )?"
@@ -134,7 +156,7 @@ def _drug_skeletons(path: Path = FORMULARY) -> frozenset[str]:
 
 
 _DOSE = _compile(rf"{_NUM} {_UNIT}|{_NUM}{_UNIT}|{_FREQ}")
-_DIAG = _compile(rf"{_DIAG_PHRASES}|{_CONDITIONS}")
+_DIAG = _compile(rf"{_DIAG_PHRASES}|{_CONDITIONS}|{_SUGAR_DIAG}")
 _RX = _compile(_PRESCRIPTION)
 
 

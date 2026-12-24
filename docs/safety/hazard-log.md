@@ -404,13 +404,17 @@
   - **H13 (front desk reachable), K-2:** guard B refused `voice.days_choose`; re-worded once
     with context (no override). Until the day menu is approved, choosing a kind of doctor goes
     to the nearest free times (the earlier approved flow): never silence, tested.
-  - **Open (owner decision taken, implementation held by rule 7):** the deterministic detectors
-    do not catch the colloquial "sugar" for diabetes ("You have sugar", "آپ کو شوگر ہے", "aap ko
-    sugar hai"); only guard B stops it in staff text (chats too; predates this session). The
-    owner asked for a deterministic rule (ADR 0039 §10). It is built and tested (H03-C15) but not
-    committed: the H20-C3 golden safety test pins the detector patterns and one synthetic
-    consultation question ("Aap ko sugar kitne saal se hai?") would newly be blocked. Waiting
-    for the owner's OK to regenerate the golden.
+  - **H03-C15 (new control), "you have sugar":** the deterministic detectors did not catch the
+    colloquial "sugar" for diabetes ("You have sugar", "آپ کو شوگر ہے", "aap ko sugar hai");
+    only guard B stopped it (predates this session). Owner decision: a deterministic
+    `content.diagnosis` rule, EN / Urdu script / Roman Urdu / Devanagari, not "sugar test /
+    sugar-free". Rule-7 approval to update the H20-C3 golden (two lines: the pattern hash and
+    one synthetic consultation question now classed as a diagnosis), on the condition that the
+    rule applies only to patient-facing outbound text. Tested: an allow-list of the modules that
+    run the detectors (none clinician-facing or inbound), Ask-the-record returns the same
+    sentence unchanged, inbound routing unchanged, no catalog form trips it.
+  - **K-2:** the re-worded `voice.days_choose` is approved (guard B); until the backend runs
+    this code, the earlier flow stays in place.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

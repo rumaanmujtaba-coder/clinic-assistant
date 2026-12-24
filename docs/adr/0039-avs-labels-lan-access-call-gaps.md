@@ -2,8 +2,6 @@
 
 - **Status:** Accepted (owner brief 2026-12-24; owner decisions the same day, §8-§10). Waiting on
   the owner for:
-  - approval of the re-worded `voice.days_choose` (§8; the other five K-2 templates are approved);
-  - the rule-7 decision on the H20-C3 golden for the "sugar" rule (§10, not committed);
   - the native-speaker check of the new Urdu strings (templates, web, curated TTS words);
   - the certificate, the `nginx -t` pre-check and the gateway restart with the LAN override (§4).
 - **Date:** 2026-12-24
@@ -130,7 +128,8 @@ Owner items D-1..D-3 (summary and menus), L-1..L-5 (LAN access) and K-1..K-3 (ca
   **Until the day menu (the three day lines and `voice.days_choose`) is approved, choosing a kind
   of doctor goes straight to that kind's nearest free times** (the earlier approved flow), never
   to silence and never to a day menu without its closing line
-  (`test_day_menu_not_approved_offers_the_nearest_times`). Specialties outside the two pages (ENT, orthopaedics, psychiatry,
+  (`test_day_menu_not_approved_offers_the_nearest_times`). The re-wording was approved by
+  guard B (owner, 2026-12-24); the day menu is live once the backend runs this code. Specialties outside the two pages (ENT, orthopaedics, psychiatry,
   endocrinology) are booked by speech or through the front desk.
 
 ### §9 K-3: Urdu staff replies during a call takeover (`services/voice/urdu_tts.py`) - OFF by default
@@ -155,7 +154,7 @@ Owner items D-1..D-3 (summary and menus), L-1..L-5 (LAN access) and K-1..K-3 (ca
 - **K-3 stays OFF** until a native Urdu speaker has listened to converted samples (owner
   decision); then `CLINIC_VOICE_STAFF_URDU=1` in `deploy/.env` (no compose change).
 
-### §10 "You have sugar": a deterministic rule (owner decision 2026-12-24) - HELD, rule 7
+### §10 "You have sugar": a deterministic rule (owner decisions 2026-12-24)
 
 - Gap: "You have sugar" / "آپ کو شوگر ہے" / "aap ko sugar hai" (sugar = diabetes colloquially)
   was caught only by guard B. ("Your sugar is high" is already a result disclosure, H03-C11.)
@@ -165,13 +164,29 @@ Owner items D-1..D-3 (summary and menus), L-1..L-5 (LAN access) and K-1..K-3 (ca
   existing transliteration; not "sugar test / sugar-free / sugar readings". A new safety test
   file H03-C15 (19 diagnoses blocked without a model, 8 look-alikes pass, the gate blocks it,
   no catalog form trips it). H03-C3 and H03-C11 still pass.
-- **Held:** `tests/safety/test_h20_devanagari_blind_spot.py::
-  test_h20_c3_non_devanagari_behaviour_unchanged` fails: the golden pins the detector patterns'
+- First held by rule 7: `tests/safety/test_h20_devanagari_blind_spot.py::
+  test_h20_c3_non_devanagari_behaviour_unchanged` failed. The golden pins the detector patterns'
   hash, and one synthetic text, a doctor's question in `datasets/consultations` train
-  ("Aap ko sugar kitne saal se hai?", "how many years have you had sugar?"), would newly be
-  classed as a diagnosis. Regenerating the golden needs the owner's rule-7 OK (as in ADR 0037
-  §3). The change is therefore not committed; it is kept as a patch in the gitignored
-  `.local/pending/` folder.
+  ("Aap ko sugar kitne saal se hai?", "how many years have you had sugar?"), is newly classed
+  as a diagnosis.
+- **Owner rule-7 approval (2026-12-24), with a condition:** the golden may be updated, but the
+  rule applies ONLY to patient-facing outbound text (templates, staff messages to patients,
+  after-visit summaries, staff text on a call), never to clinician-facing text (consultation
+  transcripts, notes, Ask-the-record) or to inbound patient messages.
+- **Golden diff: two lines** in `tests/fixtures/normalise_golden.json`, the
+  `detectors_without_devanagari` pattern hash and the one consultation case. For that case
+  only the detector codes changed (`[]` -> `["content.diagnosis"]`); fold, normalise,
+  language and the red-flag route and hits are identical (checked by recomputing each part
+  with and without the rule). The two entries were replaced in place, not regenerated with
+  `--write`, which would have added texts written since the golden was made (as ADR 0037 §3).
+- **The condition, tested (H03-C15):** an allow-list test pins every runtime module that may
+  run the detectors (outbound gate, template approval and its overrides, staff-message
+  checks, staff text in a taken-over chat or call, after-visit summary checks) and every
+  caller of the staff-message checks; none is in Ask-the-record, triage, intake, speech,
+  the red-flag engine, the inbound check or the chat engine's inbound path. A new importer fails
+  until it is reviewed. By behaviour: the same sentence in a consultation record and in an
+  Ask-the-record answer quoting it is returned unchanged; inbound "I have sugar" /
+  "mujhe sugar hai" / "مجھے شوگر ہے" routes as before.
 
 ## Consequences
 
@@ -179,7 +194,7 @@ Owner items D-1..D-3 (summary and menus), L-1..L-5 (LAN access) and K-1..K-3 (ca
 - LAN staff use the app without a VPN; the LAN surface is one TLS port on the gateway.
 - Keypad-only callers can choose a kind of doctor and a day.
 - Follow-ups: the native-speaker check; listening to K-3 output before switching it on; the
-  "sugar" rule (§10, held for the H20-C3 golden); an "any doctor" keypad option if the owner wants
+  the "sugar" rule's scope (§10) for any new outbound path; an "any doctor" keypad option if the owner wants
   one (it would need a fourth option or a page).
 
 ## Evidence

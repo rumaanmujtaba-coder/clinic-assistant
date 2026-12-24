@@ -14,28 +14,26 @@
   login lockout (5 / 15 min, all origins) + LAN sign-in rate limit, `scripts/db/add_staff.py`,
   `docs/guides/lan-access.md`. H11-C1 narrow exception (owner-approved L-3) with tests.
 - **K-1** doctor names in Urdu script match the provider list (`services/voice/provider_match.py`).
-- **K-2** keypad booking: kind of doctor -> day -> time. Owner approved 5 of 6 templates; guard B
-  refused `voice.days_choose`, re-worded once with context (no override). Until the day menu is
+- **K-2** keypad booking: kind of doctor -> day -> time. All 6 templates approved
+  (`voice.days_choose` v2 after one re-wording; no override). If the day menu is ever not
   approved, choosing a kind of doctor goes to its nearest free times (tested; never silence).
 - **K-3** Urdu staff replies on a call (`services/voice/urdu_tts.py`): built, tested, **OFF by
   default** (owner: on only after a native speaker has heard converted samples). Owner-approved
   rule-7 change: the takeover safety test covers both states.
-- **"Sugar" rule (owner asked for it): HELD by rule 7, not committed.** Built + tested (H03-C15),
-  but the H20-C3 golden safety test fails: pattern hash, and the synthetic consultation question
-  "Aap ko sugar kitne saal se hai?" would newly be blocked. Patch kept in gitignored
-  `.local/pending/` (`sugar-rule.patch`, `test_h03_c15_sugar_diagnosis.py`). ADR 0039 §10.
+- **"Sugar" rule (H03-C15):** deterministic `content.diagnosis` for "you have sugar" (EN / UR /
+  Roman / Devanagari). Owner-approved rule-7 update of the H20-C3 golden: two lines (pattern
+  hash + one synthetic consultation question). Condition: patient-facing outbound text only;
+  tested by an allow-list of the modules that run the detectors and by Ask-the-record /
+  inbound behaviour. ADR 0039 §10.
 
-**Tests:** `pytest -m "not live"` 2361 passed, 28 skipped, 0 failed; web vitest 27 files / 254 tests passed, tsc clean;
-pre-commit clean. No live, Playwright or load tests; no Docker changes; no model called (rule 15
-not triggered).
+**Tests:** `pytest -m "not live"` 2412 passed, 28 skipped, 0 failed; web vitest 27 files / 254 tests passed, tsc
+clean; pre-commit clean (all files staged first). No live, Playwright or load tests; no Docker
+changes; no model called (rule 15 not triggered).
 
-**Waiting for the owner**
-1. Approve the re-worded `voice.days_choose` (command in the session report).
-2. Rule-7 OK (or not) to regenerate the H20-C3 golden for the "sugar" rule; then apply the patch
-   from `.local/pending/`, `scripts/safety/normalise_golden.py --write`, run the suite, commit.
-3. Step-0 check, DB to 0026, backend build, `up -d --no-deps backend voice`, web build; then,
+**Waiting for the owner** (nothing deployed by Claude Code; the owner deploys after testing)
+1. Step-0 check, DB to 0026, backend build, `up -d --no-deps backend voice`, web build; then,
    for LAN access, the certificate, `nginx -t` pre-check and gateway restart with the override.
-4. Native-speaker check of the new Urdu strings and of K-3 converted samples (owner arranges
+2. Native-speaker check of the new Urdu strings and of K-3 converted samples (owner arranges
    once LAN access is live).
 
 ## Session handoff (2026-12-24, later: owner decisions on ADR 0038; superseded by the entry above)
