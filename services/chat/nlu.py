@@ -47,7 +47,7 @@ from services.chat.intent import (
     with_parsed_when,
 )
 from services.chat.specialty_words import specialty_in
-from services.models.limiter import is_queue_full
+from services.models.limiter import UNDERSTANDING, is_queue_full
 
 PROMPT_VERSION = "call-nlu-30b-v2"  # v2: ophthalmology in the closed list (ADR 0041)
 MAX_TOKENS = 140
@@ -346,6 +346,7 @@ class NluClassifier:
                 },
                 priority="other",
                 channel=self.channel,
+                purpose=UNDERSTANDING,  # 4 s per attempt, same 5 s deadline (ADR 0041 §7)
             )
         except Exception as exc:  # noqa: BLE001 - never raises; the engine falls back
             msg = type(exc).__name__.lower() + str(exc).lower()
@@ -361,6 +362,23 @@ class NluClassifier:
             return NluOutcome("unparseable", call_id=call_id, model_id=self.model_id,
                               prompt_version=PROMPT_VERSION)  # fmt: skip
         return outcome_from(p, text, today, call_id, self.model_id)
+
+
+_PART_WORDS = {
+    "morning": ("morning", "subah", "subha", "sobah", "صبح", "सुबह"),
+    "afternoon": ("afternoon", "dopahar", "dopehar", "دوپہر", "दोपहर"),
+    "evening": ("evening", "shaam", "sham", "شام", "शाम"),
+}
+_PART = {w: p for p, ws in _PART_WORDS.items() for w in ws}
+_PART_TOKEN = re.compile(r"[^\s.,!?؟۔،\"'()]+", re.UNICODE)
+_NOT_A_PART = re.compile(r"good (morning|afternoon|evening)|(subah|صبح) (bakhair|بخیر)")
+
+
+def part_in(text: str) -> str | None:
+    """The ONE part of the day in the caller's own words ("subah wala"), else None."""
+    said = _NOT_A_PART.sub(" ", (text or "").casefold())
+    found = {_PART[w] for w in _PART_TOKEN.findall(said) if w in _PART}
+    return found.pop() if len(found) == 1 else None
 
 
 def outcome_from(p: dict[str, Any], text: str, today: dt.date, call_id: str | None = None,
@@ -379,6 +397,11 @@ def outcome_from(p: dict[str, Any], text: str, today: dt.date, call_id: str | No
             slots["week"] = "1"
     if p.get("time"):
         slots["time"] = p["time"]
+    # "the morning one" without a clock time: only the part of the day counts. A time the model
+    # adds would pick one of two morning times the caller did not tell apart (ADR 0041 §4).
+    part = part_in(text)
+    if part and "time" not in with_parsed_when({}, text, today):
+        slots.pop("time", None)
     slots = with_parsed_when(slots, text, today)
     if "week" in slots and slots.get("date") != (d.isoformat() if d else None):
         slots.pop("week")  # the words named a day: that day, not a week
@@ -386,7 +409,7 @@ def outcome_from(p: dict[str, Any], text: str, today: dt.date, call_id: str | No
         "ok", p["intent"], slots, call_id, model_id, PROMPT_VERSION,
         confidence=p.get("confidence", "low"), option_ref=p.get("option_ref"),
         doctor_id=p.get("doctor_id"), date_expr=p.get("date_expr") or DateExpr(),
-        part_of_day=p.get("part"),
+        part_of_day=part or p.get("part"),
     )  # fmt: skip
 
 

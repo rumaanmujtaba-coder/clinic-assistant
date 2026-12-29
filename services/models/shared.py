@@ -364,10 +364,12 @@ class SharedModelClient:
         seed: int | None = None,
         priority: str = OTHER,
         channel: str = "chat",
+        purpose: str | None = None,
     ) -> ModelResult:
         """`priority`: `safety` (red-flag classifier, inbound guard B) or `other`. `channel`
         selects the queue-wait limit of a safety call (voice shorter than chat). The time spent
-        queued counts toward this call's deadline (H18-C5)."""
+        queued counts toward this call's deadline (H18-C5). `purpose` "understanding" has its own
+        per-attempt timeout (ADR 0041 §7)."""
         if not prompt_version or not prompt_version.strip():
             raise ValueError("prompt_version is required for every model call (rule 4)")
         st = self.monitor.status(self.endpoint.name)
@@ -400,7 +402,7 @@ class SharedModelClient:
                 response_format=response_format,
                 seed=seed,
                 budget_s=budget,
-                timeout_s=self.limiter.config.attempt_timeout(priority, channel),
+                timeout_s=self.limiter.config.attempt_timeout(priority, channel, purpose),
             )
         finally:
             self.limiter.release()

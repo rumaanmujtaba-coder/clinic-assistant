@@ -209,7 +209,7 @@ class NluMixin:
             if ref.status == "clarify" or (i == "choose_option" and ref.status == "none"):
                 self._clarify_option(offer, language, res)
                 return True
-        if i in ("choose_option", "other", "confirm") and specialty_in(text) and (
+        if i in ("choose_option", "other", "confirm", "faq_services") and specialty_in(text) and (
                 offer is None or offer[0] == "menu"):  # fmt: skip
             # "skin doctor" / "bachon ka doctor" with nothing else on the line: a booking
             from dataclasses import replace  # noqa: PLC0415

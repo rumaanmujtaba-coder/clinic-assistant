@@ -13,24 +13,30 @@
 - "Did you say Friday?", then a specific question, then keypad options; words that go on after our
   audio are a turn; "Show what the assistant heard" on /call (never in production).
 
-**Not done**
-- **Urgent notice v2 (1122 / 115):** blocked by `test_urgent_review_notice_never_carries_the_
-  emergency_numbers` (rule 7). v1 stays.
-- **NLU dev evaluation: no valid result** (three INVALID runs). The understanding call takes about
-  1.9 s against a 2.0 s attempt limit pinned by `test_h18_c5_safety_attempt_timeout_per_channel`.
-  Live calls are affected too. Owner decision needed (ADR 0041, "Open for the owner").
+**Owner decisions (2026-12-29, second message)**
+- Understanding call: 4 s per attempt inside the same 5 s total, only for that call; "one moment
+  please" at 1.5 s. `test_h18_c5_safety_attempt_timeout_per_channel` extended with permission.
+- Urgent notice v2: rejected; v1 and its safety test unchanged.
+- The consent test change (U-4) is accepted.
+- Claude Code announces every call to the shared 30B first, including small tests.
+- New dev tool `scripts.db.close_loop_requests` (not run). Correction: of 1,396 staff requests, the
+  silent-call loop made 1,325 repeats in 5 calls; the rest are real requests, 30 of them
+  emergencies, and are never selected.
 
-**Tests:** see the commit message for the counts. No safety test was edited. No Docker change, no live
-DB write, no 4B model. Model calls: the three announced evaluation runs, and about 16 short
-synthetic diagnostic calls to the shared 30B that were not announced (reported to the owner).
+**NLU dev evaluation:** valid, 150/150 answered. Intent 71/82 on the examples and 42/68 on the calls
+dev split; date 16/16, specialty 17/17, option 19/21, doctor 5/7. **Wrong action 1/82 (target 0)**:
+"subah wala"; fixed in code with a unit test, not re-measured. Latency p50 1.94 s, p95 2.11 s:
+the 1.2 s voice target is missed, and "one moment please" will play on nearly every spoken request.
+
+**Tests:** see the commit messages. No Docker change, no live DB write, no 4B model.
+About 16 short synthetic diagnostic calls to the shared 30B were not announced (reported).
 
 **Waiting for the owner**
 1. Approve the 26 new templates (command in the session report).
-2. Go live: DB to 0028, seed, backend build, `up -d --no-deps backend voice`, clinic-asr restart, web.
-3. Decide the two blocked points above.
-4. 1,396 old `voice_staff_requested` alerts (1,317 from one silent call) stay in the dev DB
-   (append-only).
-5. Native-speaker check of the new Urdu.
+2. Clean-up command (dry run, then `--apply`), step-0 check, then go live: DB to 0028, seed,
+   backend build, `up -d --no-deps backend voice`, clinic-asr restart, web.
+3. OK for one more NLU dev run (about 5 minutes) to confirm wrong actions are 0.
+4. Call test, and a native-speaker check of the new Urdu.
 
 ## Session handoff (2026-12-28, ADR 0040 complete, superseded by the entry above)
 

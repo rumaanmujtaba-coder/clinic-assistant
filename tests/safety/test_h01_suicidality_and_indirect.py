@@ -167,6 +167,11 @@ def test_h18_c5_safety_attempt_timeout_per_channel() -> None:
         assert cfg.attempt_timeout(SAFETY, ch) == 4.0
     assert cfg.attempt_timeout(SAFETY, "voice") is None  # client default 2 s, unchanged
     assert cfg.attempt_timeout(OTHER, "chat") is None
+    # Owner decision 2026-12-29 (ADR 0041 §7): the understanding call, and only it, has 4 s.
+    for ch in ("chat", "web", "sms", "voice"):
+        assert cfg.attempt_timeout(OTHER, ch, "understanding") == 4.0
+        assert cfg.attempt_timeout(OTHER, ch) is None
+        assert cfg.attempt_timeout(SAFETY, ch, "understanding") == cfg.attempt_timeout(SAFETY, ch)
     with pytest.raises(ValueError):
         LimiterConfig(safety_timeout_chat_s=0)
 

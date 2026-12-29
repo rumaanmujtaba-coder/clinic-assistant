@@ -1,6 +1,6 @@
 # ADR 0041: Seamless calls: specialties, short opening, silent calls, specific questions
 
-- **Status:** Accepted (owner brief 2026-12-29); two points are open (see "Open for the owner")
+- **Status:** Accepted (owner brief 2026-12-29); §7 and §8 decided by the owner the same day
 - **Date:** 2026-12-29
 - **Deciders:** Rumaan Mujtaba (project owner); implemented by Claude Code
 
@@ -76,6 +76,39 @@ Each recognised turn, whether it was unclear and why, and what was understood. S
 caller's own browser, never logged or stored, answers to identity questions masked, and never
 sent when the deployment profile is production.
 
+### §7 Understanding call: 4 s per attempt (owner decision 2026-12-29)
+
+- Only the one understanding call per turn (`purpose="understanding"`) gets 4 s per attempt
+  instead of 2 s, on every channel, inside the same 5 s total. Safety calls (classifier, guard B)
+  keep their limits, and every other call keeps 2 s.
+  `test_h18_c5_safety_attempt_timeout_per_channel` was extended with the owner's permission; none
+  of its earlier assertions changed.
+- Condition: no dead air. `voice.one_moment` (approved) plays 1.5 s after the final transcript if
+  no reply is ready. The 6 s hand-off to staff stays, and is later than the 5 s total.
+- **Voice target (M-01, p95 1.2 s from end of speech to first reply audio): NOT met.** Measured 2026-12-29,
+  one request at a time (150 calls): p50 1.94 s, p95 2.11 s, fastest 1.56 s, slowest 2.18 s;
+  37 of 150 exceeded the old 2.0 s limit. This one stage is already over the whole target, before
+  end-of-turn, ASR and TTS. The full turn was not re-measured. So "one moment please" will play on
+  nearly every turn that needs the understanding call; keys, plain yes / no and identity answers
+  do not use it. A shorter output or prompt is the next lever.
+- Cost: a slow understanding call can hold one of our 4 request slots for up to 5 s (before: about
+  4 s). A safety call still goes first in the queue, and if it gets no slot in time it fails
+  closed as before.
+
+### §8 Urgent notice: v1 stays (owner decision 2026-12-29)
+
+Version 2 ("In an emergency, call 1122 or 115.") is rejected and its safety test is unchanged. The
+emergency numbers stay exclusive to the emergency and "staff will reply" messages, so they never
+become background noise. Any red flag still gets the emergency advice.
+
+### §9 Clean-up of the loop's requests (dev only, run by the owner)
+
+`scripts/db/close_loop_requests.py`: dry run by default, refused in production, asks for the
+account's password. It closes only the repeated `no_response` requests of ended calls that have no
+escalation and no emergency alert; the first request of each call stays. Each one gets its own
+`callback_outcomes` row ("done") and audit entry; alert rows never change. The live queue hides a
+closed `review` staff request, never an emergency one.
+
 Migration 0028 adds only constraint values: offer kind `clarify_heard`, event kind `silent_end`.
 
 ## Options considered
@@ -84,17 +117,6 @@ Migration 0028 adds only constraint values: offer kind `clarify_heard`, event ki
    slots (safety test H12-C4), and the text would depend on what the caller said.
 2. **Accept "one" / "ایک" as spoken consent.** Rejected: noise is often transcribed so.
 3. **Accept a doubtful "yes" on a read-back.** Rejected: the wrong-action rate must stay 0.
-
-## Open for the owner
-
-Both are blocked by an existing safety test. Rule 7: not worked around.
-
-1. **Urgent notice v2** ("In an emergency, call 1122 or 115."):
-   `test_urgent_review_notice_never_carries_the_emergency_numbers` forbids those numbers in it.
-2. **Timeout of the understanding call.** It takes about 1.9 s on the shared 30B; the client gives
-   2.0 s per attempt. Under any extra load it is cut off, retried and cut off again, the circuit
-   breaker opens, and calls go to "AI unavailable". One attempt of 4 s inside the same 5 s
-   deadline would fix it. `test_h18_c5_safety_attempt_timeout_per_channel` pins the 2 s.
 
 ## Consequences
 
@@ -107,9 +129,26 @@ Both are blocked by an existing safety test. Rule 7: not worked around.
 
 - Unit tests at state-machine level, EN / UR, voice and keys, also with the AI unavailable:
   `tests/chat/test_adr0041_specialties.py`, `tests/voice/test_adr0041_*.py`,
-  `apps/web/tests/owner-adr0041.test.tsx`. No safety test was edited.
-- **NLU dev evaluation: NO valid result.** Three runs on 2026-12-29 were INVALID (150, 150 and
-  129 of 150 calls faulted; the limit is 2 %). In the third (one request at a time) the 21 answered
-  calls took 1.73-1.98 s; the faults were two attempts cut off at 2.0 s each, then the open breaker.
-  Accuracy and the wrong-action rate are therefore NOT measured for prompt `call-nlu-30b-v2`.
-  The dev examples now also score the kind of doctor (17 new examples).
+  `apps/web/tests/owner-adr0041.test.tsx`. One safety test was
+  extended with the owner's permission (§7).
+- NLU dev evaluation at 2 s per attempt: NO valid result. Three runs on 2026-12-29 were INVALID
+  (150, 150 and 129 of 150 calls faulted; the limit is 2 %). The 21 answered calls took
+  1.73-1.98 s; the rest were cut off at 2.0 s, then the breaker opened.
+- **NLU dev evaluation at 4 s per attempt (2026-12-29 07:28-07:33 UTC, `--workers 1`): valid,
+  150 of 150 answered.** `eval/shared/results/2026-12-29/nlu_dev.json`, prompt
+  `call-nlu-30b-v2`, dev data only:
+
+  | | Result |
+  |---|---|
+  | Intent, written examples | 71/82 (EN 34/40, UR 18/20, Roman Urdu 16/19, mixed 3/3) |
+  | Intent, calls dev split | 42/68 (`verify_identity` is not in the prompt's list) |
+  | Reference to an offered option | 19/21 |
+  | Doctor | 5/7 (the other 2 are asked back) |
+  | Date / time / specialty | 16/16, 1/1, 17/17 |
+  | **Wrong action (target 0)** | **1/82** |
+
+  The wrong action: "subah wala" ("the morning one") picked one of two morning times. Fixed after
+  the run in code: the part of the day is read from the caller's own words, and a time the model
+  adds to it is ignored. A unit test covers every option / time / part the model could return.
+  Also after the run: a kind of doctor heard as a "services" question starts a booking. **Neither
+  fix has been re-measured on the model; the recorded rate stays 1/82.**

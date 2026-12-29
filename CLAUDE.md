@@ -124,6 +124,7 @@ make eval                                # eval harness -> eval/results/<date>/r
 uv run python -m scripts.db.bootstrap --seed-profile   # dev/test only: seed path (ADR 0010 §9)
 uv run python -m scripts.db.seed_templates             # dev/test only: catalog -> DB, unguarded seed approvals (ADR 0013 §5)
 uv run python -m scripts.db.seed_specialties [--dry-run]    # dev only: synthetic doctors + free times, next 14 days (ADR 0041)
+uv run python -m scripts.db.close_loop_requests --user U --reason "..." [--apply]   # dev only: close repeated silent-call staff requests (ADR 0041 §9)
 uv run detect-secrets scan --exclude-files '^uv\.lock$' --exclude-files '^deploy/models/lock/' --exclude-files '^datasets/[^/]+/(manifest\.json|frozen/)' --exclude-files '^eval/results/[0-9-]+/report\.json$' --exclude-files '^tests/fixtures/normalise_golden\.json$' > .secrets.baseline   # refresh baseline (review the diff!)
 
 make web                                  # web app (ADR 0019): npm ci + colour check + build + unit + a11y

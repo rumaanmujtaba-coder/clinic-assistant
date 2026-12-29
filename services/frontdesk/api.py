@@ -835,6 +835,11 @@ def queue(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
         "ON encode(sha256(convert_to(c.ref, 'UTF8')), 'hex') = a.session_ref_sha256 "
         "LEFT JOIN clinic.chat_conversation_mode m ON m.id = c.id "
         "WHERE a.audience = 'front_desk' AND a.created_at > now() - interval '24 hours' "
+        # ADR 0041 §5: a repeated request of the silent-call loop closed by
+        # scripts.db.close_loop_requests. An emergency request is never hidden.
+        "AND NOT (a.kind = 'voice_staff_requested' AND a.severity = 'review' AND EXISTS "
+        "(SELECT 1 FROM clinic.callback_outcomes o WHERE o.alert_id = a.id "
+        "AND o.outcome = 'done')) "
         "ORDER BY a.created_at DESC LIMIT 200"
     ).fetchall()
     # Phase 8 (ADR 0024 item 3): triage results of the last 24 h, confirmed (approved) first,

@@ -35,6 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 SAFETY, OTHER = "safety", "other"
+UNDERSTANDING = "understanding"  # `purpose` of the one understanding call per turn (ADR 0040)
 _RANK = {SAFETY: 0, OTHER: 1}
 
 
@@ -88,6 +89,9 @@ class LimiterConfig:
     # voice None = the client default (2 s), unchanged. Inside the 5 s overall deadline.
     safety_timeout_chat_s: float = 4.0
     safety_timeout_voice_s: float | None = None
+    # Per-attempt timeout of the UNDERSTANDING call only (owner decision 2026-12-29, ADR 0041
+    # §7), every channel, inside the same 5 s deadline. No other call uses it.
+    understanding_timeout_s: float = 4.0
 
     def __post_init__(self) -> None:
         if self.max_in_flight < 1 or self.max_queue < 0:
@@ -96,6 +100,8 @@ class LimiterConfig:
             self.safety_timeout_voice_s is not None and self.safety_timeout_voice_s <= 0
         ):
             raise ValueError("safety attempt timeouts must be > 0")
+        if self.understanding_timeout_s <= 0:
+            raise ValueError("understanding attempt timeout must be > 0")
         if min(self.safety_wait_chat_s, self.safety_wait_voice_s, self.other_wait_s) < 0:
             raise ValueError("wait limits must be >= 0")
 
@@ -113,11 +119,14 @@ class LimiterConfig:
             ),
         )
 
-    def attempt_timeout(self, priority: str, channel: str) -> float | None:
-        """Per-attempt timeout for this call, or None for the client default."""
+    def attempt_timeout(
+        self, priority: str, channel: str, purpose: str | None = None
+    ) -> float | None:
+        """Per-attempt timeout for this call, or None for the client default. A safety call keeps
+        its own limits whatever its `purpose`."""
         if priority == SAFETY:
             return self.safety_timeout_voice_s if channel == "voice" else self.safety_timeout_chat_s
-        return None
+        return self.understanding_timeout_s if purpose == UNDERSTANDING else None
 
     def max_wait(self, priority: str, channel: str) -> float:
         if priority == SAFETY:

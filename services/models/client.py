@@ -153,6 +153,7 @@ class ModelClient:
         timeout_s: float | None = None,
         priority: str | None = None,  # used by SharedModelClient's limiter; ignored here
         channel: str | None = None,  # idem
+        purpose: str | None = None,  # idem
     ) -> ModelResult:
         """`budget_s` (optional) shortens the overall deadline for this call, e.g. by the time
         it already spent in a client-side queue (H18-C5). `timeout_s` (optional) overrides the

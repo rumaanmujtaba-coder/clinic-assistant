@@ -459,9 +459,20 @@
     is a fixed text; its value is computed in code and nothing is booked without the read-back.
   - **H11-C6:** the /call test panel goes only to the caller's own browser, is never logged or
     stored, masks identity answers and is never sent in production.
-  - **H18, open:** the understanding call takes about 1.9 s against a 2.0 s attempt limit; load on
-    the shared 30B then gives "AI unavailable". The limit is pinned by a safety test (H18-C5):
-    owner decision needed (ADR 0041).
+  - **H18-C5, owner decision:** the understanding call, and only it, has 4 s per attempt inside the
+    same 5 s total. Limits of the classifier and guard B are unchanged. The caller hears "one
+    moment please" 1.5 s after the final transcript, and staff get the call at 6 s. **The voice target
+    (M-01, p95 1.2 s) is not met:** this call alone took p50 1.94 s / p95 2.11 s (150 dev calls).
+    Wrong actions on dev: 1/82 (target 0), a wrong time picked for "the morning one"; fixed in
+    code, not re-measured. Booking still needs the read-back and a clear yes.
+    New load effect: a slow understanding call can hold a request slot for up to 5 s; a safety
+    call that then gets no slot in time fails closed (hand-off), as before.
+  - **H01, owner decision:** the urgent notice stays v1, without 1122 / 115. Those numbers stay
+    exclusive to the emergency and "staff will reply" messages; any red flag still gets the
+    emergency advice. Its safety test is unchanged.
+  - **H10 / H13, clean-up tool:** `scripts/db/close_loop_requests.py` (dev only, run by the owner,
+    audited per item) closes only repeated no-response staff requests of severity `review`. It
+    can't select an escalation, an emergency or a caller's own request.
 
 ## Scales
 

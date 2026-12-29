@@ -117,6 +117,31 @@ def test_references_need_agreement_never_a_guess(kw, extra, want) -> None:  # no
     assert (r.status, r.ref) == want
 
 
+@pytest.mark.parametrize("text", ["subah wala", "صبح والا", "the morning one"])
+def test_two_morning_times_are_asked_back_whatever_the_model_says(text) -> None:  # noqa: ANN001
+    """NLU dev run 2026-12-29: "subah wala" picked one of two morning times (a wrong action)."""
+    mon = dt.date(2031, 1, 6)
+    for ref in (None, "a", "b"):
+        for hhmm in ("", "09:00", "10:30"):
+            for part in (None, "morning", "evening"):
+                p = {"intent": "choose_option", "confidence": "high", "option_ref": ref,
+                     "time": hhmm, "part": part}  # fmt: skip
+                o = nlu.outcome_from(p, text, mon)
+                assert nlu.resolve_reference(o, OPTS).status == "clarify", p
+    one = [_opt("a", "09:00"), _opt("e", "17:00")]
+    o = nlu.outcome_from({"intent": "choose_option", "confidence": "high", "option_ref": "a"},
+                         text, mon)  # fmt: skip
+    assert nlu.resolve_reference(o, one) == nlu.Reference("ok", "a")
+
+
+@pytest.mark.parametrize(("text", "want"), [
+    ("subah wala", "morning"), ("shaam ko", "evening"), ("دوپہر", "afternoon"),
+    ("good morning, a doctor please", None), ("morning or evening", None), ("the first", None),
+])  # fmt: skip
+def test_part_of_the_day_from_the_callers_own_words(text, want) -> None:  # noqa: ANN001
+    assert nlu.part_in(text) == want
+
+
 def test_doctor_resolution_strong_match_or_agreement_else_asked() -> None:
     docs = [nlu.Doctor("p1", "Dr A"), nlu.Doctor("p2", "Dr B")]
 
