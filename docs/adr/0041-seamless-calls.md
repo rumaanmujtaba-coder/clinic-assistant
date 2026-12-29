@@ -159,3 +159,8 @@ Migration 0028 adds only constraint values: offer kind `clarify_heard`, event ki
   return for the phrases that must be asked back. A reference with nothing code can check ("that
   one", "the last one", a misheard doctor's name) still rests on the model at high confidence; the
   read-back and the caller's own "yes" follow before anything is booked, moved or cancelled.
+- **Third run, with the general fix (08:06-08:11 UTC): valid, 150 of 150. Wrong action 0/82.**
+  Intent 70/82 and 42/68, option 18/21, doctor 5/7, date 16/16, time 1/1, specialty 17/17; latency
+  p50 1.91 s, p95 2.08 s. The committed `nlu_dev.json` is this run. One run of 0 on dev data is not
+  proof of 0. Price of the stricter rule: 5/82 are asked back (3/82 and 4/82 before), including two
+  clear ones, "دوسرا والا ٹھیک ہے" ("the second one is fine") and "Dr Qureshi wala slot de dein".

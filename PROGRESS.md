@@ -26,7 +26,7 @@
 **NLU dev evaluation:** valid, 150/150 answered. Intent 71/82 on the examples and 42/68 on the calls
 dev split; date 16/16, specialty 17/17, option 19/21, doctor 5/7. **Wrong action 1/82 (target 0)**:
 "subah wala"; second run also 1/82, "the one on Thursday". Fixed in general: only the caller's own
-words narrow a choice (ADR 0041, Evidence). Latency p50 1.94 s, p95 2.11 s:
+words narrow a choice (ADR 0041, Evidence). **Third run with that fix: 0/82**; 5/82 asked back. Latency p50 1.94 s, p95 2.11 s:
 the 1.2 s voice target is missed, and "one moment please" will play on nearly every spoken request.
 
 **Tests:** see the commit messages. No Docker change, no live DB write, no 4B model.

@@ -465,7 +465,7 @@
     (M-01, p95 1.2 s) is not met:** this call alone took p50 1.94 s / p95 2.11 s (150 dev calls).
     Wrong actions on dev: 1/82 in each of two runs (target 0): one of two fitting times picked
     for "the morning one", then "the one on Thursday". Fixed in code: only the caller's own words
-    narrow a choice (ADR 0041, Evidence). Booking still needs the read-back and a clear yes.
+    narrow a choice (ADR 0041, Evidence). Third run with the fix: 0/82 (one dev run, not proof). Booking still needs the read-back and a clear yes.
     New load effect: a slow understanding call can hold a request slot for up to 5 s; a safety
     call that then gets no slot in time fails closed (hand-off), as before.
   - **H01, owner decision:** the urgent notice stays v1, without 1122 / 115. Those numbers stay
