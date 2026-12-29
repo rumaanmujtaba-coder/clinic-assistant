@@ -1,6 +1,44 @@
 # Progress
 
-## Session handoff (2026-12-24, ADR 0040 natural-language understanding: WIP, owner disconnected; READ THIS FIRST)
+## Session handoff (2026-12-28, ADR 0040 complete, waiting for approval of 2 re-worded templates; READ THIS FIRST)
+
+**Done (items 1-9, T-a, L-1..L-3; ADR 0040; migration 0027)**
+- One understanding call, references, clarifying questions, out of scope / abuse, for chat and
+  calls, with unit tests (EN / UR, voice and keys, model unavailable).
+- "Did you mean Dr X?": on a call only after identity (`voice.clarify_doctor`, PHI template); in
+  chat a card. A first name alone is asked back.
+- Key-only interruption by default; "Let me interrupt by speaking" switch and "Press any key to
+  interrupt" hint on /call. Speech over the assistant is safety-checked but not acted on.
+- Whisper priming built, OFF (`CLINIC_VOICE_ASR_PRIMING`); needs measuring first.
+- T-a: rules judge intake button answers (`services/intake/urgency.py`). Train / dev on the 30B:
+  recall 52/52 and 99/99 before and after, no emergency lowered (table in ADR 0040). Owner
+  2026-12-28: "severe, today" is URGENT live (notice, same-day offer, staff alert; intake goes on).
+- E-5: `*` replays the menu at once, without a model, also in keypad mode.
+- E-15: two AI-unavailable moments (11:18:48, 11:20:29 PKT) were the T-a runs; the later keypad
+  calls were consent timeouts (keys pressed before the question ended, V-1). Announce model runs.
+- E-7 and anything after it: the owner's message was cut off at "skin doctor / women's"; NOT done.
+- Seen, not changed: after a consent timeout a silent call repeats "transfer" and a staff request
+  every 14 s until it is closed (call of 11:35 PKT).
+- L-1 "Show ended"; L-2 one banner and row per conversation; L-3 "Needs review" label.
+- Fixed on the way: in chat, re-asking a cancel / change read-back fell back to the menu.
+
+**Tests:** `pytest -m "not live"` 2518 passed, 28 skipped, 0 failed; web vitest 28 files / 262
+tests passed, tsc clean; pre-commit clean. No live, Playwright or load tests; no Docker changes; no
+4B model (rule 15 not triggered); the shared 30B only for the T-a train / dev check.
+Changed non-safety tests: spoken-interruption setup (5), T-a (`test_a11_*`, `test_phase8`,
+`test_c_owner_chat_findings`, `test_triage_visibility`), L-1 (`test_live_chats_ended`), queue label (`frontdesk.test.tsx`).
+No safety test was edited.
+
+**Waiting for the owner**
+1. 8 of 10 templates are approved. Approve the two re-worded ones (one re-wording, no override):
+   `export $(grep '^LLM_URL=' deploy/.env) && uv run python -m services.approval_tool.approve --approver rumaan --keys chat.clarify_doctor voice.abuse_warning`
+2. Then: commit, push, step-0 check, DB to 0027, backend build, `up -d --no-deps backend voice`,
+   web build. clinic-asr needs a restart only when priming is to be measured.
+3. NLU dev evaluation (owner-run, NOT run yet): `export $(grep '^LLM_URL=' deploy/.env) && uv run
+   python -m eval.shared.nlu_dev_eval`.
+4. Native-speaker check of the new Urdu (templates and web).
+
+## Session handoff (2026-12-24, ADR 0040 WIP, owner disconnected; superseded by the entry above)
 
 Stopped early at the owner's request. Nothing deployed, no model called (rule 15 not triggered),
 the NLU evaluation was NOT run. ADR 0040 itself is not written yet.
@@ -70,7 +108,7 @@ barge-in tests (after the decision above); the web toggle + hint; the dev set + 
 (give the owner the command; do not run it); ADR 0040 + hazard log + metrics-spec; then the
 template approval command (`--approver rumaan`, B only) and the step-0 / rebuild commands.
 
-## Session handoff (2026-12-24, ADR 0039: AVS labels, LAN access, call gaps; READ THIS FIRST)
+## Session handoff (2026-12-24, ADR 0039: AVS labels, LAN access, call gaps; superseded by the entry above)
 
 **Done this session (all three parts; ADR 0039; migration 0026)**
 - **D-1** neutral test labels in the after-visit summary (`services/visit_summary/order_labels.py`):

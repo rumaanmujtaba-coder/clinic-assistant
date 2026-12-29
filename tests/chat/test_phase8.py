@@ -163,9 +163,9 @@ def test_b_otp_after_verify_prompt_is_never_echoed(api, chat_templates):
 
 
 # -- intake -> draft triage -> nurse ------------------------------------------------------------
-def _intake(api, h) -> dict:  # noqa: ANN001
-    _say(api, h, "I have had a bad headache since this morning")
-    _say(api, h, "1")
+def _intake(api, h, onset: str = "1") -> dict:  # noqa: ANN001
+    _say(api, h, "I have had a bad cough since this morning")
+    _say(api, h, onset)
     _say(api, h, "3")
     return _say(api, h, "1")
 
@@ -193,7 +193,7 @@ def test_intake_creates_draft_triage_never_shown_to_patient(api, chat_templates,
     hn = {"Authorization": f"Bearer {nurse.token}"}
     d = next(x for x in api.get("/triage/drafts", headers=hn).json() if x["id"] == str(t[0]))
     assert d["answers"] == {"onset": "today", "severity": "severe", "history": "none"}
-    assert d["complaint"].startswith("I have had a bad headache") and d["proposed"] == "urgent"
+    assert d["complaint"].startswith("I have had a bad cough") and d["proposed"] == "urgent"
     r = api.post(f"/triage/{t[0]}/confirm", json={"urgency": "urgent"}, headers=hn)
     assert r.status_code == 200 and r.json()["changed"] is False
     assert su.execute(
@@ -211,7 +211,7 @@ def test_intake_creates_draft_triage_never_shown_to_patient(api, chat_templates,
 def test_nurse_changes_level_with_reason_and_roles(api, chat_templates, su, factory):
     models = fake_models(intent=FakeIntent("report_symptoms"))
     body, h = _start(api, models)
-    _intake(api, h)
+    _intake(api, h, "2")  # severe for 1-3 days: draft "soon", nothing escalated
     ref = su.execute("SELECT ref FROM chat_conversations WHERE id = %s", (body["id"],)).fetchone()[
         0
     ]
@@ -223,11 +223,11 @@ def test_nurse_changes_level_with_reason_and_roles(api, chat_templates, su, fact
     )
     nurse = factory.user("nurse")
     hn = {"Authorization": f"Bearer {nurse.token}"}
-    r = api.post(f"/triage/{tid}/confirm", json={"urgency": "soon"}, headers=hn)
+    r = api.post(f"/triage/{tid}/confirm", json={"urgency": "routine"}, headers=hn)
     assert r.status_code == 409 and r.json()["detail"] == "reason_required"
     r = api.post(
         f"/triage/{tid}/confirm",
-        json={"urgency": "soon", "reason": "pain settled, seen yesterday, phone review fine"},
+        json={"urgency": "routine", "reason": "pain settled, seen yesterday, phone review fine"},
         headers=hn,
     )
     assert r.status_code == 200 and r.json()["changed"] is True
@@ -237,10 +237,25 @@ def test_nurse_changes_level_with_reason_and_roles(api, chat_templates, su, fact
     )
     assert su.execute(
         "SELECT state, urgency, origin, replaces FROM triage_results WHERE id = %s", (new,)
-    ).fetchone() == ("approved", "soon", "staff", tid)
+    ).fetchone() == ("approved", "routine", "staff", tid)
     # a second confirm of the old draft is refused (not a draft any more)
     r = api.post(f"/triage/{tid}/confirm", json={"urgency": "urgent"}, headers=hn)
     assert r.status_code == 409
+
+
+def test_severe_today_cannot_be_lowered_by_a_nurse_while_escalated(api, chat_templates, su,
+                                                                   factory) -> None:  # fmt: skip
+    """T-a (owner 2026-12-28): severe + today is an open URGENT escalation, so the draft has a
+    floor (rule 2): only a clinician who resolves the escalation can go below it."""
+    body, h = _start(api, fake_models(intent=FakeIntent("report_symptoms")))
+    _intake(api, h)
+    sql = ("SELECT t.id FROM triage_results t JOIN chat_conversations c "
+           "ON c.ref = t.intake_ref WHERE c.id = %s")  # fmt: skip
+    tid = su.execute(sql, (body["id"],)).fetchone()[0]
+    hn = {"Authorization": f"Bearer {factory.user('nurse').token}"}
+    r = api.post(f"/triage/{tid}/confirm", json={"urgency": "soon", "reason": "settled"},
+                 headers=hn)  # fmt: skip
+    assert r.status_code == 409 and r.json()["detail"] == "below_escalation_floor"
 
 
 def test_frontdesk_conversations_sorted_by_triage_not_arrival(api, chat_templates, su, factory):
@@ -249,7 +264,7 @@ def test_frontdesk_conversations_sorted_by_triage_not_arrival(api, chat_template
     _say(api, h1, "I have a rash on my arm")
     _say(api, h1, "4"), _say(api, h1, "1"), _say(api, h1, "1")  # routine
     second, h2 = _start(api, models)
-    _intake(api, h2)  # urgent, arrived later
+    _intake(api, h2, "2")  # soon, arrived later (severe + today is escalated: pinned above)
     fd = factory.user("front_desk")
     convs = api.get(
         "/frontdesk/conversations", headers={"Authorization": f"Bearer {fd.token}"}

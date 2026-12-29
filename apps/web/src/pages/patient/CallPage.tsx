@@ -33,6 +33,7 @@ export function CallPage() {
   const [aiDown, setAiDown] = useState(false);
   const [digits, setDigits] = useState("");
   const [ptt, setPtt] = useState(false); // push-to-talk (ADR 0036); hands-free is the default
+  const [speechBarge, setSpeechBarge] = useState(false); // ADR 0040: interruption by key is the default
   const [held, setHeld] = useState(false);
   const [typed, setTyped] = useState("");
   const [sent, setSent] = useState<string[]>([]);
@@ -105,9 +106,10 @@ export function CallPage() {
       onAiUnavailable: () => setAiDown(true),
     });
     session.current = s;
+    if (ptt) s.setPushToTalk(true);
+    if (speechBarge) s.setSpeechBarge(true);
     try {
-      await s.start();
-      if (ptt) s.setPushToTalk(true);
+      await s.start(); // sends both choices once connected
     } catch {
       setStatus("unavailable");
     }
@@ -154,6 +156,10 @@ export function CallPage() {
           {t(STATUS_KEY[status])}
           {inCall && ` — ${t(speaking ? "call.speaking" : "call.listening")}`}
         </p>
+        {/* ADR 0040: not during the introduction or the emergency advice (a key never cuts them) */}
+        {inCall && speaking && !emergency && status !== "consent" && (
+          <p className="note" data-testid="call-interrupt-hint">{t("call.interrupt.hint")}</p>
+        )}
         <div className="row">
           {/* Separate keys: focus never carries from "Start call" onto "Hang up" (Space / Enter
               pressed after starting must not end the call). */}
@@ -197,6 +203,19 @@ export function CallPage() {
             {t(held ? "call.ptt.holding" : "call.ptt.hold")}
           </Button>
         )}
+      </section>
+
+      <section className="card stack" aria-labelledby="call-barge-h">
+        <h2 id="call-barge-h">{t("call.barge.title")}</h2>
+        <label className="row">
+          <input type="checkbox" checked={speechBarge} onChange={(e) => {
+              setSpeechBarge(e.target.checked);
+              session.current?.setSpeechBarge(e.target.checked);
+              e.target.blur(); // Space stops the assistant, not this box
+            }} data-testid="call-barge-toggle" />
+          {t("call.barge.toggle")}
+        </label>
+        <p className="muted">{t("call.barge.help")}</p>
       </section>
 
       <section className="card stack" aria-labelledby="call-keypad-h">

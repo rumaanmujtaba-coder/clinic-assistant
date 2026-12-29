@@ -2,8 +2,9 @@
 
 A-2: every web chat, verified or not, is in Live chats when it was ACTIVE in the last 24 h (the
 window used to be on the creation time, so a chat started the day before and still active today
-was missing), and any conversation with an open escalation is listed however old. Order:
-escalations by severity, then the newest activity first.
+was missing). L-1 (owner 2026-12-24, ADR 0040): the window applies to every conversation; an older
+one with an open escalation is on the Escalations page and in the Live queue. Order: active
+before ended, then escalations by severity, then the newest activity first.
 
 A-3: a call that hung up (voice_call_events 'call_ended') and a chat idle for
 CLINIC_CHAT_IDLE_END_MINUTES are "ended": take-over, staff text and quick replies are refused
@@ -71,7 +72,7 @@ def test_a2_window_is_last_activity_verified_or_not(api, su, factory, chat_templ
     ver, _ = _old_chat(su, created="3 days", last_msg="1 hour", patient_id=pid)
     # nothing for 2 days: not listed
     stale, _ = _old_chat(su, created="3 days", last_msg="2 days")
-    # nothing for 2 days, but an escalation is still open: always listed
+    # L-1: nothing for 2 days and an escalation still open: not in Live chats ...
     esc, ref = _old_chat(su, created="3 days", last_msg="2 days")
     su.execute(
         "INSERT INTO escalations (conversation_ref, channel, source, severity, reason_codes, "
@@ -79,22 +80,34 @@ def test_a2_window_is_last_activity_verified_or_not(api, su, factory, chat_templ
         "now() - interval '2 days')",
         (ref,),
     )
+    # an escalation inside the window: listed with its severity
+    esc_new, ref_new = _old_chat(su, created="3 days", last_msg="1 hour")
+    su.execute(
+        "INSERT INTO escalations (conversation_ref, channel, source, severity, reason_codes, "
+        "raised_by_service) VALUES (%s, 'chat', 'rules', 'urgent', '{t.a2}', 'tests')",
+        (ref_new,),
+    )
     # a fresh chat through the patient API (unverified)
     body, _h = _start(api, fake_models(intent=FakeIntent("faq_fees")))
     got = _listed(api, hs)
-    assert {unver, ver, esc, body["id"]} <= set(got)
-    assert stale not in got
+    assert {unver, ver, esc_new, body["id"]} <= set(got)
+    assert stale not in got and esc not in got
     assert got[ver]["patient_id"] == str(pid) and got[unver]["patient_id"] is None
-    assert got[esc]["escalated"] and got[esc]["urgency"] == "urgent"
+    assert got[esc_new]["escalated"] and got[esc_new]["urgency"] == "urgent"
+    # ... but never lost: the Live queue still has the old one, unacknowledged
+    q = api.get("/frontdesk/queue", headers=hs).json()
+    mine = [i for i in q if i["kind"] == "escalation" and i["conversation_id"] == esc]
+    assert len(mine) == 1 and mine[0]["acknowledged"] is False
 
 
 def test_a2_order_severity_then_newest_first(api, su, factory, chat_templates) -> None:
     hs = _hs(factory)
-    older, _ = _old_chat(su, created="3 hours", last_msg="2 hours")
+    older, _ = _old_chat(su, created="3 hours", last_msg="4 minutes")
     newer, _ = _old_chat(su, created="3 hours", last_msg="1 minute")
-    emerg, ref_e = _old_chat(su, created="3 hours", last_msg="3 hours")
+    emerg, ref_e = _old_chat(su, created="3 hours", last_msg="5 minutes")
     review, ref_r = _old_chat(su, created="3 hours", last_msg="2 minutes")
-    for ref, sev in ((ref_e, "emergency"), (ref_r, "review")):
+    idle, ref_i = _old_chat(su, created="4 hours", last_msg="3 hours")  # ended (A-3)
+    for ref, sev in ((ref_e, "emergency"), (ref_r, "review"), (ref_i, "emergency")):
         su.execute(
             "INSERT INTO escalations (conversation_ref, channel, source, severity, reason_codes, "
             "raised_by_service) VALUES (%s, 'chat', 'rules', %s, '{t.a2}', 'tests')",
@@ -107,6 +120,10 @@ def test_a2_order_severity_then_newest_first(api, su, factory, chat_templates) -
     assert ids.index(newer) < ids.index(older)
     rank = {"emergency": 0, "urgent": 1, "review": 2}
     listed = api.get("/frontdesk/conversations", headers=hs).json()
+    # L-1: every active one before every ended one, even an ended emergency
+    ended = [c["ended"] for c in listed]
+    assert ended == sorted(ended) and next(c for c in listed if c["id"] == idle)["ended"]
+    listed = [c for c in listed if not c["ended"]]
     esc_ranks = [rank[c["urgency"]] for c in listed if c["escalated"]]
     assert esc_ranks == sorted(esc_ranks)
     n = len(esc_ranks)

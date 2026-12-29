@@ -176,6 +176,7 @@ def _audio(grace_ms: int, tail_ms: int = 0) -> dict:
 
 def test_v6_speech_in_the_grace_window_does_not_cut_and_is_not_acted_on() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        o.speech_barge = True  # ADR 0040: spoken interruption on (off by default)
         await o.on_key("1")
         await _until(lambda: not o.playing)
         brain.final_reply = ["faq.hours", "voice.menu"]
@@ -201,6 +202,7 @@ def test_v6_speech_in_the_grace_window_does_not_cut_and_is_not_acted_on() -> Non
 
 def test_v6_sustained_speech_after_the_grace_window_still_barges_in() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        o.speech_barge = True  # ADR 0040: spoken interruption on (off by default)
         await o.on_key("1")
         await _until(lambda: not o.playing)
         brain.final_reply = ["faq.hours", "voice.menu"]

@@ -22,7 +22,7 @@ describe("front-desk queue", () => {
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
-      "Escalation",
+      "Red flag", // L-3 (ADR 0040): "Needs review" for severity review
       "Identity check locked",
       "Staff message not sent",
       "future_kind",

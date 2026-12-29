@@ -17,9 +17,10 @@ Patient (no login; a conversation token in `X-Chat-Token`, only its hash is stor
 
 Front desk (role front_desk; admin may read):
 - `GET /frontdesk/conversations` -> every chat and call active in the last 24 h (by LAST
-  ACTIVITY, verified or not) plus any with an open escalation: escalations first (by severity),
-  then hand-off requests, then triage level, then the newest activity first (owner item A-2);
-  each carries `ended` (A-3: a call after hang-up; a chat idle for CLINIC_CHAT_IDLE_END_MINUTES);
+  ACTIVITY, verified or not; L-1, ADR 0040: older ones with an open escalation are on the
+  Escalations page): active before ended, then escalations first (by severity), then hand-off
+  requests, then triage level, then the newest activity first (owner item A-2); each carries
+  `ended` (A-3: a call after hang-up; a chat idle for CLINIC_CHAT_IDLE_END_MINUTES);
 - `GET /frontdesk/conversations/{id}` -> transcript, escalations (+ actions taken), mode;
 - `POST .../takeover` / `.../handback` -> audited mode events; the gate refuses AI sends while
   a human holds the chat; `chat.staff_joined` / `chat.ai_resumed` are sent around the switch;
@@ -293,12 +294,10 @@ SELECT c.id, c.created_at, m.mode, c.patient_id, c.channel,
                         FROM clinic.chat_messages x WHERE x.conversation_id = c.id)) AS last_at) la
   LEFT JOIN LATERAL (SELECT min(v.created_at) AS ended_at FROM clinic.voice_call_events v
                       WHERE v.conversation_id = c.id AND v.kind = 'call_ended') ce ON true
- -- A-2 (owner, 2026-12-23): the window is on the LAST ACTIVITY, not the creation time (a chat
- -- started yesterday and still active today was missing), and a conversation with an open
- -- escalation is always listed, however old.
+ -- A-2 (owner, 2026-12-23): the window is on the LAST ACTIVITY, not the creation time. L-1
+ -- (owner, 2026-12-24, ADR 0040): it applies to EVERY conversation; an older one with an open
+ -- escalation is on the Escalations page (and the Live queue), not here.
  WHERE la.last_at > now() - interval '24 hours'
-    OR EXISTS (SELECT 1 FROM clinic.escalation_status e
-                WHERE e.conversation_ref = c.ref AND e.is_open)
 """
 
 
@@ -358,14 +357,15 @@ def conversations(conn: Conn, _: FrontDeskRead) -> list[dict[str, Any]]:
                 "ended_reason": ended,
             }
         )
-    # Escalations stay pinned on top by severity (H17-C3); then waiting for a person (ADR 0030
-    # §5); then by triage level (confirmed, else proposed; Phase 8 item 3); then the NEWEST
-    # activity first (A-2). The sorts are stable: the last-activity sort runs first.
+    # Among the active ones, escalations stay on top by severity (H17-C3); then waiting for a
+    # person (ADR 0030 §5); then by triage level (confirmed, else proposed; Phase 8 item 3); then
+    # the NEWEST activity first (A-2). The sorts are stable: the last-activity sort runs first.
     rank = {"emergency": 0, "urgent": 1, "review": 2, "none": 3}
     trank = {"emergency": 0, "urgent": 1, "soon": 2, "routine": 3, None: 4}
     out.sort(key=lambda c: c["last_activity"], reverse=True)
-    out.sort(key=lambda c: (not c["escalated"], rank[c["urgency"]], not c["waiting_staff"],
-                            trank[c["triage"]]))  # fmt: skip
+    # L-1: active conversations first; ended ones (hidden behind "Show ended") after them.
+    out.sort(key=lambda c: (c["ended"], not c["escalated"], rank[c["urgency"]],
+                            not c["waiting_staff"], trank[c["triage"]]))  # fmt: skip
     return out
 
 

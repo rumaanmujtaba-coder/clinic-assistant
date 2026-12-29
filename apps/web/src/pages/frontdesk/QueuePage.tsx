@@ -7,7 +7,19 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Table } from "../../components/Table";
 import { EscalationBanner } from "./EscalationBanner";
+import { groupEscalations, isRedFlag } from "./escalationGroups";
 import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+
+const grouped = (items: QueueItem[]) =>
+  groupEscalations(items.map((i) => ({ id: i.id, severity: i.urgency, reason_codes: i.reason_codes, patient: i.patient_name, raised_at: i.created_at, conversation_id: i.conversation_id ?? null })));
+
+/** L-2: one table row per conversation's escalations (the first, most severe row of the server's
+ * order, with every reason); every other item is kept as it is. */
+function queueRows(items: QueueItem[]): QueueItem[] {
+  const esc = items.filter((i) => i.kind === "escalation");
+  const rows = grouped(esc).map((g) => ({ ...esc.find((i) => i.id === g.ids[0])!, urgency: g.severity, reason_codes: [...g.reasons, ...g.reviewReasons], patient_name: g.patient }));
+  return [...rows, ...items.filter((i) => i.kind !== "escalation")];
+}
 
 // Live queue (GET /frontdesk/queue). Shown EXACTLY in the server's order: escalations first by
 // severity, then the triage level (confirmed, else proposed; ADR 0037) / urgency, then oldest (H17-C3 is enforced server-side; the table is not
@@ -50,19 +62,9 @@ export function QueuePage() {
       <p className="note">{t("fd.queue.chatNote")}</p>
       <ErrorText k={error} />
       {/* H17-C2: every open escalation without a recorded action keeps a red-flag banner here */}
-      {items
-        ?.filter((i) => i.kind === "escalation" && i.acknowledged === false)
-        .map((i) => (
-          <EscalationBanner
-            key={i.id}
-            escalationId={i.id}
-            reasons={i.reason_codes}
-            patient={i.patient_name}
-            raisedAt={i.created_at}
-            conversationId={i.conversation_id}
-            onDone={() => void load()}
-          />
-        ))}
+      {grouped((items ?? []).filter((i) => i.kind === "escalation" && i.acknowledged === false)).map((g) => (
+        <EscalationBanner key={g.key} group={g} onDone={() => void load()} />
+      ))}
       {items === null ? (
         <p className="muted" role="status">
           {t("common.loading")}
@@ -72,7 +74,7 @@ export function QueuePage() {
       ) : (
         <Table
           caption={t("page.frontdesk.queue.title")}
-          rows={items}
+          rows={queueRows(items)}
           rowKey={(i) => i.id}
           columns={[
             {
@@ -90,7 +92,7 @@ export function QueuePage() {
               header: t("fd.col.kind"),
               render: (i) => (
                 <span>
-                  {tOr(`fd.kind.${i.kind}`, i.kind)}
+                  {i.kind === "escalation" ? t(isRedFlag(i.urgency) ? "redflag.label" : "fd.review.label") : tOr(`fd.kind.${i.kind}`, i.kind)}
                   {i.waiting_staff && (
                     <>
                       {" · "}

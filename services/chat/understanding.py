@@ -68,6 +68,32 @@ def ordinal_in(text: str) -> int | None:
     return found.pop() if len(found) == 1 else None
 
 
+def shortlist(doctors: list[nlu.Doctor], text: str) -> list[nlu.Doctor]:
+    """The doctors listed in the prompt. A clinic with more than MAX_DOCTORS: those whose names
+    sound most like what was said (never simply the first of the alphabet), in list order."""
+    if len(doctors) <= nlu.MAX_DOCTORS:
+        return doctors
+    from services.speech.drugnames.phonetic import (  # noqa: PLC0415
+        phrase_skeleton,
+        similarity,
+        skeleton,
+    )
+    from services.voice.provider_match import _name_parts, words  # noqa: PLC0415
+
+    said = words(text)
+
+    def closeness(d: nlu.Doctor) -> float:
+        name = _name_parts(d.name)
+        whole, last = phrase_skeleton(name), skeleton(name[-1]) if name else ""
+        runs = [phrase_skeleton(said[i:j]) for i in range(len(said))
+                for j in range(i + 1, min(i + 4, len(said)) + 1)]  # fmt: skip
+        return max((max(similarity(r, whole), similarity(r, last)) for r in runs if r),
+                   default=0.0)  # fmt: skip
+
+    best = sorted(range(len(doctors)), key=lambda i: (-closeness(doctors[i]), i))
+    return [doctors[i] for i in sorted(best[: nlu.MAX_DOCTORS])]
+
+
 class NluMixin:
     """Mixed into ChatEngine. Uses the engine's send / _reply / _offer / alert / handoff."""
 
@@ -131,13 +157,14 @@ class NluMixin:
             return []
         return []
 
-    def _nlu_state(self, offer: tuple[str, dict] | None, question: str | None) -> nlu.CallState:
+    def _nlu_state(self, offer: tuple[str, dict] | None, question: str | None,
+                   text: str = "") -> nlu.CallState:  # fmt: skip
         """Built before the model call (database reads stay out of the worker thread)."""
         try:
             opts = tuple(self._offer_options(offer))
             appts = () if offer and offer[0] == "appt_list" else tuple(self._appt_options())
             return nlu.CallState(question, offer[0] if offer else None, opts,
-                                 tuple(self._doctors()), appts)  # fmt: skip
+                                 tuple(shortlist(self._doctors(), text)), appts)  # fmt: skip
         except Exception:  # noqa: BLE001 - no state = the model sees the words only
             return nlu.CallState(question)
 

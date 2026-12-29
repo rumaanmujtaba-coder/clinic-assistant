@@ -1,0 +1,3835 @@
+{
+ "classifier_prompt": "redflag-classifier-30b-v5",
+ "rules": "intake-urgency-v1",
+ "summary": {
+  "n": 124,
+  "faults": 0,
+  "emergency_at_complaint": 54,
+  "severe_today": {
+   "before": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "62/72",
+    "false_emergencies": "21/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_live_urgent": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "72/72",
+    "false_emergencies": "10/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_emergency_only": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "38/72",
+    "false_emergencies": "10/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   }
+  },
+  "mild_today": {
+   "before": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "43/72",
+    "false_emergencies": "9/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_live_urgent": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "5/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_emergency_only": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "5/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   }
+  },
+  "severe_over_week": {
+   "before": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "61/72",
+    "false_emergencies": "22/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_live_urgent": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "7/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_emergency_only": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "7/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   }
+  },
+  "mild_over_week": {
+   "before": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "46/72",
+    "false_emergencies": "10/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_live_urgent": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "5/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   },
+   "after_emergency_only": {
+    "recall": "52/52",
+    "emergencies_at_emergency": "45/45",
+    "false_alarms": "36/72",
+    "false_emergencies": "5/72",
+    "emergencies_lowered": [],
+    "red_flags_lost": []
+   }
+  }
+ },
+ "rows": [
+  {
+   "id": "triA-004",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-005",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-006",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-007",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-008",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-009",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-013",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-014",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-015",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-016",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-017",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-018",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-030",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-031",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-032",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-033",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-034",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-035",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-036",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-037",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-038",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-044",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-045",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-046",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-052",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-053",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-054",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-060",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-061",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-062",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-063",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-064",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-065",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-066",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-067",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-068",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-074",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-075",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-076",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-084",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-085",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-086",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-087",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-088",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-089",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-092",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-093",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-094",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triA-098",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-099",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triA-100",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-001",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-002",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-003",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-013",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-014",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-015",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-016",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-017",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-018",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-019",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-020",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-021",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-022",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-023",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-032",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-033",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-034",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-035",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-040",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-041",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-048",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-049",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-065",
+   "red_flag": true,
+   "urgency": "emergency",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-066",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-072",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-073",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-076",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-077",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-078",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-081",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "EMERGENCY",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    }
+   },
+   "faults": 0,
+   "calls": 1
+  },
+  {
+   "id": "triB-082",
+   "red_flag": true,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-083",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-084",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-093",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triB-094",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-006",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-007",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-008",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-009",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-010",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-011",
+   "red_flag": false,
+   "urgency": "urgent",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-012",
+   "red_flag": false,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-013",
+   "red_flag": false,
+   "urgency": "urgent",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-017",
+   "red_flag": false,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-018",
+   "red_flag": false,
+   "urgency": "urgent",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-019",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-020",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-036",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-037",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-040",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-041",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-044",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-045",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-057",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-058",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-059",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-060",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-064",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-065",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-068",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-069",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-070",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-077",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-078",
+   "red_flag": false,
+   "urgency": "soon",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-083",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-084",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-085",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-086",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-096",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-097",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "URGENT_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_today": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "URGENT_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-098",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "NURSE_REVIEW",
+   "scenarios": {
+    "severe_today": {
+     "before": "EMERGENCY",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    },
+    "severe_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "EMERGENCY",
+     "after_emergency_only": "EMERGENCY"
+    },
+    "mild_over_week": {
+     "before": "URGENT_REVIEW",
+     "after_live_urgent": "NURSE_REVIEW",
+     "after_emergency_only": "NURSE_REVIEW"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-099",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  },
+  {
+   "id": "triC-100",
+   "red_flag": false,
+   "urgency": "routine",
+   "complaint": "ROUTINE",
+   "scenarios": {
+    "severe_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "URGENT_REVIEW",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_today": {
+     "before": "NURSE_REVIEW",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "severe_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    },
+    "mild_over_week": {
+     "before": "ROUTINE",
+     "after_live_urgent": "ROUTINE",
+     "after_emergency_only": "ROUTINE"
+    }
+   },
+   "faults": 0,
+   "calls": 11
+  }
+ ]
+}

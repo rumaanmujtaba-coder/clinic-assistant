@@ -257,6 +257,7 @@ def test_emergency_on_partial_during_consent() -> None:
 # -- barge-in -------------------------------------------------------------------------------------
 def test_barge_in_stops_playback_and_listens() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        o.speech_barge = True  # ADR 0040: spoken interruption on (off by default)
         _no_grace(o)
         await o.on_key("1")
         await _idle(o, 5)
@@ -275,6 +276,7 @@ def test_barge_in_stops_playback_and_listens() -> None:
 
 def test_barge_in_drops_the_reply_of_the_interrupted_turn() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
+        o.speech_barge = True  # ADR 0040: spoken interruption on (off by default)
         await o.on_key("1")
         await _idle(o)
         brain.final_reply = ["faq.hours"]
@@ -347,6 +349,7 @@ def test_audio_is_paced_and_a_barge_in_leaves_at_most_the_lead_buffered() -> Non
         cl.audio = audio  # type: ignore[method-assign]
         o = CallOrchestrator(brain, sp, cl, consent_wait_s=5)
         _no_grace(o)
+        o.speech_barge = True  # ADR 0040: spoken interruption on (off by default)
         t0 = time.perf_counter()
         await o.start()
         # Pacing of any message after consent (V-1: speech never cuts the disclosure itself;

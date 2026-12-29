@@ -414,7 +414,7 @@
   "nav.book.chat": "Chat",
   "nav.frontdesk.conversations": "Live chats",
   "page.frontdesk.conversations.title": "Live chats",
-  "page.frontdesk.conversations.body": "Patient chats from the last 24 hours. Red flags first, then chats that asked for a person.",
+  "page.frontdesk.conversations.body": "Patient chats and calls active in the last 24 hours. Active ones only, unless you choose “Show ended”. Red flags first, then chats that asked for a person. Every open escalation is on the Escalations page.",
   "chat.degraded.title": "The assistant is limited right now",
   "chat.degraded.body": "You can still book on the web pages, or phone the front desk.",
   "chat.humanMode": "A member of staff is handling this conversation.",
@@ -968,5 +968,17 @@
   "fd.chat.voice.urdu.character": "Not sent: the message has a character the Urdu call voice cannot read (for example an emoji). Remove it and send again.",
   "fd.chat.voice.urdu.unfamiliar": "Not sent: too many words the Urdu call voice may not pronounce correctly. Use a quick reply, shorter everyday words, or English.",
   "fd.chat.voice.urdu.empty": "Not sent: write the message in Urdu script.",
-  "fd.chat.voice.urdu.other": "Not sent: this Urdu message cannot be spoken on the call. Use a quick reply or English."
+  "fd.chat.voice.urdu.other": "Not sent: this Urdu message cannot be spoken on the call. Use a quick reply or English.",
+  "fd.review.label": "Needs review",
+  "fd.review.noReason": "A nurse should look at this",
+  "fd.review.also": "needs review: {reasons}",
+  "fd.chat.showEnded": "Show ended ({n})",
+  "fd.chat.endedEscalated": "{n} with an open escalation (see Escalations)",
+  "fd.chat.noneActive": "No active chats right now.",
+  "call.interrupt.hint": "Press any key to interrupt",
+  "call.barge.title": "Interrupting the assistant",
+  "call.barge.toggle": "Let me interrupt by speaking",
+  "call.barge.help": "Off (the default): only a key stops the assistant, so noise does not cut it off. While it is speaking it does not act on what you say; press a key first, or wait until it finishes.",
+  "chat.doctor.yes": "Yes, this doctor",
+  "chat.doctor.no": "No"
 }

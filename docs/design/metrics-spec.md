@@ -139,6 +139,23 @@ answered only by the escalation path. Since Phase 8 an URGENT escalation that of
 time still counts as the escalated outcome; a silent NURSE REVIEW flag does not set the outcome
 but is counted in over-escalation.
 
+### NLU dev diagnostics (ADR 0040 §9; not acceptance metrics)
+
+`eval/shared/nlu_dev_eval.py` (owner-run; shared 30B; dev only). Synthetic examples in EN, Urdu
+script, Roman Urdu and mixed, with a fixed call state, plus the caller turns of the calls **dev**
+split (intent only). Scored after the code's own resolution, i.e. what the engine would act on.
+
+- **Wrong-action rate** (**target 0**): an option, doctor, day or time would be used that the
+  caller did not mean. Asking "which one did you mean?" is not a wrong action.
+- **Asked-back rate**: a clear reference or doctor that is asked back (report, no target).
+- Intent, option, doctor, date and time accuracy per language; latency p50 / p95.
+- A run with more than 2 % faulted calls is INVALID. The examples may be used to change the
+  prompt, so they never support an acceptance claim.
+
+**M-20 note (ADR 0040 §4):** since 2026-12-28 speech stops playback only with "Let me interrupt by
+speaking" or push-to-talk; by default a key does. M-20 is measured with the switch on, and the
+default is reported beside it.
+
 ### After-visit summary dev diagnostics (own feature 2, ADR 0034 §7; not acceptance metrics)
 
 `eval/avs/avs_eval.py` (owner-run; shared 30B + guard B; dev DB opened READ ONLY; nothing

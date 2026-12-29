@@ -1689,7 +1689,8 @@ templates:
 
   # -- ADR 0040: natural-language understanding on calls and chat. Out-of-scope reply, one abuse
   # warning, clarifying questions. No clinical content; the doctor's name in voice.clarify_doctor
-  # is minted from the provider list. Urdu forms need the native-speaker check.
+  # is minted from the provider list (verified callers only). Urdu forms need the native-speaker
+  # check.
   - key: voice.out_of_scope
     purpose: >-
       Voice ADR 0040 - the caller asked for something the assistant cannot or should not handle
@@ -1743,15 +1744,17 @@ templates:
     forms:
       en:
         display: >-
-          I want to help you, so please keep our conversation polite. You can also press 0 to
-          speak to a person.
+          This is the clinic's automated assistant. I want to help you with your appointment, so
+          please keep our conversation polite. You can also press 0 at any time to speak to a
+          person at the front desk.
       ur:
         display: >-
-          میں آپ کی مدد کرنا چاہتا ہوں، اس لیے براہ کرم بات چیت شائستگی سے کریں۔ آپ کسی فرد سے بات
-          کرنے کے لیے 0 بھی دبا سکتے ہیں۔
+          یہ کلینک کا خودکار اسسٹنٹ ہے۔ میں آپ کی اپائنٹمنٹ میں مدد کرنا چاہتا ہوں، اس لیے براہ کرم
+          بات چیت شائستگی سے کریں۔ آپ فرنٹ ڈیسک پر کسی فرد سے بات کرنے کے لیے کسی بھی وقت 0 دبا سکتے ہیں۔
         tts: >-
-          मैं आप की मदद करना चाहता हूँ, इस लिए बराहे करम बातचीत शाइस्तगी से करें। आप किसी फ़र्द से
-          बात करने के लिए ज़ीरो भी दबा सकते हैं।
+          यह क्लिनिक का ख़ुदकार असिस्टेंट है। मैं आप की अपॉइंटमेंट में मदद करना चाहता हूँ, इस लिए बराहे
+          करम बातचीत शाइस्तगी से करें। आप फ़्रंट डेस्क पर किसी फ़र्द से बात करने के लिए किसी भी वक़्त
+          ज़ीरो दबा सकते हैं।
 
   - key: chat.abuse_warning
     purpose: >-
@@ -1848,9 +1851,32 @@ templates:
     forms:
       en:
         display: >-
-          Did you mean the doctor shown below? Reply 1 for yes or 2 for no.
+          For your appointment, please check the doctor's name. Did you mean the doctor shown
+          below? If yes, reply 1. If not, reply 2 and we will show you other appointment times.
       ur:
         display: >-
-          کیا آپ کی مراد نیچے دکھائے گئے ڈاکٹر ہیں؟ ہاں کے لیے 1 یا نہیں کے لیے 2 لکھیں۔
+          آپ کی اپائنٹمنٹ کے لیے براہ کرم ڈاکٹر کا نام دیکھ لیں۔ کیا آپ کی مراد نیچے دکھائے گئے ڈاکٹر
+          ہیں؟ اگر ہاں تو 1 لکھیں۔ اگر نہیں تو 2 لکھیں، ہم آپ کو اپائنٹمنٹ کے دوسرے اوقات دکھائیں گے۔
         tts: >-
-          क्या आप की मुराद नीचे दिखाए गए डॉक्टर हैं? हाँ के लिए एक या नहीं के लिए दो लिखें।
+          आप की अपॉइंटमेंट के लिए बराहे करम डॉक्टर का नाम देख लें। क्या आप की मुराद नीचे दिखाए गए
+          डॉक्टर हैं? अगर हाँ तो एक लिखें। अगर नहीं तो दो लिखें, हम आप को अपॉइंटमेंट के दूसरे औक़ात दिखाएँगे।
+
+  - key: voice.clarify_doctor
+    purpose: >-
+      Voice ADR 0040 - the doctor's name was not clear; asks a VERIFIED caller whether they
+      meant this doctor from the clinic's provider list (H12-C3 administrative slot only); 1 yes
+      / 2 no
+    channels: [voice]
+    phi_level: phi
+    slots: {provider: provider_name}
+    forms:
+      en:
+        display: >-
+          Did you mean {provider}? Press 1 or say yes. If not, press 2 or say no.
+      ur:
+        display: >-
+          کیا آپ کی مراد {provider} ہیں؟ ہاں کے لیے 1 دبائیں یا جی ہاں کہیں۔ نہیں کے لیے 2 دبائیں یا
+          نہیں کہیں۔
+        tts: >-
+          क्या आप की मुराद {provider} हैं? हाँ के लिए एक दबाएँ या जी हाँ कहें। नहीं के लिए दो दबाएँ या
+          नहीं कहें।

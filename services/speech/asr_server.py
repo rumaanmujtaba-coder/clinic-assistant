@@ -78,6 +78,18 @@ def vad_kwargs(ctl: dict) -> dict:
     return {k: t(ctl[k]) for k, t in _VAD_KEYS.items() if ctl.get(k) is not None}
 
 
+MAX_PROMPT_CHARS, MAX_PROMPT_TOKENS = 400, 120
+
+
+def prompt_of(ctl: dict) -> str | None:
+    """The text of a `{"type": "prompt"}` control message (ADR 0040 §3): one line, capped; None
+    clears it. Used for finals only."""
+    text = ctl.get("text")
+    if not isinstance(text, str):
+        return None
+    return " ".join(text.split())[:MAX_PROMPT_CHARS] or None
+
+
 def utterance_dbfs(frames_db: list[float]) -> float | None:
     """Energy of the voiced part of an utterance: mean dBFS of its louder half of frames."""
     if not frames_db:
@@ -142,7 +154,14 @@ class Asr:
             "adapter_revision": args.adapter_revision,
         }
 
-    def transcribe(self, audio, *, confidence: bool = False) -> dict:  # noqa: ANN001 - float32 numpy, 16 kHz
+    def _prompt_kw(self, prompt: str | None) -> tuple[dict, int]:
+        """generate() arguments for a priming prompt and its length in tokens."""
+        if not prompt:
+            return {}, 0
+        ids = self.processor.get_prompt_ids(prompt, return_tensors="pt")[:MAX_PROMPT_TOKENS]
+        return {"prompt_ids": ids.to("cuda")}, len(ids)
+
+    def transcribe(self, audio, *, confidence: bool = False, prompt: str | None = None) -> dict:  # noqa: ANN001 - float32 numpy, 16 kHz
         """`confidence=True` (finals only) adds Whisper's own confidence signals: the average
         log-probability of the decoded tokens and the no-speech probability (the `<|nospeech|>`
         token at the start-of-transcript position, as in OpenAI's decoder). Any failure to
@@ -151,6 +170,7 @@ class Asr:
         feats = self.processor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt")
         feats = feats.input_features.to("cuda", torch.float16)
         alp = nsp = None
+        prime, n_prompt = self._prompt_kw(prompt if confidence else None)  # finals only
         with self.lock:
             torch.cuda.synchronize()
             t = time.perf_counter()
@@ -159,10 +179,11 @@ class Asr:
                     try:
                         gen = self.model.generate(
                             feats, task="transcribe", max_new_tokens=self.max_new_tokens,
-                            return_dict_in_generate=True, output_scores=True)  # fmt: skip
+                            return_dict_in_generate=True, output_scores=True, **prime)  # fmt: skip
                         ids = gen.sequences
                         alp = avg_logprob(ids[0].tolist(), gen.scores, torch)
                     except Exception:  # noqa: BLE001 - signals optional; transcript is not
+                        n_prompt = 0  # decoded again without the prompt
                         ids = self.model.generate(
                             feats, task="transcribe", max_new_tokens=self.max_new_tokens
                         )
@@ -183,7 +204,7 @@ class Asr:
             "language": lang,
             "script": script_of(text),
             "compression_ratio": round(cr, 2),
-            "suspect": cr > MAX_COMPRESSION_RATIO or len(ids[0]) >= self.max_new_tokens,
+            "suspect": cr > MAX_COMPRESSION_RATIO or len(ids[0]) - n_prompt >= self.max_new_tokens,
             "avg_logprob": None if alp is None else round(alp, 3),
             "no_speech_prob": None if nsp is None else round(nsp, 3),
             "latency_s": round(latency, 4),
@@ -295,6 +316,7 @@ def build_app(args):  # noqa: ANN001, ANN201
             pending = b""
             partial_task: asyncio.Task | None = None
             partial_at = 0
+            prompt: str | None = None  # ADR 0040 §3: set by clinic-voice only when priming is on
             spec: dict = {}  # speculative final: {"end": speech_end_s, "task": Task}
 
             async def run_partial(snapshot: bytes, audio_s: float) -> None:
@@ -311,7 +333,7 @@ def build_app(args):  # noqa: ANN001, ANN201
                 task = spec.get("task") if spec.get("end") == speech_end_s else None
                 out = await task if task else await asyncio.to_thread(
                     lambda: asr.transcribe(pcm16_to_float(final_audio(speech_end_s)),
-                                           confidence=True))  # fmt: skip
+                                           confidence=True, prompt=prompt))  # fmt: skip
                 await send({"type": "final", **out, "speech_end_s": round(speech_end_s, 3),
                             "duration_s": round(max(0.0, speech_end_s - ep.speech_start_s), 3),
                             "rms_dbfs": utterance_dbfs(energy),
@@ -332,6 +354,8 @@ def build_app(args):  # noqa: ANN001, ANN201
                         ctl = json.loads(msg["text"])
                         if isinstance(ctl, dict) and ctl.get("type") == "vad":
                             ep.configure(**vad_kwargs(ctl))
+                        elif isinstance(ctl, dict) and ctl.get("type") == "prompt":
+                            prompt = prompt_of(ctl)
                     continue
                 data = pending + (msg.get("bytes") or b"")
                 n = len(data) // (FRAME_SAMPLES * 2) * FRAME_SAMPLES * 2
@@ -369,7 +393,7 @@ def build_app(args):  # noqa: ANN001, ANN201
                         snap = final_audio(ep.last_voiced_end)
                         spec = {"end": ep.last_voiced_end, "task": asyncio.create_task(
                             asyncio.to_thread(asr.transcribe, pcm16_to_float(snap),
-                                              confidence=True))}  # fmt: skip
+                                              confidence=True, prompt=prompt))}  # fmt: skip
                     elif (
                         ep.silent == 0
                         and len(utt) - partial_at >= args.partial_every_s * SAMPLE_RATE * 2

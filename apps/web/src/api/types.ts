@@ -261,6 +261,8 @@ export type ChatUi =
   | { kind: "appointments"; appointments?: ChatAppointment[]; more?: boolean }
   | { kind: "booking_link" }
   | { kind: "menu" }
+  /** ADR 0040: "Did you mean the doctor shown below?" (name from the provider list). */
+  | { kind: "doctor_confirm"; doctor: string; options: string[] }
   | { kind: "options"; options: string[]; appointment?: ChatAppointment | null }
   | null;
 /** C-f (ADR 0038 §5): which checks ran on a patient line (staff view only). */

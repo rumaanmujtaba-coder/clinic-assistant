@@ -265,8 +265,9 @@ def parse(raw: str | None, state: CallState) -> dict[str, Any] | None:
 # -- dates, in code ------------------------------------------------------------------------------
 def resolve_date(e: DateExpr, today: dt.date) -> tuple[dt.date | None, bool]:
     """(date, whole_week). None if the expression is absent or impossible. Weekday = the next
-    such day AFTER today (as the deterministic parser); a day of the month that has passed is next
-    month's; day + month that has passed is next year's."""
+    such day AFTER today, also for "next Friday" / "agle jumme" (the deterministic parser reads
+    them so, and one phrase must not mean two dates; the date is read back anyway); a day of the
+    month that has passed is next month's; day + month that has passed is next year's."""
     k = e.kind
     if k == "today":
         return today, False
@@ -277,9 +278,6 @@ def resolve_date(e: DateExpr, today: dt.date) -> tuple[dt.date | None, bool]:
     if k in ("weekday", "next_weekday") and e.weekday != "none":
         wd = WEEKDAYS.index(e.weekday) - 1
         ahead = (wd - today.weekday()) % 7 or 7
-        if k == "next_weekday" and ahead < 7 and (today + dt.timedelta(days=ahead)).isocalendar(
-        )[1] == today.isocalendar()[1]:  # fmt: skip
-            ahead += 7  # "next Friday" said on a Monday: the Friday of next week
         return today + dt.timedelta(days=ahead), False
     if k == "day_of_month" and 1 <= e.day <= 31:
         y, m = today.year, today.month

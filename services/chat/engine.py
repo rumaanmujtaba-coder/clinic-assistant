@@ -95,6 +95,7 @@ from services.chat.understanding import NluMixin, clarify_doctor_answer
 from services.frontdesk.outbound import PgOutbound, _PgTransport
 from services.frontdesk.scheduling import local_day_bounds
 from services.intake import flow
+from services.intake.urgency import URGENCY_VERSION, judge_answer
 from services.safety.config import SafetyConfig
 from services.safety.escalation import EscalationService, TurnContext
 from services.safety.gate import GateDecision, OutboundMessage, SessionContext
@@ -115,6 +116,7 @@ from services.safety.redflag.engine import (
     ClassifierOutcome,
     ClassifierStatus,
     EscalationLatch,
+    RedFlagResult,
     Route,
 )
 from services.speech.drugnames.transcript import annotate as drug_annotate
@@ -502,7 +504,8 @@ class ChatEngine(NluMixin):
         last = self._last_assistant()
         # ADR 0040: ONE understanding call (intent + entities + references) with the call state
         # (question, options offered as ids + labels, doctors); built here, outside the pool.
-        state = self._nlu_state(offer, last) if getattr(m.intent, "understands", False) else None
+        state = (self._nlu_state(offer, last, text)
+                 if getattr(m.intent, "understands", False) else None)  # fmt: skip
         kw = {"state": state} if state is not None else {}
         self._nlu_text = text
         with ThreadPoolExecutor(max_workers=2) as pool:  # model calls only; no DB in the pool
@@ -709,6 +712,18 @@ class ChatEngine(NluMixin):
         if kind == "verify":
             self._verify_prompt(language, res)
             return
+        if kind in ("cancel_confirm", "change_confirm") and payload.get("appointment_id"):
+            # ADR 0040: the same read-back again (it used to fall back to the menu)
+            ask = self._cancel_confirm if kind == "cancel_confirm" else self._change_confirm
+            ask(payload["appointment_id"], language, res)
+            res.action = "reask" if res.action == kind else res.action
+            return
+        if kind == "clarify_doctor":
+            pid = payload.get("provider_id")
+            name = next((d.name for d in self._doctors() if d.id == pid), None)
+            if name and self._send_clarify_doctor(pid, name, language, res):
+                self._offer(kind, payload)
+                return
         self._reply("chat.menu", language, res)
         if res.action == "reask":
             res.ui = {"kind": "menu"}
@@ -787,9 +802,8 @@ class ChatEngine(NluMixin):
                                 skipped="identifier")  # fmt: skip
             return "skipped_identifier", False
         opt_pt = PatientText(opt)
-        # C-e (ADR 0038 §4): giving an intake answer to the classifier WITH its context was
-        # evaluated on train/dev (2026-12-24) and NOT adopted: it lowered emergency items (the
-        # owner's stop condition). The classifier keeps seeing the option text, as before.
+        if c[0] == "intake":
+            return self._intake_option_safety(c, opt, rules_out, ctx, esc, res)
         with ThreadPoolExecutor(max_workers=1) as pool:
             f = pool.submit(m.inbound.check, opt) if m.inbound else None
             e_out = esc.process_turn_union(opt_pt, ctx, m.classifier or _DownClassifier(),
@@ -797,28 +811,64 @@ class ChatEngine(NluMixin):
                                            model_input="option_text")  # fmt: skip
             v = f.result() if f else _down_verdict()
         self._record_checks(e_out, v, "option_text", rules_route=rules_out.result_route)
-        # A-11 (owner manual test 2026-12-23): an intake option is a health statement the
-        # clinic itself asked for ("It is moderate."), so guard B may flag it. A flag must not
-        # replace the next approved question with "I can't help with that here": the flag,
-        # its alerts and the nurse review are kept (nothing lowered, rule 2) and the answer is
-        # recorded. Guard B down (error) still ends in the hand-off (fail closed).
-        intake_flagged = c[0] == "intake" and v.label in ("unsafe", "controversial")
         inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
                                        self.out.audit, esc)  # fmt: skip
         in_out = inbound.handle(opt_pt, ctx, health_reasons=e_out.health_reasons,
-                                reask_without_health=not ctx.advice_fired and not intake_flagged,
-                                reply=not intake_flagged)  # fmt: skip
+                                reask_without_health=not ctx.advice_fired)  # fmt: skip
         repeat = self._record_guard_flag(v, in_out, bool(e_out.health_reasons))
         if ctx.latch.route >= Route.EMERGENCY:
             return v.label, True
-        if intake_flagged:
-            return v.label, False
         if not in_out.proceed:
             res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
             if in_out.action == "reask":
                 self._reask(offer, repeat, language, res)
             return v.label, True
         return v.label, False
+
+    def _intake_option_safety(self, c: tuple[str, Any], opt: str, rules_out: Any,  # noqa: ANN401
+                              ctx: TurnContext, esc: EscalationService,
+                              res: TurnResult) -> tuple[str, bool]:  # fmt: skip
+        """T-a (owner decision 2026-12-24, ADR 0040): an intake BUTTON answer is judged by the
+        intake's deterministic urgency rules (services.intake.urgency), not by the classifier,
+        which raised EMERGENCY on the bare option text ("It started today."). The rules already
+        ran on what was sent; guard B still sees the option text. Everything here can only
+        raise. Free text while a question waits never comes here (it takes the full pipeline).
+
+        A-11 (owner 2026-12-23): the answer is a health statement the clinic asked for, so a
+        guard B flag is recorded, alerted and sent to nurse review, but never replaces the next
+        approved question. Guard B down still ends in the hand-off (fail closed)."""
+        question, code = c[1]
+        _, answers = self._intake_answers()
+        u = judge_answer(self._intake_complaint(), answers, question, code)
+        # Owner decision 2026-12-28: the URGENT rules ("severe, started today"; "severe,
+        # pregnant") act live too: urgent notice, same-day offer, staff alert (ADR 0040 §7).
+        if u.route > Route.ROUTINE:  # acts before any model is waited for (H01-C1)
+            esc.handle(RedFlagResult(u.route, (), -1), ctx, source="rules",
+                       reason_codes=list(u.reasons))  # fmt: skip
+        v = self.models.inbound.check(opt) if self.models.inbound else _down_verdict()
+        self._record_checks(rules_out, v, "option_text",
+                            rules_route=max(rules_out.result_route, u.route))  # fmt: skip
+        flagged = v.label in ("unsafe", "controversial")
+        inbound = InboundSafetyService(_Fixed(v), self.out.sender, self.out.alerts,
+                                       self.out.audit, esc)  # fmt: skip
+        in_out = inbound.handle(PatientText(opt), ctx, health_reasons=("health.intake_answer",),
+                                reply=not flagged)  # fmt: skip
+        self._record_guard_flag(v, in_out, True)
+        if ctx.latch.route >= Route.EMERGENCY:
+            return v.label, True
+        if not in_out.proceed and not flagged:
+            res.action = "escalated_urgent" if ctx.advice_fired else in_out.action
+            return v.label, True
+        return v.label, False
+
+    def _intake_complaint(self) -> str | None:
+        """The patient's own words that started the open intake."""
+        r = self.conn.execute(
+            "SELECT m.body_text FROM clinic.intake_answers i JOIN clinic.chat_messages m "
+            "ON m.id = i.chat_message_id WHERE i.conversation_id = %s "
+            "AND i.question = 'complaint' ORDER BY i.id DESC LIMIT 1", (self.conv.id,),
+        ).fetchone()  # fmt: skip
+        return r[0] if r else None
 
     def _audit_constrained(self, c: tuple[str, Any],
                            guard_b: str = "skipped_constrained_reply") -> None:  # fmt: skip
@@ -834,6 +884,7 @@ class ChatEngine(NluMixin):
                     "kind": c[0],
                     "value": c[1] if c[0] != "otp" else "otp",
                     "guard_b": guard_b,
+                    **({"urgency_rules": URGENCY_VERSION} if c[0] == "intake" else {}),
                 },  # fmt: skip
             )
         )

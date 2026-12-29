@@ -26,9 +26,10 @@ def _h(actor) -> dict:  # noqa: ANN001
 
 
 def _triaged_chat(api, su) -> tuple[str, str, str]:  # noqa: ANN001
-    """A chat with an urgent proposed triage and a front-desk 'info' alert of the same chat."""
+    """A chat with a "soon" proposed triage (severe for 1-3 days: nothing escalated, T-a) and
+    a front-desk 'info' alert of the same chat."""
     body, h = _start(api, fake_models(intent=FakeIntent("report_symptoms")))
-    _intake(api, h)
+    _intake(api, h, "2")
     ref = su.execute("SELECT ref FROM chat_conversations WHERE id = %s", (body["id"],)).fetchone()[
         0
     ]
@@ -63,19 +64,19 @@ def test_queue_badge_raise_and_order_before_and_after_the_nurse_confirms(
     mine = {i["kind"]: i for i in _mine(q, cid)}
     assert set(mine) == {"triage", "chat_human_requested"}
     for i in mine.values():
-        assert (i["triage_level"], i["triage_confirmed"]) == ("urgent", False)  # proposed
-    assert mine["chat_human_requested"]["urgency"] == "urgent"  # raised from info
+        assert (i["triage_level"], i["triage_confirmed"]) == ("soon", False)  # proposed
+    assert mine["chat_human_requested"]["urgency"] == "review"  # soon: raised from info
 
-    r = api.post(f"/triage/{tid}/confirm", json={"urgency": "soon", "reason": REASON},
+    r = api.post(f"/triage/{tid}/confirm", json={"urgency": "urgent", "reason": REASON},
                  headers=_h(nurse))  # fmt: skip
     assert r.status_code == 200, r.text
     q = api.get("/frontdesk/queue", headers=_h(fd)).json()
     _assert_order(q)
     mine = {i["kind"]: i for i in _mine(q, cid)}
     for i in mine.values():
-        assert (i["triage_level"], i["triage_confirmed"]) == ("soon", True)  # nurse's level
+        assert (i["triage_level"], i["triage_confirmed"]) == ("urgent", True)  # nurse's level
     assert mine["triage"]["confirmed"] is True  # the older field is kept
-    assert mine["chat_human_requested"]["urgency"] == "review"  # soon; info is never the floor
+    assert mine["chat_human_requested"]["urgency"] == "urgent"  # raised with the level
 
 
 def test_queue_never_lowers_an_items_own_urgency(api, chat_templates, su, factory) -> None:
@@ -105,7 +106,7 @@ def test_queue_escalation_items_carry_the_badge_and_stay_pinned(
     )
     q = api.get("/frontdesk/queue", headers=_h(factory.user("front_desk"))).json()
     esc = next(i for i in _mine(q, cid) if i["kind"] == "escalation")
-    assert esc["triage_level"] == "urgent" and esc["urgency"] == "review"  # severity unchanged
+    assert esc["triage_level"] == "soon" and esc["urgency"] == "review"  # severity unchanged
     _assert_order(q)
 
 
@@ -117,10 +118,10 @@ def test_live_chats_show_the_confirmed_level(api, chat_templates, su, factory) -
         convs = api.get("/frontdesk/conversations", headers=_h(fd)).json()
         return next(c for c in convs if c["id"] == cid)
 
-    assert (row()["triage"], row()["triage_confirmed"]) == ("urgent", False)
-    api.post(f"/triage/{tid}/confirm", json={"urgency": "urgent"},
+    assert (row()["triage"], row()["triage_confirmed"]) == ("soon", False)
+    api.post(f"/triage/{tid}/confirm", json={"urgency": "soon"},
              headers=_h(factory.user("nurse")))  # fmt: skip
-    assert (row()["triage"], row()["triage_confirmed"]) == ("urgent", True)
+    assert (row()["triage"], row()["triage_confirmed"]) == ("soon", True)
 
 
 def test_patient_lookup_shows_only_the_confirmed_level(api, su, factory) -> None:

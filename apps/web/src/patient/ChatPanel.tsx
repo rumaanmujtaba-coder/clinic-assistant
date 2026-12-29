@@ -265,6 +265,15 @@ export function ChatPanel() {
           )}
         </section>
       )}
+      {ui?.kind === "doctor_confirm" && (
+        <section className="card stack" aria-labelledby="chat-doctor-h" data-testid="chat-doctor-confirm">
+          <h2 id="chat-doctor-h" dir="auto">{ui.doctor}</h2>
+          <div className="row">
+            <Button variant="secondary" patient disabled={busy} onClick={() => void say("1")}>{t("chat.doctor.yes")}</Button>
+            <Button variant="secondary" patient disabled={busy} onClick={() => void say("2")}>{t("chat.doctor.no")}</Button>
+          </div>
+        </section>
+      )}
       {ui?.kind === "options" && (
         <section className="card stack" aria-labelledby="chat-options-h" data-testid="chat-options">
           <h2 id="chat-options-h">{t("chat.options.title")}</h2>

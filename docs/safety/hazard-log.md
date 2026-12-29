@@ -415,6 +415,30 @@
     sentence unchanged, inbound routing unchanged, no catalog form trips it.
   - **K-2:** the re-worded `voice.days_choose` is approved (guard B); until the backend runs
     this code, the earlier flow stays in place.
+- **2026-12-28 (ADR 0040, natural-language understanding; owner decisions 2026-12-24):**
+  - **H01 (missed red flag), T-a:** an intake BUTTON answer is judged by deterministic urgency
+    rules (`services/intake/urgency.py`) instead of the classifier, which raised EMERGENCY on "It
+    started today.". Rules, guard B and the latch are unchanged; all free text still goes to
+    the classifier. Train / dev: recall 52/52 and 99/99 before and after, no emergency lowered.
+    "Severe, started today" and "severe, pregnant" are URGENT live: notice, same-day offer, staff
+    alert (owner 2026-12-28). **New residual:** any other combination given only by buttons is
+    not raised live. Not clinically validated (ADR 0005).
+  - **H01-C1 / H01-C10 (calls), key-only interruption:** speech over the assistant no longer
+    stops it and is not acted on. The rules still run on every partial and final, an emergency
+    phrase still interrupts at once, and the classifier and guard B check it in the background.
+    **New residual:** a non-emergency request said over the assistant is lost until repeated.
+  - **H12 (wrong action), understanding:** the model picks only from ids offered this turn; code
+    checks them against what the caller stated; doubt is asked back. Only a key or a "yes"
+    parsed in code confirms. "Did you mean Dr X?" is spoken to verified callers only.
+  - **H19 (one model):** understanding uses the shared 30B in place of the intent call. It cannot
+    lower an escalation; when it is down, keys and buttons work and free text goes to staff.
+  - **H17, L-1 to L-3:** one banner per conversation with every reason; an action is recorded for
+    each escalation in it. "Red flag" is kept for emergency and urgent; "Needs review" also
+    stays until an action. An old chat with an open escalation leaves Live chats but stays on
+    the Escalations page and in the Live queue.
+  - **H13 (front desk reachable), E-5:** the `*` key replays the menu without any model; it
+    used to wait for model checks and could be lost under load.
+  - **Whisper priming** is built and OFF: it can bias red-flag words; to be measured first.
 - **Owner:** Rumaan Mujtaba. **No clinician has reviewed this log** (ADR 0005). Severity and
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),

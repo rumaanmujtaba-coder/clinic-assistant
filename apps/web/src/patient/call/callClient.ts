@@ -114,6 +114,8 @@ export class CallSession {
    * only while the caller holds; the server drops them outside the hold too. */
   private ptt = false;
   private held = false;
+  /** ADR 0040: "Let me interrupt by speaking". Off = only a key stops the assistant. */
+  private speechBarge = false;
   constructor(private ev: CallEvents) {}
 
   /** Whether a captured microphone frame goes to the server now. */
@@ -142,6 +144,11 @@ export class CallSession {
     this.ws = ws;
     node.port.onmessage = (m: MessageEvent<ArrayBuffer>) => {
       if (ws.readyState === WebSocket.OPEN && this.sendsAudio()) ws.send(m.data);
+    };
+    ws.onopen = () => {
+      // choices made before the call started (messages sent while connecting are dropped)
+      if (this.ptt) this.sendJson({ type: "ptt", mode: true });
+      if (this.speechBarge) this.sendJson({ type: "barge_mode", speech: true });
     };
     ws.onmessage = (m: MessageEvent) => this.onMessage(m.data);
     ws.onclose = () => {
@@ -202,6 +209,12 @@ export class CallSession {
     this.ptt = on;
     this.held = false;
     this.sendJson({ type: "ptt", mode: on });
+  }
+
+  /** ADR 0040: spoken interruption on / off for this call (off is the default). */
+  setSpeechBarge(on: boolean): void {
+    this.speechBarge = on;
+    this.sendJson({ type: "barge_mode", speech: on });
   }
 
   /** Hold (Space / "Hold to talk"): the server stops the assistant at once (barge-in). The

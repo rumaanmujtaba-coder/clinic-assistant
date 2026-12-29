@@ -90,6 +90,7 @@ import asyncio
 import contextlib
 import enum
 import inspect
+import os
 import re
 import time
 import unicodedata
@@ -147,6 +148,18 @@ TASK_DONE_KEYS = frozenset({"booking.appointment_confirmed", "voice.appointment_
 # keypad keys already stop playback; both keep the protected set (emergency advice, urgent
 # notice, AI-unavailable hand-off) playing, and the consent introduction is never cut (V-1).
 INTERRUPT_KEPT = PROTECTED
+# E-5 (owner call test 2026-12-28): * replays the menu at once, with no model in the way. A held or
+# hammered * within this time does not start the menu again.
+STAR_AGAIN_S = 1.5
+# ADR 0040 (owner 2026-12-24): interruption by KEY. By default the caller's voice (and noise, and
+# our own echo) never stops the assistant: any keypad key, keyboard key or Space does (except
+# the protected set and the consent introduction). "Let me interrupt by speaking" on /call turns
+# spoken barge-in back on for that call ({"type": "barge_mode", "speech": true}); push-to-talk
+# always interrupts (a deliberate press). CLINIC_VOICE_SPEECH_BARGE=1 makes "on" the default.
+SPEECH_BARGE_DEFAULT = os.environ.get("CLINIC_VOICE_SPEECH_BARGE", "0") == "1"
+# ADR 0040: the assistant never starts speaking while the caller is still speaking: a reply waits
+# for the end of the caller's turn (their final), at most max_speech_s. The emergency advice and
+# what is sent with it never wait.
 
 
 class State(enum.Enum):
@@ -341,6 +354,11 @@ class CallOrchestrator:
         self._quiet_since = time.perf_counter()  # our last word or the caller's last input
         self._strikes = 0  # consecutive re-prompts without caller input
         self._speech_since: float | None = None  # a caller "turn" is open (speech_start)
+        self.speech_barge = SPEECH_BARGE_DEFAULT  # ADR 0040: key-only barge-in by default
+        self._star_at: float | None = None  # E-5: when * last started the menu
+        self._spoken_over = False  # the open turn started while we spoke, not cut (key-only)
+        self._caller_turn_open = False  # the caller started speaking while we were silent
+        self._no_hold: set[str] = set()  # emergency batches: never held
         self._overlap = False  # the open turn started during a protected message
         # V-6 (2026-12-23): the open turn started in the first `barge_grace_ms` of our speaking
         self._grace_overlap = False
@@ -470,6 +488,8 @@ class CallOrchestrator:
     # -- output ----------------------------------------------------------------------------------
     def say(self, utts: list[Utterance], gen: int | None = None) -> None:
         g = self.gen if gen is None else gen
+        if any(u.template_key in PROTECTED for u in utts):
+            self._no_hold |= {u.message_id for u in utts}  # sent with the advice: never held
         for u in utts:
             if g != self.gen and u.template_key not in PROTECTED:
                 continue  # a barge-in happened since this turn started: the reply is dropped
@@ -570,7 +590,12 @@ class CallOrchestrator:
                 if not self.queue:
                     await self._wake.wait()
                 continue
-            u, _ = self.queue.pop(0)
+            u, _ = self.queue[0]
+            if (self._caller_turn_open and u.template_key not in PROTECTED
+                    and u.message_id not in self._no_hold):  # fmt: skip
+                await self._hold_for_caller()
+                continue  # the queue may have changed (barge-in, emergency) while waiting
+            self.queue.pop(0)
             self.current = u
             self._cancel_tail()
             await self._asr_profile("barge")  # only clear speech into the phone cuts us
@@ -595,6 +620,27 @@ class CallOrchestrator:
                 self._speaking_since = None
                 await self._normal_after_tail()
                 await self.client.control({"type": "listening"})
+
+    async def _hold_for_caller(self) -> None:
+        """ADR 0040: the caller is still speaking: our reply waits for the end of their turn
+        (their final), at most max_speech_s from its start; an emergency batch never waits."""
+        t0 = time.perf_counter()
+        started = self._speech_since or t0
+        while (self._caller_turn_open and self.state is not State.ENDED
+               and time.perf_counter() - started < self.max_speech_s
+               and not any(u.template_key in PROTECTED or u.message_id in self._no_hold
+                           for u, _ in self.queue)):  # fmt: skip
+            await asyncio.sleep(0.05)
+        self._caller_turn_open = False
+        with contextlib.suppress(Exception):
+            await self._rules("event", "reply_held",
+                              ms=round((time.perf_counter() - t0) * 1000, 1))  # fmt: skip
+
+    async def set_speech_barge(self, on: bool) -> None:
+        """ADR 0040: the caller's "Let me interrupt by speaking" switch (this call only)."""
+        self.speech_barge = bool(on)
+        with contextlib.suppress(Exception):
+            await self._rules("event", "barge_mode", speech=self.speech_barge)
 
     # -- call lifecycle --------------------------------------------------------------------------
     async def start(self) -> None:
@@ -709,6 +755,10 @@ class CallOrchestrator:
             await self._cancel_playback(keep_protected=True)
             self.say(await self._rules("identity_prompt", self.ident["step"], self.language))
             return
+        if digit == "*" and self.ident is None and st in (
+                State.ACTIVE, State.KEYPAD, State.DECLINED):  # fmt: skip
+            if await self._replay_menu():
+                return
         if st in (State.KEYPAD, State.DECLINED) and hasattr(self.brain, "key_noai"):
             # ADR 0032: keypad bookings without the AI (scheduling engine directly, no model).
             self._arm_watchdog()
@@ -755,6 +805,25 @@ class CallOrchestrator:
             self.gen += 1
             async with self._input_method("key"):
                 await self._final_turn(digit, typed=True)  # a keypad digit = a constrained reply
+
+    async def _replay_menu(self) -> bool:
+        """E-5: * plays the menu of this state (the AI's, or the keypad menu without it) from the
+        rules brain: no model call and no wait for a turn in flight, whose late reply is dropped.
+        It used to wait for the classifier and guard B on a fixed text, and each further press
+        dropped the menu being fetched, so only "one moment please" was heard."""
+        active = self.state is State.ACTIVE
+        if active and not hasattr(self.rules_brain, "menu_replay"):
+            return False
+        now = time.perf_counter()
+        if self.playing and self._star_at is not None and now - self._star_at < STAR_AGAIN_S:
+            return True  # the same press, held or repeated: the menu has just started
+        self._star_at = now
+        self._arm_watchdog()
+        await self._cancel_playback(keep_protected=True)
+        self.gen += 1
+        gen = self.gen
+        self.say(await self._rules("menu_replay" if active else "keypad_menu", self.language), gen)
+        return True
 
     async def on_digits(self, value: str) -> None:
         """Typed digit entry (screen) for an identity step: MRN / phone, DDMMYYYY, the code."""
@@ -914,7 +983,8 @@ class CallOrchestrator:
         self._speech_since = t0
         self._utt_advised = set()  # a new caller utterance starts
         if not self.playing:
-            self._overlap = self._grace_overlap = False
+            self._overlap = self._grace_overlap = self._spoken_over = False
+            self._caller_turn_open = True  # ADR 0040: replies wait for this turn's end
             return
         if self.state is State.CONSENT:
             # V-1: speech over the disclosure is never consent (it may be our own audio): the
@@ -925,6 +995,13 @@ class CallOrchestrator:
         # Speech over a protected message is not cut and is never a normal turn (item 4).
         self._overlap = protected
         self._grace_overlap = False
+        self._spoken_over = False
+        if not protected and not self.speech_barge and not (ev.get("ptt") or self.ptt_held):
+            # ADR 0040: key-only barge-in (the default). Voice, noise and echo never cut us; what
+            # was said over us is "[unclear audio]" (never acted on; the rules run on it and the
+            # classifier and guard B see it in the background, as for the V-6 grace window).
+            self._spoken_over = True
+            return
         if not protected and self._in_grace() and not (ev.get("ptt") or self.ptt_held):
             # V-6: speech that starts in the first second of our speaking does not cut it (echo
             # onset, the browser's echo canceller re-converging); "[unclear audio]", never acted
@@ -1000,12 +1077,15 @@ class CallOrchestrator:
             reasons = (*reasons, "over_protected_audio")
         if self._grace_overlap:
             reasons = (*reasons, "barge_grace")
+        if self._spoken_over:
+            reasons = (*reasons, "spoken_over")
         return reasons
 
     async def _final(self, ev: dict) -> None:
         text = ev.get("text") or ""
         advised: frozenset[str] = ev.get("_advised") or frozenset()
         self._speech_since = None
+        self._caller_turn_open = False
         if self._mid_number:
             self._mid_number = False
             await self._refresh_profile()
@@ -1013,7 +1093,7 @@ class CallOrchestrator:
             # Typed on the browser call (ADR 0036): no audio, so no audio-quality checks; it
             # goes through the same routing as a clear final (rules, classifier, guard B, intent,
             # constrained answers) and the stored line is marked typed.
-            self._overlap = self._grace_overlap = False
+            self._overlap = self._grace_overlap = self._spoken_over = False
             async with self._input_method("typed"):
                 await self._route_final(text, advised, "typed")
             return
@@ -1032,7 +1112,7 @@ class CallOrchestrator:
                     ok = False
             if ok:
                 reasons = tuple(r for r in reasons if r != "short_fragment")
-        self._overlap = self._grace_overlap = False
+        self._overlap = self._grace_overlap = self._spoken_over = False
         _log_signals(ev, reasons)
         if reasons:
             # H01-C10 / item 4: "[unclear audio]": never acted on (no intent, consent, identity,
@@ -1044,13 +1124,14 @@ class CallOrchestrator:
                     self.say(await self._brain(self.brain.repeat, self.language))
                 return
             turn = await self._unclear(text, reasons, advised)
-            if set(reasons) == {"barge_grace"} and not turn.emergency:
+            if set(reasons) <= {"barge_grace", "spoken_over"} and not turn.emergency:
                 # V-6: clear audio, held back only because of WHEN it started (it may be the
                 # caller): the classifier and guard B see it too (background, can only raise).
                 self._monitor(text, advised | turn.advised)
             # V-6: speech over the start of our own prompt is not answered with "please repeat"
             # (we have just asked; the idle re-prompt covers a caller who then stays silent).
-            if not turn.emergency and "barge_grace" not in reasons and self.state not in (
+            if not turn.emergency and not {"barge_grace", "spoken_over"} & set(reasons) \
+                    and self.state not in (
                     State.STAFF, State.TRANSFERRED, State.KEYPAD):  # fmt: skip
                 self._caller_input()
                 self.say(await self._brain(self.brain.repeat, self.language))
@@ -1182,6 +1263,7 @@ class CallOrchestrator:
             if now - self._speech_since < self.max_speech_s:
                 return  # the caller is talking
             self._speech_since = None  # a "turn" that never ended: treated as silence
+            self._caller_turn_open = False
         if st is State.TRANSFERRED:
             if self._transferred_at is not None and now - self._transferred_at >= self.staff_wait_s:
                 await self.keypad_mode("staff_unavailable")  # + callback-queue entry

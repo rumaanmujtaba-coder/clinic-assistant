@@ -191,9 +191,10 @@ def test_cd_free_text_reasks_once_then_records_unknown(api, chat_templates, su, 
     assert _new(out) == ["intake.history"]
 
 
-# -- C-e: evaluated, NOT adopted (train/dev 2026-12-24 lowered emergency items; ADR 0038 §4) ------
+# -- C-e was evaluated and not adopted (ADR 0038 §4); T-a (ADR 0040 §7) replaced it: an intake
+# button answer goes to the deterministic urgency rules and guard B, not to the classifier ------
 @pytest.mark.parametrize("lang", ["en", "ur"])
-def test_ce_not_adopted_intake_answer_still_goes_to_the_classifier_as_its_option_text(
+def test_ta_an_intake_button_answer_is_not_sent_to_the_classifier_free_text_is(
     api,
     chat_templates,
     lang,  # noqa: ANN001
@@ -205,9 +206,10 @@ def test_ce_not_adopted_intake_answer_still_goes_to_the_classifier_as_its_option
     _say(api, h, "1")  # onset today
     models.classifier.seen.clear()
     _say(api, h, "3")  # severity: severe
-    text, hist = models.classifier.seen[-1]
-    assert text == "It is severe."  # the option text, never the bare key "3"
-    assert complaint in hist  # with the session's earlier turns, as before
+    assert models.classifier.seen == []  # judged by the rules (services.intake.urgency)
+    _say(api, h, "it is getting worse" if lang == "en" else "یہ بڑھ رہی ہے")
+    text, hist = models.classifier.seen[-1]  # free text: as before, with the earlier turns
+    assert text in ("it is getting worse", "یہ بڑھ رہی ہے") and complaint in hist
 
 
 # -- C-f: every classifier answer is recorded per message, for staff --------------------------
@@ -229,7 +231,7 @@ def test_cf_checks_recorded_per_message_and_shown_to_staff(api, chat_templates, 
     assert by["I have a cough"] == [("rules", "none", "routine"),
                                     ("classifier", "message", "routine"),
                                     ("guard_b", "message", "safe")]  # fmt: skip
-    assert [k for k, _i, _o in by["1"]] == ["rules", "classifier", "guard_b"]
+    assert [k for k, _i, _o in by["1"]] == ["rules", "guard_b"]  # T-a: a button answer
     assert {i for k, i, _o in by["1"] if k != "rules"} == {"option_text"}
     red = next(t for t in by if "[MRN]" in t)
     assert {i for k, i, _o in by[red] if k != "rules"} == {"redacted"}
@@ -238,7 +240,7 @@ def test_cf_checks_recorded_per_message_and_shown_to_staff(api, chat_templates, 
                    "AND entity_id = (SELECT ref FROM chat_conversations WHERE id = %s) "
                    "AND model_id IS NOT NULL AND prompt_version IS NOT NULL",
                    (body["id"],)).fetchone()[0]  # fmt: skip
-    assert n == 3
+    assert n == 2  # the complaint and the free text; not the button answer (T-a)
     fd = factory.user("front_desk")
     view = api.get(f"/frontdesk/conversations/{body['id']}",
                    headers={"Authorization": f"Bearer {fd.token}"}).json()  # fmt: skip

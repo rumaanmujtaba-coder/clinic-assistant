@@ -15,7 +15,8 @@ WebSocket `/voice/call` (one call):
   `{"type": "ptt", "mode": bool}` (push-to-talk on / off; hands-free is the default),
   `{"type": "ptt", "down": bool}` (hold / release: press = barge-in, release = end of turn;
   outside the hold microphone frames are dropped here), `{"type": "text", "value": "..."}` (a
-  typed caller turn, same pipeline as a clear spoken final).
+  typed caller turn, same pipeline as a clear spoken final); `{"type": "barge_mode", "speech":
+  bool}` (ADR 0040: spoken barge-in for this call; off by default = interruption by key only).
 - server -> browser: binary = PCM16 LE mono 24 kHz audio of gate-passed utterances ONLY; text
   JSON control: `state`, `speaking`, `listening`, `stop` (flush playback now), `emergency`,
   `unavailable` (no AI: show the non-AI front-desk paths), `keypad` (keypad menu mode), `busy`,
@@ -39,7 +40,7 @@ from services.api.settings import get_settings
 from services.chat.engine import create_conversation
 from services.chat.models import ChatModelProvider
 from services.models.shared import autostart_process_monitor
-from services.voice import audio_config
+from services.voice import asr_prompt, audio_config
 from services.voice.brain import Utterance, VoiceBrain
 from services.voice.orchestrator import CallOrchestrator
 
@@ -232,6 +233,12 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
             if asr is not None:
                 await asr.send(json.dumps(msg))
 
+        if asr is not None and asr_prompt.enabled():  # ADR 0040 §3: OFF by default
+            with contextlib.suppress(Exception):  # priming is optional; the call goes on
+                text = asr_prompt.prompt_text(await asyncio.to_thread(brain.provider_terms))
+                await asr_control({"type": "prompt", "text": text})
+                await asyncio.to_thread(brain.event, "asr_prompt", chars=len(text))
+
         orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain,
                                 keypad=asr is None or models is None, audio=app.state.audio,
                                 asr_control=asr_control)  # fmt: skip
@@ -273,6 +280,8 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
                     await orch.on_key(digit)
                 elif ev.get("type") == "interrupt":
                     await orch.on_interrupt(str(ev.get("source", "keyboard"))[:16])
+                elif ev.get("type") == "barge_mode":  # ADR 0040: "Let me interrupt by speaking"
+                    await orch.set_speech_barge(ev.get("speech") is True)
                 elif ev.get("type") == "ptt":
                     if "mode" in ev:
                         ms = await orch.set_ptt(bool(ev["mode"]))

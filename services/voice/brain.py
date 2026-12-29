@@ -933,6 +933,18 @@ class VoiceBrain(ChatEngine):
         res.action = "menu_repeat"
         self._reply("chat.menu", language, res)
 
+    def menu_replay(self, language: str) -> list[Utterance]:
+        """E-5: the * key. A fixed key with no words in it: nothing for the classifier or guard B
+        to judge, so the menu does not depend on the AI. A SPOKEN "repeat" is speech and still
+        takes the full safety path."""
+        self.conn.execute(
+            "INSERT INTO clinic.chat_messages (conversation_id, role, body_text, input_method) "
+            "VALUES (%s, 'patient', '*', 'key')", (self.conv.id,),
+        )  # fmt: skip
+        self._audit_constrained(("menu", "repeat"), "skipped_fixed_key")
+        self._menu_repeat(language, TurnResult())
+        return self.take_spoken()
+
     def _match(self, text: str, offer: tuple[str, dict] | None) -> tuple[str, Any] | None:
         if repeat_request(text):
             return ("menu", "repeat")  # U-2: only * / "repeat" plays the menu again
@@ -1075,6 +1087,7 @@ class VoiceBrain(ChatEngine):
             prov = self._provider_in(getattr(self, "_turn_text", "") or "")
         if prov is not None:
             said["provider_id"] = str(prov)
+            self._memory.pop("doctor_doubt", None)
         self._memory.update(said)
         if i == "book_appointment":
             # ADR 0032: day / specialty from the intent (deterministic date parser first),
@@ -1262,6 +1275,13 @@ class VoiceBrain(ChatEngine):
         ).fetchall()
         return match_provider(text, [Provider(r[0], r[1], r[2]) for r in rows])
 
+    def provider_terms(self) -> list[tuple[str, str | None, str | None]]:
+        """(name, Urdu name, specialty) of the active providers, for ASR priming (system data)."""
+        return self.conn.execute(
+            "SELECT display_name, display_name_ur, specialty FROM clinic.providers WHERE active "
+            "ORDER BY display_name"
+        ).fetchall()
+
     def _find_slots(self, q: dict, offset: int, nearest: bool) -> list[dict[str, Any]]:
         """Open future slots for the query, nearest to the day asked for first (system data)."""
         spec = q.get("specialty")
@@ -1307,6 +1327,11 @@ class VoiceBrain(ChatEngine):
         """Up to 3 free times for the query (day, specialty, doctor), read out with their doctor;
         nothing on the day asked for -> the nearest free times; nothing at all -> front desk
         (callback queue)."""
+        q = dict(q)
+        doubt = q.pop("doctor_doubt", None)
+        self._memory.pop("doctor_doubt", None)
+        if doubt and self._ask_doctor(doubt, q, reschedule_of, language, res):
+            return  # ADR 0040: "Did you mean Dr X?" (after identity)
         nearest = False
         slots = self._find_slots(q, offset, nearest=False)
         if not slots and offset == 0 and q.get("date"):
@@ -1380,6 +1405,34 @@ class VoiceBrain(ChatEngine):
         self._offer("cancel_confirm", {"appointment_id": appointment_id})
 
     # -- ADR 0040: understanding, the voice forms -------------------------------------------------
+    def _clarify_doctor(self, provider_id: str, o: Any, language: str, res: TurnResult) -> None:
+        """A doubtful doctor name on a call (owner decision 2026-12-24, option (a)):
+        voice.clarify_doctor is a PHI template for VERIFIED callers only, so the doubt is kept
+        and "Did you mean Dr X?" is asked where the free times would be offered, after
+        identity (`_offer_slots`)."""
+        self._nlu_provider = None
+        self._memory.pop("provider_id", None)
+        self._memory["doctor_doubt"] = provider_id
+        self._act(o, language, res)
+
+    def _ask_doctor(self, provider_id: str, q: dict, reschedule_of: str | None, language: str,
+                    res: TurnResult) -> bool:  # fmt: skip
+        """True if "Did you mean Dr X?" was asked (verified caller, active doctor, template
+        approved); False -> the times are offered without a doctor (never a guess)."""
+        if self.verified is None or not self._send_clarify_doctor(provider_id, "", language, res):
+            return False
+        res.action = "clarify_doctor"
+        self._offer("clarify_doctor", {"provider_id": provider_id, "query": q,
+                                       "reschedule_of": reschedule_of})  # fmt: skip
+        return True
+
+    def _clarify_doctor_answer(self, answer: str, payload: dict, language: str,
+                               res: TurnResult) -> None:  # fmt: skip
+        q = dict(payload.get("query") or {})
+        if answer == "yes":
+            q["provider_id"] = self._memory["provider_id"] = payload["provider_id"]
+        self._offer_slots(q, 0, language, res, reschedule_of=payload.get("reschedule_of"))
+
     def _send_clarify_doctor(self, provider_id: str, name: str, language: str, res: TurnResult
                              ) -> bool:  # fmt: skip
         """'Did you mean Dr X?': the name minted from the provider list (never the heard words)."""

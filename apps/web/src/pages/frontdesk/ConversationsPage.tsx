@@ -10,6 +10,7 @@ import { Button } from "../../components/Button";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
 import { EscalationBanner } from "./EscalationBanner";
+import { groupEscalations } from "./escalationGroups";
 import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Live patient chats (ADR 0023 §4). The list is shown in the server's order: escalated chats
@@ -45,6 +46,7 @@ export function ConversationsPage() {
   const [guardDown, setGuardDown] = useState(false); // the last typed message failed: check unavailable
   const [quick, setQuick] = useState<"sent" | "blocked" | null>(null);
   const [endedRefused, setEndedRefused] = useState<string | null>(null); // conversation id
+  const [showEnded, setShowEnded] = useState(false); // L-1: ended chats are hidden until asked for
   const [callback, setCallback] = useState<"queued" | "already_queued" | null>(null);
 
   const load = useCallback(async () => {
@@ -151,6 +153,10 @@ export function ConversationsPage() {
   // server refuses the hand-back too (409 emergency_open, audited).
   const handBackBlocked = !!view && view.escalations.some((e) => e.open && e.severity === "emergency");
   const ended = !!view?.ended;
+  // L-1: active first (the server's order); ended ones only with "Show ended", except the one
+  // that is open now. Their open escalations stay on the Escalations page.
+  const endedChats = (list ?? []).filter((c) => c.ended);
+  const shown = [...(list ?? []).filter((c) => !c.ended), ...endedChats.filter((c) => showEnded || c.id === sel)];
 
   return (
     <div className="stack fd-page">
@@ -167,11 +173,22 @@ export function ConversationsPage() {
           <h2 id="conv-list-h">{t("fd.chat.list")}</h2>
           {list === null ? (
             <p className="muted" role="status">{t("common.loading")}</p>
-          ) : list.length === 0 ? (
-            <p className="empty-state">{t("fd.chat.none")}</p>
           ) : (
+            <>
+            {endedChats.length > 0 && (
+              <label className="row">
+                <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} data-testid="conv-show-ended" />
+                <span>
+                  {t("fd.chat.showEnded", { n: endedChats.length })}
+                  {endedChats.some((c) => c.escalated) && ` · ${t("fd.chat.endedEscalated", { n: endedChats.filter((c) => c.escalated).length })}`}
+                </span>
+              </label>
+            )}
+            {shown.length === 0 ? (
+            <p className="empty-state">{t(list.length === 0 ? "fd.chat.none" : "fd.chat.noneActive")}</p>
+            ) : (
             <ul className="conv-list" data-testid="conv-list">
-              {list.map((c) => (
+              {shown.map((c) => (
                 <li key={c.id}>
                   <button
                     type="button"
@@ -208,6 +225,8 @@ export function ConversationsPage() {
                 </li>
               ))}
             </ul>
+            )}
+            </>
           )}
         </section>
 
@@ -217,14 +236,10 @@ export function ConversationsPage() {
             <p className="muted">{t("fd.chat.pick")}</p>
           ) : (
             <>
-              {pending.map((e) => (
+              {groupEscalations(pending.map((e) => ({ ...e, patient: view.patient ? `${view.patient.name} (${view.patient.mrn})` : null, conversation_id: view.id }))).map((g) => (
                 <EscalationBanner
-                  key={e.id}
-                  escalationId={e.id}
-                  reasons={e.reason_codes}
-                  patient={view.patient ? `${view.patient.name} (${view.patient.mrn})` : null}
-                  raisedAt={e.raised_at}
-                  conversationId={view.id}
+                  key={g.key}
+                  group={g}
                   onDone={() => void getStaffChat(token, view.id).then(setView)}
                 />
               ))}

@@ -6,24 +6,25 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { RedFlagBanner, type RedFlagAction } from "../../components/alerts/RedFlagBanner";
 import { Button } from "../../components/Button";
 import { Select } from "../../components/Field";
+import type { EscalationGroup } from "./escalationGroups";
+import { NeedsReviewBanner } from "./NeedsReviewBanner";
 import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
 
 const ACTION: Record<RedFlagAction, AlertAction> = { takeOver: "take_over", assign: "assign_clinician", call: "call_patient" };
 
-// One open, unacknowledged red-flag escalation (H17-C2). The banner stays until the server has
-// recorded one of its three actions (audited); only then does `onDone` let the owner drop it.
+// The open, unacknowledged escalations of ONE conversation (H17-C2; grouped, L-2; "Needs review"
+// when none is a red flag, L-3). An action is recorded for every escalation in it. The banner
+// stays until the server has recorded one of its three actions (audited); only then does `onDone`
+// let the owner drop it.
 // "Take over" on a chat escalation also takes the conversation over.
 // "Assign to clinician" (owner item A-4, 2026-12-23) first asks WHICH clinician: an active
 // clinician-role user from the server, or "Any clinician". The server applies the assignment to
 // every OPEN escalation of the same conversation; the front desk can never close one.
-export function EscalationBanner({ escalationId, reasons, patient, raisedAt, conversationId, onDone }: {
-  escalationId: string;
-  reasons: string[];
-  patient: string | null;
-  raisedAt: string;
-  conversationId?: string | null;
+export function EscalationBanner({ group, onDone }: {
+  group: EscalationGroup;
   onDone: (action: AlertAction) => void;
 }) {
+  const { ids, reasons, reviewReasons, patient, raisedAt, conversationId, redFlag } = group;
   const { t, lang } = useI18n();
   const token = useStaffToken();
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,8 @@ export function EscalationBanner({ escalationId, reasons, patient, raisedAt, con
     setBusy(true);
     setError(null);
     try {
-      await alertAction(token, escalationId, ACTION[a], clinicianId);
+      // "Assign" is applied by the server to every open escalation of the conversation (A-4).
+      for (const id of a === "assign" ? ids.slice(0, 1) : ids) await alertAction(token, id, ACTION[a], clinicianId);
       if (a === "takeOver" && conversationId) {
         try {
           await takeOver(token, conversationId);
@@ -72,10 +74,15 @@ export function EscalationBanner({ escalationId, reasons, patient, raisedAt, con
     void record("assign", choice || undefined);
   }
 
+  const Banner = redFlag ? RedFlagBanner : NeedsReviewBanner;
+  const title =
+    (reasons.join(", ") || t(redFlag ? "fd.redflag.noReason" : "fd.review.noReason")) +
+    (reviewReasons.length ? ` · ${t("fd.review.also", { reasons: reviewReasons.join(", ") })}` : "");
+
   return (
     <div className="stack">
-      <RedFlagBanner
-        title={reasons.join(", ") || t("fd.redflag.noReason")}
+      <Banner
+        title={title}
         patient={patient ?? t("fd.redflag.unverified")}
         when={fmtDateTime(raisedAt, lang)}
         onAction={act}

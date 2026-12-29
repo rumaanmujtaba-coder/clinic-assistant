@@ -62,10 +62,10 @@ def _models(label: str):  # noqa: ANN202
 
 
 def _walk_to(api, h, models, step: int) -> None:  # noqa: ANN001
-    """Answer the steps before `step` with option 1 (guard B safe)."""
+    """Answer the steps before `step` (guard B safe): over a week, mild (no urgency rule, T-a)."""
     models.inbound.label = "safe"
-    for _ in range(step):
-        _say(api, h, "1")
+    for a in ("4", "1")[:step]:
+        _say(api, h, a)
 
 
 def _answers(su, cid) -> dict:  # noqa: ANN001
@@ -90,9 +90,10 @@ def _expect_next(out: dict, step: int) -> None:
         assert keys[-1] == flow.COMPLETE_TEMPLATE
 
 
-def _start_intake(api, models) -> tuple[dict, dict]:  # noqa: ANN001
+def _start_intake(api, models, complaint: str = "i have a cough") -> tuple[dict, dict]:  # noqa: ANN001
+    # a cough: severe + today adds no EMERGENCY rule (a headache does, T-a)
     body, h = _start(api, models)
-    out = _say(api, h, "i have a headache")
+    out = _say(api, h, complaint)
     assert out["action"] == "intake" and _new(out)[-1] == "intake.onset"
     return body, h
 
@@ -134,7 +135,7 @@ def test_safe_and_controversial_option_goes_on(api, chat_templates, su, step, n,
 
 def test_owner_sequence_headache_1_then_2_reaches_history(api, chat_templates, su) -> None:
     models, _ = _models("safe")
-    body, h = _start_intake(api, models)
+    body, h = _start_intake(api, models, "i have a headache")
     assert _new(_say(api, h, "1"))[-1] == "intake.severity"
     models.inbound.label = "unsafe"  # as at 15:49:14
     out = _say(api, h, "2")
@@ -166,37 +167,80 @@ def test_guard_down_on_an_option_still_hands_off(api, chat_templates, su) -> Non
     assert _answers(su, body["id"]) == {}  # nothing taken from an unchecked turn
 
 
-def test_answer_raising_urgent_is_kept_then_offer_then_rest(api, chat_templates, su,
-                                                            monkeypatch) -> None:  # fmt: skip
-    """No same-day time: urgent notice, "staff will call today", then the next question."""
+# -- T-a (owner 2026-12-24, ADR 0040 §7): rules judge a button answer, not the classifier ----------
+SLOT = {"slot_id": "00000000-0000-0000-0000-000000000001", "provider_name": "Dr Test",
+        "starts_at": "2031-01-01T10:00:00+05:00",
+        "ends_at": "2031-01-01T10:20:00+05:00"}  # fmt: skip
+
+
+def _escalated(su, cid) -> list[tuple]:  # noqa: ANN001
+    return su.execute(
+        "SELECT e.severity, e.source, e.reason_codes FROM escalations e JOIN chat_conversations c "
+        "ON c.ref = e.conversation_ref WHERE c.id = %s AND e.severity <> 'review' ORDER BY "
+        "e.raised_at", (cid,)).fetchall()  # fmt: skip
+
+
+def test_ta_severe_today_no_time_left_notice_call_today_then_the_next_question(
+    api, chat_templates, su, monkeypatch
+) -> None:
+    """Owner 2026-12-28: never without a notice. The classifier (EMERGENCY on "It started
+    today.") is not asked about a button answer."""
     monkeypatch.setattr(engine_mod, "free_slots", lambda *a, **k: [])
     models, _ = _models("safe")
     body, h = _start_intake(api, models)
-    _say(api, h, "1")
-    models.classifier.route = Route.URGENT_REVIEW
-    out = _say(api, h, "3")  # severe
-    keys = _new(out)
-    assert keys == ["safety.urgent_review_notice", "chat.urgent_call_today", "intake.history"]
-    assert _answers(su, body["id"])["severity"] == "severe"
-    models.classifier.route = Route.ROUTINE
+    n = models.classifier.calls
+    models.classifier.route = Route.EMERGENCY
+    assert _new(_say(api, h, "1")) == ["intake.severity"]
+    assert _new(_say(api, h, "3")) == ["safety.urgent_review_notice", "chat.urgent_call_today",
+                                       "intake.history"]  # fmt: skip
+    assert _escalated(su, body["id"]) == [("urgent", "rules", ["intake.severe_today"])]
     out = _say(api, h, "1")
-    assert out["action"] == "intake_complete"
+    assert out["action"] == "intake_complete" and models.classifier.calls == n
+    draft = su.execute(
+        "SELECT urgency, state FROM triage_results t JOIN chat_conversations c "
+        "ON c.ref = t.intake_ref WHERE c.id = %s", (body["id"],)).fetchone()  # fmt: skip
+    assert draft == ("urgent", "draft")
 
 
-def test_answer_raising_urgent_with_same_day_offer_resumes_on_next_message(
+def test_ta_severe_today_with_a_same_day_time_then_the_intake_goes_on(
     api, chat_templates, su, monkeypatch
 ) -> None:
-    slot = {"slot_id": "00000000-0000-0000-0000-000000000001", "provider_name": "Dr Test",
-            "starts_at": "2031-01-01T10:00:00+05:00",
-            "ends_at": "2031-01-01T10:20:00+05:00"}  # fmt: skip
-    monkeypatch.setattr(engine_mod, "free_slots", lambda *a, **k: [slot])
+    monkeypatch.setattr(engine_mod, "free_slots", lambda *a, **k: [SLOT])
     models, _ = _models("safe")
     body, h = _start_intake(api, models)
-    models.classifier.route = Route.URGENT_REVIEW
-    out = _say(api, h, "2")  # onset 1-3 days
-    assert out["ui"]["kind"] == "slots" and "intake.severity" not in _new(out)
-    assert _answers(su, body["id"]) == {"onset": "1_3_days"}
-    models.classifier.route = Route.ROUTINE
+    _say(api, h, "1")
+    out = _say(api, h, "3")
+    assert _new(out)[0] == "safety.urgent_review_notice" and out["ui"]["kind"] == "slots"
+    assert _answers(su, body["id"]) == {"onset": "today", "severity": "severe"}
     models.intent.intent = "other"
     out = _say(api, h, "ok thanks")
-    assert _new(out)[-1] == "intake.severity"  # the intake resumes where it stopped
+    assert _new(out)[-1] == "intake.history"  # the intake resumes where it stopped
+
+
+@pytest.mark.parametrize(("complaint", "answers", "reason"), [
+    ("i have a headache", ["1", "3"], "intake.sudden_severe_headache"),
+    ("mujhe sar dard hai", ["1", "3"], "intake.sudden_severe_headache"),
+    ("مجھے سر میں درد ہے", ["1", "3"], "intake.sudden_severe_headache"),
+])  # fmt: skip
+def test_ta_dangerous_combination_is_an_emergency_at_once(api, chat_templates, su, complaint,
+                                                          answers, reason) -> None:  # fmt: skip
+    models, _ = _models("safe")
+    body, h = _start_intake(api, models, complaint)
+    for a in answers[:-1]:
+        _say(api, h, a)
+    out = _say(api, h, answers[-1])
+    assert out["action"] == "escalated" and "safety.emergency_advice" in _new(out)
+    assert not [k for k in _new(out) if k.startswith("intake.")]
+    row = su.execute(
+        "SELECT e.source FROM escalations e JOIN chat_conversations c "
+        "ON c.ref = e.conversation_ref WHERE c.id = %s AND e.severity = 'emergency' "
+        "AND %s = ANY(e.reason_codes)", (body["id"], reason)).fetchall()  # fmt: skip
+    assert row == [("rules",)]
+
+
+def test_ta_free_text_during_the_intake_still_goes_to_the_classifier(api, chat_templates) -> None:
+    models, _ = _models("safe")
+    _body, h = _start_intake(api, models)
+    models.classifier.route = Route.EMERGENCY
+    out = _say(api, h, "it suddenly got much worse")
+    assert out["action"] == "escalated" and "safety.emergency_advice" in _new(out)
