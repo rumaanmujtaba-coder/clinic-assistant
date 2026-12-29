@@ -51,7 +51,7 @@ def test_disclosure_en_then_ur_with_cache_plan(conn, su) -> None:
     assert _keys(utts) == ["voice.disclosure_intro", "voice.disclosure_intro"]
     assert [u.language for u in utts] == ["en", "ur"]
     assert all(u.version and u.content_sha256 and u.slots == {} for u in utts)
-    assert "Automated clinic assistant" in utts[0].text and "ख़ुदकार" in utts[1].text  # TTS forms
+    assert "automated booking assistant" in utts[0].text and "ख़ुदकार" in utts[1].text  # TTS forms
     assert _events(su, b) == ["disclosure_played"]
     # every utterance is a gate-passed, recorded voice message
     n = su.execute("SELECT count(*) FROM patient_messages WHERE id = ANY(%s) AND channel = "

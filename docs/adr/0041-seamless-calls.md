@@ -164,3 +164,21 @@ Migration 0028 adds only constraint values: offer kind `clarify_heard`, event ki
   p50 1.91 s, p95 2.08 s. The committed `nlu_dev.json` is this run. One run of 0 on dev data is not
   proof of 0. Price of the stricter rule: 5/82 are asked back (3/82 and 4/82 before), including two
   clear ones, "دوسرا والا ٹھیک ہے" ("the second one is fine") and "Dr Qureshi wala slot de dein".
+
+## Template approval (2026-12-29)
+
+Guard B approved 18 of the 26 new templates and refused 8: `voice.disclosure_intro`,
+`voice.heard_day_monday` and `voice.heard_spec_` cardiology, dermatology, endocrinology,
+gynaecology, internal_medicine, psychiatry. Each was re-worded once, EN and UR, with its booking
+context; no override. The first sentence now is "This is the clinic's automated booking assistant,
+not a doctor; this call is transcribed." It is longer than the first version, and still never cut.
+
+Until each is approved:
+- First sentence: the earlier long `voice.disclosure` (approved) is played, English then Urdu. Its
+  English part can't be cut; after that any key stops it. `voice.consent_question` is not used.
+- "Did you say ...?" for those seven values: not asked. The call goes to the next approved step:
+  "please say it again", then "book, change or cancel?", then the keypad options (or, when a
+  numbered list is open, "say the number", then the list again). Clear requests are not affected.
+
+The services read templates from the database, so a newly approved wording is used from the next
+message (the first sentence: from the next call), without a rebuild or restart.

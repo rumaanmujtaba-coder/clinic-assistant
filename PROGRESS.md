@@ -1,6 +1,6 @@
 # Progress
 
-## Session handoff (2026-12-29, ADR 0041 seamless calls, NOT deployed; READ THIS FIRST)
+## Session handoff (2026-12-29, ADR 0041 seamless calls, deployed at a77d855; READ THIS FIRST)
 
 **Done** (migration 0028; prompt `call-nlu-30b-v2`)
 - Session V's work committed on its own (6fbbfd7), with one fix: only the first 60 doctors of the
@@ -19,7 +19,7 @@
 - Urgent notice v2: rejected; v1 and its safety test unchanged.
 - The consent test change (U-4) is accepted.
 - Claude Code announces every call to the shared 30B first, including small tests.
-- New dev tool `scripts.db.close_loop_requests` (not run). Correction: of 1,396 staff requests, the
+- New dev tool `scripts.db.close_loop_requests` (run by the owner: 1,325 closed). Correction: of 1,396 staff requests, the
   silent-call loop made 1,325 repeats in 5 calls; the rest are real requests, 30 of them
   emergencies, and are never selected.
 
@@ -32,11 +32,12 @@ the 1.2 s voice target is missed, and "one moment please" will play on nearly ev
 **Tests:** see the commit messages. No Docker change, no live DB write, no 4B model.
 About 16 short synthetic diagnostic calls to the shared 30B were not announced (reported).
 
+**Deployed by the owner at a77d855:** DB 0028, `seed_specialties` run, backend, voice, ASR and web.
+
 **Waiting for the owner**
-1. Approve the 26 new templates (command in the session report).
-2. Clean-up command (dry run, then `--apply`), step-0 check, then go live: DB to 0028, seed,
-   backend build, `up -d --no-deps backend voice`, clinic-asr restart, web.
-3. Call test, and a native-speaker check of the new Urdu.
+1. Approve 8 re-worded templates (guard B refused the first wording; 18 of 26 are approved). No
+   rebuild or restart is needed. Fallbacks until then: ADR 0041, "Template approval".
+2. Call test, and a native-speaker check of the new Urdu.
 
 ## Session handoff (2026-12-28, ADR 0040 complete, superseded by the entry above)
 
