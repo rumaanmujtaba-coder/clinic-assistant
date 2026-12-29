@@ -46,9 +46,10 @@ from services.chat.intent import (
     IntentOutcome,
     with_parsed_when,
 )
+from services.chat.specialty_words import specialty_in
 from services.models.limiter import is_queue_full
 
-PROMPT_VERSION = "call-nlu-30b-v1"
+PROMPT_VERSION = "call-nlu-30b-v2"  # v2: ophthalmology in the closed list (ADR 0041)
 MAX_TOKENS = 140
 MAX_OPTIONS = 9
 MAX_DOCTORS = 60
@@ -72,6 +73,7 @@ SPECIALTY_CODES = (
     "orthopaedics",
     "psychiatry",
     "endocrinology",
+    "ophthalmology",
 )
 DATE_KINDS = ("none", "today", "tomorrow", "day_after_tomorrow", "weekday", "next_weekday",
               "day_of_month", "day_month", "next_week", "this_week")  # fmt: skip
@@ -366,8 +368,10 @@ def outcome_from(p: dict[str, Any], text: str, today: dt.date, call_id: str | No
     """The parsed model output -> the engine's outcome. Deterministic date / time first (the
     caller's own words), then the model's expression computed in code."""
     slots: dict[str, str] = {}
-    if p.get("specialty"):
-        slots["specialty"] = p["specialty"]
+    # the caller's own everyday word first ("jild", "bachon ka doctor"), then the model's code
+    spec = specialty_in(text) or p.get("specialty")
+    if spec:
+        slots["specialty"] = spec
     d, week = resolve_date(p.get("date_expr") or DateExpr(), today)
     if d is not None:
         slots["date"] = d.isoformat()

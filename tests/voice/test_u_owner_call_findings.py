@@ -422,12 +422,19 @@ def test_u4_keyboard_key_or_space_stops_playback_but_never_a_protected_message()
     _call(run, chunks=40, chunk_s=0.02)
 
 
-def test_u4_interrupt_never_cuts_the_consent_introduction() -> None:
+def test_u4_interrupt_never_cuts_the_opening_until_it_was_heard() -> None:
+    """ADR 0041 (owner 2026-12-29): the first sentence is never cut; after it a key stops us, and
+    stopping is not consent."""
+
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
         await _until(lambda: o.playing)
         assert o.state is State.CONSENT
+        o._disclosure_heard = False
         await o.on_interrupt("keyboard")
         assert o.playing
+        o._disclosure_heard = True
+        await o.on_interrupt("keyboard")
+        assert not o.playing and o.state is State.CONSENT and not o.consented
 
     _call(run, chunks=40, chunk_s=0.02)
 

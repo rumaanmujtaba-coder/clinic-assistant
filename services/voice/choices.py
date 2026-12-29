@@ -81,8 +81,28 @@ CANCEL = frozenset({"cancel", "cancel it", "cancel karein", "cancel kar dein", "
                     "کینسل کریں", "کینسل کر دیں", "کینسل کرو", "منسوخ", "منسوخ کریں",
                     "منسوخ کر دیں", "कैंसल", "मंसूख़"})  # fmt: skip
 YES = frozenset({"یس", "ییس", "یَس", "اوکے", "او کے", "یس پلیز", "ok ji", "okay ji", "yes ji",
-                 "haan haan", "جی ہاں جی", "ٹھیک", "theek", "yes yes"})  # fmt: skip
-NO = frozenset({"no no", "nahi nahi", "نہیں نہیں", "نہیں جی", "nahi ji", "nahin ji"})
+                 "haan haan", "جی ہاں جی", "ٹھیک", "theek", "yes yes",
+                 # ADR 0041: what Whisper writes for a plain "yes" / "ji haan" on a call
+                 "yes yeah", "yeah yes", "yes ok", "ok yes", "haan yes", "han ji", "ji han",
+                 "haan ji haan", "ji ji", "ہاں ہاں", "جی جی", "ہاں جی ہاں", "جی بالکل",
+                 "جی ٹھیک ہے", "جی یس", "یس جی", "ییپ"})  # fmt: skip
+NO = frozenset(
+    {
+        "no no",
+        "nahi nahi",
+        "نہیں نہیں",
+        "نہیں جی",
+        "nahi ji",
+        "nahin ji",
+        "نو",
+        "نو نو",
+        "جی نو",
+        "نہ",
+        "نہ جی",
+        "no ji",
+        "no thank you",
+    }
+)
 
 
 def _phrase(text: str) -> str:

@@ -41,6 +41,9 @@ SPECIALTY = {
     "psychiatry": ("Psychiatry", "نفسیات کا شعبہ (سائیکیٹری)"),
     "internal_medicine": ("Internal medicine", "میڈیسن کا شعبہ (انٹرنل میڈیسن)"),
     "endocrinology": ("Endocrinology", "اینڈوکرائنولوجی"),
+    "gynaecology": ("Gynaecology (women's health)", "خواتین کی صحت کا شعبہ (گائناکالوجی)"),
+    "paediatrics": ("Paediatrics (children)", "بچوں کا شعبہ (پیڈیاٹرکس)"),
+    "ophthalmology": ("Ophthalmology (eyes)", "آنکھوں کا شعبہ (آپتھلمالوجی)"),
     "gp": ("General practice", "جنرل پریکٹس"),
 }
 FOLLOW_UP = {

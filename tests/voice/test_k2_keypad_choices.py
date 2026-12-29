@@ -64,9 +64,15 @@ def _verified(conn, su, world, i: int, language: str = "en") -> VoiceBrain:  # n
     return b
 
 
+def _page_2(b: VoiceBrain, language: str):  # noqa: ANN202
+    """9 = the next choices: ENT / eyes / bones (ADR 0041 §1), 9 again = the K-2 second page."""
+    assert _keys(b.key_noai("9", language)) == ["voice.specialty_menu_3"]
+    return b.key_noai("9", language)
+
+
 def test_three_days_at_a_time_nine_for_more_and_back(conn, su, world, five_days) -> None:  # noqa: ANN001
     b = _verified(conn, su, world, 0)
-    assert _keys(b.key_noai("9", "en")) == ["voice.specialty_menu_2"]
+    assert _keys(_page_2(b, "en")) == ["voice.specialty_menu_2"]
     t = b.key_noai("1", "en")  # page 2, key 1 = women's health (gynaecology)
     assert _keys(t) == ["voice.day_choice_1", "voice.day_choice_2", "voice.day_choice_3",
                         "voice.days_choose"]  # fmt: skip
@@ -94,7 +100,8 @@ def test_three_days_at_a_time_nine_for_more_and_back(conn, su, world, five_days)
 
 def test_urdu_menus_and_spoken_choice(conn, su, world, five_days) -> None:  # noqa: ANN001
     b = _verified(conn, su, world, 1, "ur")
-    t = b.final("اگلا")  # "next" spoken: the second page
+    assert _keys(b.final("اگلا")) == ["voice.specialty_menu_3"]  # "next" spoken
+    t = b.final("اگلا")
     assert _keys(t) == ["voice.specialty_menu_2"]
     t = b.final("پہلا")  # "the first one"
     assert _keys(t)[0] == "voice.day_choice_1" and t.utterances[0].language == "ur"
@@ -104,14 +111,14 @@ def test_urdu_menus_and_spoken_choice(conn, su, world, five_days) -> None:  # no
 def test_a_key_that_fits_no_option_asks_again(conn, su, world, five_days) -> None:  # noqa: ANN001
     b = _verified(conn, su, world, 2)
     assert _keys(b.key_noai("7", "en"))[-1] == "voice.specialty_menu_1"  # the same page again
-    b.key_noai("9", "en")
+    _page_2(b, "en")
     b.key_noai("1", "en")
     assert _keys(b.key_noai("6", "en"))[-1] == "voice.days_choose"  # the days again
 
 
 def test_no_free_day_goes_to_the_front_desk(conn, su, world) -> None:  # noqa: ANN001
     b = _verified(conn, su, world, 3)
-    b.key_noai("9", "en")
+    _page_2(b, "en")
     t = b.key_noai("3", "en")  # dermatology: nobody free in this test database
     assert _keys(t) == ["voice.no_slots"] and t.action == "no_slots"  # callback queue
 
@@ -129,7 +136,8 @@ def test_ready_needs_every_template(conn) -> None:  # noqa: ANN001
     b = VoiceBrain(conn, conv, fake_models())
     assert b._keypad_choices_ready() is True  # all approved in the test database
     assert set(KEYPAD_CHOICE_KEYS) == {
-        "voice.specialty_menu_1", "voice.specialty_menu_2", "voice.day_choice_1",
+        "voice.specialty_menu_1", "voice.specialty_menu_2", "voice.specialty_menu_3",
+        "voice.day_choice_1",
         "voice.day_choice_2", "voice.day_choice_3", "voice.days_choose",
     }  # fmt: skip
     assert all(len(specs) <= 3 for _, specs in SPEC_MENU_PAGES)
@@ -154,7 +162,7 @@ def test_day_menu_not_approved_offers_the_nearest_times(
     monkeypatch.setattr(PgTemplateStore, "current", current)
     b = _verified(conn, su, world, 0)  # the kind-of-doctor menu still works (approved)
     assert b._day_choices_ready() is False and b._keypad_choices_ready() is True
-    b.key_noai("9", "en")
+    _page_2(b, "en")
     t = b.key_noai("1", "en")  # women's health: straight to its free times
     keys = _keys(t)
     assert keys and keys[0] == "voice.slot_choice_1" and keys[-1] == "voice.slots_choose"

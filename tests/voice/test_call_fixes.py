@@ -164,6 +164,8 @@ KEY_CASES = [(s, k, c) for s, kc in EXPECTED_KEY_PROMPT.items() for k, c in kc]
 def test_item1_key_in_every_state_leads_to_the_next_prompt_within_1_5_s(state, key, call) -> None:  # noqa: ANN001
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
         await _to_state(o, brain, speaker, state)
+        if state is State.CONSENT:  # ADR 0041: while the question plays, a key just stops it
+            await _until(lambda: not o.playing)
         n_calls, n_started = len(brain.calls), len(speaker.started)
         t0 = time.perf_counter()
         await o.on_key(key)

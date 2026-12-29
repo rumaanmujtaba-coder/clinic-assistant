@@ -161,6 +161,11 @@
   "nav.frontdesk.schedule": "Schedule",
   "nav.frontdesk.waitlist": "Waitlist",
   "nav.frontdesk.messages": "Messages",
+  "specialty.ophthalmology": "Ophthalmology (eyes)",
+  "specialty.gynaecology": "Gynaecology (women's health)",
+  "specialty.paediatrics": "Paediatrics (children)",
+  "specialty.cardiology": "Cardiology (heart)",
+  "specialty.internal_medicine": "Internal medicine",
   "specialty.dermatology": "Dermatology (skin)",
   "specialty.endocrinology": "Endocrinology (hormones, diabetes)",
   "specialty.ent": "Ear, nose and throat",
@@ -980,5 +985,12 @@
   "call.barge.toggle": "Let me interrupt by speaking",
   "call.barge.help": "Off (the default): only a key stops the assistant, so noise does not cut it off. While it is speaking it does not act on what you say; press a key first, or wait until it finishes.",
   "chat.doctor.yes": "Yes, this doctor",
-  "chat.doctor.no": "No"
+  "chat.doctor.no": "No",
+  "fd.cb.reason.no_response": "The caller went silent",
+  "call.disclosure.full": "This is an automated assistant, not a doctor, and it cannot give medical advice. This call is transcribed, and the text is kept in the clinic's records. Press 1 or say yes to continue in English, 2 or “ji haan” for Urdu. Press 0 at any time to speak to a person.",
+  "call.heard.title": "What the assistant heard",
+  "call.heard.toggle": "Show what the assistant heard",
+  "call.heard.help": "For testing only. Shown on this screen, not on the live service.",
+  "call.heard.unclear": "unclear, not used",
+  "call.heard.understood": "Understood"
 }

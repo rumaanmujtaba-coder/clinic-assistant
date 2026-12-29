@@ -35,7 +35,7 @@ from collections.abc import AsyncIterator
 import psycopg
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from services.api.log import configure_logging, log_event
+from services.api.log import configure_logging, log_event, log_to_stderr
 from services.api.settings import get_settings
 from services.chat.engine import create_conversation
 from services.chat.models import ChatModelProvider
@@ -144,6 +144,7 @@ class WsClient:
 # -- app ----------------------------------------------------------------------------------------
 def create_app() -> FastAPI:
     configure_logging()
+    log_to_stderr()  # codes and numbers only (H11-C6)
     app = FastAPI(title="clinic-voice", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.calls = 0
     app.state.models = ChatModelProvider(channel="voice")
@@ -241,7 +242,10 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
 
         orch = CallOrchestrator(brain, TtsSpeaker(fallback), client, rules_brain=rules_brain,
                                 keypad=asr is None or models is None, audio=app.state.audio,
-                                asr_control=asr_control)  # fmt: skip
+                                asr_control=asr_control,
+                                # ADR 0041 §5: the /call test panel; never in production
+                                show_heard=settings.clinic_deploy_profile
+                                != "production")  # fmt: skip
 
         async def asr_reader() -> None:
             nonlocal asr
@@ -262,7 +266,11 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
         reader = asyncio.create_task(asr_reader()) if asr else None
         try:
             while True:
-                msg = await ws.receive()
+                msg = await receive_or_ended(ws, orch.ended)
+                if msg is None:  # ADR 0041: a silent call was ended politely
+                    with contextlib.suppress(Exception):
+                        await ws.close()
+                    break
                 if msg.get("type") == "websocket.disconnect":
                     break
                 if msg.get("bytes") is not None:
@@ -318,6 +326,21 @@ async def _run_call(ws: WebSocket, client: WsClient, app: FastAPI) -> None:
     finally:
         await asyncio.to_thread(conn.close)
         await asyncio.to_thread(rules_conn.close)
+
+
+async def receive_or_ended(ws: WebSocket, ended: asyncio.Event) -> dict | None:
+    """The next browser message, or None once the call itself has ended."""
+    if ended.is_set():
+        return None
+    got = asyncio.ensure_future(ws.receive())
+    over = asyncio.ensure_future(ended.wait())
+    try:
+        await asyncio.wait({got, over}, return_when=asyncio.FIRST_COMPLETED)
+        return got.result() if got.done() else None
+    finally:
+        over.cancel()
+        if not got.done():
+            got.cancel()
 
 
 def silence(ms: int) -> bytes:

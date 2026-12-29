@@ -1052,6 +1052,7 @@ CALLBACK_REASONS = {
     "voice.keypad.change": "change",
     "voice.staff_unavailable": "staff_unavailable",
     "voice.hung_up_waiting": "hung_up_waiting",
+    "voice.no_response": "no_response",  # a silent call, ended politely (ADR 0041)
     "frontdesk.added": "frontdesk_added",
 }
 _CALLBACK_SQL = """

@@ -4,9 +4,12 @@ import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { ClinicPhone } from "../../patient/ClinicPhone";
-import { CallSession, TYPED_MAX, keypadDigit, type CallStatus } from "../../patient/call/callClient";
+import { CallSession, TYPED_MAX, keypadDigit, type CallStatus, type Heard } from "../../patient/call/callClient";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0"];
+/** After the opening's first sentence (never cut), a key stops the assistant (ADR 0041). */
+const CONSENT_CUTTABLE = ["voice.consent_question", "voice.consent_reask"];
+const HEARD_MAX = 20;
 const STATUS_KEY: Record<CallStatus, MessageKey> = {
   idle: "call.status.idle",
   connecting: "call.status.connecting",
@@ -37,6 +40,10 @@ export function CallPage() {
   const [held, setHeld] = useState(false);
   const [typed, setTyped] = useState("");
   const [sent, setSent] = useState<string[]>([]);
+  const [playing, setPlaying] = useState(""); // template key now playing
+  const [heardOn, setHeardOn] = useState(false); // the server offers it (test service only)
+  const [showHeard, setShowHeard] = useState(true);
+  const [heard, setHeard] = useState<Heard[]>([]);
   const session = useRef<CallSession | null>(null);
 
   useEffect(() => () => session.current?.hangup(), []);
@@ -99,11 +106,22 @@ export function CallPage() {
     setEmergency(false);
     setAiDown(false);
     setSent([]);
+    setHeard([]);
+    setHeardOn(false);
+    setPlaying("");
     const s = new CallSession({
       onStatus: setStatus,
       onSpeaking: setSpeaking,
       onEmergency: () => setEmergency(true),
       onAiUnavailable: () => setAiDown(true),
+      onTemplate: setPlaying,
+      onHeardAvailable: () => setHeardOn(true),
+      onHeard: (h) =>
+        setHeard((xs) => {
+          const old = xs.find((x) => x.n === h.n);
+          if (!old) return [...xs, h].slice(-HEARD_MAX);
+          return xs.map((x) => (x.n === h.n ? { ...x, understood: h.understood ?? x.understood } : x));
+        }),
     });
     session.current = s;
     if (ptt) s.setPushToTalk(true);
@@ -156,8 +174,9 @@ export function CallPage() {
           {t(STATUS_KEY[status])}
           {inCall && ` — ${t(speaking ? "call.speaking" : "call.listening")}`}
         </p>
-        {/* ADR 0040: not during the introduction or the emergency advice (a key never cuts them) */}
-        {inCall && speaking && !emergency && status !== "consent" && (
+        {status === "consent" && <p data-testid="call-disclosure-full">{t("call.disclosure.full")}</p>}
+        {/* not during the opening's first sentence or the emergency advice (a key never cuts them) */}
+        {inCall && speaking && !emergency && (status !== "consent" || CONSENT_CUTTABLE.includes(playing)) && (
           <p className="note" data-testid="call-interrupt-hint">{t("call.interrupt.hint")}</p>
         )}
         <div className="row">
@@ -174,6 +193,31 @@ export function CallPage() {
           )}
         </div>
       </section>
+
+      {heardOn && (
+        <section className="card stack" aria-labelledby="call-heard-h">
+          <h2 id="call-heard-h">{t("call.heard.title")}</h2>
+          <label className="row">
+            <input type="checkbox" checked={showHeard} onChange={(e) => {
+                setShowHeard(e.target.checked);
+                e.target.blur(); // Space stops the assistant, not this box
+              }} data-testid="call-heard-toggle" />
+            {t("call.heard.toggle")}
+          </label>
+          <p className="muted">{t("call.heard.help")}</p>
+          {showHeard && (
+            <ol className="plain-list" data-testid="call-heard-list">
+              {heard.map((h) => (
+                <li key={h.n}>
+                  <bdi dir="auto">{h.text}</bdi>
+                  {!!h.unclear?.length && <span> ({t("call.heard.unclear")}: <bdi dir="ltr">{h.unclear.join(", ")}</bdi>)</span>}
+                  {h.understood && <div className="muted">{t("call.heard.understood")}: <bdi dir="ltr">{Object.entries(h.understood).map(([k, v]) => `${k}=${v}`).join(", ")}</bdi></div>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       <section className="card stack" aria-labelledby="call-ptt-h">
         <h2 id="call-ptt-h">{t("call.ptt.title")}</h2>

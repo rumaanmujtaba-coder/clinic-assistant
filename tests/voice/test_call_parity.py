@@ -200,7 +200,8 @@ def test_keypad_booking_without_any_model(conn, su, world) -> None:
     assert _keys(turn.utterances) == ["voice.identity_ask_id"] and turn.pending[0] == "spec_menu"
     status, utts = _verify(b, su, world, 3, turn.pending)  # typed digits in the orchestrator
     assert status == "verified" and _keys(utts)[1:] == ["voice.specialty_menu_1"]
-    assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_2"]  # 9 = more
+    assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_3"]  # 9 = more
+    assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_2"]
     assert _keys(b.key_noai("9", "en").utterances) == ["voice.specialty_menu_1"]  # and back
     days = _keys(b.key_noai("1", "en").utterances)  # 1 = a general doctor
     assert days[0] == "voice.day_choice_1" and days[-1] == "voice.days_choose" and len(days) <= 4

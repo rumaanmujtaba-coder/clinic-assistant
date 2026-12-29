@@ -47,10 +47,11 @@ def test_voice_conversation_ref_and_channel(conn, su) -> None:
 def test_disclosure_en_then_ur_with_cache_plan(conn, su) -> None:
     b = _brain(conn)
     utts = b.disclosure()
-    assert _keys(utts) == ["voice.disclosure", "voice.disclosure"]
+    # ADR 0041: the short first sentence; the consent question is asked separately
+    assert _keys(utts) == ["voice.disclosure_intro", "voice.disclosure_intro"]
     assert [u.language for u in utts] == ["en", "ur"]
     assert all(u.version and u.content_sha256 and u.slots == {} for u in utts)
-    assert "automated assistant" in utts[0].text and "ख़ुदकार" in utts[1].text  # TTS forms
+    assert "Automated clinic assistant" in utts[0].text and "ख़ुदकार" in utts[1].text  # TTS forms
     assert _events(su, b) == ["disclosure_played"]
     # every utterance is a gate-passed, recorded voice message
     n = su.execute("SELECT count(*) FROM patient_messages WHERE id = ANY(%s) AND channel = "

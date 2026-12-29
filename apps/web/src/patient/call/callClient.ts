@@ -38,6 +38,20 @@ export interface CallEvents {
   onSpeaking(speaking: boolean): void;
   onEmergency(): void;
   onAiUnavailable(): void;
+  /** The template now playing (its key, never its text). */
+  onTemplate?(key: string): void;
+  /** ADR 0041 (test service only): the server will say what it heard. */
+  onHeardAvailable?(): void;
+  onHeard?(h: Heard): void;
+}
+
+/** One recognised turn of this caller ("Show what the assistant heard"; never in production).
+ * The words arrive first; what was understood arrives later with the same `n`. */
+export interface Heard {
+  n: number;
+  text?: string;
+  unclear?: string[];
+  understood?: Record<string, string>;
 }
 
 /** PCM16 little-endian bytes -> float samples in [-1, 1]. */
@@ -164,7 +178,7 @@ export class CallSession {
       this.ev.onSpeaking(true);
       return;
     }
-    const msg = JSON.parse(data) as { type: string; state?: string };
+    const msg = JSON.parse(data) as { type: string; state?: string; template_key?: string } & Partial<Heard>;
     switch (msg.type) {
       case "state":
         if (msg.state && STATE_MAP[msg.state]) this.ev.onStatus(STATE_MAP[msg.state]);
@@ -175,6 +189,15 @@ export class CallSession {
         this.ws?.send(JSON.stringify({ type: "stopped", ms }));
         break;
       }
+      case "speaking":
+        if (msg.template_key) this.ev.onTemplate?.(msg.template_key);
+        break;
+      case "heard_available":
+        this.ev.onHeardAvailable?.();
+        break;
+      case "heard":
+        if (typeof msg.n === "number") this.ev.onHeard?.({ n: msg.n, text: msg.text, unclear: msg.unclear, understood: msg.understood });
+        break;
       case "listening":
         this.ev.onSpeaking(false);
         break;

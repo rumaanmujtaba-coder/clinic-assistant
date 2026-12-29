@@ -161,6 +161,11 @@
   "nav.frontdesk.schedule": "شیڈول",
   "nav.frontdesk.waitlist": "انتظار کی فہرست",
   "nav.frontdesk.messages": "پیغامات",
+  "specialty.ophthalmology": "آنکھیں",
+  "specialty.gynaecology": "خواتین کی صحت",
+  "specialty.paediatrics": "بچے",
+  "specialty.cardiology": "دل",
+  "specialty.internal_medicine": "میڈیسن",
   "specialty.dermatology": "جلد کے امراض",
   "specialty.endocrinology": "ہارمونز اور ذیابیطس",
   "specialty.ent": "کان، ناک اور گلا",
@@ -980,5 +985,12 @@
   "call.barge.toggle": "مجھے بول کر روکنے دیں",
   "call.barge.help": "بند (پہلے سے طے شدہ): صرف بٹن دبانے سے اسسٹنٹ رکتا ہے، شور سے نہیں۔ جب وہ بول رہا ہو تو آپ کی بات پر عمل نہیں کرتا؛ پہلے کوئی بٹن دبائیں یا بات ختم ہونے کا انتظار کریں۔",
   "chat.doctor.yes": "جی ہاں، یہی ڈاکٹر",
-  "chat.doctor.no": "نہیں"
+  "chat.doctor.no": "نہیں",
+  "fd.cb.reason.no_response": "کال کرنے والا خاموش ہو گیا",
+  "call.disclosure.full": "یہ ایک خودکار معاون ہے، ڈاکٹر نہیں، اور طبی مشورہ نہیں دے سکتا۔ اس کال کی تحریر بنائی جاتی ہے جو کلینک کے ریکارڈ میں رکھی جاتی ہے۔ اردو کے لیے 2 دبائیں یا جی ہاں کہیں، انگریزی کے لیے 1 دبائیں یا yes کہیں۔ کسی فرد سے بات کے لیے کسی بھی وقت 0 دبائیں۔",
+  "call.heard.title": "معاون نے کیا سنا",
+  "call.heard.toggle": "دکھائیں کہ معاون نے کیا سنا",
+  "call.heard.help": "صرف جانچ کے لیے۔ یہ اصل سروس پر نہیں دکھایا جاتا۔",
+  "call.heard.unclear": "غیر واضح، استعمال نہیں ہوا",
+  "call.heard.understood": "سمجھا گیا"
 }

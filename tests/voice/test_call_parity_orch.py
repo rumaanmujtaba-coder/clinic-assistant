@@ -82,6 +82,8 @@ def test_v2_table_covers_every_state() -> None:
 def test_v2_every_key_in_every_state_gets_its_prompt_and_never_transfers(state, key) -> None:  # noqa: ANN001
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
         await _to_state(o, brain, speaker, state)
+        if state is State.CONSENT:  # ADR 0041: while the question plays, a key just stops it
+            await _until(lambda: not o.playing)
         n, n_started = len(brain.calls), len(speaker.started)
         await o.on_key(key)
         want = EXPECT[state].get(key, DEFAULT[state])

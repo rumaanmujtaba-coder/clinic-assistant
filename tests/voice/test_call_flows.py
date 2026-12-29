@@ -153,6 +153,8 @@ def test_declined_consent_offers_keypad_and_staff_without_asr() -> None:
 def test_suspect_is_never_consent_staff_keypad_or_identity() -> None:
     async def run(o, brain, speaker, client):  # noqa: ANN001, ANN202
         for text in ("yes", "staff", "keypad"):
+            while o.playing:  # ADR 0041: never asked again over the question
+                await asyncio.sleep(0.01)
             await o.on_asr({"type": "final", "text": text, "suspect": True})
         assert o.state is State.CONSENT
         assert [c for c in brain.calls if c[0] == "repeat"] == [("repeat",)] * 3

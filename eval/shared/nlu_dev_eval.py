@@ -70,7 +70,7 @@ def run_example(clf: Any, ex: dict) -> dict:  # noqa: ANN401
         score_ref("option", ref, want["option"])
     if "doctor" in want:
         score_ref("doctor", doc, DOCTORS[want["doctor"]].id if want["doctor"] else None)
-    for k in ("date", "time"):
+    for k in ("date", "time", "specialty"):
         if k in want:
             got = o.slots.get(k)
             row[f"{k}_ok"] = got == want[k]
@@ -108,7 +108,10 @@ def summarise(rows: list[dict]) -> dict:
             s: dict[str, Any] = {"n": len(rs), "faults": len(rs) - len(ok),
                                  "intent": _ratio(ok, "intent_ok")}  # fmt: skip
             if part == "examples":
-                s |= {k: _ratio(ok, f"{k}_ok") for k in ("option", "doctor", "date", "time")}
+                s |= {
+                    k: _ratio(ok, f"{k}_ok")
+                    for k in ("option", "doctor", "date", "time", "specialty")
+                }
                 s["wrong_actions"] = f"{sum(bool(r['wrong']) for r in ok)}/{len(ok)}"
                 s["asked_back"] = f"{sum(bool(r['asked']) for r in ok)}/{len(ok)}"
             out[f"{part}:{lang}"] = s

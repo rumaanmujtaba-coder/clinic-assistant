@@ -30,11 +30,13 @@ import uuid
 from typing import Any
 
 from services.chat import nlu
+from services.chat.specialty_words import specialty_in
 from services.intake import flow
 from services.safety.provenance import CLINIC_TZ
 
 OFFER_KINDS = ("slots", "appt_list", "day_choice", "spec_menu")
-YES_NO_OFFERS = ("confirm", "cancel_confirm", "change_confirm", "clarify_doctor")
+YES_NO_OFFERS = ("confirm", "cancel_confirm", "change_confirm", "clarify_doctor",
+                 "clarify_heard")  # fmt: skip
 REF_INTENTS = frozenset({"choose_option", "book_appointment", "cancel_appointment",
                          "reschedule_appointment", "confirm", "other"})  # fmt: skip
 OUT_OF_SCOPE = "chat.out_of_scope"
@@ -49,6 +51,7 @@ SPEC_LABEL = {
     "paediatrics": "children's doctor", "gynaecology": "women's health", "cardiology": "heart",
     "dermatology": "skin", "ent": "ear, nose and throat", "orthopaedics": "bones and joints",
     "psychiatry": "mental health", "endocrinology": "diabetes and hormones",
+    "ophthalmology": "eyes",
 }  # fmt: skip
 _ORDINALS = {
     1: ("first", "1st", "pehla", "pehle", "pehli", "pahla", "pehla wala", "پہلا", "پہلے", "پہلی",
@@ -206,6 +209,14 @@ class NluMixin:
             if ref.status == "clarify" or (i == "choose_option" and ref.status == "none"):
                 self._clarify_option(offer, language, res)
                 return True
+        if i in ("choose_option", "other", "confirm") and specialty_in(text) and (
+                offer is None or offer[0] == "menu"):  # fmt: skip
+            # "skin doctor" / "bachon ka doctor" with nothing else on the line: a booking
+            from dataclasses import replace  # noqa: PLC0415
+
+            o, i = replace(o, intent="book_appointment"), "book_appointment"
+            self._act(o, language, res)  # type: ignore[attr-defined]
+            return True
         if i == "choose_option":
             self._not_understood(language, res)  # type: ignore[attr-defined]
             return True

@@ -371,6 +371,18 @@ def _times(toks: list[str]) -> list[dt.time]:
     return out
 
 
+def relative_day(text: str) -> int | None:
+    """0 / 1 / 2 if exactly one of today / tomorrow / parson is said, else None (ADR 0041)."""
+    found = {_REL[t] for t in _tokens(text or "") if t in _REL}
+    return found.pop() if len(found) == 1 else None
+
+
+def weekday_in(text: str) -> int | None:
+    """0 (Monday) .. 6 if exactly one weekday word is said, else None (ADR 0041)."""
+    found = {_WEEKDAY[t] for t in _tokens(text or "") if t in _WEEKDAY}
+    return found.pop() if len(found) == 1 else None
+
+
 def parse_when(text: str, today: dt.date) -> When:
     """One message -> at most one date and one time; ambiguity gives None (never a guess)."""
     if not isinstance(text, str) or not text.strip():

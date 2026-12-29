@@ -443,6 +443,25 @@
   likelihood are engineering estimates.
 - **Related:** CLAUDE.md rules, [design-doc.md](../design/design-doc.md),
   [metrics-spec.md](../design/metrics-spec.md).
+- **2026-12-29 (ADR 0041, seamless calls; owner brief 2026-12-29):**
+  - **H13 (front desk reachable), found:** a silent call asked for staff every 14 s (1,317 times in
+    5 h), which buries real requests in the queue. Now one staff request and one callback entry per
+    call; a new one if it becomes an emergency. A silent call is ended politely after a retry,
+    with the entry made first; never while an emergency is open.
+  - **H01 (missed red flag):** no rule, classifier, guard or latch change. The rules still run on
+    every partial and final, including unclear answers to the consent question. **Changed
+    protection (owner brief):** a key can now also stop the urgent notice and the AI-unavailable
+    message; only the emergency advice stays uncuttable. Staff alerts do not depend on playback.
+  - **H11 / consent (V-1):** consent needs the AI / transcription sentence heard in that language,
+    then key 1 / 2 or a clear closed-list yes. Speech over our audio, noise and unclear audio
+    never consent. `tests/safety/test_v1_explicit_consent.py` passes unchanged.
+  - **H12-C4:** a doubtful "yes" on a read-back is asked again, never taken. "Did you say Friday?"
+    is a fixed text; its value is computed in code and nothing is booked without the read-back.
+  - **H11-C6:** the /call test panel goes only to the caller's own browser, is never logged or
+    stored, masks identity answers and is never sent in production.
+  - **H18, open:** the understanding call takes about 1.9 s against a 2.0 s attempt limit; load on
+    the shared 30B then gives "AI unavailable". The limit is pinned by a safety test (H18-C5):
+    owner decision needed (ADR 0041).
 
 ## Scales
 

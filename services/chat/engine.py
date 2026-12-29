@@ -1596,6 +1596,9 @@ OPTION_TEXT: dict[str, str] = {
     "menu:language": "Please speak in the other language.",
     "menu:other": "I pressed a key that is not one of the options.",
     "menu:repeat": "Please repeat the options.",
+    # ADR 0041: "Did you say Friday?"
+    "heard_yes": "Yes, that is what I said.",
+    "heard_no": "No, that is not what I said.",
     # ADR 0040: "Did you mean Dr X?"
     "clarify_doctor:yes": "Yes, that is the doctor I meant.",
     "clarify_doctor:no": "No, that is not the doctor I meant.",

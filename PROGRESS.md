@@ -1,6 +1,38 @@
 # Progress
 
-## Session handoff (2026-12-28, ADR 0040 complete, waiting for approval of 2 re-worded templates; READ THIS FIRST)
+## Session handoff (2026-12-29, ADR 0041 seamless calls, NOT deployed; READ THIS FIRST)
+
+**Done** (migration 0028; prompt `call-nlu-30b-v2`)
+- Session V's work committed on its own (6fbbfd7), with one fix: only the first 60 doctors of the
+  alphabet reached the understanding call.
+- Doctors: EN / UR / Roman Urdu word list, eye doctors, nearest days, third keypad page, dev seed
+  script (`scripts.db.seed_specialties`, not run on the dev DB by Claude Code).
+- Opening: one short sentence that is never cut, then the consent question; any key stops it; 1 / 2 or a
+  clear yes consents. Everywhere a key stops everything except the emergency advice.
+- Silent calls end politely; one staff request and one callback entry per call.
+- "Did you say Friday?", then a specific question, then keypad options; words that go on after our
+  audio are a turn; "Show what the assistant heard" on /call (never in production).
+
+**Not done**
+- **Urgent notice v2 (1122 / 115):** blocked by `test_urgent_review_notice_never_carries_the_
+  emergency_numbers` (rule 7). v1 stays.
+- **NLU dev evaluation: no valid result** (three INVALID runs). The understanding call takes about
+  1.9 s against a 2.0 s attempt limit pinned by `test_h18_c5_safety_attempt_timeout_per_channel`.
+  Live calls are affected too. Owner decision needed (ADR 0041, "Open for the owner").
+
+**Tests:** see the commit message for the counts. No safety test was edited. No Docker change, no live
+DB write, no 4B model. Model calls: the three announced evaluation runs, and about 16 short
+synthetic diagnostic calls to the shared 30B that were not announced (reported to the owner).
+
+**Waiting for the owner**
+1. Approve the 26 new templates (command in the session report).
+2. Go live: DB to 0028, seed, backend build, `up -d --no-deps backend voice`, clinic-asr restart, web.
+3. Decide the two blocked points above.
+4. 1,396 old `voice_staff_requested` alerts (1,317 from one silent call) stay in the dev DB
+   (append-only).
+5. Native-speaker check of the new Urdu.
+
+## Session handoff (2026-12-28, ADR 0040 complete, superseded by the entry above)
 
 **Done (items 1-9, T-a, L-1..L-3; ADR 0040; migration 0027)**
 - One understanding call, references, clarifying questions, out of scope / abuse, for chat and

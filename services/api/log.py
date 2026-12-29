@@ -69,6 +69,14 @@ def configure_logging() -> None:
     logging.getLogger("uvicorn.access").disabled = True
 
 
+def log_to_stderr() -> None:
+    """Our own events (codes and numbers only) at INFO to the container log. Without a handler
+    Python drops everything below WARNING, so e.g. `voice.asr_final` was never seen (ADR 0041)."""
+    if not logger.handlers:
+        logger.addHandler(logging.StreamHandler())
+    logger.setLevel(logging.INFO)
+
+
 def log_event(event: str, level: int = logging.INFO, **fields: Any) -> dict[str, Any]:
     """Log one event. Returns the sanitised record (for tests)."""
     if not _CODE.match(event):

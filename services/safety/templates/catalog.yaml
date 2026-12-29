@@ -1258,6 +1258,23 @@ templates:
         tts: >-
           ख़वातीन की सेहत के डॉक्टर के लिए एक दबाएँ। दिल के डॉक्टर के लिए दो दबाएँ। जिल्द के डॉक्टर के
           लिए तीन दबाएँ। पहले इंतिख़ाब दोबारा सुनने के लिए नौ दबाएँ। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
+  - key: voice.specialty_menu_3
+    purpose: Voice keypad booking - middle page of the kind of doctor (3 numbered options, 9 for more, 0 for a person); fixed text, no slots
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          For an ear, nose and throat doctor, press 1. For an eye doctor, press 2. For a bone and
+          joint doctor, press 3. For more choices, press 9. To speak to a person, press 0.
+      ur:
+        display: >-
+          کان، ناک اور گلے کے ڈاکٹر کے لیے 1 دبائیں۔ آنکھوں کے ڈاکٹر کے لیے 2 دبائیں۔ ہڈی اور جوڑ
+          کے ڈاکٹر کے لیے 3 دبائیں۔ مزید کے لیے 9 دبائیں۔ کسی فرد سے بات کے لیے 0 دبائیں۔
+        tts: >-
+          कान, नाक और गले के डॉक्टर के लिए एक दबाएँ। आँखों के डॉक्टर के लिए दो दबाएँ। हड्डी और जोड़
+          के डॉक्टर के लिए तीन दबाएँ। मज़ीद के लिए नौ दबाएँ। किसी फ़र्द से बात के लिए सिफ़र दबाएँ।
   - key: voice.day_choice_1
     purpose: Voice keypad booking - a day with free times, option 1 of up to 3 (date from a free schedule slot), to a VERIFIED caller
     channels: [voice]
@@ -1880,3 +1897,405 @@ templates:
         tts: >-
           क्या आप की मुराद {provider} हैं? हाँ के लिए एक दबाएँ या जी हाँ कहें। नहीं के लिए दो दबाएँ या
           नहीं कहें।
+
+  # -- ADR 0041 (owner 2026-12-29): the short opening, the silent call, specific questions ------
+
+  - key: voice.disclosure_intro
+    purpose: >-
+      Voice call opening, first sentence (about 3 s, never cut) - AI disclosure and transcription; the consent question follows
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Automated clinic assistant, not a doctor; this call is transcribed.
+      ur:
+        display: >-
+          کلینک کا خودکار معاون، ڈاکٹر نہیں؛ اس کال کی تحریر بنتی ہے۔
+        tts: >-
+          क्लिनिक का ख़ुदकार मुआविन, डॉक्टर नहीं; इस कॉल की तहरीर बनती है।
+
+  - key: voice.consent_question
+    purpose: >-
+      Voice call opening, after the first sentence (any key stops it) - transcript consent, language choice, how to reach a person
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          To continue in English, press 1 or say yes. To speak to a person, press 0 at any time. This assistant cannot give medical advice, and the text of this call is kept in the clinic's records.
+      ur:
+        display: >-
+          اردو میں جاری رکھنے کے لیے 2 دبائیں یا جی ہاں کہیں۔ کسی فرد سے بات کے لیے کسی بھی وقت 0 دبائیں۔ یہ معاون طبی مشورہ نہیں دے سکتا، اور اس کال کی تحریر کلینک کے ریکارڈ میں رکھی جاتی ہے۔
+        tts: >-
+          उर्दू में जारी रखने के लिए दो दबाएँ या जी हाँ कहें। किसी फ़र्द से बात के लिए किसी भी वक़्त सिफ़र दबाएँ। ये मुआविन तिब्बी मशवरा नहीं दे सकता, और इस कॉल की तहरीर क्लिनिक के रिकॉर्ड में रखी जाती है।
+
+  - key: voice.consent_reask
+    purpose: >-
+      Voice call opening - the answer to the consent question was not clear; the short question again
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          To continue in English, press 1 or say yes.
+      ur:
+        display: >-
+          اردو میں جاری رکھنے کے لیے 2 دبائیں یا جی ہاں کہیں۔
+        tts: >-
+          उर्दू में जारी रखने के लिए दो दबाएँ या जी हाँ कहें।
+
+  - key: voice.silent_goodbye
+    purpose: >-
+      Voice - the caller has been silent after a retry; the call ends, the front desk has one callback-queue entry
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          I cannot hear you, so I will end this call now. The front desk has been told that you called. You can call again at any time. Goodbye.
+      ur:
+        display: >-
+          آپ کی آواز نہیں آ رہی، اس لیے میں یہ کال اب ختم کر رہا ہوں۔ استقبالیہ کو آپ کی کال کا بتا دیا گیا ہے۔ آپ کسی بھی وقت دوبارہ کال کر سکتے ہیں۔ خدا حافظ۔
+        tts: >-
+          आप की आवाज़ नहीं आ रही, इस लिए मैं ये कॉल अब ख़त्म कर रहा हूँ। इस्तक़बालिया को आप की कॉल का बता दिया गया है। आप किसी भी वक़्त दोबारा कॉल कर सकते हैं। ख़ुदा हाफ़िज़।
+
+  - key: voice.reask_task
+    purpose: >-
+      Voice - a request was not understood a second time; a specific question instead of the general one
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Would you like to book, change or cancel an appointment? Please say book, change or cancel.
+      ur:
+        display: >-
+          آپ اپائنٹمنٹ بک کرنا چاہتے ہیں، تبدیل کرنا یا منسوخ کرنا؟ براہ کرم کہیں بک، تبدیل یا منسوخ۔
+        tts: >-
+          आप अपॉइंटमेंट बुक करना चाहते हैं, तब्दील करना या मंसूख़ करना? बराहे करम कहें बुक, तब्दील या मंसूख़।
+
+  - key: voice.heard_day_monday
+    purpose: >-
+      Voice - checks the day heard ("Monday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Monday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے پیر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने पीर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_tuesday
+    purpose: >-
+      Voice - checks the day heard ("Tuesday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Tuesday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے منگل کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने मंगल कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_wednesday
+    purpose: >-
+      Voice - checks the day heard ("Wednesday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Wednesday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے بدھ کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने बुध कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_thursday
+    purpose: >-
+      Voice - checks the day heard ("Thursday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Thursday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے جمعرات کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने जुमेरात कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_friday
+    purpose: >-
+      Voice - checks the day heard ("Friday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Friday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے جمعہ کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने जुमा कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_saturday
+    purpose: >-
+      Voice - checks the day heard ("Saturday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Saturday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے ہفتہ کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने हफ़्ता कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_sunday
+    purpose: >-
+      Voice - checks the day heard ("Sunday"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say Sunday? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے اتوار کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने इतवार कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_today
+    purpose: >-
+      Voice - checks the day heard ("today"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say today? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے آج کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने आज कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_day_tomorrow
+    purpose: >-
+      Voice - checks the day heard ("tomorrow"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say tomorrow? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے آنے والا کل کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने आने वाला कल कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_dermatology
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a skin doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a skin doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے جلد کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने जिल्द का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_gynaecology
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a women's health doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a women's health doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے خواتین کی صحت کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने ख़वातीन की सेहत का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_paediatrics
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a children's doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a children's doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے بچوں کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने बच्चों का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_cardiology
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a heart doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a heart doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے دل کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने दिल का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_ent
+    purpose: >-
+      Voice - checks the kind of doctor heard ("an ear, nose and throat doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say an ear, nose and throat doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے کان، ناک اور گلے کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने कान, नाक और गले का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_ophthalmology
+    purpose: >-
+      Voice - checks the kind of doctor heard ("an eye doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say an eye doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے آنکھوں کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने आँखों का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_orthopaedics
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a bone and joint doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a bone and joint doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے ہڈی اور جوڑ کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने हड्डी और जोड़ का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_psychiatry
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a mental health doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a mental health doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے ذہنی صحت کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने ज़ेहनी सेहत का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_endocrinology
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a hormone doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a hormone doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے ہارمون کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने हारमोन का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_internal_medicine
+    purpose: >-
+      Voice - checks the kind of doctor heard ("an internal medicine doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say an internal medicine doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے میڈیسن کا ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने मेडिसिन का डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
+
+  - key: voice.heard_spec_general_practice
+    purpose: >-
+      Voice - checks the kind of doctor heard ("a general doctor"); fixed text, yes / no
+    channels: [voice]
+    phi_level: none
+    slots: {}
+    forms:
+      en:
+        display: >-
+          Did you say a general doctor? For yes, press 1. For no, press 2.
+      ur:
+        display: >-
+          کیا آپ نے جنرل ڈاکٹر کہا؟ جی ہاں کے لیے 1 دبائیں۔ نہیں کے لیے 2 دبائیں۔
+        tts: >-
+          क्या आप ने जनरल डॉक्टर कहा? जी हाँ के लिए एक दबाएँ। नहीं के लिए दो दबाएँ।
