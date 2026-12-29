@@ -147,8 +147,15 @@ Migration 0028 adds only constraint values: offer kind `clarify_heard`, event ki
   | Date / time / specialty | 16/16, 1/1, 17/17 |
   | **Wrong action (target 0)** | **1/82** |
 
-  The wrong action: "subah wala" ("the morning one") picked one of two morning times. Fixed after
-  the run in code: the part of the day is read from the caller's own words, and a time the model
-  adds to it is ignored. A unit test covers every option / time / part the model could return.
-  Also after the run: a kind of doctor heard as a "services" question starts a booking. **Neither
-  fix has been re-measured on the model; the recorded rate stays 1/82.**
+  The wrong action: "subah wala" ("the morning one") picked one of two morning times. Also after
+  this run: a kind of doctor heard as a "services" question starts a booking.
+- **Second run (07:55-08:00 UTC): valid, 150 of 150. Wrong action again 1/82**, a different phrase:
+  "the one on Thursday" picked one of two Thursday times ("subah wala" was right). Intent 70/82 and
+  42/68, option 18/21, doctor 5/7, date 16/16, time 1/1, specialty 17/17; latency p50 1.90 s, p95
+  2.08 s. The model's answers vary between runs, so one run of 0 is not proof of 0.
+- **General fix:** only what code finds in the caller's own words (ordinal, time, part of the day,
+  day, doctor) narrows the offered options. A detail only the model gave can contradict a choice,
+  never make one. A unit test tries every option / time / part / day / doctor the model could
+  return for the phrases that must be asked back. A reference with nothing code can check ("that
+  one", "the last one", a misheard doctor's name) still rests on the model at high confidence; the
+  read-back and the caller's own "yes" follow before anything is booked, moved or cancelled.

@@ -4,6 +4,7 @@ perfect model scores zero wrong actions, a wrong one is caught, and faults are n
 from __future__ import annotations
 
 import json
+import uuid
 from types import SimpleNamespace
 
 from eval.shared.nlu_dev_eval import run_example, summarise
@@ -65,3 +66,44 @@ def test_a_wrong_pick_and_a_fault_are_reported() -> None:
     s = summarise([bad, down])["examples:all"]
     assert s["faults"] == 1 and s["wrong_actions"] == "1/1"
     assert TODAY.isoformat() == "2026-12-01"
+
+
+def test_no_model_answer_can_narrow_what_the_caller_left_open() -> None:
+    """NLU dev runs 2026-12-29: "subah wala", then "the one on Thursday", picked one of two times
+    because the model added a detail nobody said. Every option / time / part / day / doctor the
+    model could answer, for each example that must be asked back although it names something."""
+    from itertools import product
+
+    from services.chat.understanding import ordinal_in
+    from services.voice.provider_match import Provider, best_provider
+
+    checked, left = 0, []
+    for ex in EXAMPLES:
+        if "option" not in ex["want"] or ex["want"]["option"] is not None:
+            continue
+        opts, docs, text = STATES[ex["state"]].options, STATES[ex["state"]].doctors, ex["text"]
+        pid, score = best_provider(text, [Provider(uuid.UUID(d.id), d.name, d.name_ur)
+                                          for d in docs])  # fmt: skip
+        named = nlu.part_in(text) or nlu.with_parsed_when({}, text, TODAY) or ordinal_in(text)
+        if not named:
+            left.append(text)  # nothing to check the model against (e.g. "say those again")
+            continue
+        days = [nlu.DateExpr(), *(nlu.DateExpr("day_of_month", day=x.starts_at.day)
+                                  for x in opts)]  # fmt: skip
+        times = ["", *(f"{x.starts_at:%H:%M}" for x in opts)]
+        for ref, t, part, day, doc in product(
+            [None, *(x.ref for x in opts)], times, [None, *nlu.PARTS[1:]], days,
+            [None, *(x.provider_id for x in opts)],
+        ):  # fmt: skip
+            p = {"intent": "choose_option", "confidence": "high", "option_ref": ref, "time": t,
+                 "part": part, "date_expr": day, "doctor_id": doc}  # fmt: skip
+            o = nlu.outcome_from(p, text, TODAY)
+            d = nlu.resolve_doctor((str(pid) if pid else None, score), o, docs)
+            prov = d.ref if d.status == "ok" else None
+            got = nlu.resolve_reference(o, opts, ordinal=ordinal_in(text), provider_id=prov)
+            assert got.status != "ok", (text, p)
+            checked += 1
+    assert checked > 1000
+    # Nothing in the words for code to check: these rest on the model alone (the read-back and the
+    # caller's own "yes" still follow).
+    assert left == ["say those again please", "دوبارہ بتائیں", "you know, that one"]

@@ -34,7 +34,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -196,6 +196,9 @@ class NluOutcome(IntentOutcome):
     doctor_id: str | None = None  # a Doctor.id of this turn's state
     date_expr: DateExpr = field(default_factory=DateExpr)
     part_of_day: str | None = None
+    # Attributes only the MODEL gave, not found in the caller's words by code ("time", "date",
+    # "part", "doctor"). They may contradict a choice, never narrow one (ADR 0041 §4).
+    model_only: frozenset[str] = frozenset()
 
 
 def mask_identifiers(text: str) -> str:
@@ -397,19 +400,19 @@ def outcome_from(p: dict[str, Any], text: str, today: dt.date, call_id: str | No
             slots["week"] = "1"
     if p.get("time"):
         slots["time"] = p["time"]
-    # "the morning one" without a clock time: only the part of the day counts. A time the model
-    # adds would pick one of two morning times the caller did not tell apart (ADR 0041 §4).
+    said = with_parsed_when({}, text, today)  # what code finds in the caller's own words
     part = part_in(text)
-    if part and "time" not in with_parsed_when({}, text, today):
-        slots.pop("time", None)
     slots = with_parsed_when(slots, text, today)
+    model_only = {k for k in ("time", "date") if k not in said} | {"doctor"}
+    if part is None:
+        model_only.add("part")
     if "week" in slots and slots.get("date") != (d.isoformat() if d else None):
         slots.pop("week")  # the words named a day: that day, not a week
     return NluOutcome(
         "ok", p["intent"], slots, call_id, model_id, PROMPT_VERSION,
         confidence=p.get("confidence", "low"), option_ref=p.get("option_ref"),
         doctor_id=p.get("doctor_id"), date_expr=p.get("date_expr") or DateExpr(),
-        part_of_day=part or p.get("part"),
+        part_of_day=part or p.get("part"), model_only=frozenset(model_only),
     )  # fmt: skip
 
 
@@ -427,51 +430,60 @@ def _local(ts: dt.datetime) -> dt.datetime:
 
 
 def _in_part(t: dt.time, part: str) -> bool:
-    return {"morning": t.hour < 12, "afternoon": 12 <= t.hour < 16,
+    return {"morning": t.hour < 12, "afternoon": 12 <= t.hour < 17,
             "evening": t.hour >= 16}.get(part, True)  # fmt: skip
 
 
 def resolve_reference(o: NluOutcome, options: Sequence[Option], *, provider_id: str | None = None,
                       ordinal: int | None = None) -> Reference:  # fmt: skip
-    """Which offered option the caller meant. The attributes the caller stated (an ordinal found
-    in code, a time, a day, a doctor) filter the offered rows; the model's choice must agree.
-    "ok" only when exactly one option fits everything; a reference that fits none, or several,
-    or disagrees with the model -> "clarify"; no reference at all -> "none". Never a guess."""
+    """Which offered option the caller meant. Only what the caller SAID (an ordinal, time, part
+    of the day, day or doctor found in their words by code) narrows the offered rows. What only
+    the model gave can contradict a choice, never make one: it copies details of the option it
+    guessed. "ok" only when exactly one row fits and nothing disagrees; else "clarify"; no
+    reference at all -> "none". Never a guess."""
     if not options:
         return Reference("none")
-    stated = False
-    cands = list(options)
+    said: list[Callable[[Option], bool]] = []
+    guessed: list[Callable[[Option], bool]] = []
+
+    def add(kind: str, test: Callable[[Option], bool]) -> None:
+        (guessed if kind in o.model_only else said).append(test)
+
     if ordinal is not None:
-        stated = True
-        cands = [options[ordinal - 1]] if 1 <= ordinal <= len(options) else []
-    t = o.slots.get("time")
-    if t and any(x.starts_at for x in cands):
-        stated = True
-        cands = [x for x in cands if x.starts_at and f"{_local(x.starts_at):%H:%M}" == t]
-    elif o.part_of_day and any(x.starts_at for x in cands):
-        stated = True
-        cands = [x for x in cands if x.starts_at and _in_part(_local(x.starts_at).time(),
-                                                               o.part_of_day)]  # fmt: skip
-    d = o.slots.get("date")
-    if d and not o.slots.get("week") and any(x.starts_at or x.day for x in cands):
-        stated = True
-        cands = [x for x in cands if (x.day and x.day.isoformat() == d)
-                 or (x.starts_at and _local(x.starts_at).date().isoformat() == d)]  # fmt: skip
-    doc = provider_id or o.doctor_id
-    if doc and any(x.provider_id for x in cands):
-        stated = True
-        cands = [x for x in cands if x.provider_id == doc]
-    if o.option_ref is not None:
-        if not stated:
-            return Reference("ok", o.option_ref) if o.confidence == "high" else Reference("clarify")
-        if len(cands) == 1 and cands[0].ref == o.option_ref:
-            return Reference("ok", o.option_ref)
+        nth = options[ordinal - 1].ref if 1 <= ordinal <= len(options) else None
+        said.append(lambda x: x.ref == nth)
+    t, d = o.slots.get("time"), o.slots.get("date")
+    timed = any(x.starts_at for x in options)
+    if t and timed:
+        add("time", lambda x: bool(x.starts_at) and f"{_local(x.starts_at):%H:%M}" == t)
+    part = o.part_of_day
+    if part and timed and (not t or "time" in o.model_only):
+        add("part", lambda x: bool(x.starts_at) and _in_part(_local(x.starts_at).time(), part))
+    if d and not o.slots.get("week") and any(x.starts_at or x.day for x in options):
+        add("date", lambda x: bool(x.day and x.day.isoformat() == d)
+            or bool(x.starts_at and _local(x.starts_at).date().isoformat() == d))  # fmt: skip
+    if any(x.provider_id for x in options):
+        if provider_id:
+            said.append(lambda x: x.provider_id == provider_id)
+        elif o.doctor_id:
+            add("doctor", lambda x: x.provider_id == o.doctor_id)
+
+    if not said:
+        if o.option_ref is None:
+            return Reference("clarify" if guessed else "none")
+        picked = next((x for x in options if x.ref == o.option_ref), None)
+        agrees = picked is None or all(f(picked) for f in guessed)
+        return Reference("ok", o.option_ref) if agrees and o.confidence == "high" else (
+            Reference("clarify"))  # fmt: skip
+    cands = [x for x in options if all(f(x) for f in said)]
+    if len(cands) != 1 or not all(f(cands[0]) for f in guessed):
         return Reference("clarify")
-    if not stated:
-        return Reference("none")
-    if len(cands) == 1 and (o.intent in ("choose_option", "book_appointment",
-                                         "cancel_appointment", "reschedule_appointment",
-                                         "confirm") or ordinal is not None):  # fmt: skip
+    if o.option_ref is not None:
+        same = cands[0].ref == o.option_ref
+        return Reference("ok", o.option_ref) if same else Reference("clarify")
+    if ordinal is not None or o.intent in ("choose_option", "book_appointment",
+                                           "cancel_appointment", "reschedule_appointment",
+                                           "confirm"):  # fmt: skip
         return Reference("ok", cands[0].ref)
     return Reference("clarify")
 

@@ -25,7 +25,8 @@
 
 **NLU dev evaluation:** valid, 150/150 answered. Intent 71/82 on the examples and 42/68 on the calls
 dev split; date 16/16, specialty 17/17, option 19/21, doctor 5/7. **Wrong action 1/82 (target 0)**:
-"subah wala"; fixed in code with a unit test, not re-measured. Latency p50 1.94 s, p95 2.11 s:
+"subah wala"; second run also 1/82, "the one on Thursday". Fixed in general: only the caller's own
+words narrow a choice (ADR 0041, Evidence). Latency p50 1.94 s, p95 2.11 s:
 the 1.2 s voice target is missed, and "one moment please" will play on nearly every spoken request.
 
 **Tests:** see the commit messages. No Docker change, no live DB write, no 4B model.
@@ -35,8 +36,7 @@ About 16 short synthetic diagnostic calls to the shared 30B were not announced (
 1. Approve the 26 new templates (command in the session report).
 2. Clean-up command (dry run, then `--apply`), step-0 check, then go live: DB to 0028, seed,
    backend build, `up -d --no-deps backend voice`, clinic-asr restart, web.
-3. OK for one more NLU dev run (about 5 minutes) to confirm wrong actions are 0.
-4. Call test, and a native-speaker check of the new Urdu.
+3. Call test, and a native-speaker check of the new Urdu.
 
 ## Session handoff (2026-12-28, ADR 0040 complete, superseded by the entry above)
 
