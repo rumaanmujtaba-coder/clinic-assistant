@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import "./redflag.css";
 
@@ -40,6 +41,20 @@ export function RedFlagBanner({ title, patient, when, onAction, busy = false }: 
         <button type="button" className="btn btn--emergency-secondary" disabled={busy} onClick={() => onAction("call")}>
           {t("redflag.call")}
         </button>
+      </div>
+    </div>
+  );
+}
+
+// The same reserved look for a PATIENT who is in an emergency (/call): icon + text, role="alert",
+// full width. It has no controls at all, so it cannot be hidden; it stays until its owner ends it.
+export function PatientEmergencyNotice({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="redflag-banner redflag-banner--patient" role="alert">
+      <span className="redflag-banner__icon" aria-hidden="true">⚠</span>
+      <div className="redflag-banner__content">
+        <p className="redflag-banner__title">{title}</p>
+        <p className="redflag-banner__meta">{children}</p>
       </div>
     </div>
   );

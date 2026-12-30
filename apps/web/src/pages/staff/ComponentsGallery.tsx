@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { I18nProvider, useI18n, type Lang } from "../../i18n/I18nProvider";
+import { I18nProvider, useI18n, type Lang, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Select, TextArea, TextInput } from "../../components/Field";
 import { Card } from "../../components/Card";
@@ -11,6 +11,7 @@ import { RedFlagBanner } from "../../components/alerts/RedFlagBanner";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { ApprovalPanel } from "../../components/ApprovalPanel";
 import { AiDisclosureBar } from "../../components/AiDisclosureBar";
+import { ORB_STATES, VoiceOrb, type OrbState } from "../../patient/call/VoiceOrb";
 import { LanguageToggle, ThemeToggle } from "../../components/Toggles";
 
 // Staff-only gallery (ADR 0019 §6). Every component, in both themes and both languages, each
@@ -21,6 +22,11 @@ const FRAMES: { theme: "light" | "dark"; lang: Lang }[] = [
   { theme: "light", lang: "ur" },
   { theme: "dark", lang: "ur" },
 ];
+
+const ORB_LABEL: Record<OrbState, MessageKey> = {
+  idle: "call.status.idle", connecting: "call.status.connecting", listening: "call.listening",
+  speaking: "call.speaking", waiting: "call.status.transferred", off: "call.status.ended",
+};
 
 interface DemoRow { id: string; patient: string; time: string; status: BadgeKind }
 const ROWS: DemoRow[] = [
@@ -126,6 +132,13 @@ function Frame({ theme, lang, idx }: { theme: "light" | "dark"; lang: Lang; idx:
           <ChatBubble author="assistant" text={t("demo.assistantMsg")} time="10:02" />
           <ChatBubble author="staff" staffName="Front Desk (seed)" text={t("demo.staffMsg")} time="10:04" />
         </ChatLog>
+      </div>
+
+      <div className="gallery-section">
+        {sec("page.call.title")}
+        <div className="row">
+          {ORB_STATES.map((s) => <figure key={s}><VoiceOrb state={s} /><figcaption>{t(ORB_LABEL[s])}</figcaption></figure>)}
+        </div>
       </div>
 
       <div className="gallery-section">

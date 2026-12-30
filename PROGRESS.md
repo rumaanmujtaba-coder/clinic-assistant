@@ -1,6 +1,21 @@
 # Progress
 
-## Session handoff (2026-12-29, ADR 0041 seamless calls, deployed at a77d855; READ THIS FIRST)
+## Session handoff (2026-12-30, UI refresh stage 1; READ THIS FIRST, then the entry below)
+
+**Done (web code and docs only):** new design tokens and direction (`docs/design/ui-guidelines.md`
+v2), applied to `/call`: voice orb, large status, key hint, 64 px keypad, switches, "What the
+assistant heard" as a side panel / bottom drawer, emergency notice in the reserved red (it was
+amber). The gallery shows the orb states. No new UI strings. Other pages only pick up the tokens.
+
+**NOT live.** The gateway serves `apps/web/dist` directly, so `npm run build` IS the deploy. The
+preview is in `apps/web/dist-preview` (gitignored).
+
+**Not checked:** nobody has looked at it in a browser yet, and axe / Playwright were not run
+(session rule). The H17-C1 pytest was not run either; a search for its rules found no misuse.
+
+**Next:** the owner's OK on the direction, then stage 2 (all other pages, `npm audit`).
+
+## Session handoff (2026-12-29, ADR 0041 seamless calls, deployed at a77d855)
 
 **Done** (migration 0028; prompt `call-nlu-30b-v2`)
 - Session V's work committed on its own (6fbbfd7), with one fix: only the first 60 doctors of the

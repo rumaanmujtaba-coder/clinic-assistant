@@ -1,21 +1,26 @@
 # UI guidelines
 
-- **Status:** v1, Phase 1 (2026-12-01). **Document only**: the theme is implemented with the first
-  screens in Phase 6. Extended later, not rewritten.
+- **Status:** v2 (2026-12-30): refreshed tokens and the voice orb, shown on `/call` first (stage 1,
+  waiting for the owner's OK on the direction). v1: Phase 1 (2026-12-01).
+- **Source of truth:** `apps/web/src/theme/tokens.css`. The gallery (`/staff/components`) shows the
+  components in both themes and both languages.
 - **Related:** [design-doc.md](design-doc.md) (surfaces, takeover, identity),
   [urdu-script-convention.md](urdu-script-convention.md) §4.5,
   [hazard-log.md](../safety/hazard-log.md) (H17, H05, H11), ADR 0006 (one React/Vite app).
 
 ## 1. Visual direction
 
-Clean, modern and slightly futuristic, but **calm and clinical**:
+**"Quiet signal."** Cool, mist-toned surfaces and one deep teal, with a single large element per
+page that says what is happening now; everything else is smaller and still. The futuristic note is
+one thing only, the voice orb on `/call`: a calm set of rings that shows whether the clinic is
+connecting, listening, speaking or waiting. Depth is soft, corners are round, words come first.
 
-- Neutral surfaces and **one accent colour** (clinical teal-blue).
+- Neutral surfaces and **one accent colour** (clinical teal), plus its soft tint.
 - Subtle depth: light shadows in light mode, lighter surfaces in dark mode.
-- Rounded corners and generous spacing; staff consoles are denser.
+- Generous spacing for patients; staff consoles are denser.
 - **Minimal, restrained motion** (fades and short slides only, ≤ 200 ms). Under
-  `prefers-reduced-motion: reduce`, all durations become 0. Nothing flashes or loops, including
-  alerts (WCAG 2.3.1).
+  `prefers-reduced-motion: reduce`, all durations become 0. Nothing flashes, and nothing loops,
+  including alerts (WCAG 2.3.1), with two exceptions: loading spinners and the voice orb (section 9).
 
 ## 2. Design tokens (CSS variables)
 
@@ -31,18 +36,20 @@ UI components and focus ≥ 3:1).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--color-bg` | `#F6F8FA` | `#0C1116` | Page background |
-| `--color-surface` | `#FFFFFF` | `#131B23` | Cards, panels |
-| `--color-surface-2` | `#EDF1F5` | `#1B2630` | Raised or alternate rows, chat bubbles |
-| `--color-divider` | `#D5DDE5` | `#2A3644` | Decorative dividers only (no contrast requirement) |
-| `--color-border-control` | `#7A8795` | `#6A7A8A` | Input and control borders (≥ 3:1) |
-| `--color-text` | `#101820` | `#E6EDF3` | Body text (≥ 13:1) |
-| `--color-text-muted` | `#4B5866` | `#A3B1BF` | Secondary text (≥ 6.4:1) |
-| `--color-accent` | `#0A6C8F` | `#5CB8DB` | **The one accent**: primary actions, links, focus ring |
-| `--color-on-accent` | `#FFFFFF` | `#06202B` | Text on accent (5.9 / 7.5:1) |
+| `--color-bg` | `#F2F6F7` | `#0A1215` | Page background |
+| `--color-surface` | `#FFFFFF` | `#111C20` | Cards, panels |
+| `--color-surface-2` | `#E8EFF1` | `#1A282E` | Raised or alternate rows, chat bubbles |
+| `--color-divider` | `#D0DCE0` | `#293B42` | Decorative dividers only (no contrast requirement) |
+| `--color-border-control` | `#6B7E86` | `#6F858E` | Input and control borders (≥ 3.6:1) |
+| `--color-text` | `#0E1B20` | `#E4EEF1` | Body text (≥ 12:1) |
+| `--color-text-muted` | `#465860` | `#A1B4BB` | Secondary text (≥ 6.2:1) |
+| `--color-accent` | `#0B6478` | `#62C4D6` | **The one accent**: primary actions, links, focus ring, orb |
+| `--color-on-accent` | `#FFFFFF` | `#04222A` | Text on accent (6.8 / 8.2:1) |
+| `--color-accent-soft` | `#DCEEF2` | `#12323A` | Tint of the accent: live panel, key hint |
+| `--color-on-accent-soft` | `#084B5A` | `#A9E3EE` | Text on the tint (8.1 / 9.7:1) |
 | `--color-warning-fg` / `-bg` | `#7A4E00` / `#FFF4DB` | `#F2C14E` / `#33260A` | Warning status (6.6 / 8.8:1) |
 | `--color-ok-fg` / `-bg` | `#1B6B3E` / `#E6F4EC` | `#6FD39B` / `#0F2A1C` | Approved / healthy (5.8 / 8.4:1) |
-| `--color-redflag` | `#B3261E` | `#FF6F61` | **Reserved** (section 3) |
+| `--color-redflag` | `#B3261E` | `#FF6F61` | **Reserved** (section 3), unchanged in v2 |
 | `--color-on-redflag` | `#FFFFFF` | `#2B0905` | Text on the red-flag fill (6.5 / 6.7:1) |
 | `--color-redflag-fg` / `-bg` | `#8C1D18` / `#FDECEA` | `#FFB4AB` / `#3B1411` | Red-flag banner text / background (8.0 / 9.6:1) |
 
@@ -50,13 +57,14 @@ UI components and focus ≥ 3:1).
 
 | Group | Tokens |
 |---|---|
-| Spacing (4 px base) | `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 24 · `-6` 32 · `-7` 48 px |
-| Radius | `--radius-sm` 6 · `--radius-md` 10 · `--radius-lg` 16 · `--radius-pill` 999 px |
+| Spacing (4 px base) | `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 24 · `-6` 32 · `-7` 48 · `-8` 64 px |
+| Radius | `--radius-sm` 8 · `--radius-md` 12 · `--radius-lg` 20 · `--radius-pill` 999 px |
 | Font families | `--font-sans`: **Inter**, then `system-ui, sans-serif`. `--font-urdu`: **Noto Nastaliq Urdu**, then `serif` |
-| Font sizes | `--text-sm` 14 · `--text-md` 16 · `--text-lg` 18 · `--text-xl` 22 · `--text-2xl` 28 px. Patient surfaces use 18 px as the base size |
-| Line height | Latin 1.5. **Urdu (Nastaliq) 2.0**, because its tall glyphs clip at Latin line heights. Urdu uses one size step larger than English |
-| Elevation | `--shadow-1` `0 1px 2px rgb(0 0 0 / .06)`, `--shadow-2` `0 4px 12px rgb(0 0 0 / .08)`. In dark mode, shadows become `none` and depth comes from `--color-surface-2` |
-| Motion | `--motion-fast` 120 ms, `--motion-base` 200 ms, `--ease` `cubic-bezier(.2,0,0,1)`. All 0 ms under reduced motion |
+| Font sizes | `--text-sm` 14 · `--text-md` 16 · `--text-lg` 18 · `--text-xl` 22 · `--text-2xl` 28 · `--text-3xl` 34 px (one per page: the live status). Patient surfaces use 18 px as the base size |
+| Line height | Latin 1.5. **Urdu (Nastaliq) 2.0**, because its tall glyphs clip at Latin line heights. Urdu uses one size step larger than English. `--line-tight` (1.25, headings and large labels) becomes 2.0 in Urdu |
+| Elevation | `--shadow-1` cards, `--shadow-2` the main panel, `--shadow-3` drawers and dialogs. In dark mode 1 and 2 are `none` (depth comes from `--color-surface-2`); 3 stays |
+| Motion | `--motion-fast` 120 ms, `--motion-base` 200 ms, `--ease` `cubic-bezier(.2,0,0,1)`, `--motion-calm` 2400 ms (one breath of the voice orb, nothing else). All 0 ms under reduced motion |
+| Touch | `--touch-min` 44 px, `--touch-key` 64 px (phone keypad keys) |
 | Focus | 2 px `--color-accent` outline, 2 px offset, always visible on keyboard focus |
 
 ## 3. Safety colours and status (hazard H17)
@@ -74,6 +82,9 @@ UI components and focus ≥ 3:1).
   - **Cannot be dismissed without an action**: *Take over*, *Assign to clinician* or *Call
     patient*. Each action is audited. No close button, no auto-hide.
   - Never shown as a toast. Toasts are for non-critical confirmations only.
+- **Patient in an emergency (`/call`):** `PatientEmergencyNotice`, in the same reserved red with icon
+  and text, `role="alert"` and no controls. While it shows, the call panel loses its tint and the
+  orb shrinks and stops, so nothing competes with it.
 - AI-generated content in staff views always carries an **"AI draft"** badge until it is
   approved.
 
@@ -130,7 +141,10 @@ UI components and focus ≥ 3:1).
 |---|---|
 | Button | primary (accent), secondary, ghost, **emergency action** (red-flag fill, used only inside red-flag alerts). Loading and disabled states |
 | Input | text, textarea, select, date/time picker, one-time-code input, phone, search |
-| DTMF keypad | 0–9, \*, #; large targets; also used for verification digits |
+| DTMF keypad | 0–9, \*; 64 px keys; 0 (a person) is the accent key. **Always left to right**, in Urdu too |
+| Voice orb | idle, connecting, listening, speaking, waiting, off (section 9) |
+| Switch | on/off settings: a real checkbox drawn as a switch; the whole row is the 44 px target |
+| Side panel / drawer | beside the page from 1280 px, a drawer at the bottom below that; never covers the main column on wide screens |
 | Card | default, interactive, selected |
 | Table | dense, sortable, sticky header, row status badge; keyboard row navigation |
 | Status badge | Draft, AI draft, Approved, Rejected, Superseded, Red flag, Blocked by guard, Human takeover, Verified / Unverified; always icon + text |
@@ -143,3 +157,25 @@ UI components and focus ≥ 3:1).
 | Dialog | confirm (approve, takeover); focus-trapped |
 | Toast | non-critical confirmations only |
 | Empty state, skeleton loader, citation chip | |
+
+## 9. The voice orb and the call page
+
+- The orb is decorative (`aria-hidden`). **The state is always written in large text next to it**,
+  in a polite live region. Each state also has its own picture, so it never depends on colour or
+  motion. It pictures the call state, not the sound level.
+- Listening and waiting: two slow breaths (under 5 s), then still. Only connecting and speaking
+  repeat, and any key stops the assistant speaking. Reduced motion: still in every state.
+- "Press any key to interrupt" sits directly under the status, in space that is always reserved, so
+  the button below never moves. It is not shown when a key would not work.
+
+## 10. Do and don't
+
+| Do | Don't |
+|---|---|
+| One large element per page: what is happening, or what to do next | Several cards competing at the same size |
+| Use tokens and logical properties (`inline`, `block`) | Raw colours, `left` / `right` |
+| Use the tint for the one live area | Tint every card, or add gradients elsewhere |
+| Say the state in words, with an icon | Rely on colour, motion or position alone |
+| Keep red for emergencies and red flags | Use red for errors, delete or decoration |
+| Keep space for things that appear, so buttons stay put | Let the layout jump while someone is on a call |
+| Let Nastaliq have its line height, also in buttons and labels | Fixed heights around Urdu text |

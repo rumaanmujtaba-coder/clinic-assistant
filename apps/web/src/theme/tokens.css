@@ -10,15 +10,17 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg: #F6F8FA;
+  --color-bg: #F2F6F7;
   --color-surface: #FFFFFF;
-  --color-surface-2: #EDF1F5;
-  --color-divider: #D5DDE5;
-  --color-border-control: #7A8795;
-  --color-text: #101820;
-  --color-text-muted: #4B5866;
-  --color-accent: #0A6C8F;
+  --color-surface-2: #E8EFF1;
+  --color-divider: #D0DCE0;
+  --color-border-control: #6B7E86;
+  --color-text: #0E1B20;
+  --color-text-muted: #465860;
+  --color-accent: #0B6478;
   --color-on-accent: #FFFFFF;
+  --color-accent-soft: #DCEEF2;
+  --color-on-accent-soft: #084B5A;
   --color-warning-fg: #7A4E00;
   --color-warning-bg: #FFF4DB;
   --color-ok-fg: #1B6B3E;
@@ -28,8 +30,9 @@
   --color-redflag-fg: #8C1D18;
   --color-redflag-bg: #FDECEA;
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / .06);
-  --shadow-2: 0 4px 12px rgb(0 0 0 / .08);
+  --shadow-1: 0 1px 2px rgb(14 27 32 / .06);
+  --shadow-2: 0 6px 20px rgb(14 27 32 / .08);
+  --shadow-3: 0 12px 36px rgb(14 27 32 / .16); /* drawers and dialogs only */
 
   --space-1: 4px;
   --space-2: 8px;
@@ -38,10 +41,11 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --space-8: 64px;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   --font-sans: "Inter", system-ui, sans-serif;
@@ -54,31 +58,41 @@
   --text-lg: 18px;
   --text-xl: 22px;
   --text-2xl: 28px;
+  --text-3xl: 34px; /* one per page: the live status on /call */
   --line-latin: 1.5;
   --line-urdu: 2.0;
+  --line-tight: 1.25; /* headings and large labels; becomes --line-urdu in Urdu (below) */
 
   --motion-fast: 120ms;
   --motion-base: 200ms;
+  --motion-calm: 2400ms; /* one breath of the voice orb; nothing else may use it */
   --ease: cubic-bezier(.2, 0, 0, 1);
 
   --focus-ring: 2px solid var(--color-accent);
   --focus-offset: 2px;
   --touch-min: 44px;
+  --touch-key: 64px; /* phone keypad keys */
 }
+
+/* Nastaliq is tall: large labels never use the tight Latin line height. */
+[lang="ur"] { --line-tight: 2.0; }
+[lang="en"] { --line-tight: 1.25; }
 
 /* Dark values, twice: system preference (unless the user forced light) and the manual toggle. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #0C1116;
-    --color-surface: #131B23;
-    --color-surface-2: #1B2630;
-    --color-divider: #2A3644;
-    --color-border-control: #6A7A8A;
-    --color-text: #E6EDF3;
-    --color-text-muted: #A3B1BF;
-    --color-accent: #5CB8DB;
-    --color-on-accent: #06202B;
+    --color-bg: #0A1215;
+    --color-surface: #111C20;
+    --color-surface-2: #1A282E;
+    --color-divider: #293B42;
+    --color-border-control: #6F858E;
+    --color-text: #E4EEF1;
+    --color-text-muted: #A1B4BB;
+    --color-accent: #62C4D6;
+    --color-on-accent: #04222A;
+    --color-accent-soft: #12323A;
+    --color-on-accent-soft: #A9E3EE;
     --color-warning-fg: #F2C14E;
     --color-warning-bg: #33260A;
     --color-ok-fg: #6FD39B;
@@ -89,20 +103,23 @@
     --color-redflag-bg: #3B1411;
     --shadow-1: none;
     --shadow-2: none;
+    --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
   }
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0C1116;
-  --color-surface: #131B23;
-  --color-surface-2: #1B2630;
-  --color-divider: #2A3644;
-  --color-border-control: #6A7A8A;
-  --color-text: #E6EDF3;
-  --color-text-muted: #A3B1BF;
-  --color-accent: #5CB8DB;
-  --color-on-accent: #06202B;
+  --color-bg: #0A1215;
+  --color-surface: #111C20;
+  --color-surface-2: #1A282E;
+  --color-divider: #293B42;
+  --color-border-control: #6F858E;
+  --color-text: #E4EEF1;
+  --color-text-muted: #A1B4BB;
+  --color-accent: #62C4D6;
+  --color-on-accent: #04222A;
+  --color-accent-soft: #12323A;
+  --color-on-accent-soft: #A9E3EE;
   --color-warning-fg: #F2C14E;
   --color-warning-bg: #33260A;
   --color-ok-fg: #6FD39B;
@@ -113,6 +130,7 @@
   --color-redflag-bg: #3B1411;
   --shadow-1: none;
   --shadow-2: none;
+  --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
 }
 
 /* WCAG 2.3.1 and the guidelines: all motion is 0 under reduced motion. */
@@ -120,6 +138,7 @@
   :root {
     --motion-fast: 0ms;
     --motion-base: 0ms;
+    --motion-calm: 0ms;
   }
   *, *::before, *::after {
     animation-duration: 0ms !important;

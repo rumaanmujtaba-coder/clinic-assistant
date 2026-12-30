@@ -1,0 +1,51 @@
+/* The voice orb (ui-guidelines §2, §8). Tokens only. Motion rules:
+ * - only transform and opacity move, one slow breath (--motion-calm) at a time;
+ * - "listening" and "waiting" make two breaths (under 5 s) and then rest;
+ * - only "connecting" and "speaking" repeat; any key stops the assistant speaking;
+ * - under reduced motion, or next to an emergency notice, nothing moves. */
+.orb {
+  --orb-size: 176px;
+  position: relative; display: grid; place-items: center; flex: none;
+  inline-size: var(--orb-size); block-size: var(--orb-size);
+}
+.orb > * { grid-area: 1 / 1; }
+.orb__ring { border-radius: 50%; border: 2px solid var(--color-accent); }
+.orb__ring--outer { inline-size: 100%; block-size: 100%; opacity: .22; }
+.orb__ring--inner { inline-size: 80%; block-size: 80%; opacity: .45; }
+.orb__core {
+  display: grid; place-items: center; inline-size: 60%; block-size: 60%; border-radius: 50%;
+  background: var(--color-accent); color: var(--color-on-accent); border: 2px solid var(--color-accent);
+}
+.orb__glyph { inline-size: 46%; block-size: 46%; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.orb__wave { display: flex; align-items: center; gap: 6px; block-size: 48px; }
+.orb__wave i { inline-size: 6px; block-size: 100%; border-radius: var(--radius-pill); background: currentColor; transform: scaleY(.4); }
+.orb__wave i:nth-child(2), .orb__wave i:nth-child(4) { transform: scaleY(.7); }
+.orb__wave i:nth-child(3) { transform: scaleY(1); }
+
+/* Not in a call: outline only. */
+.orb[data-state="idle"] .orb__core { background: var(--color-surface); color: var(--color-accent); }
+.orb[data-state="connecting"] .orb__core, .orb[data-state="waiting"] .orb__core { background: var(--color-accent-soft); color: var(--color-on-accent-soft); }
+.orb[data-state="connecting"] .orb__ring--inner { opacity: 1; border-color: var(--color-divider); border-block-start-color: var(--color-accent); }
+.orb[data-state="waiting"] .orb__ring { border-style: dashed; opacity: .6; }
+.orb[data-state="off"] .orb__core { background: var(--color-surface-2); color: var(--color-text-muted); border-color: var(--color-border-control); }
+.orb[data-state="off"] .orb__ring { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .orb[data-state="connecting"]:not([data-quiet]) .orb__ring--inner { animation: orb-turn var(--motion-calm) linear infinite; }
+  .orb[data-state="listening"]:not([data-quiet]) .orb__ring { animation: orb-ripple var(--motion-calm) ease-out 2; }
+  .orb[data-state="waiting"]:not([data-quiet]) .orb__ring { animation: orb-breathe var(--motion-calm) ease-in-out 2; }
+  .orb[data-state="speaking"]:not([data-quiet]) .orb__wave i { animation: orb-wave calc(var(--motion-calm) / 2) ease-in-out infinite alternate; }
+  .orb[data-state="speaking"] .orb__wave i:nth-child(2) { animation-delay: -300ms; }
+  .orb[data-state="speaking"] .orb__wave i:nth-child(3) { animation-delay: -700ms; }
+  .orb[data-state="speaking"] .orb__wave i:nth-child(4) { animation-delay: -1100ms; }
+  .orb[data-state="speaking"] .orb__wave i:nth-child(5) { animation-delay: -500ms; }
+}
+@keyframes orb-turn { to { transform: rotate(360deg); } }
+@keyframes orb-ripple { from { transform: scale(.75); opacity: .7; } }
+@keyframes orb-breathe { 50% { transform: scale(.94); opacity: .3; } }
+@keyframes orb-wave { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+
+.orb[data-quiet] { --orb-size: 96px; }
+.orb[data-quiet] .orb__ring { display: none; }
+.orb[data-quiet] .orb__wave { block-size: 28px; gap: 3px; }
+.orb[data-quiet] .orb__wave i { inline-size: 4px; }

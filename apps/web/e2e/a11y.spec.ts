@@ -225,7 +225,7 @@ test("manual theme toggle overrides the system preference and is remembered", as
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(12, 17, 22)"); // --color-bg dark #0C1116
+  expect(bg).toBe("rgb(10, 18, 21)"); // --color-bg dark #0A1215
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });

@@ -24,6 +24,8 @@ export default defineConfig({
         target: "http://127.0.0.1:28080",
         rewrite: (p) => p.replace(/^\/api/, ""),
       },
+      // Browser calls (/call) in dev and preview: through the running gateway to clinic-voice.
+      "/voice": { target: "http://127.0.0.1:28000", ws: true },
     },
   },
   preview: { host: "127.0.0.1", port: 4173, strictPort: true, headers: { "Content-Security-Policy": CSP } },

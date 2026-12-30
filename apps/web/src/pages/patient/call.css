@@ -1,0 +1,84 @@
+/* Browser phone (/call): the design-system showcase. Tokens and logical properties only.
+ * The reserved alert colour is NOT available here (H17-C1). */
+.call { display: flex; flex-direction: column; gap: var(--space-5); }
+.call h2 { font-size: var(--text-lg); line-height: var(--line-tight); margin: 0; }
+.call p { margin: 0; }
+.call .muted { font-size: var(--text-md); }
+.call__intro { max-inline-size: 60ch; }
+
+/* ---- Status: the one big thing on the page ------------------------------------------- */
+.call-stage {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center;
+  padding: var(--space-6) var(--space-5);
+  background: radial-gradient(circle at 50% 120px, var(--color-accent-soft), var(--color-surface) 260px);
+  box-shadow: var(--shadow-2);
+}
+/* An emergency notice is on the page: nothing here competes with it. */
+.call-stage[data-quiet] { background: var(--color-surface); box-shadow: none; padding-block: var(--space-4); }
+.call-stage__status { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
+.call-stage__now { display: block; font-size: var(--text-3xl); font-weight: 600; line-height: var(--line-tight); }
+.call-stage__now::first-letter { text-transform: uppercase; }
+.call-stage[data-quiet] .call-stage__now { font-size: var(--text-xl); }
+.call-stage__where { display: block; color: var(--color-text-muted); }
+.call-stage__disclosure {
+  max-inline-size: 56ch; padding: var(--space-3) var(--space-4); text-align: start; font-size: var(--text-md);
+  background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+/* The space is always kept, so the button below never moves under a finger. */
+.call-stage__hint { display: grid; place-items: center; min-block-size: 56px; }
+.call-hint {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-5);
+  font-weight: 600; background: var(--color-accent-soft); color: var(--color-on-accent-soft);
+  border: 2px solid var(--color-accent); border-radius: var(--radius-pill);
+}
+.call-hint svg { flex: none; inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.call-stage__main { min-block-size: 56px; min-inline-size: min(280px, 100%); border-radius: var(--radius-pill); }
+
+/* Urdu: one size step larger than English, as everywhere (ui-guidelines §2). */
+:root[lang="ur"] .call .muted, :root[lang="ur"] .call-form label, :root[lang="ur"] .call-stage__disclosure { font-size: var(--text-lg); }
+:root[lang="ur"] .call h2 { font-size: var(--text-xl); }
+:root[lang="ur"] .call-heard .muted { font-size: var(--text-md); }
+
+/* ---- Keypad -------------------------------------------------------------------------- */
+.call-pad { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4) var(--space-6); }
+.call-pad__keys { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); inline-size: 100%; max-inline-size: 340px; justify-self: center; }
+.call-key { min-block-size: var(--touch-key); border-radius: var(--radius-lg); font-family: var(--font-sans); font-size: var(--text-2xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.call-key:active:not(:disabled) { background: var(--color-accent); color: var(--color-on-accent); }
+.call-pad__side { display: flex; flex-direction: column; gap: var(--space-4); }
+.call-pad__help { font-weight: 600; }
+.call-action { display: flex; flex-direction: column; gap: var(--space-1); }
+.call-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.call-form label { grid-column: 1 / -1; font-weight: 600; font-size: var(--text-md); }
+.call-form .input { min-inline-size: 0; }
+@media (min-width: 640px) {
+  .call-pad { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
+  .call-pad > h2, .call-pad__digits { grid-column: 1 / -1; }
+}
+
+/* ---- Secondary controls -------------------------------------------------------------- */
+.call-secondary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-5); }
+.call-hold { min-block-size: 56px; inline-size: 100%; touch-action: none; user-select: none; }
+.call-other { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* ---- What the assistant heard -------------------------------------------------------- */
+.call-heard {
+  position: sticky; inset-block-end: 0; z-index: 4;
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4);
+  background: var(--color-surface); border: 1px solid var(--color-border-control);
+  border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg); border-block-end: 0;
+  box-shadow: var(--shadow-3); font-size: var(--text-md);
+}
+.call-heard .muted { font-size: var(--text-sm); }
+.call-heard__scroll { overflow: auto; max-block-size: min(28vh, 240px); }
+.call-turn { padding-block: var(--space-2); border-block-start: 1px solid var(--color-divider); overflow-wrap: anywhere; }
+.call-turn--unclear { padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--color-warning-fg); font-style: italic; }
+/* Wide screens: in the empty margin beside the 720 px column, so nothing moves or is covered. */
+@media (min-width: 1280px) {
+  .call-heard {
+    position: fixed; inset-block: 168px auto; inset-inline-end: var(--space-4);
+    inline-size: min(340px, calc((100vw - 720px) / 2 - var(--space-6)));
+    max-block-size: calc(100vh - 168px - var(--space-4));
+    border-radius: var(--radius-lg); border-block-end: 1px solid var(--color-border-control);
+  }
+  .call-heard__scroll { max-block-size: none; min-block-size: 0; }
+}

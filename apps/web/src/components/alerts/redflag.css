@@ -18,6 +18,11 @@
 .redflag-banner__meta { margin: 0; }
 .redflag-banner__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
+/* Patient emergency (/call): the strongest element on the page. */
+.redflag-banner--patient { border-width: 2px; border-inline-start-width: 8px; }
+.redflag-banner--patient .redflag-banner__title { font-size: var(--text-xl); line-height: var(--line-tight); }
+.redflag-banner--patient .redflag-banner__icon { font-size: var(--text-2xl); }
+
 /* Emergency action button: used only inside .redflag-banner. */
 .btn--emergency { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
 .btn--emergency:hover:not(:disabled) { filter: brightness(1.06); }

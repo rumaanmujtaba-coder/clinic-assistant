@@ -42,6 +42,9 @@ const TEXT: [string, string][] = [
   ["--color-accent", "--color-surface"],
   ["--color-accent", "--color-surface-2"],
   ["--color-on-accent", "--color-accent"],
+  ["--color-on-accent-soft", "--color-accent-soft"],
+  ["--color-text", "--color-accent-soft"], // the call panel's tint
+  ["--color-text-muted", "--color-accent-soft"],
   ["--color-warning-fg", "--color-warning-bg"],
   ["--color-ok-fg", "--color-ok-bg"],
   ["--color-on-redflag", "--color-redflag"],
@@ -50,6 +53,8 @@ const TEXT: [string, string][] = [
 const UI: [string, string][] = [
   ["--color-border-control", "--color-bg"],
   ["--color-border-control", "--color-surface"],
+  ["--color-border-control", "--color-surface-2"],
+  ["--color-accent", "--color-accent-soft"], // orb and focus ring on the tint
   ["--color-accent", "--color-surface"], // focus ring
   ["--color-redflag", "--color-redflag-bg"], // banner start border
 ];
@@ -67,7 +72,7 @@ describe("token contrast (WCAG 2.1 AA)", () => {
     }
   }
   it("matches the reference values in ui-guidelines §2", () => {
-    expect(contrast(MODES.light["--color-on-accent"], MODES.light["--color-accent"])).toBeCloseTo(5.9, 0);
-    expect(contrast(MODES.dark["--color-on-accent"], MODES.dark["--color-accent"])).toBeCloseTo(7.5, 0);
+    expect(contrast(MODES.light["--color-on-accent"], MODES.light["--color-accent"])).toBeCloseTo(6.8, 0);
+    expect(contrast(MODES.dark["--color-on-accent"], MODES.dark["--color-accent"])).toBeCloseTo(8.2, 0);
   });
 });

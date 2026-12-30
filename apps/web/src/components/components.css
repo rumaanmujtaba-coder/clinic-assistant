@@ -42,6 +42,18 @@
 textarea.input { min-block-size: 96px; resize: vertical; }
 .input--otp { letter-spacing: .4em; font-variant-numeric: tabular-nums; max-inline-size: 12ch; }
 
+/* On/off setting: a real checkbox drawn as a switch; the whole row is the touch target. */
+.switch-row { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--touch-min); cursor: pointer; }
+.switch {
+  appearance: none; flex: none; display: inline-grid; align-items: center; justify-items: start;
+  inline-size: 48px; block-size: 28px; margin: 0; padding: 3px; cursor: pointer;
+  background: var(--color-surface-2); border: 1px solid var(--color-border-control); border-radius: var(--radius-pill);
+}
+.switch::before { content: ""; inline-size: 20px; block-size: 20px; border-radius: 50%; background: var(--color-text-muted); }
+.switch:checked { justify-items: end; background: var(--color-accent); border-color: var(--color-accent); }
+.switch:checked::before { background: var(--color-on-accent); }
+@media (forced-colors: active) { .switch { appearance: auto; } }
+
 /* ---- Card ---------------------------------------------------------------------------- */
 .card {
   background: var(--color-surface); border: 1px solid var(--color-divider);
