@@ -1,6 +1,7 @@
 /* Browser phone (/call): the design-system showcase. Tokens and logical properties only.
  * The reserved alert colour is NOT available here (H17-C1). */
-.call { display: flex; flex-direction: column; gap: var(--space-5); }
+.call { display: block; gap: var(--space-5); }
+.call__main { display: flex; flex-direction: column; gap: var(--space-5); min-inline-size: 0; }
 .call h2 { font-size: var(--text-lg); line-height: var(--line-tight); margin: 0; }
 .call p { margin: 0; }
 .call .muted { font-size: var(--text-md); }
@@ -37,7 +38,6 @@
 /* Urdu: one size step larger than English, as everywhere (ui-guidelines §2). */
 :root[lang="ur"] .call .muted, :root[lang="ur"] .call-form label, :root[lang="ur"] .call-stage__disclosure { font-size: var(--text-lg); }
 :root[lang="ur"] .call h2 { font-size: var(--text-xl); }
-:root[lang="ur"] .call-heard .muted { font-size: var(--text-md); }
 
 /* ---- Keypad -------------------------------------------------------------------------- */
 .call-pad { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4) var(--space-6); }
@@ -59,26 +59,3 @@
 .call-secondary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-5); }
 .call-hold { min-block-size: 56px; inline-size: 100%; touch-action: none; user-select: none; }
 .call-other { display: flex; flex-direction: column; gap: var(--space-2); }
-
-/* ---- What the assistant heard -------------------------------------------------------- */
-.call-heard {
-  position: sticky; inset-block-end: 0; z-index: 4;
-  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4);
-  background: var(--color-surface); border: 1px solid var(--color-border-control);
-  border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg); border-block-end: 0;
-  box-shadow: var(--shadow-3); font-size: var(--text-md);
-}
-.call-heard .muted { font-size: var(--text-sm); }
-.call-heard__scroll { overflow: auto; max-block-size: min(28vh, 240px); }
-.call-turn { padding-block: var(--space-2); border-block-start: 1px solid var(--color-divider); overflow-wrap: anywhere; }
-.call-turn--unclear { padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--color-warning-fg); font-style: italic; }
-/* Wide screens: in the empty margin beside the 720 px column, so nothing moves or is covered. */
-@media (min-width: 1280px) {
-  .call-heard {
-    position: fixed; inset-block: 168px auto; inset-inline-end: var(--space-4);
-    inline-size: min(340px, calc((100vw - 720px) / 2 - var(--space-6)));
-    max-block-size: calc(100vh - 168px - var(--space-4));
-    border-radius: var(--radius-lg); border-block-end: 1px solid var(--color-border-control);
-  }
-  .call-heard__scroll { max-block-size: none; min-block-size: 0; }
-}

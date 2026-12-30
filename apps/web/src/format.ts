@@ -38,3 +38,9 @@ export function addDays(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return todayLocal(new Date(y, m - 1, d + n));
 }
+
+/** The language to mark free text with, so Urdu script gets Nastaliq and its line height inside
+ * the English UI (and Latin script gets Inter inside the Urdu UI). */
+export function textLang(text: string): Lang {
+  return /[\u0600-\u06FF]/.test(text) ? "ur" : "en";
+}

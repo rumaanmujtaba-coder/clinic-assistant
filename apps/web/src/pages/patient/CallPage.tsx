@@ -6,6 +6,7 @@ import { Button } from "../../components/Button";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { ClinicPhone } from "../../patient/ClinicPhone";
 import { CallSession, TYPED_MAX, keypadDigit, type CallStatus, type Heard } from "../../patient/call/callClient";
+import { HeardPanel } from "../../patient/call/HeardPanel";
 import { VoiceOrb, orbState } from "../../patient/call/VoiceOrb";
 import "./call.css";
 
@@ -48,14 +49,8 @@ export function CallPage() {
   const [showHeard, setShowHeard] = useState(true);
   const [heard, setHeard] = useState<Heard[]>([]);
   const session = useRef<CallSession | null>(null);
-  const heardBox = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => () => session.current?.hangup(), []);
-
-  // The newest turn is the one to read: keep it in view inside the panel (never the page).
-  useEffect(() => {
-    if (heardBox.current) heardBox.current.scrollTop = heardBox.current.scrollHeight;
-  }, [heard, showHeard]);
 
   const inCall = !["idle", "ended", "unavailable", "busy", "mic_denied"].includes(status);
 
@@ -162,6 +157,7 @@ export function CallPage() {
 
   return (
     <div className="call">
+      <div className="call__main">
       <header>
         <h1>{t("page.call.title")}</h1>
         <p className="muted call__intro">{t("page.call.body")}</p>
@@ -374,33 +370,9 @@ export function CallPage() {
         </p>
       </section>
 
-      {/* A panel beside the page on wide screens, a drawer at the bottom on narrow ones. */}
-      {heardOn && (
-        <section className="call-heard" aria-labelledby="call-heard-h">
-          <h2 id="call-heard-h">{t("call.heard.title")}</h2>
-          <label className="switch-row">
-            <input type="checkbox" className="switch" checked={showHeard} onChange={(e) => {
-                setShowHeard(e.target.checked);
-                e.target.blur(); // Space stops the assistant, not this box
-              }} data-testid="call-heard-toggle" />
-            <span>{t("call.heard.toggle")}</span>
-          </label>
-          {showHeard && (
-            <div className="call-heard__scroll" ref={heardBox} role="group" aria-labelledby="call-heard-h" tabIndex={0}>
-              <p className="muted">{t("call.heard.help")}</p>
-              <ol className="plain-list" data-testid="call-heard-list">
-                {heard.map((h) => (
-                  <li key={h.n} className={h.unclear?.length ? "call-turn call-turn--unclear" : "call-turn"}>
-                    <bdi dir="auto">{h.text}</bdi>
-                    {!!h.unclear?.length && <span> ({t("call.heard.unclear")}: <bdi dir="ltr">{h.unclear.join(", ")}</bdi>)</span>}
-                    {h.understood && <div className="muted">{t("call.heard.understood")}: <bdi dir="ltr">{Object.entries(h.understood).map(([k, v]) => `${k}=${v}`).join(", ")}</bdi></div>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-        </section>
-      )}
+      </div>
+      {/* A column beside the page on wide screens, a full-width drawer at the bottom below that. */}
+      {heardOn && <HeardPanel turns={heard} show={showHeard} onShow={setShowHeard} />}
     </div>
   );
 }

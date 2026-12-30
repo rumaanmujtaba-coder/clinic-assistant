@@ -47,7 +47,15 @@ describe("ADR 0041: /call", () => {
     send({ type: "heard", n: 2, understood: { intent: "book_appointment", specialty: "dermatology" } });
     const list = await screen.findByTestId("call-heard-list");
     await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(2));
-    expect(list.textContent).toContain("froiday (unclear, not used: low_confidence)");
+    // newest first; plain words, used / ignored in words, the raw code kept in a tooltip
+    const [newest, oldest] = [...list.querySelectorAll("li")];
+    await waitFor(() => expect(newest.textContent).toContain("Used"));
+    expect(newest.textContent).toContain("Book an appointment");
+    expect(newest.textContent).toContain("Dermatology (skin)");
+    expect(oldest.textContent).toContain("froiday");
+    expect(oldest.textContent).toContain("Ignored");
+    expect(oldest.textContent).toContain("Not clear enough");
+    expect(oldest.querySelector('[role="tooltip"]')?.textContent).toBe("low_confidence");
     expect(list.textContent).toContain("intent=book_appointment, specialty=dermatology");
     const box = screen.getByTestId("call-heard-toggle") as HTMLInputElement;
     expect(box.checked).toBe(true);

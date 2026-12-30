@@ -1,0 +1,38 @@
+/* "What the assistant heard": a side column on wide screens, a full-width drawer below that.
+ * One scroll area only; text is the page's body size. Tokens and logical properties only. */
+.call-heard {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-5);
+  background: var(--color-surface); border: 1px solid var(--color-border-control); box-shadow: var(--shadow-3);
+}
+.call-heard__scroll { overflow: auto; min-block-size: 0; }
+.call-heard__list { list-style: none; margin: 0; padding: 0; }
+
+.turn { padding: var(--space-3) var(--space-3); margin-block-end: var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+.turn--used { border-inline-start: 4px solid var(--color-ok-fg); }
+.turn--ignored { border-style: dashed; border-color: var(--color-border-control); background: var(--color-surface-2); }
+.turn--notUnderstood { border-inline-start: 4px solid var(--color-warning-fg); }
+.turn__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.turn__use { font-weight: 600; }
+.turn--used .turn__use { color: var(--color-ok-fg); }
+.turn--notUnderstood .turn__use { color: var(--color-warning-fg); }
+.turn--ignored .turn__use, .turn--ignored .turn__text, .turn--clear .turn__use { color: var(--color-text-muted); }
+
+/* The code opens in the flow (never over other text), on hover, focus or tap. */
+.code-tip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.code-tip__btn { min-inline-size: var(--touch-min); min-block-size: var(--touch-min); margin-block: -8px; padding: 0; background: none; border: 0; border-radius: var(--radius-pill); color: var(--color-text-muted); cursor: help; }
+.code-tip__text { display: none; }
+.code-tip:hover .code-tip__text, .code-tip:focus-within .code-tip__text { display: inline; }
+
+@media (max-width: 1199.98px) {
+  .call-heard {
+    position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 4; max-block-size: 45vh;
+    border-inline: 0; border-block-end: 0; border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg);
+  }
+  /* The end of the page can always be scrolled clear of the drawer. */
+  .call:has(.call-heard) { padding-block-end: 48vh; }
+}
+@media (min-width: 1200px) {
+  .patient-shell:has(.call-heard) { max-inline-size: 1180px; }
+  .call:has(.call-heard) { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }
+  .call-heard { position: sticky; inset-block-start: 96px; max-block-size: calc(100vh - 112px); border-radius: var(--radius-lg); }
+}
