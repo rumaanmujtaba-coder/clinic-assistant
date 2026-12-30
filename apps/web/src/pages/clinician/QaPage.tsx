@@ -453,7 +453,7 @@ export function QaPage() {
             )}
             <ErrorText k={error} />
             {final && <Answer final={final} onCitation={(c, el) => void openCitation(c, el)} />}
-            {!streaming && !final && !error && <p className="muted">{t("qa.answer.empty")}</p>}
+            {!streaming && !final && !error && <p className="empty-state">{t("qa.answer.empty")}</p>}
           </section>
         </div>
         {source && <SourcePanel source={source} onClose={closeSource} />}

@@ -5,9 +5,11 @@ import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { BookingResultView } from "../../patient/BookingResultView";
+import { OfferCountdown } from "../../patient/OfferCountdown";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
 import { leaveWaitlist } from "../../api/chat";
 import { usePatientSession } from "../../patient/PatientSession";
@@ -167,7 +169,7 @@ export function WaitlistPage() {
       ) : (
         <>
           {offers.map((e) => (
-            <section key={e.offer!.id} className="card stack offer" aria-labelledby={`offer-${e.offer!.id}`} data-testid="offer">
+            <section key={e.offer!.id} className="card card--live stack offer" aria-labelledby={`offer-${e.offer!.id}`} data-testid="offer">
               <h2 id={`offer-${e.offer!.id}`}>{t("waitlist.offer.title")}</h2>
               <dl className="facts">
                 <dt>{t("waitlist.offer.when")}</dt>
@@ -181,6 +183,7 @@ export function WaitlistPage() {
                   <bdi>{fmtDateTime(e.offer!.expires_at, lang)}</bdi>
                 </dd>
               </dl>
+              <OfferCountdown expiresAt={e.offer!.expires_at} />
               <div className="row">
                 <Button patient loading={busy} onClick={() => respond(e.offer!.id, true)}>
                   {t("waitlist.offer.accept")}
@@ -194,7 +197,7 @@ export function WaitlistPage() {
 
           <section className="card stack" aria-labelledby="wl-join-h">
             <h2 id="wl-join-h">{t("waitlist.join.title")}</h2>
-            {joined && <AlertBanner kind="info" title={t("waitlist.joined")} />}
+            {joined && <AlertBanner kind="success" title={t("waitlist.joined")} />}
             <form className="stack" onSubmit={join} noValidate>
               <Select
                 label={t("book.find.specialty")}
@@ -227,9 +230,9 @@ export function WaitlistPage() {
           <section className="stack" aria-labelledby="wl-list-h">
             <h2 id="wl-list-h">{t("waitlist.mine")}</h2>
             {entries === null ? (
-              <p className="muted">{t("common.loading")}</p>
+              <Loading />
             ) : entries.length === 0 ? (
-              <p className="muted">{t("waitlist.none")}</p>
+              <p className="empty-state">{t("waitlist.none")}</p>
             ) : (
               <Table
                 caption={t("waitlist.mine")}

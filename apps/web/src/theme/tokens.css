@@ -74,9 +74,10 @@
   --touch-key: 64px; /* phone keypad keys */
 }
 
-/* Nastaliq is tall: large labels never use the tight Latin line height. */
-[lang="ur"] { --line-tight: 2.0; }
-[lang="en"] { --line-tight: 1.25; }
+/* Nastaliq is tall and small in the line: large labels never use the tight Latin line height,
+ * and the smallest text is one step larger. */
+[lang="ur"] { --line-tight: 2.0; --text-sm: 16px; }
+[lang="en"] { --line-tight: 1.25; --text-sm: 14px; }
 
 /* Dark values, twice: system preference (unless the user forced light) and the manual toggle. */
 @media (prefers-color-scheme: dark) {

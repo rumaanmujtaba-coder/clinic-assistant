@@ -1,19 +1,26 @@
 # Progress
 
-## Session handoff (2026-12-30, UI refresh stage 1; READ THIS FIRST, then the entry below)
+## Session handoff (2026-12-30, UI refresh stages 1 and 2; READ THIS FIRST, then the entry below)
 
-**Done (web code and docs only):** new design tokens and direction (`docs/design/ui-guidelines.md`
-v2), applied to `/call`: voice orb, large status, key hint, 64 px keypad, switches, "What the
-assistant heard" as a side panel / bottom drawer, emergency notice in the reserved red (it was
-amber). The gallery shows the orb states. No new UI strings. Other pages only pick up the tokens.
+**Done (web code and docs only; `docs/design/ui-guidelines.md` v2):**
+- Stage 1: tokens and `/call`. Direction approved by the owner, with changes: "What the assistant
+  heard" is wider, body-size, newest first, in plain words, with used / ignored labels and the raw
+  code in a tooltip. **Live** (web build of d0c9437).
+- Stage 2: every other page (patient, front desk, clinical, admin, shared parts). **NOT live**:
+  the gateway serves `apps/web/dist`, so `npm run build` there is the deploy (owner's step).
+- Backups of the live build: `~/clinic-web-dist-backup` (before the refresh),
+  `~/clinic-web-dist-backup-stage1`.
 
-**NOT live.** The gateway serves `apps/web/dist` directly, so `npm run build` IS the deploy. The
-preview is in `apps/web/dist-preview` (gitignored).
+**npm audit:** 2 high, one issue (GHSA-7mvr-c777-76hp, Playwright < 1.55.1 downloads browsers
+without checking the certificate). Test tool only, not in the built app, and browsers are never
+downloaded here (ADR 0019). Not fixed: the fix needs a new Playwright and a Chromium download (owner).
 
-**Not checked:** nobody has looked at it in a browser yet, and axe / Playwright were not run
-(session rule). The H17-C1 pytest was not run either; a search for its rules found no misuse.
+**Not checked:** no browser, Playwright or axe run (session rule); the H17-C1 pytest was not run (a
+search for its rules found no misuse).
 
-**Next:** the owner's OK on the direction, then stage 2 (all other pages, `npm audit`).
+**Waiting for the owner:** visual check, stage 2 deploy, native-speaker check of the new Urdu
+(`call.heard.*`, `call.why.*`, `call.meant.*`, `chat.replying`, `waitlist.offer.left*`,
+`waitlist.offer.maybeEnded`).
 
 ## Session handoff (2026-12-29, ADR 0041 seamless calls, deployed at a77d855)
 

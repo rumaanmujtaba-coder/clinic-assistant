@@ -15,7 +15,7 @@ import {
   type SummaryCandidate,
 } from "../../api/reviews";
 import { useAuth } from "../../auth/AuthProvider";
-import { fmtDateTime, fmtDay } from "../../format";
+import { fmtDateTime, fmtDay, textLang } from "../../format";
 import { CliniciansOnly } from "../CliniciansOnly";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
@@ -223,7 +223,7 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
         </p>
       )}
       {saved && (
-        <p className="note" role="status">
+        <p className="saved-note" role="status">
           {t("reviews.saved")}
         </p>
       )}
@@ -268,7 +268,7 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
         </div>
       )}
       {isDraft && identical && (
-        <label className="row review-confirm">
+        <label className="check-row">
           <input type="checkbox" checked={confirmSame} onChange={(e) => setConfirmSame(e.target.checked)} data-testid="review-confirm-same" />
           {t("reviews.identical.confirm", { language: langName })}
         </label>
@@ -335,9 +335,9 @@ function ReviewCard({ item, onItem }: { item: ReviewItem; onItem: (item: ReviewI
         </p>
       )}
       <div className="review-grid">
-        <section className="review-source stack" aria-labelledby={`${hid}-src`}>
+        <section className="review-source stack" tabIndex={0} aria-labelledby={`${hid}-src`}>
           <h4 id={`${hid}-src`}>{t("reviews.source")}</h4>
-          <div className="review-body" dir="auto" data-testid="review-source">
+          <div className="review-body" dir="auto" lang={textLang(item.source_note.body)} data-testid="review-source">
             {item.source_note.body}
           </div>
         </section>
@@ -459,7 +459,7 @@ function ReviewQueue() {
       <section className="stack" aria-labelledby="reviews-cand-h" data-testid="review-candidates">
         <h2 id="reviews-cand-h">{t("reviews.candidates.title")}</h2>
         <Banner k={candErr} />
-        {candidates !== null && candidates.length === 0 && !candErr && <p className="muted">{t("reviews.candidates.empty")}</p>}
+        {candidates !== null && candidates.length === 0 && !candErr && <p className="empty-state">{t("reviews.candidates.empty")}</p>}
         {candidates && candidates.length > 0 && (
           <ul className="appt-list">
             {candidates.map((c) => (
@@ -479,7 +479,7 @@ function ReviewQueue() {
       <section className="stack" aria-labelledby="reviews-queue-h" data-testid="review-queue">
         <h2 id="reviews-queue-h">{t("reviews.queue.title")}</h2>
         <Banner k={queueErr} />
-        {items !== null && items.length === 0 && !queueErr && <p className="muted">{t("reviews.queue.empty")}</p>}
+        {items !== null && items.length === 0 && !queueErr && <p className="empty-state">{t("reviews.queue.empty")}</p>}
         {items?.map((it) => (
           <ReviewCard key={it.summary_id} item={it} onItem={replace} />
         ))}

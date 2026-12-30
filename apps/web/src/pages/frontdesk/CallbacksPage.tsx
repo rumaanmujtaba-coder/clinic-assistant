@@ -5,6 +5,7 @@ import type { CallbackItem, CallbackStatus } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { Table } from "../../components/Table";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
@@ -61,16 +62,14 @@ export function CallbacksPage() {
         </Button>
       </div>
       <p className="muted">{t("page.frontdesk.callbacks.body")}</p>
-      <label className="row">
-        <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} data-testid="cb-show-done" />
+      <label className="switch-row">
+        <input type="checkbox" className="switch" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} data-testid="cb-show-done" />
         {t("fd.cb.showDone")}
       </label>
       <ErrorText k={error} />
-      {saved && <p role="status">{t("fd.cb.saved")}</p>}
+      {saved && <p className="saved-note" role="status">{t("fd.cb.saved")}</p>}
       {items === null ? (
-        <p className="muted" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading />
       ) : items.length === 0 ? (
         <p className="empty-state">{t("fd.cb.empty")}</p>
       ) : (

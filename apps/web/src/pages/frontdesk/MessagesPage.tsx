@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { listMessages, sendMessage } from "../../api/frontdesk";
 import type { PatientHit, StaffMessage, StaffMessageResult } from "../../api/types";
-import { fmtDateTime } from "../../format";
+import { fmtDateTime, textLang } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { TextArea } from "../../components/Field";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table } from "../../components/Table";
@@ -108,7 +109,7 @@ export function MessagesPage() {
         <section className="stack" aria-labelledby="fd-msg-hist-h">
           <h2 id="fd-msg-hist-h">{t("fd.messages.history")}</h2>
           {history === null ? (
-            <p className="muted">{t("common.loading")}</p>
+            <Loading />
           ) : history.length === 0 ? (
             <p className="empty-state">{t("fd.messages.none")}</p>
           ) : (
@@ -131,7 +132,7 @@ export function MessagesPage() {
                     </span>
                   ),
                 },
-                { key: "body", header: t("fd.col.text"), render: (m) => <p className="outbox-text" dir="auto">{m.body}</p> },
+                { key: "body", header: t("fd.col.text"), render: (m) => <p className="outbox-text" dir="auto" lang={textLang(m.body)}>{m.body}</p> },
                 {
                   key: "status",
                   header: t("fd.col.status"),

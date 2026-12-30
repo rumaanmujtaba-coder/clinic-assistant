@@ -156,12 +156,12 @@ export function TriagePage() {
       </div>
       <p className="muted">{t("page.clinician.triage.body")}</p>
       {done && (
-        <p className="note" role="status">
+        <p className="saved-note" role="status">
           {t("triage.saved")}
         </p>
       )}
       <ErrorText k={error} />
-      {items !== null && items.length === 0 && !error && <p>{t("triage.empty")}</p>}
+      {items !== null && items.length === 0 && !error && <p className="empty-state">{t("triage.empty")}</p>}
       {items?.map((d) => (
         <DraftCard
           key={d.id}

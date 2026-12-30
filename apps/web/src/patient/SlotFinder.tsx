@@ -4,6 +4,7 @@ import type { Provider, Slot } from "../api/types";
 import { fmtDateTime, todayLocal } from "../format";
 import { useI18n } from "../i18n/I18nProvider";
 import { Button } from "../components/Button";
+import { Loading } from "../components/Loading";
 import { Select, TextInput } from "../components/Field";
 
 export function useSpecialtyLabel() {
@@ -96,17 +97,17 @@ export function SlotFinder({ onChoose, chooseLabel, initialSpecialty = "", initi
 
       <div aria-live="polite" className="stack">
         {slots === null ? (
-          <p className="muted">{t("common.loading")}</p>
+          <Loading />
         ) : error ? (
           <p className="field__error">
             <span aria-hidden="true">⚠</span> {t("book.find.error")}
           </p>
         ) : shown.length === 0 ? (
-          <p className="muted">{t("book.find.none")}</p>
+          <p className="empty-state">{t("book.find.none")}</p>
         ) : (
           <>
             <p className="muted">{t("book.find.count", { n: shown.length })}</p>
-            <ul className="slot-list" aria-label={t("book.find.results")}>
+            <ul className="slot-list slot-grid" aria-label={t("book.find.results")}>
               {shown.map((s) => (
                 <li key={s.id} className="slot-item" data-testid="slot">
                   <div className="slot-item__info">

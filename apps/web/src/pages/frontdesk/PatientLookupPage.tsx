@@ -75,7 +75,7 @@ export function PatientLookupPage() {
     <div className="stack fd-page">
       <h1>{t("page.frontdesk.lookup.title")}</h1>
       <p className="muted">{t("page.frontdesk.lookup.body")}</p>
-      <form className="row" onSubmit={submit} role="search">
+      <form className="row search-row" onSubmit={submit} role="search">
         <TextInput label={t("fd.lookup.q")} hint={t("fd.lookup.hint")} value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} data-testid="lookup-q" />
         <Button type="submit" loading={busy}>
           {t("fd.lookup.search")}
@@ -108,7 +108,7 @@ export function PatientLookupPage() {
           <h2 id="lookup-view-h" dir="auto">
             {view.name}
           </h2>
-          <dl className="kv">
+          <dl className="facts">
             <dt>{t("fd.lookup.mrn")}</dt>
             <dd>
               <bdi dir="ltr">{view.mrn}</bdi>
@@ -133,7 +133,7 @@ export function PatientLookupPage() {
           {view.appointments.length === 0 ? (
             <p className="muted">{t("fd.lookup.noAppointments")}</p>
           ) : (
-            <ul>
+            <ul className="plain-list line-list">
               {view.appointments.map((a) => (
                 <li key={a.id}>
                   <bdi>{fmtDateTime(a.starts_at, lang)}</bdi> · <span dir="auto">{a.provider_name}</span>
@@ -145,7 +145,7 @@ export function PatientLookupPage() {
           {view.waitlist.length === 0 ? (
             <p className="muted">{t("fd.lookup.noWaitlist")}</p>
           ) : (
-            <ul>
+            <ul className="plain-list line-list">
               {view.waitlist.map((w) => (
                 <li key={w.id}>
                   <span dir="auto">{w.provider_name ?? w.specialty ?? t("fd.none")}</span> · <bdi>{fmtDay(w.earliest, lang)}</bdi> – <bdi>{fmtDay(w.latest, lang)}</bdi>

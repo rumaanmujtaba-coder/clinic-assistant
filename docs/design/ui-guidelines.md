@@ -1,7 +1,7 @@
 # UI guidelines
 
-- **Status:** v2 (2026-12-30): refreshed tokens and the voice orb, shown on `/call` first (stage 1,
-  waiting for the owner's OK on the direction). v1: Phase 1 (2026-12-01).
+- **Status:** v2 (2026-12-30): refreshed tokens and the voice orb, stage 1 on
+  `/call` (direction approved by the owner 2026-12-30), stage 2 on every other page. v1: Phase 1 (2026-12-01).
 - **Source of truth:** `apps/web/src/theme/tokens.css`. The gallery (`/staff/components`) shows the
   components in both themes and both languages.
 - **Related:** [design-doc.md](design-doc.md) (surfaces, takeover, identity),
@@ -20,7 +20,7 @@ connecting, listening, speaking or waiting. Depth is soft, corners are round, wo
 - Generous spacing for patients; staff consoles are denser.
 - **Minimal, restrained motion** (fades and short slides only, ≤ 200 ms). Under
   `prefers-reduced-motion: reduce`, all durations become 0. Nothing flashes, and nothing loops,
-  including alerts (WCAG 2.3.1), with two exceptions: loading spinners and the voice orb (section 9).
+  including alerts (WCAG 2.3.1), with three exceptions: loading spinners, the three "replying" dots in the chat, and the voice orb (section 9).
 
 ## 2. Design tokens (CSS variables)
 
@@ -61,7 +61,7 @@ UI components and focus ≥ 3:1).
 | Radius | `--radius-sm` 8 · `--radius-md` 12 · `--radius-lg` 20 · `--radius-pill` 999 px |
 | Font families | `--font-sans`: **Inter**, then `system-ui, sans-serif`. `--font-urdu`: **Noto Nastaliq Urdu**, then `serif` |
 | Font sizes | `--text-sm` 14 · `--text-md` 16 · `--text-lg` 18 · `--text-xl` 22 · `--text-2xl` 28 · `--text-3xl` 34 px (one per page: the live status). Patient surfaces use 18 px as the base size |
-| Line height | Latin 1.5. **Urdu (Nastaliq) 2.0**, because its tall glyphs clip at Latin line heights. Urdu uses one size step larger than English. `--line-tight` (1.25, headings and large labels) becomes 2.0 in Urdu |
+| Line height | Latin 1.5. **Urdu (Nastaliq) 2.0**, because its tall glyphs clip at Latin line heights. Urdu uses one size step larger than English (`--text-sm` is 16 px in Urdu). `--line-tight` (1.25, headings and large labels) becomes 2.0 in Urdu |
 | Elevation | `--shadow-1` cards, `--shadow-2` the main panel, `--shadow-3` drawers and dialogs. In dark mode 1 and 2 are `none` (depth comes from `--color-surface-2`); 3 stays |
 | Motion | `--motion-fast` 120 ms, `--motion-base` 200 ms, `--ease` `cubic-bezier(.2,0,0,1)`, `--motion-calm` 2400 ms (one breath of the voice orb, nothing else). All 0 ms under reduced motion |
 | Touch | `--touch-min` 44 px, `--touch-key` 64 px (phone keypad keys) |
@@ -144,7 +144,17 @@ UI components and focus ≥ 3:1).
 | DTMF keypad | 0–9, \*; 64 px keys; 0 (a person) is the accent key. **Always left to right**, in Urdu too |
 | Voice orb | idle, connecting, listening, speaking, waiting, off (section 9) |
 | Switch | on/off settings: a real checkbox drawn as a switch; the whole row is the 44 px target |
-| Side panel / drawer | beside the page from 1280 px, a drawer at the bottom below that; never covers the main column on wide screens |
+| Side panel / drawer | a 420 px column beside the page from 1200 px, a full-width drawer at the bottom below that. One scroll area, body-size text, newest first |
+| Navigation | current page = tint + accent edge + bold. Patients: a row of pills; staff: a side list, a wrapping row under 860 px |
+| Live card (`card--live`) | tint and accent border for the one thing to act on: chosen time, waitlist offer |
+| Responsive table | cells wrap; when there is less room than the columns need, each row becomes a card with its column names. No column is ever cut off |
+| Quick replies | full-width buttons in chat; number options 56 px |
+| Replying indicator | "The assistant is replying…", only while the assistant (not staff) has the chat |
+| Emergency message in chat | the approved advice in the reserved red with icon and "Emergency"; the text is never changed |
+| Offer countdown | time left, rounded down; display only, the server decides |
+| Count tiles (`stats`) | admin counts: number, then its name |
+| Saved note | "✓" and text, stays on the page. There are no pop-up toasts |
+| Loading | the word "Loading…" with still grey bars |
 | Card | default, interactive, selected |
 | Table | dense, sortable, sticky header, row status badge; keyboard row navigation |
 | Status badge | Draft, AI draft, Approved, Rejected, Superseded, Red flag, Blocked by guard, Human takeover, Verified / Unverified; always icon + text |
@@ -155,8 +165,7 @@ UI components and focus ≥ 3:1).
 | AI disclosure bar | persistent on patient surfaces |
 | Toggles | language (اردو / English), theme (system / light / dark) |
 | Dialog | confirm (approve, takeover); focus-trapped |
-| Toast | non-critical confirmations only |
-| Empty state, skeleton loader, citation chip | |
+| Empty state, citation chip | |
 
 ## 9. The voice orb and the call page
 
@@ -179,3 +188,4 @@ UI components and focus ≥ 3:1).
 | Keep red for emergencies and red flags | Use red for errors, delete or decoration |
 | Keep space for things that appear, so buttons stay put | Let the layout jump while someone is on a call |
 | Let Nastaliq have its line height, also in buttons and labels | Fixed heights around Urdu text |
+| Mark free text with its script (`textLang`) so Urdu gets Nastaliq in the English UI | Show codes where plain words exist; keep the code in a tooltip |

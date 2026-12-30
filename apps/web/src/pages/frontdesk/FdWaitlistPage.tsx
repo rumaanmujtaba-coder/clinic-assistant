@@ -6,6 +6,7 @@ import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
@@ -145,9 +146,7 @@ export function FdWaitlistPage() {
         </section>
       )}
       {rows === null ? (
-        <p className="muted" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading />
       ) : rows.length === 0 ? (
         <p className="empty-state">{t("waitlist.none")}</p>
       ) : (

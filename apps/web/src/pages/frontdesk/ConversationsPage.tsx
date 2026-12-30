@@ -7,6 +7,7 @@ import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
 import { EscalationBanner } from "./EscalationBanner";
@@ -172,12 +173,12 @@ export function ConversationsPage() {
         <section aria-labelledby="conv-list-h" className="stack">
           <h2 id="conv-list-h">{t("fd.chat.list")}</h2>
           {list === null ? (
-            <p className="muted" role="status">{t("common.loading")}</p>
+            <Loading />
           ) : (
             <>
             {endedChats.length > 0 && (
-              <label className="row">
-                <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} data-testid="conv-show-ended" />
+              <label className="switch-row">
+                <input type="checkbox" className="switch" checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} data-testid="conv-show-ended" />
                 <span>
                   {t("fd.chat.showEnded", { n: endedChats.length })}
                   {endedChats.some((c) => c.escalated) && ` · ${t("fd.chat.endedEscalated", { n: endedChats.filter((c) => c.escalated).length })}`}
@@ -212,8 +213,8 @@ export function ConversationsPage() {
                         <TriageBadge level={c.triage} confirmed={Boolean(c.triage_confirmed)} />{" "}
                       </>
                     )}
-                    <span dir="auto">{who(c)}</span>
-                    <span className="muted">
+                    <span dir="auto" className="conv-item__name">{who(c)}</span>
+                    <span className="muted conv-item__meta">
                       {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}
                       {" · "}
                       <span data-testid={c.ended ? "conv-ended" : undefined}>{t(c.ended ? "fd.chat.ended" : c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
@@ -230,10 +231,10 @@ export function ConversationsPage() {
           )}
         </section>
 
-        <section aria-labelledby="conv-view-h" className="stack" data-testid="conv-view">
+        <section aria-labelledby="conv-view-h" className="card stack conv-view" data-testid="conv-view">
           <h2 id="conv-view-h">{t("fd.chat.view")}</h2>
           {!view ? (
-            <p className="muted">{t("fd.chat.pick")}</p>
+            <p className="empty-state">{t("fd.chat.pick")}</p>
           ) : (
             <>
               {groupEscalations(pending.map((e) => ({ ...e, patient: view.patient ? `${view.patient.name} (${view.patient.mrn})` : null, conversation_id: view.id }))).map((g) => (
@@ -243,8 +244,8 @@ export function ConversationsPage() {
                   onDone={() => void getStaffChat(token, view.id).then(setView)}
                 />
               ))}
-              <p>
-                <strong>{t("fd.chat.mode")}:</strong> <span data-testid="conv-mode">{t(ended ? "fd.chat.ended" : view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
+              <p className="conv-mode">
+                <strong>{t("fd.chat.mode")}:</strong> <span className={`badge${!ended && view.mode === "human" ? " badge--accent" : ""}`} data-testid="conv-mode">{t(ended ? "fd.chat.ended" : view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
               </p>
               {ended && (
                 <EndedPanel
@@ -292,7 +293,7 @@ export function ConversationsPage() {
                 ))}
               </ChatLog>
               {view.mode === "human" && !ended && (
-                <form className="stack" onSubmit={send} noValidate>
+                <form className="stack composer" onSubmit={send} noValidate>
                   <TextArea label={t("fd.chat.message")} hint={t(view.channel === "voice" ? "fd.call.messageHint" : "fd.chat.messageHint")} value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} rows={3} />
                   {blocked && (
                     <div data-testid="staff-blocked">
@@ -301,7 +302,7 @@ export function ConversationsPage() {
                       </AlertBanner>
                     </div>
                   )}
-                  {sent && <p role="status">{t("fd.chat.sent")}</p>}
+                  {sent && <p className="saved-note" role="status">{t("fd.chat.sent")}</p>}
                   <Button type="submit" loading={busy}>
                     {t("fd.chat.send")}
                   </Button>
@@ -318,7 +319,7 @@ export function ConversationsPage() {
                       </Button>
                     ))}
                   </div>
-                  {quick === "sent" && <p role="status">{t("fd.chat.quick.sent")}</p>}
+                  {quick === "sent" && <p className="saved-note" role="status">{t("fd.chat.quick.sent")}</p>}
                   {quick === "blocked" && (
                     <p className="field__error" role="alert">
                       {t("fd.chat.quick.blocked")}

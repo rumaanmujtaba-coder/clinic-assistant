@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { textLang } from "../../format";
 import { useI18n } from "../../i18n/I18nProvider";
 import "./redflag.css";
 
@@ -55,6 +56,22 @@ export function PatientEmergencyNotice({ title, children }: { title: string; chi
       <div className="redflag-banner__content">
         <p className="redflag-banner__title">{title}</p>
         <p className="redflag-banner__meta">{children}</p>
+      </div>
+    </div>
+  );
+}
+
+// The approved emergency advice inside the patient's chat: still a chat bubble, in the reserved
+// look, with icon and label. The server's text is shown exactly as it came.
+export function EmergencyMessage({ meta, text }: { meta: ReactNode; text: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="bubble bubble--assistant redflag-banner redflag-banner--patient redflag-banner--bubble" role="alert" data-testid="chat-emergency">
+      <span className="redflag-banner__icon" aria-hidden="true">⚠</span>
+      <div className="redflag-banner__content">
+        <p className="redflag-banner__title">{t("urgency.emergency")}</p>
+        <p className="bubble__text" dir="auto" lang={textLang(text)}>{text}</p>
+        <span className="redflag-banner__meta">{meta}</span>
       </div>
     </div>
   );

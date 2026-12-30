@@ -79,11 +79,11 @@ export function FindSlotPage() {
       )}
 
       {selected && (
-        <section className="card stack" aria-labelledby="chosen-slot-h" data-testid="chosen-slot">
+        <section className="card card--live stack" aria-labelledby="chosen-slot-h" data-testid="chosen-slot">
           <h2 id="chosen-slot-h" ref={panelRef} tabIndex={-1}>
             {t("book.chosen.title")}
           </h2>
-          <p>
+          <p className="lead">
             <bdi>{fmtDateTime(selected.starts_at, lang)}</bdi> · <span dir="auto">{selected.provider_name}</span> ·{" "}
             {specialtyLabel(selected.specialty)}
           </p>

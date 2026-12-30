@@ -35,7 +35,7 @@ export function OperationsPage() {
         <>
           <p className="muted">{t("admin.ops.timezone", { tz: data.timezone })}</p>
           <Section id="ops-open" title={t("admin.ops.openEscalations")}>
-            <dl className="kv">
+            <dl className="kv stats">
               {ROUTES.map((r) => (
                 <Kv key={r} label={t(`urgency.${r}` as MessageKey)} testId={`ops-open-${r}`}>
                   <UrgencyBadge level={r} /> <strong>{data.open_escalations[r] ?? 0}</strong>
@@ -46,7 +46,7 @@ export function OperationsPage() {
           <div className="grid-2">
             {periods.map(({ key, label }) => (
               <Section key={key} id={`ops-${key}`} title={t(label)}>
-                <dl className="kv">
+                <dl className="kv stats">
                   {counts(data[key]).map((c) => (
                     <Kv key={c.k} label={c.label} testId={`ops-${key}-${c.k}`}>
                       {c.v}

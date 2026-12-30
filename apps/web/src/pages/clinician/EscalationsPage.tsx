@@ -15,6 +15,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { Select, TextArea, TextInput } from "../../components/Field";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -232,7 +233,7 @@ function Detail({ id, clinicians, isClinician, onChanged }: { id: string; clinic
   }, [loaded]);
 
   if (!v) {
-    return error ? <ErrorText k={error} /> : <p className="muted" role="status">{t("common.loading")}</p>;
+    return error ? <ErrorText k={error} /> : <Loading />;
   }
   const hid = `esc-${v.id}-h`;
   return (
@@ -453,9 +454,7 @@ export function EscalationsPage() {
       <ErrorText k={error} />
       {items === null ? (
         !error && (
-          <p className="muted" role="status">
-            {t("common.loading")}
-          </p>
+          <Loading />
         )
       ) : rows.length === 0 ? (
         <p className="empty-state">{t(filter === "mine" ? "esc.emptyMine" : "esc.empty")}</p>

@@ -1034,5 +1034,10 @@
   "call.meant.goodbye": "Goodbye",
   "call.meant.out_of_scope": "Something the clinic does not handle",
   "call.meant.abusive": "Rude words",
-  "call.meant.answer": "An answer to the assistant's question"
+  "call.meant.answer": "An answer to the assistant's question",
+  "chat.replying": "The assistant is replying…",
+  "waitlist.offer.leftHours": "{h} h {m} min left to answer",
+  "waitlist.offer.leftMinutes": "{m} min left to answer",
+  "waitlist.offer.leftUnderMinute": "Less than a minute left to answer",
+  "waitlist.offer.maybeEnded": "This offer may have ended"
 }

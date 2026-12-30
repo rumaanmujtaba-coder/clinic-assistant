@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { textLang } from "../format";
 import { useI18n } from "../i18n/I18nProvider";
 
 export type ChatAuthor = "patient" | "assistant" | "staff";
@@ -12,7 +13,7 @@ export function ChatBubble({ author, text, time, staffName }: { author: ChatAuth
       <span className="bubble__meta">
         {who} · <time><bdi>{time}</bdi></time>
       </span>
-      <p className="bubble__text" dir="auto">
+      <p className="bubble__text" dir="auto" lang={textLang(text)}>
         {text}
       </p>
     </div>

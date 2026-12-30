@@ -1034,5 +1034,10 @@
   "call.meant.goodbye": "خدا حافظ",
   "call.meant.out_of_scope": "ایسی بات جو کلینک کا کام نہیں",
   "call.meant.abusive": "نازیبا الفاظ",
-  "call.meant.answer": "معاون کے سوال کا جواب"
+  "call.meant.answer": "معاون کے سوال کا جواب",
+  "chat.replying": "معاون جواب دے رہا ہے…",
+  "waitlist.offer.leftHours": "جواب دینے کے لیے {h} گھنٹے {m} منٹ باقی ہیں",
+  "waitlist.offer.leftMinutes": "جواب دینے کے لیے {m} منٹ باقی ہیں",
+  "waitlist.offer.leftUnderMinute": "جواب دینے کے لیے ایک منٹ سے کم باقی ہے",
+  "waitlist.offer.maybeEnded": "ممکن ہے یہ پیشکش ختم ہو چکی ہو"
 }

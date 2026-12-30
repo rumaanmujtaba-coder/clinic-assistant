@@ -23,6 +23,9 @@
 .redflag-banner--patient .redflag-banner__title { font-size: var(--text-xl); line-height: var(--line-tight); }
 .redflag-banner--patient .redflag-banner__icon { font-size: var(--text-2xl); }
 
+.redflag-banner--bubble { max-inline-size: 100%; inline-size: 100%; }
+.redflag-banner--bubble .redflag-banner__meta { font-size: var(--text-sm); }
+
 /* Emergency action button: used only inside .redflag-banner. */
 .btn--emergency { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
 .btn--emergency:hover:not(:disabled) { filter: brightness(1.06); }

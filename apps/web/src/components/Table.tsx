@@ -8,7 +8,9 @@ export interface Column<Row> {
   sortValue?: (row: Row) => string | number;
 }
 
-// Dense, sortable, sticky header; rows are focusable and move with ArrowUp/ArrowDown.
+// Dense, sortable; rows are focusable and move with ArrowUp/ArrowDown. When the table has less room
+// than its columns need, each row becomes a card with its column names (components.css), so no column
+// is ever cut off. The explicit roles keep it a table for screen readers in that layout too.
 export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
   caption: string;
   columns: Column<Row>[];
@@ -44,12 +46,12 @@ export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
 
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label={caption}>
-      <table className="table">
+      <table className="table" role="table" data-size={columns.length <= 3 ? "s" : columns.length <= 5 ? "m" : "l"}>
         <caption className="visually-hidden">{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map((c) => (
-              <th key={c.key} scope="col" aria-sort={sort?.key === c.key ? sort.dir : undefined}>
+              <th key={c.key} scope="col" role="columnheader" aria-sort={sort?.key === c.key ? sort.dir : undefined}>
                 {c.sortValue ? (
                   <button
                     type="button"
@@ -69,11 +71,11 @@ export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
             ))}
           </tr>
         </thead>
-        <tbody ref={bodyRef}>
+        <tbody ref={bodyRef} role="rowgroup">
           {sorted.map((row) => (
-            <tr key={rowKey(row)} tabIndex={-1} onKeyDown={(e) => onKey(e, row)} onFocus={(e) => e.currentTarget.setAttribute("tabindex", "0")} onBlur={(e) => e.currentTarget.setAttribute("tabindex", "-1")}>
+            <tr key={rowKey(row)} role="row" tabIndex={-1} onKeyDown={(e) => onKey(e, row)} onFocus={(e) => e.currentTarget.setAttribute("tabindex", "0")} onBlur={(e) => e.currentTarget.setAttribute("tabindex", "-1")}>
               {columns.map((c) => (
-                <td key={c.key} data-label={c.header}>
+                <td key={c.key} role="cell" data-label={c.header}>
                   {c.render(row)}
                 </td>
               ))}

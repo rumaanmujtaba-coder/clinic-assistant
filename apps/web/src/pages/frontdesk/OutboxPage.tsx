@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getOutbox, simulateInbound } from "../../api/frontdesk";
 import type { InboundOutcome, OutboxItem } from "../../api/types";
-import { fmtDateTime } from "../../format";
+import { fmtDateTime, textLang } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { TextArea, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
@@ -78,9 +79,7 @@ export function OutboxPage() {
       <p className="muted">{t("page.frontdesk.outbox.body")}</p>
       <ErrorText k={error} />
       {items === null ? (
-        <p className="muted" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading />
       ) : items.length === 0 ? (
         <p className="empty-state">{t("fd.outbox.empty")}</p>
       ) : (
@@ -91,7 +90,7 @@ export function OutboxPage() {
           columns={[
             { key: "to", header: t("fd.col.to"), render: (i) => <bdi dir="ltr">{i.to_number}</bdi> },
             { key: "tpl", header: t("fd.col.template"), render: (i) => <code dir="ltr">{i.template_key}</code> },
-            { key: "text", header: t("fd.col.text"), render: (i) => <p className="outbox-text" dir="auto" data-testid="outbox-text">{i.rendered_text}</p> },
+            { key: "text", header: t("fd.col.text"), render: (i) => <p className="outbox-text" dir="auto" lang={textLang(i.rendered_text)} data-testid="outbox-text">{i.rendered_text}</p> },
             { key: "time", header: t("fd.col.time"), render: (i) => <bdi>{fmtDateTime(i.created_at, lang)}</bdi> },
           ]}
         />

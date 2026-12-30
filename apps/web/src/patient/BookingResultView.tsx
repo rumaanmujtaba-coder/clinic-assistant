@@ -27,7 +27,7 @@ export function BookingResultView({ result, kind }: { result: BookingResult<Appo
   const text = result.confirmation?.text;
   return (
     <div data-testid="booking-result" tabIndex={-1}>
-      <AlertBanner kind="info" title={t(TITLE[kind])}>
+      <AlertBanner kind={kind === "cancelled" ? "info" : "success"} title={t(TITLE[kind])}>
         {text ? (
           <span dir="auto" data-testid="confirmation-text">
             {text}

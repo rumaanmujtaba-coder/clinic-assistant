@@ -6,6 +6,7 @@ import type { ChatAppointment, ChatMessage, ChatSlot, ChatUi } from "../api/type
 import { fmtDateTime } from "../format";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { AlertBanner } from "../components/AlertBanner";
+import { EmergencyMessage } from "../components/alerts/RedFlagBanner";
 import { Button } from "../components/Button";
 import { ChatBubble, ChatLog } from "../components/ChatBubble";
 import { TextInput } from "../components/Field";
@@ -60,6 +61,7 @@ export function ChatPanel() {
   const [pendingSlot, setPendingSlot] = useState<ChatSlot | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [replying, setReplying] = useState(false); // a message was sent, the answer is on its way
   const [error, setError] = useState<MessageKey | null>(null);
   const [limited, setLimited] = useState(false);
   // A-10: "End chat" (asked once to confirm) -> the chat is ended for staff too; "Start a new
@@ -150,6 +152,7 @@ export function ChatPanel() {
   async function say(body: string) {
     if (!chatToken || !body.trim() || busy) return;
     setBusy(true);
+    setReplying(true);
     setError(null);
     try {
       const r = await sayChat(chatToken, body.trim(), session.token);
@@ -161,6 +164,7 @@ export function ChatPanel() {
       setError(patientErrorKey(err));
     } finally {
       setBusy(false);
+      setReplying(false);
       inputRef.current?.querySelector("input")?.focus();
     }
   }
@@ -220,16 +224,27 @@ export function ChatPanel() {
           </AlertBanner>
         </div>
       )}
-      <section className="card" aria-label={t("page.patient.chat.history")}>
+      <section className="card chat-card" aria-label={t("page.patient.chat.history")}>
         <ChatLog label={t("page.patient.chat.history")}>
-          {messages.map((m) => (
-            <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
-          ))}
+          {messages.map((m) =>
+            m.template_key === "safety.emergency_advice" ? (
+              <EmergencyMessage key={m.id} text={m.text} meta={<>{t("chat.assistant")} · <time><bdi>{fmtDateTime(m.created_at, lang)}</bdi></time></>} />
+            ) : (
+              <ChatBubble key={m.id} author={m.role} text={m.text} time={fmtDateTime(m.created_at, lang)} staffName={m.author ?? ""} />
+            ),
+          )}
         </ChatLog>
+        {/* Not while staff hold the chat: nobody is typing just because a message was sent. */}
+        {replying && mode === "ai" && (
+          <p className="typing" role="status" data-testid="chat-replying">
+            <span className="typing__dots" aria-hidden="true"><i /><i /><i /></span>
+            {t("chat.replying")}
+          </p>
+        )}
       </section>
 
       {ui?.kind === "slots" && (
-        <section className="card stack" aria-labelledby="chat-slots-h" data-testid="chat-slots">
+        <section className="card stack quick" aria-labelledby="chat-slots-h" data-testid="chat-slots">
           <h2 id="chat-slots-h">{t("chat.slots.title")}</h2>
           <ul className="slot-list">
             {ui.slots.map((s, i) => (
@@ -243,7 +258,7 @@ export function ChatPanel() {
         </section>
       )}
       {ui?.kind === "appointments" && ui.appointments && ui.appointments.length > 0 && (
-        <section className="card stack" aria-labelledby="chat-appts-h" data-testid="chat-appointments">
+        <section className="card stack quick" aria-labelledby="chat-appts-h" data-testid="chat-appointments">
           <h2 id="chat-appts-h">{t("chat.appointments.title")}</h2>
           {/* U-1: each button sends its number, a constrained reply (ADR 0024 §2); the server
               maps it to the appointment it listed. */}
@@ -266,7 +281,7 @@ export function ChatPanel() {
         </section>
       )}
       {ui?.kind === "doctor_confirm" && (
-        <section className="card stack" aria-labelledby="chat-doctor-h" data-testid="chat-doctor-confirm">
+        <section className="card stack quick" aria-labelledby="chat-doctor-h" data-testid="chat-doctor-confirm">
           <h2 id="chat-doctor-h" dir="auto">{ui.doctor}</h2>
           <div className="row">
             <Button variant="secondary" patient disabled={busy} onClick={() => void say("1")}>{t("chat.doctor.yes")}</Button>
@@ -275,7 +290,7 @@ export function ChatPanel() {
         </section>
       )}
       {ui?.kind === "options" && (
-        <section className="card stack" aria-labelledby="chat-options-h" data-testid="chat-options">
+        <section className="card stack quick" aria-labelledby="chat-options-h" data-testid="chat-options">
           <h2 id="chat-options-h">{t("chat.options.title")}</h2>
           {ui.appointment && (
             <p className="note" data-testid="chat-chosen-appointment">
@@ -295,7 +310,7 @@ export function ChatPanel() {
         </section>
       )}
       {ui?.kind === "verify" && !session.token && (
-        <section className="card stack" aria-labelledby="chat-verify-h" data-testid="chat-verify">
+        <section className="stack chat-verify" aria-labelledby="chat-verify-h" data-testid="chat-verify">
           <h2 id="chat-verify-h">{t("chat.verify.title")}</h2>
           <VerifyIdentity key={ui.verification_id ?? "form"} verificationId={ui.verification_id} onVerified={() => void onVerified()} />
         </section>

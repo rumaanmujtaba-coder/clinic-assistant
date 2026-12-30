@@ -8,10 +8,11 @@ import type {
   PatientVisitSummaries,
   PatientVisitSummary,
 } from "../../api/types";
-import { fmtDateTime, fmtDay, todayLocal } from "../../format";
+import { fmtDateTime, fmtDay, textLang, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { BookingResultView, type ResultKind } from "../../patient/BookingResultView";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
 import { usePatientSession } from "../../patient/PatientSession";
@@ -102,11 +103,11 @@ function ClinicMessages({ token }: { token: string }) {
       {hasMsgs && (
         <ul className="appt-list">
           {items!.map((m) => (
-            <li key={m.id} className="card stack">
+            <li key={m.id} className="card stack clinic-msg">
               <p className="muted">
                 <bdi>{fmtDateTime(m.created_at, lang)}</bdi>
               </p>
-              <p dir="auto">{m.body}</p>
+              <p dir="auto" lang={textLang(m.body)} className="visit-summary__body">{m.body}</p>
             </li>
           ))}
         </ul>
@@ -195,12 +196,10 @@ export function AppointmentsPage() {
           <VerifyIdentity onVerified={() => setError(null)} />
         </>
       ) : items === null ? (
-        <p className="muted" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading />
       ) : items.length === 0 ? (
         <>
-          <p className="muted">{t("book.appts.none")}</p>
+          <p className="empty-state">{t("book.appts.none")}</p>
           <ClinicMessages token={token} />
         </>
       ) : (
@@ -209,7 +208,7 @@ export function AppointmentsPage() {
           {items.map((a) => {
             const active = a.status === "booked" && new Date(a.starts_at).getTime() > Date.now();
             return (
-              <li key={a.id} className="card stack appt" data-testid="appointment">
+              <li key={a.id} className={`card stack appt${active ? "" : " appt--past"}`} data-testid="appointment">
                 <h2 className="appt__when">
                   <bdi>{fmtDateTime(a.starts_at, lang)}</bdi>
                 </h2>
@@ -217,7 +216,7 @@ export function AppointmentsPage() {
                   <span dir="auto">{a.provider_name}</span> · <span dir="auto">{lang === "ur" ? a.location.ur : a.location.en}</span>
                 </p>
                 <p>
-                  {t("book.appts.status")} <strong>{t(APPT_STATUS_KEY[a.status] ?? "appt.status.booked")}</strong>
+                  {t("book.appts.status")} <strong className={`badge${a.status === "booked" ? " badge--accent" : ""}`}>{t(APPT_STATUS_KEY[a.status] ?? "appt.status.booked")}</strong>
                 </p>
                 {active && (
                   <div className="row">

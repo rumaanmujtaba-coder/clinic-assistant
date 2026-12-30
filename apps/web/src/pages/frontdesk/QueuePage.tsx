@@ -5,6 +5,7 @@ import type { QueueItem } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { Table } from "../../components/Table";
 import { EscalationBanner } from "./EscalationBanner";
 import { groupEscalations, isRedFlag } from "./escalationGroups";
@@ -66,9 +67,7 @@ export function QueuePage() {
         <EscalationBanner key={g.key} group={g} onDone={() => void load()} />
       ))}
       {items === null ? (
-        <p className="muted" role="status">
-          {t("common.loading")}
-        </p>
+        <Loading />
       ) : items.length === 0 ? (
         <p className="empty-state">{t("fd.queue.empty")}</p>
       ) : (

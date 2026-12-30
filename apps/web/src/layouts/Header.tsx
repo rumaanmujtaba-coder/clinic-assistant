@@ -11,6 +11,7 @@ export function Header({ areaKey }: { areaKey?: MessageKey }) {
   return (
     <header className="app-header">
       <span className="app-header__brand">
+        <span className="app-header__mark" aria-hidden="true" />
         {t("app.name")}
         {areaKey && <span className="muted"> · {t(areaKey)}</span>}
       </span>
