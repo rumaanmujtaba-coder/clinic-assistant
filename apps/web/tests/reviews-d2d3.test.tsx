@@ -140,11 +140,11 @@ describe("D-3 the review queue is for clinicians only", () => {
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
   });
 
-  it("a nurse opening the clinician area lands on Triage", async () => {
+  it("a nurse opening the clinician area lands on their home page (owner decision 2026-12-31), never on the review queue", async () => {
     signInAs("nurse");
     mockApi({});
     renderApp("/staff/clinician");
-    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/clinician/triage"));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/clinician/home"));
   });
 
   it("front desk opening the review queue URL sees the Clinicians only notice", async () => {

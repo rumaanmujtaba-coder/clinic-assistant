@@ -3,6 +3,7 @@ import { ApiError } from "../../api/http";
 import { allowedLevels, confirmTriage, getTriageDrafts, type TriageDraft, type TriageLevel } from "../../api/triage";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { Reasons } from "../../components/Reasons";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
@@ -31,7 +32,7 @@ function Row({ label, testId, children }: { label: string; testId?: string; chil
 }
 
 function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
-  const { t, lang } = useI18n();
+  const { t, tOr, lang } = useI18n();
   const token = useStaffToken();
   // Only levels the server accepts; the served proposal is never below the floor (E-x), so the
   // confirm button never offers a refused action.
@@ -88,7 +89,7 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
         </Row>
         {d.open_escalations.length > 0 && (
           <Row label={t("triage.openEscalations")} testId="triage-floor">
-            {d.open_escalations.join(", ")} — {t("triage.floor")}: <UrgencyBadge level={d.floor} />
+            {d.open_escalations.map((e) => tOr(`urgency.${e}`, e)).join(lang === "ur" ? "، " : ", ")} — {t("triage.floor")}: <UrgencyBadge level={d.floor} />
           </Row>
         )}
         <Row label={t("triage.complaint")}>
@@ -100,7 +101,7 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
           </Row>
         ))}
         <Row label={t("triage.rationale")}>
-          <code>{d.rationale.join("; ")}</code>
+          <Reasons codes={d.rationale} />
         </Row>
       </dl>
       <Select

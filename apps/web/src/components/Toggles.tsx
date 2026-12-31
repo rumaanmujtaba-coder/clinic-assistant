@@ -10,7 +10,7 @@ export function ThemeToggle() {
   const { t } = useI18n();
   const { pref, setPref } = useTheme();
   return (
-    <div className="segmented" role="group" aria-label={t("toggle.theme")}>
+    <div className="segmented" role="group" aria-label={t("toggle.mode")}>
       {THEME_PREFS.map((p: ThemePref) => (
         <button key={p} type="button" aria-pressed={pref === p} onClick={() => setPref(p)}>
           {t(THEME_LABEL[p])}
@@ -57,7 +57,8 @@ export function PaletteToggle() {
   );
 }
 
-// Light / dark and the colour theme behind one button. Escape or a click outside closes it.
+// The colour themes behind a button that says "Theme" (light / dark is the switch beside it in the
+// header). Escape or a click outside closes it.
 export function ThemeMenu() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -87,16 +88,14 @@ export function ThemeMenu() {
         }
       }}
     >
-      <button ref={btn} type="button" className="icon-btn" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={t("toggle.theme")} title={t("toggle.theme")} onClick={() => setOpen((o) => !o)}>
+      <button ref={btn} type="button" className="menu-btn" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
         <Icon name="theme" />
+        {t("toggle.theme")}
       </button>
       {open && (
-        <div className="menu__panel stack" id={id}>
-          <ThemeToggle />
-          <div>
-            <p className="menu__label">{t("toggle.palette")}</p>
-            <PaletteToggle />
-          </div>
+        <div className="menu__panel" id={id}>
+          <p className="menu__label">{t("toggle.palette")}</p>
+          <PaletteToggle />
         </div>
       )}
     </div>

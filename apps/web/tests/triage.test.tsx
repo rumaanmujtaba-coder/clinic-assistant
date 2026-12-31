@@ -33,7 +33,7 @@ describe("nurse triage console", () => {
     const card = await screen.findByTestId("triage-draft");
     const select = within(card).getByLabelText("Level") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["urgent", "emergency"]);
-    expect(within(card).getByTestId("triage-floor").textContent).toContain("urgent");
+    expect(within(card).getByTestId("triage-floor").textContent).toContain("Urgent");
     await userEvent.click(within(card).getByRole("button", { name: "Confirm proposed level" }));
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/api/triage/t1/confirm");

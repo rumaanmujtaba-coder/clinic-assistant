@@ -42,15 +42,31 @@ describe("route guards (rendered app)", () => {
   for (const role of ROLES) {
     for (const area of AREAS) {
       const allowed = canAccess(role, area);
-      // D-3 (ADR 0039 §3): front desk opening the clinician-only review queue sees a
-      // "Clinicians only" notice at that URL instead of a silent bounce.
-      const notice = role === "front_desk" && AREA_HOME[area] === "/staff/clinician/reviews";
-      it(`${role} → ${AREA_HOME[area]} ${allowed ? "is shown" : notice ? "shows Clinicians only" : "redirects to own home"}`, async () => {
+      it(`${role} → ${AREA_HOME[area]} ${allowed ? "is shown" : "redirects to own home"}`, async () => {
         mockBackend();
         signInAs(role);
         renderApp(AREA_HOME[area]);
-        const expected = allowed || notice ? AREA_HOME[area] : homePath(role);
+        const expected = allowed ? AREA_HOME[area] : homePath(role);
         await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(expected));
+        await screen.findByRole("main");
+      });
+    }
+  }
+
+  it("front desk, clinicians and nurses land on their home page; admin and patients as before", () => {
+    expect(ROLES.map(homePath)).toEqual(["/patient/chat", "/staff/frontdesk/home", "/staff/clinician/home", "/staff/clinician/home", "/staff/admin/health"]);
+  });
+
+  // The pages that used to be the landing pages keep their guards.
+  for (const role of ROLES) {
+    for (const [path, area] of [["/staff/frontdesk/queue", "frontdesk"], ["/staff/clinician/reviews", "clinician"]] as const) {
+      const notice = role === "front_desk" && area === "clinician"; // D-3: "Clinicians only"
+      const allowed = canAccess(role, area);
+      it(`${role} → ${path} ${allowed ? "is shown" : notice ? "shows Clinicians only" : "redirects to own home"}`, async () => {
+        mockBackend();
+        signInAs(role);
+        renderApp(path);
+        await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(allowed || notice ? path : homePath(role)));
         await screen.findByRole("main");
       });
     }
@@ -98,11 +114,11 @@ describe("login", () => {
     await user.type(screen.getByLabelText("Username"), "clinician");
     await user.type(screen.getByLabelText("Password"), "pw-synthetic");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
-    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/clinician/reviews"));
-    // + the clinician nav's "assigned to me" badge count (owner items E-y / E-z) and the review
-    // queue landing page's two lists (ADR 0034)
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/clinician/home"));
+    // + the clinician nav's "assigned to me" badge count (owner items E-y / E-z) and the home
+    // page's three lists (owner decision 2026-12-31)
     expect(fetchMock.mock.calls.map((c) => String(c[0])).sort()).toEqual(
-      ["/api/auth/login", "/api/auth/me", "/api/escalations/assigned/count", "/api/reviews/queue", "/api/reviews/visit-summaries/candidates"].sort(),
+      ["/api/auth/login", "/api/auth/me", "/api/escalations/assigned/count", "/api/escalations/clinician", "/api/reviews/queue", "/api/triage/drafts"].sort(),
     );
     expect(screen.getByText(`Signed in as ${USERS.clinician.display_name}`)).toBeTruthy();
   });

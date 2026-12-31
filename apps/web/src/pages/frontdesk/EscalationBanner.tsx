@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { alertAction, takeOver, type AlertAction } from "../../api/chat";
+import type { AlertAction } from "../../api/chat";
 import { getClinicians, type ClinicianOption } from "../../api/escalations";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { RedFlagBanner, type RedFlagAction } from "../../components/alerts/RedFlagBanner";
 import { Button } from "../../components/Button";
 import { Select } from "../../components/Field";
+import { Reasons } from "../../components/Reasons";
 import type { EscalationGroup } from "./escalationGroups";
 import { NeedsReviewBanner } from "./NeedsReviewBanner";
+import { recordAlertAction } from "./recordAlertAction";
 import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
 
 const ACTION: Record<RedFlagAction, AlertAction> = { takeOver: "take_over", assign: "assign_clinician", call: "call_patient" };
@@ -37,15 +39,7 @@ export function EscalationBanner({ group, onDone }: {
     setBusy(true);
     setError(null);
     try {
-      // "Assign" is applied by the server to every open escalation of the conversation (A-4).
-      for (const id of a === "assign" ? ids.slice(0, 1) : ids) await alertAction(token, id, ACTION[a], clinicianId);
-      if (a === "takeOver" && conversationId) {
-        try {
-          await takeOver(token, conversationId);
-        } catch {
-          /* the action is recorded; the conversation view shows the mode */
-        }
-      }
+      await recordAlertAction(token, ids, conversationId, ACTION[a], clinicianId);
       setPicking(false);
       onDone(ACTION[a]);
     } catch (err) {
@@ -75,9 +69,7 @@ export function EscalationBanner({ group, onDone }: {
   }
 
   const Banner = redFlag ? RedFlagBanner : NeedsReviewBanner;
-  const title =
-    (reasons.join(", ") || t(redFlag ? "fd.redflag.noReason" : "fd.review.noReason")) +
-    (reviewReasons.length ? ` · ${t("fd.review.also", { reasons: reviewReasons.join(", ") })}` : "");
+  const title = reasons.length ? <Reasons codes={reasons} also={reviewReasons} /> : t(redFlag ? "fd.redflag.noReason" : "fd.review.noReason");
 
   return (
     <div className="stack">

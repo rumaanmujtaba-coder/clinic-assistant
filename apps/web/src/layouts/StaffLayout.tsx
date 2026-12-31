@@ -4,7 +4,7 @@ import { getAssignedCount } from "../api/escalations";
 import { useAuth } from "../auth/AuthProvider";
 import { canAccess, canSeePage, homeArea, type Area } from "../auth/roles";
 import { Icon } from "../components/Icon";
-import { StatusBadge } from "../components/StatusBadge";
+import { RedFlagCount } from "../components/StatusBadge";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { readPref, writePref } from "../storage";
 import { CommandTools, type Command } from "./CommandTools";
@@ -100,7 +100,7 @@ export function StaffLayout({ area }: { area: Exclude<Area, "patient"> }) {
                     <span className="staff-nav__text">{t(i.label)}</span>
                     {i.to === "/staff/frontdesk/queue" && desk.redFlags > 0 && (
                       <span className="nav-flag" data-testid="nav-red-flag">
-                        <StatusBadge kind="redFlag" />
+                        <RedFlagCount n={desk.redFlags} />
                       </span>
                     )}
                     {c && c.n > 0 && (

@@ -35,12 +35,6 @@ import { OperationsPage } from "./pages/admin/OperationsPage";
 import { QualityPage } from "./pages/admin/QualityPage";
 import { HealthPage } from "./pages/admin/HealthPage";
 
-// Nurses start on Triage, clinicians on the review queue (D-3, ADR 0039 §3).
-function ClinicianIndex() {
-  const { user } = useAuth();
-  return <Navigate to={user ? homePath(user.role) : "/login"} replace />;
-}
-
 function Home() {
   const { status, user } = useAuth();
   if (status === "loading") return null;
@@ -74,7 +68,7 @@ export function AppRoutes() {
 
       <Route element={<RequireArea area="frontdesk" />}>
         <Route path="/staff/frontdesk" element={<StaffLayout area="frontdesk" />}>
-          <Route index element={<Navigate to="queue" replace />} />
+          <Route index element={<Navigate to="home" replace />} />
           <Route path="home" element={<DeskHomePage />} />
           <Route path="queue" element={<QueuePage />} />
           <Route path="conversations" element={<ConversationsPage />} />
@@ -89,7 +83,7 @@ export function AppRoutes() {
 
       <Route element={<RequireArea area="clinician" />}>
         <Route path="/staff/clinician" element={<StaffLayout area="clinician" />}>
-          <Route index element={<ClinicianIndex />} />
+          <Route index element={<Navigate to="home" replace />} />
           <Route path="home" element={<ClinicalHomePage />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="triage" element={<TriagePage />} />

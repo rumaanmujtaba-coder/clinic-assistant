@@ -4,7 +4,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { Button } from "../components/Button";
 import { Icon, LogoMark } from "../components/Icon";
-import { LanguageToggle, ThemeMenu } from "../components/Toggles";
+import { LanguageToggle, ThemeMenu, ThemeToggle } from "../components/Toggles";
 
 export function Header({ areaKey, children }: { areaKey?: MessageKey; children?: ReactNode }) {
   const { t } = useI18n();
@@ -20,6 +20,7 @@ export function Header({ areaKey, children }: { areaKey?: MessageKey; children?:
       <div className="app-header__tools">
         {children}
         <LanguageToggle />
+        <ThemeToggle />
         <ThemeMenu />
         {user && (
           <>

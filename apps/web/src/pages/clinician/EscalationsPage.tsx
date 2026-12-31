@@ -20,6 +20,7 @@ import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { Select, TextArea, TextInput } from "../../components/Field";
+import { Reasons } from "../../components/Reasons";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table } from "../../components/Table";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
@@ -255,7 +256,7 @@ function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: 
         </Row>
         <Row label={t("esc.col.channel")}>{t(v.conversation_channel === "voice" ? "esc.channel.voice" : "esc.channel.chat")}</Row>
         <Row label={t("esc.col.reasons")}>
-          <code>{v.reason_codes.join(", ")}</code>
+          <Reasons codes={v.reason_codes} />
         </Row>
         <Row label={t("esc.col.assignee")} testId="esc-assignee">
           <Assignee e={v} />
@@ -268,7 +269,7 @@ function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: 
             <ul className="plain-list">
               {v.conversation_escalations.map((x) => (
                 <li key={x.id}>
-                  <UrgencyBadge level={x.severity} /> <code>{x.reason_codes.join(", ")}</code> — {t(x.is_open ? "esc.state.open" : "esc.state.closed")}
+                  <UrgencyBadge level={x.severity} /> <Reasons codes={x.reason_codes} /> — {t(x.is_open ? "esc.state.open" : "esc.state.closed")}
                 </li>
               ))}
             </ul>
@@ -284,7 +285,7 @@ function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: 
           {v.triage_results.map((r) => (
             <li key={r.id}>
               <UrgencyBadge level={r.urgency} /> <span className="muted">({t(r.state === "approved" ? "esc.triage.confirmed" : r.state === "draft" ? "esc.triage.draft" : "esc.triage.other")})</span>{" "}
-              <bdi>{fmtDateTime(r.created_at, lang)}</bdi> <code>{r.rationale.join("; ")}</code>
+              <bdi>{fmtDateTime(r.created_at, lang)}</bdi> <Reasons codes={r.rationale} />
             </li>
           ))}
         </ul>
@@ -477,7 +478,7 @@ export function EscalationsPage() {
                 render: (i) => (
                   <span className="stack esc-cell">
                     <Severity e={i} />
-                    <code>{i.reason_codes.join(", ")}</code>
+                    <Reasons codes={i.reason_codes} />
                   </span>
                 ),
               },

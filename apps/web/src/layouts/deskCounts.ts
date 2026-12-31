@@ -12,6 +12,15 @@ export const redFlagGroups = (items: QueueItem[]) =>
       .map((i) => ({ id: i.id, severity: i.urgency, reason_codes: i.reason_codes, patient: i.patient_name, raised_at: i.created_at, conversation_id: i.conversation_id ?? null })),
   ).filter((g) => isRedFlag(g.severity));
 
+/** For the home page: those still waiting for an action first, then the newest. `pendingIds` are the
+ * escalations of the conversation that have no recorded action yet. */
+export function homeRedFlags(items: QueueItem[]) {
+  const pending = new Map(redFlagGroups(items.filter((i) => i.acknowledged === false)).map((g) => [g.key, g.ids]));
+  return redFlagGroups(items)
+    .map((g) => ({ ...g, pendingIds: pending.get(g.key) ?? [] }))
+    .sort((a, b) => Number(b.pendingIds.length > 0) - Number(a.pendingIds.length > 0) || b.latestAt.localeCompare(a.latestAt));
+}
+
 export const chatsNeedingStaff = (chats: ChatSummary[]) => chats.filter((c) => !c.ended && (c.needs_staff || c.waiting_staff || c.escalated));
 
 // Counts beside the front desk's menu links, from the lists those pages already show. A list that

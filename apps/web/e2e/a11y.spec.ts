@@ -309,7 +309,6 @@ test("manual theme toggle overrides the system preference and is remembered", as
   await page.emulateMedia({ colorScheme: "light" });
   await prepare(page, "admin", "en");
   await page.goto("/staff/admin/health");
-  await page.getByRole("button", { name: "Theme" }).click();
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);

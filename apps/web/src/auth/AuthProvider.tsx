@@ -5,6 +5,8 @@ import type { User } from "./api";
 // The opaque session token is kept in sessionStorage (cleared when the tab closes), never in
 // localStorage and never in a URL. The server stores only its SHA-256 (ADR 0010).
 const TOKEN_KEY = "clinic.session.v1";
+/** The admin home's figures (pages/admin/homeFigures.ts) belong to one sign-in. */
+export const HOME_FIGURES_KEY = "clinic.adminhome.v1";
 
 function readToken(): string | null {
   try {
@@ -15,6 +17,7 @@ function readToken(): string | null {
 }
 function writeToken(token: string | null): void {
   try {
+    window.sessionStorage.removeItem(HOME_FIGURES_KEY);
     if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
     else window.sessionStorage.removeItem(TOKEN_KEY);
   } catch {

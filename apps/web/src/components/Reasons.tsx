@@ -1,0 +1,67 @@
+import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { useI18n } from "../i18n/I18nProvider";
+import { mergeReasons, reasonText, type Reason } from "../reasons";
+
+// A reason in plain words; the raw code is a small tooltip on hover, keyboard focus or tap, for
+// staff who need it. Escape or scrolling hides the tooltip, never the reason. It is placed in the
+// window (position: fixed), so a table or panel cannot cut it off.
+function ReasonTip({ r }: { r: Reason }) {
+  const id = useId();
+  const ref = useRef<HTMLSpanElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const show = () => {
+    const b = ref.current!.getBoundingClientRect();
+    setAt({ left: Math.max(8, Math.min(b.left, window.innerWidth - 296)), top: b.bottom });
+  };
+  const hide = () => setAt(null);
+  const open = at !== null;
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setAt(null);
+    document.addEventListener("keydown", key);
+    window.addEventListener("scroll", hide, true);
+    return () => {
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("scroll", hide, true);
+    };
+  }, [open]);
+  return (
+    <span ref={ref} className="reason" tabIndex={0} aria-describedby={id} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+      {r.text}
+      <code id={id} role="tooltip" dir="ltr" className="reason__code" hidden={!open} style={at ?? undefined}>{r.codes.join(", ")}</code>
+    </span>
+  );
+}
+
+function List({ items }: { items: Reason[] }) {
+  const { lang } = useI18n();
+  return items.map((r, i) => (
+    <Fragment key={r.text}>
+      {i > 0 && (lang === "ur" ? "، " : ", ")}
+      <ReasonTip r={r} />
+    </Fragment>
+  ));
+}
+
+/** `also`: reasons that only need review, named as such. One that says the same as a main reason is
+ * not repeated; its code joins that reason's tooltip. */
+export function Reasons({ codes, also = [] }: { codes: readonly string[]; also?: readonly string[] }) {
+  const { t } = useI18n();
+  const mainText = new Set(codes.map((c) => reasonText(c, t)));
+  const same = also.filter((c) => mainText.has(reasonText(c, t)));
+  const rest = mergeReasons(also.filter((c) => !same.includes(c)), t);
+  const [before, after] = t("fd.review.also", { reasons: "\n" }).split("\n");
+  return (
+    <span className="reasons">
+      <List items={mergeReasons([...codes, ...same], t)} />
+      {rest.length > 0 && (
+        <>
+          {" · "}
+          {before}
+          <List items={rest} />
+          {after}
+        </>
+      )}
+    </span>
+  );
+}

@@ -34,7 +34,10 @@ describe("L-2 / L-3: live queue escalations", () => {
     renderApp("/staff/frontdesk/queue");
     const banner = await screen.findByTestId("redflag-banner");
     expect(screen.getAllByTestId("redflag-banner")).toHaveLength(1);
-    expect(banner.textContent).toContain("cardiac_chest_pain, classifier.cardiac_chest_pain");
+    // One plain-language reason for both codes; the codes themselves are in the tooltip.
+    expect(banner.textContent).toContain("Red flag: Chest pain (possible heart problem)");
+    expect(banner.textContent!.match(/Chest pain/g)).toHaveLength(1);
+    expect(within(banner).getByRole("tooltip", { hidden: true }).textContent).toBe("cardiac_chest_pain, classifier.cardiac_chest_pain");
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2); // header + one
     await userEvent.click(within(banner).getByRole("button", { name: "Call patient" }));
     await waitFor(() => expect(screen.queryByTestId("redflag-banner")).toBeNull());
@@ -47,7 +50,8 @@ describe("L-2 / L-3: live queue escalations", () => {
     renderApp("/staff/frontdesk/queue");
     const banners = await screen.findAllByTestId("review-banner");
     expect(banners).toHaveLength(2);
-    expect(banners[0].textContent).toContain("Needs review: stroke_signs.negated");
+    expect(banners[0].textContent).toContain("Needs review: Mentioned, but patient says no: stroke signs");
+    expect(within(banners[0]).getByRole("tooltip", { hidden: true }).textContent).toBe("stroke_signs.negated");
     expect(within(banners[0]).getAllByRole("button").map((b) => b.textContent)).toEqual(["Take over", "Assign to clinician", "Call patient"]);
     expect(screen.queryByTestId("redflag-banner")).toBeNull();
     expect(screen.queryByText("Red flag")).toBeNull();

@@ -14,7 +14,7 @@ export type RedFlagAction = "takeOver" | "assign" | "call";
 export const RED_FLAG_ACTIONS: readonly RedFlagAction[] = ["takeOver", "assign", "call"];
 
 export function RedFlagBanner({ title, patient, when, onAction, busy = false }: {
-  title: string;
+  title: ReactNode;
   patient: string;
   when: string;
   onAction: (action: RedFlagAction) => void;
@@ -44,6 +44,21 @@ export function RedFlagBanner({ title, patient, when, onAction, busy = false }: 
         </button>
       </div>
     </div>
+  );
+}
+
+// Every open red flag in one box for the staff HOME pages (owner decision 2026-12-31): icon + text,
+// the same reserved look, above everything else. role="alert" while any of them still waits for an
+// action. It has no control of its own; the full banners with all three actions are on the Live queue.
+export function RedFlagPanel({ waiting, head, children, testId }: { waiting: number; head: ReactNode; children: ReactNode; testId?: string }) {
+  return (
+    <section className="redflag-banner redflag-panel" role={waiting > 0 ? "alert" : undefined} data-testid={testId}>
+      <div className="redflag-panel__head">
+        <span className="redflag-banner__icon" aria-hidden="true">⚠</span>
+        {head}
+      </div>
+      {children}
+    </section>
   );
 }
 

@@ -25,6 +25,8 @@ export interface EscalationGroup {
   reviewReasons: string[];
   patient: string | null;
   raisedAt: string;
+  /** The newest escalation of the conversation. */
+  latestAt: string;
   conversationId: string | null;
 }
 
@@ -51,6 +53,7 @@ export function groupEscalations(items: EscalationLike[]): EscalationGroup[] {
       reviewReasons: red.length ? codes(es).filter((c) => !reasons.includes(c)) : [],
       patient: es.find((e) => e.patient)?.patient ?? null,
       raisedAt: es.map((e) => e.raised_at).sort()[0],
+      latestAt: es.map((e) => e.raised_at).sort().at(-1)!,
       conversationId: es[0].conversation_id,
     };
   });

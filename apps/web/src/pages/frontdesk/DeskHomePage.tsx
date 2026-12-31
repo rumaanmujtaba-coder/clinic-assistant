@@ -1,17 +1,17 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { listChats } from "../../api/chat";
 import { getCallbacks, getOutbox, getQueue, getSchedule, getWaitlist } from "../../api/frontdesk";
 import type { ProviderSchedule } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
-import { StatusBadge } from "../../components/StatusBadge";
+import { RedFlagWidget } from "../../components/RedFlagWidget";
 import { useLoad } from "../../components/useLoad";
 import { Rows, Widget } from "../../components/Widget";
 import { fmtTime, isolate, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
-import { chatsNeedingStaff, redFlagGroups } from "../../layouts/deskCounts";
-import { EscalationBanner } from "./EscalationBanner";
-import { UrgencyBadge, useStaffToken } from "./shared";
+import { chatsNeedingStaff, homeRedFlags } from "../../layouts/deskCounts";
+import { recordAlertAction } from "./recordAlertAction";
+import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 const FRONT = "/staff/frontdesk";
 const EVERY = 10_000;
@@ -23,8 +23,41 @@ export function nextBooked(schedule: ProviderSchedule[], now = Date.now()) {
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
 
+/** "Take over" for one conversation's red flag: the same audited action as on the Live queue. */
+function TakeOver({ ids, conversationId, patient, onDone }: { ids: string[]; conversationId: string | null; patient: string; onDone: () => void }) {
+  const { t } = useI18n();
+  const token = useStaffToken();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MessageKey | null>(null);
+  return (
+    <div>
+      <Button
+        loading={busy}
+        aria-label={t("home.flags.takeOver", { patient })}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await recordAlertAction(token, ids, conversationId, "take_over");
+            onDone();
+          } catch (err) {
+            setError(staffErrorKey(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t("redflag.takeOver")}
+      </Button>
+      <ErrorText k={error} />
+    </div>
+  );
+}
+
 // Front-desk home: what is waiting, from the same lists as the full pages; every card opens its page.
-// Unhandled red flags keep their full banner here too, above everything (H17-C2).
+// Red flags are one compact box above everything (owner decision 2026-12-31); the full banners, with
+// all three actions, are on the Live queue (H17-C2). A flag leaves the "waiting" count only when the
+// server has recorded an action, and leaves the box only when a clinician has resolved it.
 export function DeskHomePage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -35,8 +68,7 @@ export function DeskHomePage() {
   const waitlist = useLoad(useCallback(() => getWaitlist(token), [token]), 60_000);
   const sms = useLoad(useCallback(() => getOutbox(token), [token]), 60_000);
 
-  const flags = redFlagGroups(queue.data ?? []);
-  const unhandled = redFlagGroups((queue.data ?? []).filter((i) => i.acknowledged === false));
+  const flags = homeRedFlags(queue.data ?? []);
   const waiting = chatsNeedingStaff(chats.data ?? []);
   const next = nextBooked(schedule.data ?? []);
   const offers = (waitlist.data ?? []).filter((w) => w.offer);
@@ -50,20 +82,23 @@ export function DeskHomePage() {
           {t("fd.refresh")}
         </Button>
       </div>
-      {unhandled.map((g) => (
-        <EscalationBanner key={g.key} group={g} onDone={queue.reload} />
-      ))}
+      <RedFlagWidget
+        state={queue.state}
+        waiting={flags.filter((g) => g.pendingIds.length > 0).length}
+        to={`${FRONT}/queue`}
+        seeAll="home.flags.seeQueue"
+        testId="w-flags"
+        flags={flags.map((g) => ({
+          key: g.key,
+          severity: g.severity,
+          codes: g.reasons,
+          patient: g.patient,
+          at: g.latestAt,
+          note: g.pendingIds.length ? undefined : t("home.flags.recorded"),
+          action: <TakeOver ids={g.pendingIds.length ? g.pendingIds : g.ids} conversationId={g.conversationId} patient={g.patient ?? t("fd.redflag.unverified")} onDone={queue.reload} />,
+        }))}
+      />
       <div className="bento">
-        <Widget to={`${FRONT}/queue`} icon="flag" title={t("home.desk.redFlags")} count={flags.length} state={queue.state} empty={flags.length === 0 ? t("home.desk.redFlags.none") : undefined} flag={flags.length > 0 && <StatusBadge kind="redFlag" />} testId="w-flags">
-          <Rows>
-            {flags.slice(0, 3).map((g) => (
-              <li key={g.key}>
-                <span dir="auto">{g.patient ?? t("fd.redflag.unverified")}</span>
-                {time(g.raisedAt)}
-              </li>
-            ))}
-          </Rows>
-        </Widget>
         <Widget to={`${FRONT}/conversations`} icon="chats" title={t("home.desk.chats")} count={waiting.length} state={chats.state} empty={waiting.length === 0 ? t("home.desk.chats.none") : undefined} testId="w-chats">
           <Rows>
             {waiting.slice(0, 3).map((c) => (

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { RedFlagAction } from "../../components/alerts/RedFlagBanner";
 import { Button } from "../../components/Button";
@@ -6,7 +7,7 @@ import { Button } from "../../components/Button";
 // styling (the red-flag colour stays reserved, H17-C1); it still stays until one of the same three
 // actions is recorded.
 export function NeedsReviewBanner({ title, patient, when, onAction, busy = false }: {
-  title: string;
+  title: ReactNode;
   patient: string;
   when: string;
   onAction: (action: RedFlagAction) => void;

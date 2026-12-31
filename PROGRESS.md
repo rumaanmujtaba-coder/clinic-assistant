@@ -1,8 +1,19 @@
 # Progress
 
-## Session handoff (2026-12-31, UI refresh 2, all pages; READ THIS FIRST)
+## Session handoff (2026-12-31, UI refresh 2: owner's review fixes; NOT live)
 
-**Done (web code, docs, one test and the licence manifest; NOT live):** `docs/design/ui-guidelines.md` v3, ADR 0019
+UI refresh 2 (`2f6a164`) is **live** (deployed by the owner). On top of it, web code only:
+- Light / dark switch in view in the header; the colour themes are in a menu that says "Theme".
+- Home pages: ONE red-flag box on top (waiting ones first, then newest; three shown; reason in plain words). "Take
+  over" is front desk only: clinicians and nurses have no such endpoint. The full banners stay on the Live queue.
+- Reason codes in plain words, EN and UR, everywhere (`apps/web/src/reasons.ts`); `X` and `classifier.X` are one
+  reason; a denied symptom (`X.negated`) stays apart; the raw code is a tooltip.
+- Menu: a small red count next to Live queue. Front desk, clinicians and nurses land on their home page.
+- Admin home reads its three audited views once per sign-in. Urdu says "معاون" for "assistant".
+
+## Session handoff (2026-12-31, UI refresh 2, all pages; LIVE)
+
+**Done (web code, docs, one test and the licence manifest):** `docs/design/ui-guidelines.md` v3, ADR 0019
 amendment.
 - Three colour themes: Ocean (default), Lagoon, Lilac, each light and dark; kept per browser. The first pair of
   directions (cultural motifs) was rejected by the owner and removed.

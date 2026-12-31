@@ -101,11 +101,12 @@ body { background-image: linear-gradient(to bottom, var(--color-accent-soft), tr
 
 @media (min-width: 860.02px) {
   /* Folded to icons: the names stay for screen readers and as tooltips; counts sit on the icon. */
-  [data-folded] .staff-nav__text, [data-folded] .staff-nav__heading, [data-folded] .nav-flag .badge__text {
+  [data-folded] .staff-nav__text, [data-folded] .staff-nav__heading {
     position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   [data-folded] :is(.staff-nav a, .staff-nav__fold) { position: relative; justify-content: center; padding-inline: 0; }
-  [data-folded] :is(.nav-count, .nav-flag) { position: absolute; inset-block-start: 0; inset-inline-end: 0; min-inline-size: 20px; padding: 0 var(--space-1); line-height: 1.5; }
+  [data-folded] :is(.nav-count, .nav-flag) { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+  [data-folded] .nav-count { min-inline-size: 20px; padding: 0 var(--space-1); line-height: 1.5; }
   [data-folded] .staff-nav__tools { margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-divider); }
 }
 
@@ -132,7 +133,6 @@ body { background-image: linear-gradient(to bottom, var(--color-accent-soft), tr
   .staff-nav__heading { margin: var(--space-2); }
   .staff-nav :is(.nav-count, .nav-flag) { position: absolute; inset-block-start: 2px; inset-inline-end: 6px; }
   .staff-nav .nav-count { min-inline-size: 22px; padding: 0 var(--space-1); line-height: 1.5; }
-  .staff-nav .nav-flag .badge__text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 .patient-shell { max-inline-size: 960px; margin: 0 auto; padding: var(--space-2) var(--space-4) var(--space-7); font-size: var(--text-lg); }

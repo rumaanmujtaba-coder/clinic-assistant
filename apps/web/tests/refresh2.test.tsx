@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../src/i18n/I18nProvider";
 import { ThemeProvider } from "../src/theme/ThemeProvider";
-import { ThemeMenu } from "../src/components/Toggles";
+import { ThemeMenu, ThemeToggle } from "../src/components/Toggles";
 import { PALETTE_KEY, applyPalette, loadPalette, setPalette } from "../src/theme/palette";
 import { APPT, PUBLIC_ROUTES, SLOT, json, mockApi } from "./apiMock";
 import { renderApp, signInAs } from "./helpers";
@@ -51,16 +51,20 @@ describe("colour theme", () => {
     expect(document.documentElement.getAttribute("data-palette")).toBe("lagoon");
   });
 
-  it("the theme menu offers light / dark and the three colours; Escape closes it and returns the focus", async () => {
-    render(<I18nProvider><ThemeProvider userId={null}><ThemeMenu /></ThemeProvider></I18nProvider>);
+  it("light / dark is in view without opening anything; the Theme menu has the three colours; Escape closes it and returns the focus", async () => {
+    render(<I18nProvider><ThemeProvider userId={null}><ThemeToggle /><ThemeMenu /></ThemeProvider></I18nProvider>);
     const user = userEvent.setup();
+    // A new visitor: Ocean and System.
+    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    expect(document.documentElement.hasAttribute("data-theme") || document.documentElement.hasAttribute("data-palette")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Dark" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     const btn = screen.getByRole("button", { name: "Theme" });
+    expect(btn.textContent).toBe("Theme");
     await user.click(btn);
     await user.click(screen.getByRole("button", { name: "Lilac" }));
     expect(screen.getByRole("button", { name: "Lilac" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Ocean" }).getAttribute("aria-pressed")).toBe("false");
-    await user.click(screen.getByRole("button", { name: "Dark" }));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("button", { name: "Lilac" })).toBeNull();
     expect(document.activeElement).toBe(btn);
@@ -72,16 +76,49 @@ describe("front-desk home", () => {
     signInAs("front_desk");
     mockApi(DESK);
     renderApp("/staff/frontdesk/home");
-    const flags = await screen.findByTestId("w-flags");
-    await waitFor(() => expect(flags.querySelector(".widget__count")?.textContent).toBe("1"));
-    expect(within(flags).getByText("Red flag")).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId("w-flags").querySelector(".widget__count")?.textContent).toBe("1"));
+    const flags = screen.getByTestId("w-flags");
+    expect(flags.textContent).toMatch(/^⚠Red flags open1/);
     expect(within(flags).getByRole("link").getAttribute("href")).toBe("/staff/frontdesk/queue");
     expect(screen.getByTestId("w-chats").querySelector(".widget__count")?.textContent).toBe("1");
     const nav = screen.getByRole("navigation");
-    expect(await within(nav).findByTestId("nav-red-flag")).toBeTruthy();
+    expect((await within(nav).findByTestId("nav-red-flag")).textContent).toBe("⚠1(1 red flags open)");
   });
 
-  it("an unhandled red flag shows its full alert here too", async () => {
+  it("one alert box: those waiting for an action first, then the newest, three at most, in plain words; Take over records the action", async () => {
+    signInAs("front_desk");
+    let done = false;
+    const at = (h: number) => `2031-01-01T0${h}:00:00Z`;
+    const { calls } = mockApi({
+      ...DESK,
+      "GET /api/frontdesk/queue": () => [
+        esc("a1", "emergency", { conversation_id: "ca", created_at: at(1), acknowledged: done, reason_codes: ["anaphylaxis"], patient_name: "Synthetic Old" }),
+        esc("a2", "emergency", { conversation_id: "ca", created_at: at(1), acknowledged: done, reason_codes: ["classifier.anaphylaxis"], patient_name: "Synthetic Old" }),
+        ...[2, 3, 4].map((h) => esc(`b${h}`, "urgent", { conversation_id: `c${h}`, created_at: at(h), patient_name: `Synthetic ${h}` })),
+      ],
+      "POST /api/frontdesk/escalations/a1/actions": { actions: ["take_over"], acknowledged: true },
+      "POST /api/frontdesk/escalations/a2/actions": () => {
+        done = true;
+        return { actions: ["take_over"], acknowledged: true };
+      },
+      "POST /api/frontdesk/conversations/ca/takeover": {},
+    });
+    renderApp("/staff/frontdesk/home");
+    const box = await screen.findByRole("alert");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(box.textContent).toContain("Red flags open41 waiting for action");
+    const rows = () => within(screen.getByTestId("w-flags")).getAllByRole("listitem");
+    expect(rows()).toHaveLength(3);
+    expect(rows()[0].textContent).toContain("Severe allergic reaction");
+    expect(rows()[1].textContent).toContain("Synthetic 4");
+    await userEvent.click(within(box).getByRole("button", { name: "Take over: Synthetic Old" }));
+    await waitFor(() => expect(screen.getByTestId("w-flags").textContent).toContain("0 waiting for action"));
+    expect(calls.filter((c) => c.method === "POST").map((c) => c.path).slice(0, 2)).toEqual(["/api/frontdesk/escalations/a1/actions", "/api/frontdesk/escalations/a2/actions"]);
+    expect(screen.getByTestId("w-flags").querySelector(".widget__count")?.textContent).toBe("4"); // still open: only a clinician resolves
+    expect(within(screen.getByTestId("w-flags")).getAllByRole("button", { name: /^Take over/ })).toHaveLength(3);
+  });
+
+  it("an unhandled red flag is an alert here too", async () => {
     signInAs("front_desk");
     mockApi({ ...DESK, "GET /api/frontdesk/queue": [esc("q1", "emergency", { acknowledged: false })] });
     renderApp("/staff/frontdesk/home");
@@ -107,6 +144,29 @@ describe("clinical home", () => {
     await screen.findByText("No triage proposals are waiting.");
     expect(screen.queryByTestId("w-reviews")).toBeNull();
     expect(calls.some((c) => c.path.includes("/reviews") || c.path.includes("/assigned"))).toBe(false);
+  });
+});
+
+describe("admin home", () => {
+  it("reads each audited view once per sign-in, also after leaving the page or a reload; a new sign-in reads again", async () => {
+    signInAs("admin");
+    const at = "2031-01-01T01:00:00Z";
+    const { calls } = mockApi({
+      "GET /api/admin/operations": { generated_at: at, today: { appointments: { total: 7 }, chat: { conversations: 2 }, cancellations: 0, no_shows: 0 }, open_escalations: {} },
+      "GET /api/admin/health": { generated_at: at, services: [] },
+      "GET /api/admin/ai-quality": { generated_at: at, escalations_by_source: [] },
+    });
+    const reads = () => calls.filter((c) => c.path.startsWith("/api/admin/")).length;
+    for (let i = 0; i < 2; i++) {
+      const view = renderApp("/staff/admin/home");
+      await screen.findByText(/Figures from/);
+      await within(screen.getByTestId("w-today")).findByText("7");
+      expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+      if (i === 1) await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      view.unmount();
+    }
+    expect(reads()).toBe(3);
+    expect(window.sessionStorage.getItem("clinic.adminhome.v1")).toBeNull();
   });
 });
 

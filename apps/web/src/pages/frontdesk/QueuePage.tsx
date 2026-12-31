@@ -7,6 +7,7 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
+import { Reasons } from "../../components/Reasons";
 import { Table } from "../../components/Table";
 import { EscalationBanner } from "./EscalationBanner";
 import { groupEscalations, isRedFlag } from "./escalationGroups";
@@ -111,15 +112,7 @@ export function QueuePage() {
             {
               key: "reason",
               header: t("fd.col.reason"),
-              render: (i) => (
-                <span className="codes">
-                  {i.reason_codes.map((c) => (
-                    <code key={c} dir="ltr">
-                      {c}
-                    </code>
-                  ))}
-                </span>
-              ),
+              render: (i) => <Reasons codes={i.reason_codes} />,
             },
             {
               key: "patient",

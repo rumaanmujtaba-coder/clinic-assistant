@@ -93,7 +93,7 @@ describe("clinician Q&A page", () => {
     signInAs("front_desk");
     const { calls } = mockApi({ ...BASE, "GET /api/frontdesk/queue": [] });
     renderApp("/staff/clinician/qa");
-    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/frontdesk/queue"));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("/staff/frontdesk/home"));
     expect(screen.queryByTestId("qa-picker")).toBeNull();
     expect(calls.some((c) => c.path.startsWith("/api/qa/"))).toBe(false);
   });

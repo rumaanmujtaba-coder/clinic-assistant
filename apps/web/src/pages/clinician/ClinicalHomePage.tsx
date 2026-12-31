@@ -5,18 +5,20 @@ import { getTriageDrafts } from "../../api/triage";
 import { useAuth } from "../../auth/AuthProvider";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { RedFlagWidget } from "../../components/RedFlagWidget";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useLoad } from "../../components/useLoad";
 import { Rows, Widget } from "../../components/Widget";
 import { fmtDay } from "../../format";
 import { useI18n } from "../../i18n/I18nProvider";
-import { isRedFlag } from "../frontdesk/escalationGroups";
+import { groupEscalations } from "../frontdesk/escalationGroups";
 import { UrgencyBadge, useStaffToken } from "../frontdesk/shared";
 
 const CLIN = "/staff/clinician";
 
 // Clinician and nurse home. A nurse has no review queue and no "assigned to me" (D-3, ADR 0039 §3):
-// they see all open escalations, and nothing clinician-only is requested.
+// they see all open escalations, and nothing clinician-only is requested. Both see
+// every open red flag in one box on top; "Take over" is a front-desk action, so it is not offered here.
 export function ClinicalHomePage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -30,7 +32,10 @@ export function ClinicalHomePage() {
   const open = esc.data ?? [];
   const mine = open.filter((e) => e.assigned_to_me);
   const shown = isClinician ? mine : open;
-  const flags = open.filter((e) => isRedFlag(e.severity));
+  // One line per conversation (L-2), newest first.
+  const flags = groupEscalations(open.map((e) => ({ ...e, patient: e.patient?.name ?? null })))
+    .filter((g) => g.redFlag)
+    .sort((a, b) => b.latestAt.localeCompare(a.latestAt));
   const who = (name: string | null | undefined) => <span className="grow" dir="auto">{name ?? t("fd.redflag.unverified")}</span>;
 
   return (
@@ -41,26 +46,20 @@ export function ClinicalHomePage() {
           {t("fd.refresh")}
         </Button>
       </div>
+      <RedFlagWidget
+        state={esc.state}
+        to={`${CLIN}/escalations`}
+        seeAll="home.flags.seeEscalations"
+        testId="w-open"
+        flags={flags.map((g) => ({ key: g.key, severity: g.severity, codes: g.reasons, patient: g.patient, at: g.latestAt }))}
+      />
       <div className="bento">
-        {isClinician && (
-          <Widget to={`${CLIN}/escalations`} icon="flag" title={t("home.clinical.redFlags")} count={flags.length} state={esc.state} flag={flags.length > 0 && <StatusBadge kind="redFlag" />} empty={flags.length === 0 ? t("home.desk.redFlags.none") : undefined} testId="w-open">
-            <Rows>
-              {flags.slice(0, 3).map((e) => (
-                <li key={e.id}>
-                  {who(e.patient?.name)}
-                  <UrgencyBadge level={e.severity} />
-                </li>
-              ))}
-            </Rows>
-          </Widget>
-        )}
         <Widget
           to={isClinician ? `${CLIN}/escalations?assigned=me` : `${CLIN}/escalations`}
           icon={isClinician ? "person" : "flag"}
           title={t(isClinician ? "home.clinical.mine" : "home.clinical.escalations")}
           count={shown.length}
           state={esc.state}
-          flag={!isClinician && flags.length > 0 && <StatusBadge kind="redFlag" />}
           empty={shown.length === 0 ? t(isClinician ? "esc.emptyMine" : "esc.empty") : undefined}
           testId="w-escalations"
         >

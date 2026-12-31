@@ -18,6 +18,18 @@ export const BADGES: Record<BadgeKind, { icon: string; label: MessageKey; tone: 
   unverified: { icon: "?", label: "badge.unverified", tone: "warning" },
 };
 
+/** Small count of open red flags for the menu: ⚠ and the number, in words for screen readers. */
+export function RedFlagCount({ n }: { n: number }) {
+  const { t } = useI18n();
+  return (
+    <span className="badge badge--redflag badge--count" data-kind="redFlag">
+      <span className="badge__icon" aria-hidden="true">⚠</span>
+      <span aria-hidden="true">{n}</span>
+      <span className="visually-hidden">{t("nav.count.redFlags", { n })}</span>
+    </span>
+  );
+}
+
 export function StatusBadge({ kind }: { kind: BadgeKind }) {
   const { t } = useI18n();
   const b = BADGES[kind];

@@ -32,4 +32,17 @@
 .btn--emergency-secondary { background: transparent; color: var(--color-redflag-fg); border-color: var(--color-redflag-fg); }
 
 /* "Red flag" status badge: the only SOLID badge, so it stands out from the soft ones in every theme. */
+/* Home pages: every open red flag in ONE compact box, above everything else. */
+.redflag-panel { display: block; }
+.redflag-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.redflag-panel__head h2 { margin: 0; font-size: var(--text-lg); }
+.redflag-panel a { display: inline-flex; align-items: center; min-block-size: var(--touch-min); margin-inline-start: auto; color: inherit; font-weight: 600; }
+.redflag-panel ul { list-style: none; margin: 0; padding: 0; }
+.redflag-panel li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); border-block-start: 1px solid var(--color-redflag); }
+.redflag-panel__what { flex: 1 1 240px; min-inline-size: 0; overflow-wrap: anywhere; }
+.redflag-panel__what > * { display: block; }
+.redflag-panel .btn { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
+.redflag-panel .btn:hover:not(:disabled) { filter: brightness(1.06); }
+
+.badge--count { gap: var(--space-1); padding: 0 var(--space-2); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .badge--redflag { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
