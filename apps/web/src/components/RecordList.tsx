@@ -1,5 +1,6 @@
 import { useId, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
+import type { Tone } from "./StatusBadge";
 
 export interface RecordColumn<Row> {
   key: string;
@@ -13,7 +14,7 @@ export interface RecordColumn<Row> {
 // Rows as cards: a main line, a quieter line of details, the actions at the end. For screen readers
 // it is still a table with named columns. Clicking a row, or Enter on it, opens its details; links,
 // buttons and forms inside keep working on their own. The order is always the caller's.
-export function RecordList<Row>({ caption, columns, rows, rowKey, onOpen, selected, testId }: {
+export function RecordList<Row>({ caption, columns, rows, rowKey, onOpen, selected, testId, tone }: {
   caption: string;
   columns: RecordColumn<Row>[];
   rows: Row[];
@@ -21,6 +22,8 @@ export function RecordList<Row>({ caption, columns, rows, rowKey, onOpen, select
   onOpen?: (row: Row) => void;
   selected?: string | null;
   testId?: string;
+  /** The stripe at the start of each card (its severity). */
+  tone?: (row: Row) => Tone;
 }) {
   const { t } = useI18n();
   const hint = useId();
@@ -62,6 +65,7 @@ export function RecordList<Row>({ caption, columns, rows, rowKey, onOpen, select
               key={key}
               role="row"
               className={`rec${onOpen ? " rec--open" : ""}`}
+              data-tone={tone?.(row)}
               aria-current={selected === key || undefined}
               tabIndex={onOpen ? 0 : undefined}
               onClick={onOpen && ((e) => onClick(e, row))}

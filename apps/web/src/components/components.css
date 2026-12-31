@@ -5,16 +5,22 @@
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-block-size: var(--touch-min); padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-sm); border: 1px solid transparent;
+  border-radius: var(--radius-sm); border: 1px solid transparent; box-shadow: var(--shadow-ctl);
   font-weight: 600; cursor: pointer; text-decoration: none;
-  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
+.btn:hover:not(:disabled) { box-shadow: var(--shadow-ctl-hover); }
+.btn:disabled { box-shadow: none; }
+/* Compact: the one action of a row. Phones keep the full touch height. */
+.btn--sm { min-block-size: 36px; padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
+:root[lang="ur"] .btn--sm { min-block-size: var(--touch-min); }
+@media (max-width: 860px) { .btn--sm { min-block-size: var(--touch-min); } }
 .btn--patient { min-block-size: var(--touch-min); min-inline-size: var(--touch-min); }
-.btn--primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn--primary { background: var(--color-cta); color: var(--color-on-cta); border-color: var(--color-cta); }
 .btn--primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn--secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-control); }
 .btn--secondary:hover:not(:disabled) { background: var(--color-surface-2); }
-.btn--ghost { background: transparent; color: var(--color-accent); }
+.btn--ghost { background: transparent; color: var(--color-accent); border-color: var(--color-border-control); box-shadow: none; }
 .btn--ghost:hover:not(:disabled) { background: var(--color-surface-2); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .btn__spinner {
@@ -40,10 +46,12 @@ p.field__error[role="alert"] {
 .input {
   min-block-size: var(--touch-min); min-inline-size: 0; max-inline-size: 100%; padding: var(--space-2) var(--space-3);
   background: var(--color-surface); color: var(--color-text);
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); box-shadow: var(--shadow-ctl);
+  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
 }
+select.input { cursor: pointer; }
 .input--patient { min-block-size: var(--touch-min); }
-.input:hover:not(:disabled) { border-color: var(--color-text-muted); }
+.input:hover:not(:disabled) { border-color: var(--color-text-muted); box-shadow: var(--shadow-ctl-hover); }
 .input:disabled { background: var(--color-surface-2); color: var(--color-text-muted); cursor: not-allowed; }
 .input[aria-invalid="true"] { border-width: 2px; border-color: var(--color-warning-fg); }
 textarea.input { min-block-size: 96px; resize: vertical; }
@@ -59,8 +67,8 @@ textarea.input { min-block-size: 96px; resize: vertical; }
   background: var(--color-surface-2); border: 1px solid var(--color-border-control); border-radius: var(--radius-pill);
 }
 .switch::before { content: ""; inline-size: 20px; block-size: 20px; border-radius: 50%; background: var(--color-text-muted); }
-.switch:checked { justify-items: end; background: var(--color-accent); border-color: var(--color-accent); }
-.switch:checked::before { background: var(--color-on-accent); }
+.switch:checked { justify-items: end; background: var(--color-cta); border-color: var(--color-cta); }
+.switch:checked::before { background: var(--color-on-cta); }
 @media (forced-colors: active) { .switch { appearance: auto; } }
 
 /* ---- Card ---------------------------------------------------------------------------- */
@@ -70,7 +78,7 @@ textarea.input { min-block-size: 96px; resize: vertical; }
 }
 .card--interactive { cursor: pointer; transition: box-shadow var(--motion-fast) var(--ease); text-align: start; inline-size: 100%; color: inherit; }
 .card--interactive:hover { box-shadow: var(--shadow-2); border-color: var(--color-border-control); }
-.card--selected { border: 2px solid var(--color-accent); }
+.card--selected { border: 2px solid var(--color-cta); }
 .card__title { margin-block-end: var(--space-2); }
 /* The one live or next thing on a page: tint and a thicker border. */
 .card--live { background: var(--color-accent-soft); border: 2px solid var(--color-accent); box-shadow: var(--shadow-2); }
@@ -201,15 +209,17 @@ textarea.input { min-block-size: 96px; resize: vertical; }
 }
 
 /* ---- Toggles -------------------------------------------------------------------------- */
-.segmented { display: inline-flex; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); overflow: hidden; }
+/* One choice of a few: a tray with raised keys. The chosen one is filled AND bold. */
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--color-surface-2); border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
 .segmented button {
-  min-block-size: var(--touch-min); min-inline-size: var(--touch-min); padding: 0 var(--space-3); background: var(--color-surface);
-  border: 0; cursor: pointer; color: var(--color-text);
+  min-block-size: 38px; min-inline-size: var(--touch-min); padding: 0 var(--space-3); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; color: var(--color-text); font-weight: 500;
+  transition: background-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
-.segmented button:hover { background: var(--color-surface-2); }
-.segmented button:focus-visible { outline-offset: -4px; border-radius: var(--radius-sm); }
-.segmented button[aria-pressed="true"]:focus-visible { outline-color: var(--color-on-accent); }
-.segmented button[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; }
+.segmented button:hover { background: var(--color-surface); border-color: var(--color-border-control); box-shadow: var(--shadow-ctl); }
+.segmented button[aria-pressed="true"] { background: var(--color-cta); border-color: var(--color-cta); color: var(--color-on-cta); font-weight: 700; box-shadow: var(--shadow-ctl); }
+@media (max-width: 860px) { .segmented button { min-block-size: var(--touch-min); } }
+@media (forced-colors: active) { .segmented button[aria-pressed="true"] { outline: 2px solid; outline-offset: -4px; } }
 .patient-shell .segmented button, .ai-disclosure .btn { min-block-size: var(--touch-min); }
 
 /* ---- Gallery -------------------------------------------------------------------------- */
@@ -220,7 +230,10 @@ dialog.card { box-shadow: var(--shadow-3); color: var(--color-text); border: 1px
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 
 /* ---- Reasons: plain words, the raw code in a tooltip ----------------------------------- */
-.reason { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: help; }
+.reason { cursor: help; border-radius: 4px; }
+/* The small "i" after the words says there is a code to see. */
+.reason__i { display: inline-block; vertical-align: -2px; margin-inline-start: 4px; color: var(--color-text-muted); }
+.reason:hover .reason__i, .reason:focus-visible .reason__i { color: var(--color-accent); }
 .reason__code {
   position: fixed; z-index: 9; max-inline-size: min(280px, calc(100vw - 16px)); padding: var(--space-1) var(--space-2); overflow-wrap: anywhere;
   background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); box-shadow: var(--shadow-2);

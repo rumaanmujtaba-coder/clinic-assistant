@@ -22,6 +22,7 @@ import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { TextArea } from "../../components/Field";
+import { StatRow } from "../../components/StatRow";
 import { useList } from "../../components/useList";
 import { StatusBadge, type BadgeKind } from "../../components/StatusBadge";
 import { staffErrorKey, useStaffToken } from "../frontdesk/shared";
@@ -389,7 +390,7 @@ function CandidateRow({ c, onDrafted }: { c: SummaryCandidate; onDrafted: (item:
   }
 
   return (
-    <li className="rec" data-testid="review-candidate">
+    <li className="rec" data-tone="none" data-testid="review-candidate">
         <div className="rec__body">
           <p className="rec__main" dir="auto">{c.patient_name}</p>
           <p className="rec__meta">
@@ -399,7 +400,7 @@ function CandidateRow({ c, onDrafted }: { c: SummaryCandidate; onDrafted: (item:
           {c.redraft && <p className="muted">{t("reviews.again.help")}</p>}
           <Banner k={error} />
         </div>
-        <Button variant="secondary" loading={busy} aria-label={t(c.redraft ? "reviews.again.aria" : "reviews.draft.aria", { name: c.patient_name })} onClick={() => void draft()}>
+        <Button variant="secondary" className="btn--sm" loading={busy} aria-label={t(c.redraft ? "reviews.again.aria" : "reviews.draft.aria", { name: c.patient_name })} onClick={() => void draft()}>
           {c.redraft ? t("reviews.again") : t("reviews.draft")}
         </Button>
     </li>
@@ -468,12 +469,20 @@ function ReviewQueue() {
       { key: "newest", label: t("sort.newestVisit"), cmp: (a, b) => b.visit_date.localeCompare(a.visit_date) },
     ],
   });
+  const blocked = (i: ReviewItem) => i.texts.some((x) => x.state === "draft" && x.check.result !== "pass");
+  const waiting = (i: ReviewItem) => i.texts.some((x) => x.state === "draft");
+  const goTo = (id: string) => {
+    const h = document.getElementById(id);
+    h?.scrollIntoView?.({ block: "start" });
+    h?.focus({ preventScroll: true });
+  };
   const queue = useList(items, {
+    quick: { waiting, blocked },
     text: (i) => `${i.patient_name} ${i.mrn} ${i.clinician_name}`,
     searchLabel: t("reviews.queue.search"),
     filters: [
       { key: "doctor", label: t("fd.schedule.doctor"), get: (i) => i.clinician_name, name: (v) => v },
-      { key: "check", label: t("reviews.filter.check"), get: (i) => (i.texts.some((x) => x.state === "draft" && x.check.result !== "pass") ? "blocked" : "passed"), name: (v) => t(v === "blocked" ? "reviews.filter.blocked" : "reviews.filter.passed") },
+      { key: "check", label: t("reviews.filter.check"), get: (i) => (blocked(i) ? "blocked" : "passed"), name: (v) => t(v === "blocked" ? "reviews.filter.blocked" : "reviews.filter.passed") },
     ],
   });
 
@@ -487,8 +496,66 @@ function ReviewQueue() {
       </div>
       <p className="muted">{t("page.clinician.reviews.body")}</p>
 
+      <StatRow
+        label={t("stats.label")}
+        items={[
+          ...(items && !queueErr
+            ? [
+                { key: "waiting", icon: "review" as const, label: t("home.clinical.reviews"), n: items.filter(waiting).length, ...queue.pick("waiting") },
+                { key: "blocked", icon: "blocked" as const, label: t("stats.needChanges"), n: items.filter(blocked).length, ...queue.pick("blocked") },
+              ]
+            : []),
+          ...(candidates && !candErr ? [{ key: "cand", icon: "record" as const, label: t("stats.noSummary"), n: candidates.length, onClick: () => goTo("reviews-cand-h") }] : []),
+        ]}
+      />
+
+      <section className="stack" aria-labelledby="reviews-queue-h" data-testid="review-queue">
+        <h2 id="reviews-queue-h">{t("reviews.queue.title")}</h2>
+        <Banner k={queueErr} />
+        {items !== null && items.length === 0 && !queueErr && <p className="empty-state">{t("reviews.queue.empty")}</p>}
+        {queue.toolbar}
+        {items !== null && items.length > 0 && queue.shown.length === 0 && queue.nothing}
+        <ul className="rec-list">
+          {items?.map((it) => {
+            const seen = it.summary_id in opened;
+            const isOpen = opened[it.summary_id] === true;
+            return (
+              <li key={it.summary_id} className="stack" hidden={!queue.shown.includes(it)}>
+                <div className="rec" data-tone={blocked(it) ? "warning" : "none"}>
+                  <div className="rec__body">
+                    <p className="rec__main">
+                      <span dir="auto">{it.patient_name}</span>
+                      {it.texts.map((x) => (
+                        <span key={x.id} className="pills">
+                          <span className="muted">{t(LANG_LABEL[x.language])}</span>
+                          <StatusBadge kind={x.state === "draft" && x.check.result === "block" ? "blocked" : STATE_BADGE[x.state]} />
+                        </span>
+                      ))}
+                    </p>
+                    <p className="rec__meta">
+                      <bdi className="nowrap">{it.mrn}</bdi> <bdi className="nowrap" title={fmtDay(it.visit_date, lang)}>{fmtDayShort(it.visit_date, lang)}</bdi>{" "}
+                      <span dir="auto">{it.clinician_name}</span>
+                    </p>
+                  </div>
+                  <div className="rec__end">
+                    <Button className="btn--sm" variant={isOpen ? "secondary" : "primary"} aria-expanded={isOpen} aria-label={t(isOpen ? "reviews.hideLabel" : "reviews.openLabel", { name: it.patient_name })} onClick={() => toggle(it.summary_id, !isOpen)} data-testid="review-open">
+                      {t(isOpen ? "reviews.hide" : "triage.open")}
+                    </Button>
+                  </div>
+                </div>
+                {seen && (
+                  <div hidden={!isOpen}>
+                    <ReviewCard item={it} onItem={replace} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <section className="stack" aria-labelledby="reviews-cand-h" data-testid="review-candidates">
-        <h2 id="reviews-cand-h">{t("reviews.candidates.title")}</h2>
+        <h2 id="reviews-cand-h" tabIndex={-1}>{t("reviews.candidates.title")}</h2>
         <Banner k={candErr} />
         {candidates !== null && candidates.length === 0 && !candErr && <p className="empty-state">{t("reviews.candidates.empty")}</p>}
         {candidates && candidates.length > 0 && (
@@ -510,51 +577,6 @@ function ReviewQueue() {
           </ul>
           </>
         )}
-      </section>
-
-      <section className="stack" aria-labelledby="reviews-queue-h" data-testid="review-queue">
-        <h2 id="reviews-queue-h">{t("reviews.queue.title")}</h2>
-        <Banner k={queueErr} />
-        {items !== null && items.length === 0 && !queueErr && <p className="empty-state">{t("reviews.queue.empty")}</p>}
-        {queue.toolbar}
-        {items !== null && items.length > 0 && queue.shown.length === 0 && queue.nothing}
-        <ul className="rec-list">
-          {items?.map((it) => {
-            const seen = it.summary_id in opened;
-            const isOpen = opened[it.summary_id] === true;
-            return (
-              <li key={it.summary_id} className="stack" hidden={!queue.shown.includes(it)}>
-                <div className="rec">
-                  <div className="rec__body">
-                    <p className="rec__main">
-                      <span dir="auto">{it.patient_name}</span>
-                      {it.texts.map((x) => (
-                        <span key={x.id} className="pills">
-                          <span className="muted">{t(LANG_LABEL[x.language])}</span>
-                          <StatusBadge kind={x.state === "draft" && x.check.result === "block" ? "blocked" : STATE_BADGE[x.state]} />
-                        </span>
-                      ))}
-                    </p>
-                    <p className="rec__meta">
-                      <bdi className="nowrap">{it.mrn}</bdi> <bdi className="nowrap" title={fmtDay(it.visit_date, lang)}>{fmtDayShort(it.visit_date, lang)}</bdi>{" "}
-                      <span dir="auto">{it.clinician_name}</span>
-                    </p>
-                  </div>
-                  <div className="rec__end">
-                    <Button variant={isOpen ? "secondary" : "primary"} aria-expanded={isOpen} aria-label={t(isOpen ? "reviews.hideLabel" : "reviews.openLabel", { name: it.patient_name })} onClick={() => toggle(it.summary_id, !isOpen)} data-testid="review-open">
-                      {t(isOpen ? "reviews.hide" : "triage.open")}
-                    </Button>
-                  </div>
-                </div>
-                {seen && (
-                  <div hidden={!isOpen}>
-                    <ReviewCard item={it} onItem={replace} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
       </section>
     </div>
   );

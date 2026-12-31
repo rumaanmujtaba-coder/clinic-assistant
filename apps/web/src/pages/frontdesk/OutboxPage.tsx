@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getOutbox, simulateInbound } from "../../api/frontdesk";
 import type { InboundOutcome, OutboxItem } from "../../api/types";
-import { addDays, fmtDateTime, fmtDay, textLang, todayLocal } from "../../format";
+import { addDays, fmtDateTime, fmtDay, isolate, textLang, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
-import { TextArea, TextInput } from "../../components/Field";
+import { Select, TextArea, TextInput } from "../../components/Field";
 import { CodeTip } from "../../components/Reasons";
 import { RecordList } from "../../components/RecordList";
 import { Facts, SlideOver } from "../../components/SlideOver";
+import { StatRow } from "../../components/StatRow";
 import { Group, groupBy, useList } from "../../components/useList";
 import { When } from "../../components/When";
 import { templateName } from "../../templates";
@@ -34,6 +35,7 @@ export function OutboxPage() {
   const [body, setBody] = useState("");
   const [formErr, setFormErr] = useState<{ from?: string; body?: string }>({});
   const [outcome, setOutcome] = useState<InboundOutcome | null>(null);
+  const [sentN, setSentN] = useState(0); // a new key shows the toast again
   const [sending, setSending] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -67,6 +69,7 @@ export function OutboxPage() {
     try {
       const r = await simulateInbound(token, from.trim(), body.trim());
       setOutcome(r.outcome);
+      setSentN((n) => n + 1);
       await load();
     } catch (err) {
       setError(staffErrorKey(err));
@@ -77,7 +80,13 @@ export function OutboxPage() {
 
   const open = items?.find((i) => i.id === openId) ?? null;
   const language = (l: string) => t(l === "ur" ? "fd.cb.lang.ur" : "fd.cb.lang.en");
-  const { shown, toolbar, nothing } = useList(items, {
+  const isToday = (i: OutboxItem) => todayLocal(new Date(i.created_at)) === todayLocal();
+  const all = [...(items ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const recent = [...new Set(all.map((i) => i.to_number))].slice(0, 10);
+  // The three most used kinds of message.
+  const top = groupBy(all, (i) => i.template_key).map(([k, l]) => [k, l.length] as const).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const { shown, toolbar, nothing, pick } = useList(items, {
+    quick: { today: isToday, ...Object.fromEntries(top.map(([k]) => [k, (i: OutboxItem) => i.template_key === k])) },
     text: (i) => `${i.to_number} ${templateName(i.template_key, t)} ${i.rendered_text}`,
     searchLabel: t("fd.outbox.search"),
     filters: [
@@ -100,6 +109,58 @@ export function OutboxPage() {
       </div>
       <p className="muted">{t("page.frontdesk.outbox.body")}</p>
       <ErrorText k={error} />
+      <section className="card stack sim" aria-labelledby="fd-inbound-h" data-testid="sms-sim">
+        <div className="sim__head">
+          <span className="widget__icon"><Icon name="sms" /></span>
+          <h2 id="fd-inbound-h">{t("fd.inbound.title")}</h2>
+        </div>
+        <p className="muted">{t("fd.inbound.intro")}</p>
+        <form className="stack" onSubmit={simulate} noValidate>
+          <div className="sim__fields">
+            {recent.length > 0 && (
+              <Select
+                label={t("fd.inbound.recent")}
+                value={recent.includes(from) ? from : ""}
+                onChange={(e) => setFrom(e.target.value)}
+                options={[{ value: "", label: t("fd.inbound.recent.choose") }, ...recent.map((n) => ({ value: n, label: isolate(n) }))]}
+              />
+            )}
+            <TextInput label={t("fd.inbound.from")} kind="phone" value={from} onChange={(e) => setFrom(e.target.value)} error={formErr.from} dir="ltr" />
+            <TextArea label={t("fd.inbound.body")} value={body} onChange={(e) => setBody(e.target.value)} error={formErr.body} rows={2} maxLength={1000} />
+          </div>
+          <div className="row sim__send">
+            {/* They only fill the message in; nothing goes until "Send". */}
+            <div className="row" role="group" aria-label={t("fd.inbound.quick")}>
+              {(["1", "2"] as const).map((k) => (
+                <button key={k} type="button" className="chip" aria-pressed={body.trim() === k} onClick={() => setBody(k)}>
+                  {t(k === "1" ? "fd.inbound.quick.1" : "fd.inbound.quick.2")}
+                </button>
+              ))}
+            </div>
+            <Button type="submit" icon={<Icon name="send" mirror />} loading={sending}>
+              {t("fd.inbound.submit")}
+            </Button>
+          </div>
+          {outcome && (
+            <div data-testid="inbound-outcome" className="sim__result" key={sentN}>
+              <AlertBanner kind={outcome === "accepted" ? "success" : "info"} title={t("fd.inbound.outcome")}>
+                {t(OUTCOME_KEY[outcome] ?? "fd.inbound.outcome.to_front_desk")}
+              </AlertBanner>
+              <p className="toast" aria-hidden="true">{t(OUTCOME_KEY[outcome] ?? "fd.inbound.outcome.to_front_desk")}</p>
+            </div>
+          )}
+        </form>
+      </section>
+      {items && !(error && items.length === 0) && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "today", icon: "send", label: t("stats.sentToday"), n: items.filter(isToday).length, ...pick("today") },
+            { key: "all", icon: "sms", label: t("stats.allMessages"), n: items.length },
+            ...top.map(([type, n]) => ({ key: type, icon: "mail" as const, label: templateName(type, t), n, ...pick(type) })),
+          ]}
+        />
+      )}
       {toolbar}
       {open && (
         <SlideOver key={open.id} title={templateName(open.template_key, t)} onClose={() => setOpenId(null)} testId="sms-detail">
@@ -142,29 +203,6 @@ export function OutboxPage() {
           );
         })
       )}
-
-      <section className="card stack" aria-labelledby="fd-inbound-h">
-        <h2 id="fd-inbound-h">{t("fd.inbound.title")}</h2>
-        <p className="muted">{t("fd.inbound.intro")}</p>
-        {outcome && (
-          <div data-testid="inbound-outcome">
-            <AlertBanner kind="info" title={t("fd.inbound.outcome")}>
-              {t(OUTCOME_KEY[outcome] ?? "fd.inbound.outcome.to_front_desk")}
-            </AlertBanner>
-          </div>
-        )}
-        <form className="stack" onSubmit={simulate} noValidate>
-          <div className="inbound-fields">
-          <TextInput label={t("fd.inbound.from")} kind="phone" value={from} onChange={(e) => setFrom(e.target.value)} error={formErr.from} dir="ltr" />
-          <TextArea label={t("fd.inbound.body")} value={body} onChange={(e) => setBody(e.target.value)} error={formErr.body} rows={2} maxLength={1000} />
-          </div>
-          <div className="row">
-            <Button type="submit" loading={sending}>
-              {t("fd.inbound.submit")}
-            </Button>
-          </div>
-        </form>
-      </section>
     </div>
   );
 }

@@ -47,16 +47,12 @@ export function RedFlagBanner({ title, patient, when, onAction, busy = false }: 
   );
 }
 
-// Every open red flag in one box for the staff HOME pages (owner decision 2026-12-31): icon + text,
-// the same reserved look, above everything else. role="alert" while any of them still waits for an
-// action. It has no control of its own; the full banners with all three actions are on the Live queue.
-export function RedFlagPanel({ waiting, head, children, testId }: { waiting: number; head: ReactNode; children: ReactNode; testId?: string }) {
+// The red-flag tile on the staff HOME pages (owner decision 2026-12-31): the first tile of the grid, in
+// the reserved look, with its icon and words; it does not move. role="alert" while any flag still has
+// no recorded action. The full banners with all three actions are on the Live queue.
+export function RedFlagTile({ waiting, children, testId }: { waiting: number; children: ReactNode; testId?: string }) {
   return (
-    <section className="redflag-banner redflag-panel" role={waiting > 0 ? "alert" : undefined} data-testid={testId}>
-      <div className="redflag-panel__head">
-        <span className="redflag-banner__icon" aria-hidden="true">⚠</span>
-        {head}
-      </div>
+    <section className="widget red-tile" role={waiting > 0 ? "alert" : undefined} data-testid={testId}>
       {children}
     </section>
   );

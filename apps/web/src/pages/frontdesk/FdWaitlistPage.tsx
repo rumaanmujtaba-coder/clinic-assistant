@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { addWaitlist, getWaitlist, removeFromWaitlist } from "../../api/frontdesk";
 import { getProviders, getSpecialties } from "../../api/patient";
 import type { PatientHit, Provider, StaffWaitlistEntry, WaitlistRemoveResult } from "../../api/types";
-import { addDays, fmtDateTime, fmtDay, fmtDayShort, todayLocal } from "../../format";
+import { addDays, fmtDateTime, fmtDay, fmtDayShort, fmtTime, isolate, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { WaitBadge } from "../../components/StateBadges";
@@ -12,10 +13,14 @@ import { Select, TextInput } from "../../components/Field";
 import { Icon } from "../../components/Icon";
 import { RecordList } from "../../components/RecordList";
 import { Facts, SlideOver } from "../../components/SlideOver";
+import { Segmented } from "../../components/Segmented";
+import { StatRow } from "../../components/StatRow";
+import { SeverityPill, severityTone } from "../../components/StatusBadge";
 import { Group, groupBy, useList } from "../../components/useList";
+import { Waiting, oldest, useAge } from "../../components/Waiting";
 import { When } from "../../components/When";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
-import { ErrorText, PatientSearch, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, PatientSearch, staffErrorKey, useStaffToken } from "./shared";
 
 // Front-desk waitlist (GET /frontdesk/waitlist, in offer order), "add a patient" and "remove"
 // (POST /frontdesk/waitlist/{id}/remove: reason required, staff-only, never sent to the patient;
@@ -45,16 +50,30 @@ export function FdWaitlistPage() {
   const open = rows?.find((r) => r.id === openId) ?? null;
   const what = (r: StaffWaitlistEntry) => r.provider_name ?? specialtyLabel(r.specialty);
 
+  const params = new URLSearchParams(useLocation().search);
+  const [adding, setAdding] = useState(params.get("add") === "1");
+  const [view, setView] = useState<"grouped" | "list">("grouped");
+  const age = useAge();
+
   /** Opens one entry's details (with the removal form), or closes them. */
   function show(r: StaffWaitlistEntry | null, remove = false) {
     setOpenId(r?.id ?? null);
     setRemoving(remove);
     setReason("");
     setReasonErr(undefined);
-    if (r) setRemoved(null);
+    if (r) {
+      setRemoved(null);
+      setAdding(false);
+    }
   }
 
-  const { shown, toolbar, nothing } = useList(rows, {
+  const high = (r: StaffWaitlistEntry) => r.priority === "emergency" || r.priority === "urgent";
+  const count = (f: (r: StaffWaitlistEntry) => boolean) => (rows ?? []).filter(f).length;
+  const longest = oldest((rows ?? []).filter((r) => r.status === "waiting"), (r) => r.created_at);
+  const nextEnd = oldest((rows ?? []).filter((r) => r.offer), (r) => r.offer!.expires_at);
+  const { shown, toolbar, nothing, pick } = useList(rows, {
+    quick: { waiting: (r) => r.status === "waiting", offers: (r) => r.status === "offered", priority: high, longest: (r) => r.id === longest?.id },
+    startQuick: params.get("show"),
     text: (r) => `${r.patient_name} ${r.mrn} ${what(r)}`,
     searchLabel: t("fd.waitlist.search"),
     filters: [
@@ -139,6 +158,9 @@ export function FdWaitlistPage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("fd.waitlist.title")}</h1>
+        <Button icon={<Icon name="addPerson" />} aria-expanded={adding} onClick={() => { show(null); setAdding(true); }} data-testid="wl-add-open">
+          {t("fd.waitlist.addShort")}
+        </Button>
         <Button variant="secondary" icon={<Icon name="refresh" />} loading={loading} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
@@ -158,13 +180,61 @@ export function FdWaitlistPage() {
           )}
         </div>
       )}
+      {adding && (
+        <SlideOver title={t("fd.waitlist.add")} onClose={() => setAdding(false)} testId="wl-add">
+        {added && <AlertBanner kind="info" title={t("fd.waitlist.added")} />}
+        <PatientSearch selected={patient} onSelect={setPatient} />
+        {formErr.patient && <ErrorText k="fd.waitlist.error.patient" />}
+        <form className="stack" onSubmit={add} noValidate>
+          <div className="finder-fields">
+            <Select
+              label={t("book.find.specialty")}
+              value={specialty}
+              error={formErr.what}
+              onChange={(e) => {
+                setSpecialty(e.target.value);
+                setProviderId("");
+              }}
+              options={[{ value: "", label: t("book.find.anySpecialty") }, ...specialties.map((s) => ({ value: s, label: specialtyLabel(s) }))]}
+            />
+            <Select
+              label={t("waitlist.join.provider")}
+              value={providerId}
+              onChange={(e) => setProviderId(e.target.value)}
+              options={[{ value: "", label: t("book.find.anyProvider") }, ...providers.map((p) => ({ value: p.id, label: p.display_name }))]}
+            />
+            <TextInput label={t("waitlist.join.earliest")} kind="date" value={earliest} onChange={(e) => setEarliest(e.target.value)} />
+            <TextInput label={t("waitlist.join.latest")} kind="date" value={latest} onChange={(e) => setLatest(e.target.value)} error={formErr.latest} />
+          </div>
+          <div className="row">
+            <Button type="submit" loading={busy}>
+              {t("fd.waitlist.submit")}
+            </Button>
+          </div>
+        </form>
+        </SlideOver>
+      )}
+      {rows && !(error && rows.length === 0) && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "waiting", icon: "hourglass", label: t("waitlist.status.waiting"), n: count((r) => r.status === "waiting"), ...pick("waiting") },
+            { key: "offers", icon: "calendar", label: t("home.desk.offers"), n: count((r) => r.status === "offered"), sub: nextEnd ? t("home.desk.offerUntil", { time: isolate(fmtTime(nextEnd.offer!.expires_at, lang)) }) : undefined, ...pick("offers") },
+            { key: "priority", icon: "flag", label: t("stats.highPriority"), n: count(high), ...pick("priority") },
+            { key: "longest", icon: "clock", label: t("stats.longest"), n: (longest && age(longest.created_at)) ?? 0, ...pick("longest") },
+          ]}
+        />
+      )}
+      {rows && rows.length > 0 && (
+        <Segmented label={t("view.label")} value={view} onChange={setView} options={[{ value: "grouped", label: t("view.byDoctor") }, { value: "list", label: t("view.list") }]} />
+      )}
       {toolbar}
       {open && (
         <SlideOver key={open.id} title={<span dir="auto">{open.patient_name}</span>} onClose={() => show(null)} testId="wl-detail">
           <Facts
             rows={[
               [t("fd.col.mrn"), <bdi className="nowrap">{open.mrn}</bdi>],
-              [t("fd.col.priority"), <UrgencyBadge level={open.priority} />],
+              [t("fd.col.priority"), <SeverityPill level={open.priority} />],
               [t("waitlist.col.status"), <WaitBadge status={open.status} />],
               [t("waitlist.col.what"), <span dir="auto">{what(open)}</span>],
               [t("waitlist.col.window"), <bdi>{t("waitlist.window", { from: fmtDay(open.earliest, lang), to: fmtDay(open.latest, lang) })}</bdi>],
@@ -205,7 +275,7 @@ export function FdWaitlistPage() {
       ) : shown.length === 0 ? (
         nothing
       ) : (
-        groupBy(shown, what).map(([name, list]) => (
+        (view === "list" ? [[t("view.all"), shown] as [string, StaffWaitlistEntry[]]] : groupBy(shown, what)).map(([name, list]) => (
           <Group key={name} title={<span dir="auto">{name}</span>} n={list.length}>
             <RecordList
               caption={`${t("fd.waitlist.title")}: ${name}`}
@@ -213,11 +283,13 @@ export function FdWaitlistPage() {
               rowKey={(r) => r.id}
               onOpen={(r) => show(r)}
               selected={openId}
+              tone={(r) => severityTone(r.priority)}
               columns={[
                 { key: "patient", line: 1, header: t("fd.col.patient"), render: (r) => <span dir="auto">{r.patient_name}</span> },
-                { key: "priority", line: 1, header: t("fd.col.priority"), render: (r) => <UrgencyBadge level={r.priority} /> },
+                { key: "priority", line: 1, header: t("fd.col.priority"), render: (r) => <SeverityPill level={r.priority} /> },
                 { key: "status", line: 1, header: t("waitlist.col.status"), render: (r) => <WaitBadge status={r.status} /> },
                 { key: "mrn", line: 2, header: t("fd.col.mrn"), render: (r) => <bdi className="nowrap">{r.mrn}</bdi> },
+                { key: "what", line: 2, header: t("waitlist.col.what"), render: (r) => (view === "list" ? <span dir="auto">{what(r)}</span> : null) },
                 {
                   key: "window",
                   line: 2,
@@ -228,13 +300,14 @@ export function FdWaitlistPage() {
                     </>
                   ),
                 },
+                { key: "age", line: 2, header: t("age.label"), render: (r) => (r.status === "waiting" ? <Waiting since={r.created_at} /> : null) },
                 { key: "expiry", line: 2, header: t("fd.col.offerExpiry"), render: (r) => (r.offer ? <>{t("fd.col.offerExpiry")}: <When at={r.offer.expires_at} /></> : null) },
                 {
                   key: "remove",
                   line: "end",
                   header: t("fd.waitlist.remove"),
                   render: (r) => (
-                    <Button variant="secondary" data-testid={`wl-remove-${r.id}`} aria-label={t("fd.waitlist.removeTitle", { name: r.patient_name })} onClick={() => show(r, true)}>
+                    <Button variant="secondary" className="btn--sm" data-testid={`wl-remove-${r.id}`} aria-label={t("fd.waitlist.removeTitle", { name: r.patient_name })} onClick={() => show(r, true)}>
                       {t("fd.waitlist.remove")}
                     </Button>
                   ),
@@ -244,40 +317,6 @@ export function FdWaitlistPage() {
           </Group>
         ))
       )}
-
-      <section className="card stack" aria-labelledby="fd-wl-add-h">
-        <h2 id="fd-wl-add-h">{t("fd.waitlist.add")}</h2>
-        {added && <AlertBanner kind="info" title={t("fd.waitlist.added")} />}
-        <PatientSearch selected={patient} onSelect={setPatient} />
-        {formErr.patient && <ErrorText k="fd.waitlist.error.patient" />}
-        <form className="stack" onSubmit={add} noValidate>
-          <div className="finder-fields">
-            <Select
-              label={t("book.find.specialty")}
-              value={specialty}
-              error={formErr.what}
-              onChange={(e) => {
-                setSpecialty(e.target.value);
-                setProviderId("");
-              }}
-              options={[{ value: "", label: t("book.find.anySpecialty") }, ...specialties.map((s) => ({ value: s, label: specialtyLabel(s) }))]}
-            />
-            <Select
-              label={t("waitlist.join.provider")}
-              value={providerId}
-              onChange={(e) => setProviderId(e.target.value)}
-              options={[{ value: "", label: t("book.find.anyProvider") }, ...providers.map((p) => ({ value: p.id, label: p.display_name }))]}
-            />
-            <TextInput label={t("waitlist.join.earliest")} kind="date" value={earliest} onChange={(e) => setEarliest(e.target.value)} />
-            <TextInput label={t("waitlist.join.latest")} kind="date" value={latest} onChange={(e) => setLatest(e.target.value)} error={formErr.latest} />
-          </div>
-          <div className="row">
-            <Button type="submit" loading={busy}>
-              {t("fd.waitlist.submit")}
-            </Button>
-          </div>
-        </form>
-      </section>
     </div>
   );
 }

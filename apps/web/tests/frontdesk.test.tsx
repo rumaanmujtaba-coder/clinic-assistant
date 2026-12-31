@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 const PATIENT = { id: "pat-1", mrn: "SYN-000201", name: "Synthetic Patient Two", date_of_birth: "1975-06-15" };
 
 describe("front-desk queue", () => {
-  it("renders rows in the server's order (escalations pinned), urgency as icon + text, no red-flag styling", async () => {
+  it("renders cards in the server's order (escalations pinned): the reason as the title, ONE severity pill as icon + text", async () => {
     const items = [
       { id: "q1", kind: "escalation", urgency: "emergency", reason_codes: ["rf.chest_pain"], patient_id: "p1", patient_name: "Synthetic A", created_at: "2031-01-01T09:05:00Z" },
       { id: "q2", kind: "identity_locked", urgency: "urgent", reason_codes: ["verify.locked"], patient_id: null, patient_name: null, created_at: "2031-01-01T08:00:00Z" },
@@ -21,16 +21,17 @@ describe("front-desk queue", () => {
     renderApp("/staff/frontdesk/queue");
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual([
-      "Red flag", // L-3 (ADR 0040): "Needs review" for severity review
-      "Identity check locked",
-      "Staff message not sent",
-      "future_kind",
-    ]);
-    expect(rows[0].textContent).toContain("Emergency");
-    expect(rows[0].querySelector("[data-urgency] .badge__icon")?.textContent).toBe("‼");
+    const cell = (r: HTMLElement, i: number) => within(r).getAllByRole("cell")[i];
+    expect(rows.map((r) => cell(r, 1).textContent)).toEqual(["‼Emergency", "⚠Urgent", "◔Review", "ℹInfo"]);
+    expect(cell(rows[0], 0).textContent).toContain("Other: chest pain");
+    expect(rows.slice(1).map((r) => cell(r, 0).textContent)).toEqual(["Identity check locked", "Staff message not sent", "future_kind"]);
+    // One pill per card (UI refresh 4): "Red flag" is not said a second time.
+    for (const r of rows) expect(r.querySelectorAll(".badge")).toHaveLength(1);
+    expect(rows[0].textContent).not.toContain("Red flag");
     expect(rows[0].textContent).toContain("rf.chest_pain");
-    expect(table.innerHTML).not.toMatch(/redflag/i);
+    // The reserved look is for the red flag only; an urgent item that is not an escalation is amber.
+    expect(rows.map((r) => r.getAttribute("data-tone"))).toEqual(["flag", "warning", "review", "none"]);
+    expect(table.querySelectorAll('[data-kind="redFlag"]')).toHaveLength(1);
     // Not re-sortable: the pinned order cannot be lost by a header click.
     expect(within(table).queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText(/Live chats are on the Live chats page/)).toBeTruthy();
@@ -122,7 +123,7 @@ describe("outbox and schedule", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("From number"), "+920000000001");
     await user.type(screen.getByLabelText("Message"), "YES");
-    await user.click(screen.getByRole("button", { name: "Simulate reply" }));
+    await user.click(screen.getByRole("button", { name: "Send" }));
     expect((await screen.findByTestId("inbound-outcome")).textContent).toContain("There is no live offer for this number.");
   });
 

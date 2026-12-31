@@ -1,5 +1,5 @@
 /* Optional colour themes (UI refresh 2). Ocean, the default, is in tokens.css. Only colours differ:
- * in light mode the canvas, cards and text are the same in every theme. data-palette sits on <html>
+ * in light mode Lagoon and Lilac keep Ocean's canvas, cards and text; Plum (UI refresh 4) has its own. data-palette sits on <html>
  * (or on a gallery frame, together with data-theme). Dark values appear twice, as in tokens.css.
  * Status and red-flag colours are NOT redefined here: they mean the same in every theme (H17-C1).
  * Contrast of every theme is checked by tests/contrast.test.ts. */
@@ -88,4 +88,100 @@
   --color-fresh: #7CC4C8;
   --color-fresh-soft: #1F4247;
   --color-fresh-fg: #A8DFE2;
+}
+
+/* Plum: high contrast and calm. Stone canvas, charcoal text, royal plum for structure (navigation,
+ * headings' icons, focus), and ONE pop accent, orchid (--color-cta*), on controls only: main buttons,
+ * pressed chips, selected rows, counts. Orchid and not tangerine: tangerine sits between amber and red,
+ * and next to the dark red-flag colour it is nearly the same (ADR 0019, amendment 2026-12-31).
+ * tests/contrast.test.ts keeps the accent away from the red, amber and green in both modes. */
+[data-palette="plum"] {
+  --color-bg: #F5F3F5;
+  --color-surface-2: #ECE8EE;
+  --color-divider: #C9C3D1;
+  --color-border-control: #6E667C;
+  --color-text: #1E1B24;
+  --color-text-muted: #4B4557;
+  --color-accent: #6D28D9;
+  --color-accent-soft: #EDE5FB;
+  --color-on-accent-soft: #4C1D95;
+  --color-fresh: #C026D3;
+  --color-fresh-soft: #E6DAF8;
+  --color-fresh-fg: #5B21B6;
+  --color-cta: #B81CCB;
+  --color-on-cta: #FFFEFF;
+  --color-cta-soft: #F9E6FC;
+  --color-on-cta-soft: #701A75;
+  --color-count-bg: var(--color-cta);
+  --color-count-fg: var(--color-on-cta);
+  --color-nav-bg: var(--color-accent);
+  --color-nav-fg: var(--color-on-accent);
+  --canvas-tint: transparent;
+  --shadow-1: 0 1px 3px rgb(30 27 36 / .10), 0 6px 18px rgb(30 27 36 / .08);
+  --shadow-2: 0 3px 6px rgb(30 27 36 / .10), 0 16px 38px rgb(30 27 36 / .16);
+  --shadow-3: 0 18px 52px rgb(30 27 36 / .28);
+  --shadow-ctl: 0 1px 3px rgb(30 27 36 / .20);
+  --shadow-ctl-hover: 0 5px 14px rgb(30 27 36 / .26);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="plum"]:not([data-theme="light"]) {
+    --color-bg: #15121B;
+    --color-surface: #211C2B;
+    --color-surface-2: #2D2639;
+    --color-divider: #50465F;
+    --color-border-control: #9C91B1;
+    --color-text: #F4F1F8;
+    --color-text-muted: #C8BFD6;
+    --color-accent: #C4A7FF;
+    --color-on-accent: #1F1038;
+    --color-accent-soft: #3B2A63;
+    --color-on-accent-soft: #E7DBFF;
+    --color-fresh: #EE82FA;
+    --color-fresh-soft: #35265C;
+    --color-fresh-fg: #DCCBFF;
+    --color-cta: #EE82FA;
+    --color-on-cta: #2B0633;
+    --color-cta-soft: #471A52;
+    --color-on-cta-soft: #F9CFFF;
+    --color-count-bg: var(--color-cta);
+    --color-count-fg: var(--color-on-cta);
+    --color-nav-bg: var(--color-accent);
+    --color-nav-fg: var(--color-on-accent);
+    --canvas-tint: transparent;
+    --shadow-1: inset 0 1px 0 rgb(255 255 255 / .06), 0 2px 8px rgb(0 0 0 / .35);
+    --shadow-2: inset 0 1px 0 rgb(255 255 255 / .08), 0 16px 38px rgb(0 0 0 / .50);
+    --shadow-3: 0 18px 52px rgb(0 0 0 / .65);
+    --shadow-ctl: 0 1px 3px rgb(0 0 0 / .55);
+    --shadow-ctl-hover: 0 5px 14px rgb(0 0 0 / .65);
+  }
+}
+[data-palette="plum"][data-theme="dark"] {
+  --color-bg: #15121B;
+  --color-surface: #211C2B;
+  --color-surface-2: #2D2639;
+  --color-divider: #50465F;
+  --color-border-control: #9C91B1;
+  --color-text: #F4F1F8;
+  --color-text-muted: #C8BFD6;
+  --color-accent: #C4A7FF;
+  --color-on-accent: #1F1038;
+  --color-accent-soft: #3B2A63;
+  --color-on-accent-soft: #E7DBFF;
+  --color-fresh: #EE82FA;
+  --color-fresh-soft: #35265C;
+  --color-fresh-fg: #DCCBFF;
+  --color-cta: #EE82FA;
+  --color-on-cta: #2B0633;
+  --color-cta-soft: #471A52;
+  --color-on-cta-soft: #F9CFFF;
+  --color-count-bg: var(--color-cta);
+  --color-count-fg: var(--color-on-cta);
+  --color-nav-bg: var(--color-accent);
+  --color-nav-fg: var(--color-on-accent);
+  --canvas-tint: transparent;
+  --shadow-1: inset 0 1px 0 rgb(255 255 255 / .06), 0 2px 8px rgb(0 0 0 / .35);
+  --shadow-2: inset 0 1px 0 rgb(255 255 255 / .08), 0 16px 38px rgb(0 0 0 / .50);
+  --shadow-3: 0 18px 52px rgb(0 0 0 / .65);
+  --shadow-ctl: 0 1px 3px rgb(0 0 0 / .55);
+  --shadow-ctl-hover: 0 5px 14px rgb(0 0 0 / .65);
 }

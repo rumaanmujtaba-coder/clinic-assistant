@@ -214,7 +214,7 @@ async function guard(page: Page) {
   return { external, csp };
 }
 
-const PALETTES = ["ocean", "lagoon", "lilac"] as const;
+const PALETTES = ["ocean", "lagoon", "lilac", "plum"] as const;
 
 async function prepare(page: Page, role: Role | null, lang: "en" | "ur", patientSession = false, palette: string = "ocean") {
   await page.route("**/api/**", (route) => {
@@ -260,11 +260,12 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 // Phones: the bottom menu is there, nothing is wider than the screen, and the axe rules hold.
-for (const lang of ["en", "ur"] as const) {
+for (const palette of PALETTES) for (const theme of ["light", "dark"] as const) for (const lang of ["en", "ur"] as const) {
   for (const p of PAGES) {
-    test(`phone: ${p.name} (${lang})`, async ({ page }) => {
+    test(`phone: ${p.name} (${palette}, ${theme}, ${lang})`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await prepare(page, p.role, lang, p.patientSession);
+      await page.emulateMedia({ colorScheme: theme });
+      await prepare(page, p.role, lang, p.patientSession, palette);
       await page.goto(p.path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.heading);
       await expect(page.getByText(/Loading|لوڈ ہو رہا ہے/)).toHaveCount(0);
@@ -296,6 +297,11 @@ const LISTS: Step[] = [
   { name: "SMS details", path: "/staff/frontdesk/outbox", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("sms-detail")).toBeVisible(); } },
   { name: "queue details", path: "/staff/frontdesk/queue", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("queue-detail")).toBeVisible(); } },
   { name: "appointment details", path: "/staff/frontdesk/schedule", role: "front_desk", open: async (p) => { await p.locator("button.slot-tile--booked").first().click(); await expect(p.getByTestId("appt-detail")).toBeVisible(); } },
+  { name: "home red flags", path: "/staff/frontdesk/home", role: "front_desk", open: async (p) => { await p.locator(".red-tile .widget__open").click(); await expect(p.getByTestId("w-flags-list")).toBeVisible(); } },
+  { name: "clinical home red flags", path: "/staff/clinician/home", role: "clinician", open: async (p) => { await p.locator(".red-tile .widget__open").click(); await expect(p.getByTestId("w-open-list")).toBeVisible(); } },
+  { name: "queue figure and menu", path: "/staff/frontdesk/queue", role: "front_desk", open: async (p) => { await p.locator('[data-stat="flags"] button').click(); await more(p).click(); await expect(p.locator(".menu__item").first()).toBeVisible(); } },
+  { name: "waitlist add", path: "/staff/frontdesk/waitlist", role: "front_desk", open: async (p) => { await p.getByTestId("wl-add-open").click(); await expect(p.getByTestId("wl-add")).toBeVisible(); } },
+  { name: "SMS quick reply", path: "/staff/frontdesk/outbox", role: "front_desk", open: async (p) => { await p.locator(".sim .chip").first().click(); await expect(p.locator(".sim .chip").first()).toHaveAttribute("aria-pressed", "true"); } },
   { name: "week", path: "/staff/frontdesk/schedule", role: "front_desk", open: async (p) => { await p.getByRole("button", { name: /^(Week|ہفتہ)$/ }).click(); await expect(p.getByTestId("week-day")).toHaveCount(7); } },
   { name: "patient details", path: "/staff/frontdesk/patients?q=Synthetic", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("lookup-view")).toBeVisible(); } },
   { name: "escalation menu", path: "/staff/clinician/escalations", role: "clinician", open: async (p) => { await more(p).click(); await expect(p.locator(".menu__item").first()).toBeVisible(); } },
@@ -307,7 +313,7 @@ const LISTS: Step[] = [
   { name: "review draft", path: "/staff/clinician/reviews", role: "clinician", open: async (p) => { await p.getByTestId("review-open").first().click(); await expect(p.getByTestId("review-item")).toBeVisible(); } },
 ];
 for (const width of [390, 1280]) for (const lang of ["en", "ur"] as const) for (const [i, s] of LISTS.entries()) {
-  const palette = PALETTES[i % 3];
+  const palette = PALETTES[i % 4];
   const theme = (i + (width === 390 ? 0 : 1)) % 2 ? "dark" : "light";
   test(`list open: ${s.name} (${width}px, ${palette}, ${theme}, ${lang})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

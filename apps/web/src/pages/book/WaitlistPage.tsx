@@ -6,6 +6,7 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { WaitBadge } from "../../components/StateBadges";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { StatRow } from "../../components/StatRow";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
@@ -160,6 +161,15 @@ export function WaitlistPage() {
         </>
       ) : (
         <>
+          {entries && !error && entries.length > 0 && (
+            <StatRow
+              label={t("stats.label")}
+              items={[
+                { key: "waiting", icon: "hourglass", label: t("waitlist.status.waiting"), n: entries.filter((e) => e.status === "waiting").length },
+                { key: "offers", icon: "calendar", label: t("waitlist.status.offered"), n: offers.length },
+              ]}
+            />
+          )}
           {offers.map((e) => (
             <section key={e.offer!.id} className="card card--live stack offer" aria-labelledby={`offer-${e.offer!.id}`} data-testid="offer">
               <h2 id={`offer-${e.offer!.id}`}>{t("waitlist.offer.title")}</h2>

@@ -51,7 +51,7 @@ describe("colour theme", () => {
     expect(document.documentElement.getAttribute("data-palette")).toBe("lagoon");
   });
 
-  it("light / dark is in view without opening anything; the Theme menu has the three colours; Escape closes it and returns the focus", async () => {
+  it("light / dark is in view without opening anything; the Theme menu has the colours; Escape closes it and returns the focus", async () => {
     render(<I18nProvider><ThemeProvider userId={null}><ThemeToggle /><ThemeMenu /></ThemeProvider></I18nProvider>);
     const user = userEvent.setup();
     // A new visitor: Ocean and System.
@@ -85,7 +85,7 @@ describe("front-desk home", () => {
     expect((await within(nav).findByTestId("nav-red-flag")).textContent).toBe("⚠1(1 red flags open)");
   });
 
-  it("one alert box: those waiting for an action first, then the newest, three at most, in plain words; Take over records the action", async () => {
+  it("one alert tile, first in the grid: what is open and not yet actioned in plain words; it opens the list, where Take over records the action", async () => {
     signInAs("front_desk");
     let done = false;
     const at = (h: number) => `2031-01-01T0${h}:00:00Z`;
@@ -106,16 +106,25 @@ describe("front-desk home", () => {
     renderApp("/staff/frontdesk/home");
     const box = await screen.findByRole("alert");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(box.textContent).toContain("Red flags open41 waiting for action");
-    const rows = () => within(screen.getByTestId("w-flags")).getAllByRole("listitem");
-    expect(rows()).toHaveLength(3);
+    expect(document.querySelector(".bento > *")).toBe(box);
+    expect(box.textContent).toContain("4 open · 1 not yet actioned");
+    expect(box.textContent).toContain("Newest: Severe allergic reaction"); // those not yet actioned first
+    expect(within(box).getByRole("link", { name: "Open Live queue" }).getAttribute("href")).toBe("/staff/frontdesk/queue");
+    expect(screen.queryByTestId("w-flags-list")).toBeNull();
+    await userEvent.click(within(box).getByRole("button", { name: "Red flags open" }));
+    const list = () => screen.getByTestId("w-flags-list");
+    const rows = () => within(list()).getAllByRole("row").slice(1);
+    expect(rows()).toHaveLength(4);
     expect(rows()[0].textContent).toContain("Severe allergic reaction");
+    expect(rows()[0].textContent).toContain("Not yet actioned");
     expect(rows()[1].textContent).toContain("Synthetic 4");
-    await userEvent.click(within(box).getByRole("button", { name: "Take over: Synthetic Old" }));
-    await waitFor(() => expect(screen.getByTestId("w-flags").textContent).toContain("0 waiting for action"));
+    expect(rows()[1].textContent).toContain("Action recorded — waiting for a clinician to close");
+    expect(within(rows()[0]).getByRole("link", { name: "View: Synthetic Old" }).getAttribute("href")).toBe("/staff/frontdesk/conversations?c=ca");
+    await userEvent.click(within(rows()[0]).getByRole("button", { name: "Take over: Synthetic Old" }));
+    await waitFor(() => expect(screen.getByTestId("w-flags").textContent).toContain("4 open · 0 not yet actioned"));
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path).slice(0, 2)).toEqual(["/api/frontdesk/escalations/a1/actions", "/api/frontdesk/escalations/a2/actions"]);
     expect(screen.getByTestId("w-flags").querySelector(".widget__count")?.textContent).toBe("4"); // still open: only a clinician resolves
-    expect(within(screen.getByTestId("w-flags")).getAllByRole("button", { name: /^Take over/ })).toHaveLength(3);
+    expect(within(list()).getAllByRole("button", { name: /^Take over/ })).toHaveLength(4);
   });
 
   it("an unhandled red flag is an alert here too", async () => {

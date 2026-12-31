@@ -4,8 +4,8 @@ import { readPref, writePref } from "../storage";
 // Colour theme, remembered per BROWSER (one key, not per user), so it is the same before and after
 // sign-in. If storage is blocked the choice still applies until the page is closed, and the default
 // is Ocean. Only a colour name is stored.
-export type Palette = "ocean" | "lagoon" | "lilac";
-export const PALETTES: readonly Palette[] = ["ocean", "lagoon", "lilac"];
+export type Palette = "ocean" | "lagoon" | "lilac" | "plum";
+export const PALETTES: readonly Palette[] = ["ocean", "lagoon", "lilac", "plum"];
 export const PALETTE_KEY = "clinic.palette.v1";
 
 export function loadPalette(): Palette {

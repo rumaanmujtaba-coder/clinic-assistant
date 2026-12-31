@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { getCallbacks, setCallbackOutcome } from "../../api/frontdesk";
 import type { CallbackItem, CallbackStatus } from "../../api/types";
-import { fmtDateTime } from "../../format";
+import { fmtDateTime, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
@@ -10,9 +10,13 @@ import { Loading } from "../../components/Loading";
 import { MoreMenu } from "../../components/MoreMenu";
 import { RecordList } from "../../components/RecordList";
 import { Facts, SlideOver } from "../../components/SlideOver";
+import { Segmented } from "../../components/Segmented";
+import { StatRow } from "../../components/StatRow";
+import { SeverityPill, severityTone } from "../../components/StatusBadge";
 import { Group, groupBy, useList } from "../../components/useList";
+import { Waiting, oldest, useAge } from "../../components/Waiting";
 import { When } from "../../components/When";
-import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
 
 const OUTCOMES: Exclude<CallbackStatus, "open">[] = ["called_back", "no_answer", "done"];
 
@@ -32,6 +36,8 @@ export function CallbacksPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<"grouped" | "list">("grouped");
+  const age = useAge();
 
   const load = useCallback(async () => {
     try {
@@ -82,7 +88,14 @@ export function CallbacksPage() {
     ) : (
       <span className="muted">{t("fd.none")}</span>
     );
-  const { shown, toolbar, nothing } = useList(items, {
+  const isOpen = (i: CallbackItem) => i.status === "open";
+  // There is no due time in the data: "overdue" = still waiting from an earlier day.
+  const overdue = (i: CallbackItem) => isOpen(i) && todayLocal(new Date(i.created_at)) < todayLocal();
+  const urgent = (i: CallbackItem) => isOpen(i) && i.urgency === "emergency";
+  const longest = oldest((items ?? []).filter(isOpen), (i) => i.created_at);
+  const count = (f: (i: CallbackItem) => boolean) => (items ?? []).filter(f).length;
+  const { shown, toolbar, nothing, pick } = useList(items, {
+    quick: { emergency: urgent, open: isOpen, overdue, longest: (i) => i.id === longest?.id },
     text: (i) => `${i.phone ?? ""} ${reason(i)}`,
     searchLabel: t("fd.cb.search"),
     filters: [
@@ -113,12 +126,26 @@ export function CallbacksPage() {
       </label>
       <ErrorText k={error} />
       {saved && <p className="saved-note" role="status">{t("fd.cb.saved")}</p>}
+      {items && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "emergency", icon: "flag", label: t("stats.emergencies"), n: count(urgent), flag: count(urgent) > 0, ...pick("emergency") },
+            { key: "open", icon: "callback", label: t("fd.cb.status.open"), n: count(isOpen), ...pick("open") },
+            { key: "overdue", icon: "hourglass", label: t("stats.overdue"), sub: t("stats.overdue.sub"), n: count(overdue), ...pick("overdue") },
+            { key: "longest", icon: "clock", label: t("stats.longest"), n: (longest && age(longest.created_at)) ?? 0, ...pick("longest") },
+          ]}
+        />
+      )}
+      {items && items.length > 0 && (
+        <Segmented label={t("view.label")} value={view} onChange={setView} options={[{ value: "grouped", label: t("view.byUrgency") }, { value: "list", label: t("view.list") }]} />
+      )}
       {toolbar}
       {open && (
         <SlideOver key={open.id} title={phone(open)} onClose={() => setOpenId(null)} testId="cb-detail">
           <Facts
             rows={[
-              [t("fd.col.urgency"), <UrgencyBadge level={open.urgency} />],
+              [t("fd.col.urgency"), <SeverityPill level={open.urgency} />],
               [t("fd.col.reason"), reason(open)],
               [t("fd.cb.status"), status(open)],
               [t("fd.col.time"), <bdi>{fmtDateTime(open.created_at, lang)}</bdi>],
@@ -144,20 +171,22 @@ export function CallbacksPage() {
       ) : shown.length === 0 ? (
         nothing
       ) : (
-        groupBy(shown, (i) => i.urgency, URGENCIES).map(([u, list]) => (
-          <Group key={u} title={t(`urgency.${u}` as MessageKey)} n={list.length}>
+        (view === "list" ? [["all", shown] as [string, CallbackItem[]]] : groupBy(shown, (i) => i.urgency, URGENCIES)).map(([u, list]) => (
+          <Group key={u} title={u === "all" ? t("view.all") : t(`urgency.${u}` as MessageKey)} n={list.length}>
             <RecordList
-              caption={`${t("page.frontdesk.callbacks.title")}: ${t(`urgency.${u}` as MessageKey)}`}
+              caption={`${t("page.frontdesk.callbacks.title")}: ${u === "all" ? t("view.all") : t(`urgency.${u}` as MessageKey)}`}
+              tone={(i) => severityTone(i.urgency)}
               rows={list}
               rowKey={(i) => i.id}
               onOpen={(i) => setOpenId(i.id)}
               selected={openId}
               columns={[
-                { key: "phone", line: 1, header: t("fd.cb.phone"), render: phone },
-                { key: "urgency", line: 1, header: t("fd.col.urgency"), render: (i) => <UrgencyBadge level={i.urgency} /> },
-                { key: "status", line: 1, header: t("fd.cb.status"), render: status },
-                { key: "reason", line: 2, header: t("fd.col.reason"), render: reason },
+                { key: "reason", line: 1, header: t("fd.col.reason"), render: reason },
+                { key: "urgency", line: 1, header: t("fd.col.urgency"), render: (i) => <SeverityPill level={i.urgency} /> },
+                { key: "phone", line: 2, header: t("fd.cb.phone"), render: (i) => <strong>{phone(i)}</strong> },
                 { key: "time", line: 2, header: t("fd.col.time"), render: (i) => <When at={i.created_at} /> },
+                { key: "age", line: 2, header: t("age.label"), render: (i) => (isOpen(i) ? <Waiting since={i.created_at} /> : null) },
+                { key: "status", line: 2, header: t("fd.cb.status"), render: status },
                 { key: "language", line: 2, header: t("fd.cb.language"), render: (i) => (i.language ? language(i.language) : null) },
                 { key: "transcript", line: 2, header: t("fd.cb.transcript"), render: (i) => (i.conversation_id ? transcript(i) : null) },
                 { key: "patient", line: 2, header: t("fd.col.patient"), render: (i) => (i.patient_id || i.phone ? patient(i) : null) },
@@ -167,7 +196,7 @@ export function CallbacksPage() {
                   header: t("fd.cb.actions"),
                   render: (i) => (
                     <>
-                      <Button loading={busy === `${i.id}:called_back`} disabled={busy !== null} onClick={() => void record(i, "called_back")}>
+                      <Button className="btn--sm" loading={busy === `${i.id}:called_back`} disabled={busy !== null} onClick={() => void record(i, "called_back")}>
                         {t("fd.cb.mark.called_back")}
                       </Button>
                       <MoreMenu

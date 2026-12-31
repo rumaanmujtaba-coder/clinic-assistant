@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { chatsNeedingStaff } from "../../layouts/deskCounts";
 import { useLocation } from "react-router";
 import { QUICK_REPLY_KEYS, addToCallbacks, getStaffChat, handBack, listChats, staffQuickReply, staffSay, takeOver, type QuickReplyKey } from "../../api/chat";
 import { ApiError } from "../../api/http";
@@ -11,11 +12,14 @@ import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
+import { StatRow } from "../../components/StatRow";
+import { SeverityPill, severityTone } from "../../components/StatusBadge";
 import { useList } from "../../components/useList";
 import { When } from "../../components/When";
 import { EscalationBanner } from "./EscalationBanner";
 import { groupEscalations } from "./escalationGroups";
-import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { isRedFlag } from "./escalationGroups";
+import { ErrorText, TriageBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Live patient chats (ADR 0023 §4). The list is shown in the server's order: escalated chats
 // first by severity, then chats that asked for a person, then the most recent. Staff can take a
@@ -162,7 +166,15 @@ export function ConversationsPage() {
   const listed = [...(list ?? []).filter((c) => !c.ended), ...endedChats.filter((c) => showEnded || c.id === sel)];
   const answers = (c: ChatSummary) => (c.ended ? "ended" : c.mode);
   // The server's order stays (escalated first): no sorting here.
-  const { shown, toolbar, nothing } = useList(list === null ? null : listed, {
+  const flag = (c: ChatSummary) => !c.ended && c.escalated && isRedFlag(c.urgency);
+  const needs = (c: ChatSummary) => chatsNeedingStaff([c]).length > 0;
+  const human = (c: ChatSummary) => !c.ended && c.mode === "human";
+  const ai = (c: ChatSummary) => !c.ended && c.mode === "ai";
+  const call = (c: ChatSummary) => !c.ended && c.channel === "voice";
+  const count = (f: (c: ChatSummary) => boolean) => (list ?? []).filter(f).length;
+  const { shown, toolbar, nothing, pick } = useList(list === null ? null : listed, {
+    quick: { flags: flag, needs, human, ai, call },
+    startQuick: new URLSearchParams(search).get("show"),
     text: (c) => `${c.patient_name ?? t("fd.redflag.unverified")} ${c.mrn ?? ""}`,
     searchLabel: t("fd.chat.search"),
     filters: [
@@ -182,6 +194,18 @@ export function ConversationsPage() {
       </div>
       <p className="muted">{t("page.frontdesk.conversations.body")}</p>
       <ErrorText k={error} />
+      {list && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "flags", icon: "flag", label: t("stats.redFlagChats"), n: count(flag), flag: count(flag) > 0, ...pick("flags") },
+            { key: "needs", icon: "hourglass", label: t("home.desk.chats"), n: count(needs), ...pick("needs") },
+            { key: "human", icon: "taken", label: t("stats.withStaff"), sub: t("stats.withStaff.sub"), n: count(human), ...pick("human") },
+            { key: "ai", icon: "bot", label: t("stats.withAssistant"), n: count(ai), ...pick("ai") },
+            { key: "call", icon: "phone", label: t("stats.callsNow"), n: count(call), ...pick("call") },
+          ]}
+        />
+      )}
       <div className="fd-split">
         <section aria-labelledby="conv-list-h" className="stack">
           <h2 id="conv-list-h">{t("fd.chat.list")}</h2>
@@ -212,6 +236,7 @@ export function ConversationsPage() {
                     className={`conv-item${sel === c.id ? " conv-item--active" : ""}`}
                     aria-current={sel === c.id || undefined}
                     data-escalated={c.escalated || undefined}
+                    data-tone={severityTone(c.urgency, c.escalated)}
                     onClick={() => {
                       setSel(c.id);
                       setBlocked(null);
@@ -227,14 +252,10 @@ export function ConversationsPage() {
                       <span dir="auto" className="conv-item__name">{c.patient_name ?? t("fd.redflag.unverified")}</span>
                       <When at={c.last_activity} />
                     </span>{" "}
-                    <UrgencyBadge level={c.urgency === "routine" ? "info" : c.urgency} />{" "}
-                    {c.triage && (
-                      <>
-                        <TriageBadge level={c.triage} confirmed={Boolean(c.triage_confirmed)} />{" "}
-                      </>
-                    )}
+                    {c.urgency !== "routine" && <><SeverityPill level={c.urgency} escalation={c.escalated} />{" "}</>}
                     <span className="muted conv-item__meta">
                       {c.mrn && <><bdi className="nowrap">{c.mrn}</bdi>{" · "}</>}
+                      {c.triage && <><TriageBadge level={c.triage} confirmed={Boolean(c.triage_confirmed)} />{" · "}</>}
                       {c.channel === "voice" ? `${t("fd.call.badge")} · ` : ""}
                       <span data-testid={c.ended ? "conv-ended" : undefined}>{t(c.ended ? "fd.chat.ended" : c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
                       {c.waiting_staff ? ` · ${t("fd.waitingStaff")}` : c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
@@ -261,19 +282,10 @@ export function ConversationsPage() {
                   onDone={() => void getStaffChat(token, view.id).then(setView)}
                 />
               ))}
+              <div className="conv-bar">
               <p className="conv-mode">
                 <strong>{t("fd.chat.mode")}:</strong> <span className={`badge${!ended && view.mode === "human" ? " badge--accent" : ""}`} data-testid="conv-mode">{t(ended ? "fd.chat.ended" : view.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
               </p>
-              {ended && (
-                <EndedPanel
-                  view={view}
-                  busy={busy}
-                  refused={endedRefused === view.id}
-                  callback={callback}
-                  onCallback={() => void queueCallback()}
-                />
-              )}
-              <div className="row">
                 {view.mode === "ai" ? (
                   <Button loading={busy} disabled={ended} onClick={() => void run(() => takeOver(token, view.id))} data-testid="conv-takeover">
                     {t("fd.chat.takeOver")}
@@ -284,6 +296,15 @@ export function ConversationsPage() {
                   </Button>
                 )}
               </div>
+              {ended && (
+                <EndedPanel
+                  view={view}
+                  busy={busy}
+                  refused={endedRefused === view.id}
+                  callback={callback}
+                  onCallback={() => void queueCallback()}
+                />
+              )}
               {refused === view.id && view.mode === "human" && (
                 <p className="field__error" role="alert" data-testid="handback-refused">
                   {t("fd.chat.handbackRefused")}

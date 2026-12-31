@@ -27,10 +27,11 @@ select.input--patient { min-block-size: var(--touch-min); }
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-block-size: var(--touch-min); padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
-  background: var(--color-surface); cursor: pointer;
+  background: var(--color-surface); cursor: pointer; box-shadow: var(--shadow-ctl);
 }
 .choice input { inline-size: 20px; block-size: 20px; accent-color: var(--color-accent); margin: 0; }
-.choice:has(input:checked) { border-color: var(--color-accent); border-width: 2px; font-weight: 600; }
+.choice:hover { box-shadow: var(--shadow-ctl-hover); }
+.choice:has(input:checked) { border-color: var(--color-cta); border-width: 2px; font-weight: 600; }
 
 /* ---- Front desk ----------------------------------------------------------------------- */
 .page-head { justify-content: space-between; }
@@ -48,10 +49,10 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; inline-size: 100%;
   padding: var(--space-2) var(--space-3); text-align: start; cursor: pointer;
   background: var(--color-surface); color: var(--color-text);
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); box-shadow: var(--shadow-ctl);
 }
-.hit:hover { background: var(--color-surface-2); }
-.hit--selected { border: 2px solid var(--color-accent); }
+.hit:hover { background: var(--color-surface-2); box-shadow: var(--shadow-ctl-hover); }
+.hit--selected { border: 2px solid var(--color-cta); background: var(--color-cta-soft); }
 .hit__name { font-weight: 600; }
 
 /* Nastaliq is tall: give selects room so Urdu option text is not clipped. */
@@ -67,15 +68,22 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .conv-item {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); inline-size: 100%; text-align: start;
   padding: var(--space-3) var(--space-4); min-block-size: var(--touch-min);
-  border: 1px solid var(--color-divider); border-inline-start: 4px solid var(--color-divider); border-radius: var(--radius-md);
+  border: 1px solid var(--color-divider); border-inline-start: 6px solid var(--color-border-control); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
   background: var(--color-surface); color: var(--color-text); cursor: pointer; font: inherit;
+  transition: box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
-.conv-item:hover { background: var(--color-surface-2); }
+.conv-item[data-tone="warning"] { border-inline-start-color: var(--color-warning-fg); }
+.conv-item[data-tone="review"] { border-inline-start-color: var(--color-accent); }
+.conv-item:hover { box-shadow: var(--shadow-2); }
 .conv-item__name { flex: 1 1 100%; font-weight: 600; }
 .conv-item__meta { flex: 1 1 100%; font-size: var(--text-sm); }
 :root[lang="ur"] .conv-item__meta { font-size: var(--text-md); }
-.conv-item--active { background: var(--color-accent-soft); border: 2px solid var(--color-accent); border-inline-start-width: 6px; }
+/* Selected: the ring changes, the severity stripe stays. */
+.conv-item--active { background: var(--color-cta-soft); border-block-color: var(--color-cta); border-inline-end-color: var(--color-cta); outline: 1px solid var(--color-cta); }
+.conv-item--active .muted { color: var(--color-text); }
 .conv-mode { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.conv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.conv-bar p { margin: 0; }
 .composer { padding-block-start: var(--space-4); border-block-start: 1px solid var(--color-divider); }
 
 /* Patient chat: the conversation is the page; choices are large, full-width buttons. */
@@ -168,7 +176,6 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 /* ---- Lists (stage 3) -------------------------------------------------------------------- */
 .pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .sms-to { font-weight: 500; }
-.inbound-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
 .conv-item__top { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
 .conv-item__top .conv-item__name { flex: 1 1 0; min-inline-size: 6em; }
 .conv-item__top time { font-size: var(--text-sm); color: var(--color-text-muted); }
@@ -186,16 +193,18 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 .slot-tile__time { white-space: nowrap; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
 .slot-tile__name { font-weight: 600; }
 button.slot-tile { cursor: pointer; color: var(--color-text); }
+button.slot-tile { box-shadow: var(--shadow-ctl); transition: box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease); }
+button.slot-tile:hover { box-shadow: var(--shadow-ctl-hover); }
 .slot-tile--open { background: var(--color-surface); border: 1px dashed var(--color-border-control); }
-.slot-tile--open[aria-pressed="true"] { border: 2px solid var(--color-accent); background: var(--color-accent-soft); }
-.slot-tile--booked { background: var(--color-accent-soft); color: var(--color-on-accent-soft); }
+.slot-tile--open[aria-pressed="true"] { border: 2px solid var(--color-cta); background: var(--color-cta-soft); }
+.slot-tile--booked { background: var(--color-accent-soft); color: var(--color-on-accent-soft); border-color: var(--color-border-control); }
 .slot-tile--booked[aria-expanded="true"] { border-color: var(--color-accent); }
 button.slot-tile:hover { border-color: var(--color-accent); }
 .week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: var(--space-2); align-items: start; }
 .week__day { display: flex; flex-direction: column; gap: var(--space-2); min-inline-size: 0; padding: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
 .week__day h2, .week__day p { margin: 0; font-size: var(--text-md); }
 .week__day p { font-size: var(--text-sm); }
-.week__open { inline-size: 100%; min-block-size: var(--touch-min); padding: 0 var(--space-2); text-align: start; cursor: pointer; background: none; border: 0; border-radius: var(--radius-sm); color: var(--color-accent); font: inherit; font-weight: 700; }
+.week__open { inline-size: 100%; min-block-size: var(--touch-min); padding: 0 var(--space-2); text-align: start; cursor: pointer; background: none; border: 1px solid var(--color-divider); border-radius: var(--radius-sm); color: var(--color-accent); font: inherit; font-weight: 700; }
 .week__open:hover { background: var(--color-surface-2); }
 .week__open[aria-current] { background: var(--color-accent-soft); color: var(--color-on-accent-soft); }
 .slots--week { grid-template-columns: minmax(0, 1fr); }

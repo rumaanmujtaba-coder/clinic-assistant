@@ -9,6 +9,8 @@ import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Facts, SlideOver } from "../../components/SlideOver";
+import { Segmented } from "../../components/Segmented";
+import { StatRow } from "../../components/StatRow";
 import { groupBy, useList } from "../../components/useList";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { ApptBadge } from "../../components/StateBadges";
@@ -169,7 +171,13 @@ export function SchedulePage() {
     setMode("day");
   }
 
-  const { shown, toolbar, nothing } = useList(rows, {
+  const booked = (r: Row) => r.appointment?.status === "booked";
+  const free = (r: Row) => r.status === "open";
+  const missed = (r: Row) => r.appointment?.status === "no_show";
+  const seen = (r: Row) => r.appointment?.status === "completed";
+  const count = (f: (r: Row) => boolean) => (rows ?? []).filter(f).length;
+  const { shown, toolbar, nothing, pick } = useList(rows, {
+    quick: { booked, free, missed, seen },
     text: (r) => `${r.provider_name} ${r.appointment ? `${r.appointment.patient_name} ${r.appointment.mrn}` : ""}`,
     searchLabel: t("fd.schedule.search"),
     filters: [
@@ -192,13 +200,7 @@ export function SchedulePage() {
         </Button>
       </div>
       <div className="row sched-nav">
-        <div className="row" role="group" aria-label={t("fd.schedule.viewLabel")}>
-          {(["day", "week"] as const).map((m) => (
-            <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => setMode(m)}>
-              {t(`fd.schedule.view.${m}`)}
-            </button>
-          ))}
-        </div>
+        <Segmented label={t("fd.schedule.viewLabel")} value={mode} onChange={setMode} options={(["day", "week"] as const).map((m) => ({ value: m, label: t(`fd.schedule.view.${m}`) }))} />
         <TextInput label={t("fd.schedule.date")} kind="date" value={date} onChange={(e) => setDate(e.target.value)} />
         <div className="row">
           <button type="button" className="icon-btn" disabled={!valid} aria-label={t(`fd.schedule.prev.${mode}`)} title={t(`fd.schedule.prev.${mode}`)} onClick={() => setDate(addDays(date, -stepDays))}>
@@ -222,6 +224,17 @@ export function SchedulePage() {
       )}
       <ErrorText k={error} />
 
+      {rows && rows.length > 0 && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "booked", icon: "appointments", label: t("appt.status.booked"), n: count(booked), ...pick("booked") },
+            { key: "free", icon: "addDay", label: t("stats.free"), n: count(free), ...pick("free") },
+            { key: "seen", icon: "done", label: t("appt.status.completed"), n: count(seen), ...pick("seen") },
+            { key: "missed", icon: "person", label: t("appt.status.no_show"), n: count(missed), ...pick("missed") },
+          ]}
+        />
+      )}
       <section className="card stack" aria-labelledby="fd-book-h">
         <h2 id="fd-book-h" ref={bookRef} tabIndex={-1}>
           {t("fd.book.title")}

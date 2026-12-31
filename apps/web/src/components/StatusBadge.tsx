@@ -30,6 +30,29 @@ export function RedFlagCount({ n }: { n: number }) {
   );
 }
 
+export type Tone = "flag" | "warning" | "review" | "none";
+
+/** The one colour of a card: an emergency, and every urgent ESCALATION, is a red flag (L-3, ADR 0040);
+ * another urgent item is a warning. The same tone gives the pill and the stripe. */
+export function severityTone(level: string, escalation = false): Tone {
+  if (level === "emergency" || (escalation && level === "urgent")) return "flag";
+  return level === "urgent" ? "warning" : level === "review" || level === "soon" ? "review" : "none";
+}
+const LEVEL_ICON: Record<string, string> = { emergency: "‼", urgent: "⚠", review: "◔", soon: "◔", info: "ℹ", routine: "○" };
+const TONE_CLASS: Record<Tone, string> = { flag: "badge--redflag", warning: "badge--warning", review: "badge--accent", none: "" };
+
+/** How serious, once per card: symbol + word. */
+export function SeverityPill({ level, escalation = false }: { level: string; escalation?: boolean }) {
+  const { t, tOr } = useI18n();
+  const tone = severityTone(level, escalation);
+  return (
+    <span className={`badge ${TONE_CLASS[tone]}`} data-urgency={level} data-kind={tone === "flag" ? "redFlag" : undefined}>
+      <span className="badge__icon" aria-hidden="true">{LEVEL_ICON[level] ?? "ℹ"}</span>
+      <span className="badge__text">{tOr(`urgency.${level}`, t("urgency.info"))}</span>
+    </span>
+  );
+}
+
 export function StatusBadge({ kind }: { kind: BadgeKind }) {
   const { t } = useI18n();
   const b = BADGES[kind];

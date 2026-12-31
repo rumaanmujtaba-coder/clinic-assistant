@@ -1,6 +1,7 @@
 import { getAiQuality, type DayCounts, type EvalRow } from "../../api/admin";
 import { fmtDay, fmtDayShort } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { StatRow } from "../../components/StatRow";
 import { Table, type Column } from "../../components/Table";
 import { RecordList, type RecordColumn } from "../../components/RecordList";
 import { useList } from "../../components/useList";
@@ -95,6 +96,14 @@ export function QualityPage() {
         <>
           <p className="muted">{t("admin.q.window", { days: data.window.days })}</p>
 
+          <StatRow
+            label={t("stats.label")}
+            items={[
+              { key: "failsafe", icon: "taken", label: t("admin.q.failsafe"), n: Object.values(data.failsafe_handoffs.totals).reduce((a, b) => a + (b ?? 0), 0), sub: t("admin.q.window", { days: data.window.days }) },
+              { key: "effective", icon: "templates", label: t("stats.templatesInEffect"), n: data.templates.effective },
+              { key: "overrides", icon: "review", label: t("stats.guardOverrides"), n: data.templates.overrides.length },
+            ]}
+          />
           <Section id="q-escalations" title={t("admin.q.escalationsBySource")}>
             <DayTable caption={t("admin.q.escalationsBySource")} rows={data.escalations_by_source} keys={SOURCES} label={(k) => t(`admin.source.${k}` as MessageKey)} />
           </Section>

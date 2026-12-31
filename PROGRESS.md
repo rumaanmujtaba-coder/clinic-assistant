@@ -1,5 +1,34 @@
 # Progress
 
+## Session handoff (2026-12-31, UI refresh 4: Plum, tactile controls, summary figures; NOT live)
+
+**Done (web code and docs only; on top of `ui-refresh3`, which is live):**
+- Fourth theme **Plum**, light and dark. Its pop accent is orchid, not tangerine (reason: ADR 0019, amendment UI refresh 4).
+- Every control has a border, shadow, lift, pressed state and a 3 px focus ring, in all themes.
+- Pages lead with summary figures that filter the list. Alert lists: reason as title, one severity pill, a stripe,
+  "waiting 2 days", "New today" / "Older", one button plus "⋯".
+- Home pages: the red-flag box is a tile, first in the grid; it opens the newest items in a slide-over.
+- SMS simulate card on top of the outbox. "Add a patient" on the Waitlist opens in a panel.
+- Rules: `docs/design/ui-guidelines.md` v5.
+
+**Checked:** 854 web unit tests, `tsc`, H17-C1, and 995 browser tests (axe in all four themes, light / dark, EN / UR,
+desktop and phone width) on the build in `apps/web/dist-preview`; pre-commit.
+
+**During the work H17-C1 failed once:** one new rule in `components.css` named the red-flag banner class. The rule was
+moved to `alerts/redflag.css`; the safety test was not changed.
+
+**Tests changed on purpose (not safety tests):** three in `frontdesk.test.tsx` and `refresh2.test.tsx` described the old
+layout (pill order, "Simulate reply", the home box). New: `refresh4.test.tsx`.
+
+**Limits (each would need a backend change):** the Waitlist cannot show "booked today" (the endpoint returns only waiting
+and offered entries). Replying "2" to an offer is not a decline: the server sends it to the front-desk queue. Callbacks
+have no due time, so "overdue" means "asked before today".
+
+**Not checked:** the full Python test suite (web-only session); nobody but Claude Code has looked at the pages.
+
+**Waiting for the owner:** deploy, a look at the pages, and a native-speaker check of 72 new or changed Urdu strings
+(last section of `docs/design/urdu-strings-to-check.md`).
+
 ## Session handoff (2026-12-31, UI refresh stage 3: list pages; NOT live)
 
 **Done (web code and docs only; includes the review fixes below):** every list page uses one layout: cards, a toolbar

@@ -13,9 +13,11 @@ import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { ApptBadge } from "../../components/StateBadges";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { StatRow } from "../../components/StatRow";
 import { Loading } from "../../components/Loading";
 import { BookingResultView, type ResultKind } from "../../patient/BookingResultView";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
+import { When } from "../../components/When";
 import { usePatientSession } from "../../patient/PatientSession";
 import { SlotFinder } from "../../patient/SlotFinder";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
@@ -178,6 +180,8 @@ export function AppointmentsPage() {
     }
   }
 
+  const upcoming = (items ?? []).filter((a) => a.status === "booked" && new Date(a.starts_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+
   return (
     <div className="stack">
       <h1>{t("book.appts.title")}</h1>
@@ -207,6 +211,13 @@ export function AppointmentsPage() {
         </>
       ) : (
         <>
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "upcoming", icon: "calendar", label: t("stats.upcoming"), n: upcoming.length },
+            ...(upcoming[0] ? [{ key: "next", icon: "clock" as const, label: t("home.next"), n: <When at={upcoming[0].starts_at} /> }] : []),
+          ]}
+        />
         <ul className="appt-list" aria-label={t("book.appts.title")}>
           {items.map((a) => {
             const active = a.status === "booked" && new Date(a.starts_at).getTime() > Date.now();

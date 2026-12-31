@@ -16,6 +16,7 @@
 .redflag-banner__content { flex: 1 1 280px; }
 .redflag-banner__title { margin: 0 0 var(--space-1); font-size: var(--text-lg); font-weight: 600; }
 .redflag-banner__meta { margin: 0; }
+.redflag-banner .reason__i, .redflag-banner .reason:is(:hover, :focus-visible) .reason__i { color: inherit; }
 .redflag-banner__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* Patient emergency (/call): the strongest element on the page. */
@@ -31,18 +32,28 @@
 .btn--emergency:hover:not(:disabled) { filter: brightness(1.06); }
 .btn--emergency-secondary { background: transparent; color: var(--color-redflag-fg); border-color: var(--color-redflag-fg); }
 
-/* "Red flag" status badge: the only SOLID badge, so it stands out from the soft ones in every theme. */
-/* Home pages: every open red flag in ONE compact box, above everything else. */
-.redflag-panel { display: block; }
-.redflag-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
-.redflag-panel__head h2 { margin: 0; font-size: var(--text-lg); }
-.redflag-panel a { display: inline-flex; align-items: center; min-block-size: var(--touch-min); margin-inline-start: auto; color: inherit; font-weight: 600; }
-.redflag-panel ul { list-style: none; margin: 0; padding: 0; }
-.redflag-panel li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); border-block-start: 1px solid var(--color-redflag); }
-.redflag-panel__what { flex: 1 1 240px; min-inline-size: 0; overflow-wrap: anywhere; }
-.redflag-panel__what > * { display: block; }
-.redflag-panel .btn { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
-.redflag-panel .btn:hover:not(:disabled) { filter: brightness(1.06); }
+/* Home pages: the first tile. The only one with a filled tint, a thick edge and a solid button. */
+.widget.red-tile { background: var(--color-redflag-bg); color: var(--color-redflag-fg); border: 2px solid var(--color-redflag); border-inline-start-width: 8px; box-shadow: var(--shadow-2); }
+.widget.red-tile, .widget.red-tile:hover { inset-block-start: 0; transition: none; } /* never moves */
+.widget.red-tile:hover { border-color: var(--color-redflag); }
+.red-tile .widget__icon { background: var(--color-redflag); color: var(--color-on-redflag); font-size: var(--text-lg); font-weight: 700; }
+.red-tile__state { font-weight: 700; }
+.red-tile__newest { overflow-wrap: anywhere; }
+.red-tile__go { position: relative; align-self: flex-start; margin-block-start: auto; background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }
 
+/* The Live queue can hold many banners: a white card with a thick stripe and a red edge instead of a
+ * filled box. Still the only red-edged, full-width cards on the page, on top, with a solid red button. */
+.flag-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.flag-stack .redflag-banner { background: var(--color-surface); border-inline-start-width: 8px; box-shadow: var(--shadow-2); }
+
+/* Red-flag rows and summary figures: a stripe in the reserved colour. */
+.rec[data-tone="flag"]::before { background: var(--color-redflag); }
+.conv-item[data-tone="flag"] { border-inline-start-color: var(--color-redflag); }
+.stat--flag { border-inline-start: 6px solid var(--color-redflag); }
+.stat.stat--flag[aria-pressed="true"] { border-inline-start-color: var(--color-redflag); } /* selected: the stripe stays red */
+.stat--flag .stat__n { color: var(--color-redflag-fg); }
+.stat--flag:not([aria-pressed="true"]) .widget__icon { background: var(--color-redflag); color: var(--color-on-redflag); }
+
+/* "Red flag" status badge: the only SOLID badge, so it stands out from the soft ones in every theme. */
 .badge--count { gap: var(--space-1); padding: 0 var(--space-2); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .badge--redflag { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }

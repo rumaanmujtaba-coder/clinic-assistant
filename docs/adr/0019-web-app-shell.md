@@ -153,3 +153,18 @@ fixes the tokens, the reserved red-flag colour (H17), RTL and the component inve
   browser on rows already loaded: no new API and no extra audited reads.
 - The schedule's week view reads seven days with the existing one-day endpoint (seven requests, not audited reads).
 - No new dependency. The Audit log and Templates pages stay placeholders: no endpoint serves their data.
+
+## Amendment (2026-12-31, UI refresh 4)
+
+- **Fourth colour theme, Plum** (light and dark, optional). Unlike the others it also has its own canvas, text, borders
+  and shadows, for higher contrast. Ocean stays the default; Ocean, Lagoon and Lilac keep their colours.
+- **Pop accent: orchid `#B81CCB` / `#EE82FA`, not the requested tangerine.** The owner asked for tangerine `#F97316`
+  unless it could not stay distinct from the status colours. It cannot: its hue lies between amber and red, its CIEDE2000
+  difference from the dark red flag is 16 (8 with deuteranopia), and white text on it is 2.8:1. Orchid keeps 30 or more
+  from the main red, amber and green in both modes, also with protanopia and deuteranopia (`tests/contrast.test.ts`).
+- **New tokens** `--color-cta*`, `--color-count-*`, `--color-nav-*`: the accent for controls is separate from the accent
+  for structure. It is never used on a status, an alert or a stripe.
+- **Home pages:** the red-flag box is now a tile of the same size as the others, first in the grid and the only filled
+  one. H17-C1 does not ask for the full banner on home pages, so its test is unchanged. The banners, with their three
+  audited actions (H17-C2), stay on the Live queue, in the server's order (H17-C3).
+- No new dependency, endpoint, audited read or feature.

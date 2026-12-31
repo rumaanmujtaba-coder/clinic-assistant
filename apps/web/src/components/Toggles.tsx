@@ -39,7 +39,7 @@ export function LanguageToggle() {
   );
 }
 
-const PALETTE_LABEL = { ocean: "toggle.palette.ocean", lagoon: "toggle.palette.lagoon", lilac: "toggle.palette.lilac" } as const;
+const PALETTE_LABEL = { ocean: "toggle.palette.ocean", lagoon: "toggle.palette.lagoon", lilac: "toggle.palette.lilac", plum: "toggle.palette.plum" } as const;
 
 export function PaletteToggle() {
   const { t } = useI18n();

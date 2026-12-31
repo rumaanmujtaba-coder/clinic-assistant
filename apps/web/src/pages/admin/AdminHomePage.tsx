@@ -56,7 +56,7 @@ export function AdminHomePage() {
       </div>
       {readAt && <p className="muted">{t("home.admin.asOf", { time: isolate(fmtDateTime(readAt, lang)) })}</p>}
       <div className="bento">
-        <Widget to="/staff/admin/operations" icon="operations" title={t("home.admin.today")} state={ops.state} wide testId="w-today">
+        <Widget to="/staff/admin/operations" icon="operations" title={t("home.admin.today")} state={ops.state} testId="w-today">
           <dl className="kv stats">
             {tiles.map(([k, v]) => (
               <div className="kv__row" key={k}>
@@ -98,7 +98,7 @@ export function AdminHomePage() {
             </p>
           )}
         </Widget>
-        <Widget to="/staff/admin/quality" icon="chart" title={t("home.admin.escalations")} state={quality.state} empty={days.length === 0 ? t("home.admin.noDays") : undefined} wide testId="w-quality">
+        <Widget to="/staff/admin/quality" icon="chart" title={t("home.admin.escalations")} state={quality.state} empty={days.length === 0 ? t("home.admin.noDays") : undefined} testId="w-quality">
           <DayBars days={days} label={t("home.admin.escalations")} />
           {days.length > 0 && (
             <p className="muted bars__range">

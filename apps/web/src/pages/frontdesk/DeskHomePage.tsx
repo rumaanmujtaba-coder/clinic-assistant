@@ -1,17 +1,20 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router";
 import { listChats } from "../../api/chat";
 import { getCallbacks, getOutbox, getQueue, getSchedule, getWaitlist } from "../../api/frontdesk";
 import type { ProviderSchedule } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { RedFlagWidget } from "../../components/RedFlagWidget";
+import { QuickLinks } from "../../components/QuickLinks";
+import { SeverityPill } from "../../components/StatusBadge";
 import { useLoad } from "../../components/useLoad";
 import { Rows, Widget } from "../../components/Widget";
 import { fmtTime, isolate, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { chatsNeedingStaff, homeRedFlags } from "../../layouts/deskCounts";
 import { recordAlertAction } from "./recordAlertAction";
-import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
+import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
 
 const FRONT = "/staff/frontdesk";
 const EVERY = 10_000;
@@ -32,6 +35,7 @@ function TakeOver({ ids, conversationId, patient, onDone }: { ids: string[]; con
   return (
     <div>
       <Button
+        className="btn--sm"
         loading={busy}
         aria-label={t("home.flags.takeOver", { patient })}
         onClick={async () => {
@@ -55,9 +59,9 @@ function TakeOver({ ids, conversationId, patient, onDone }: { ids: string[]; con
 }
 
 // Front-desk home: what is waiting, from the same lists as the full pages; every card opens its page.
-// Red flags are one compact box above everything (owner decision 2026-12-31); the full banners, with
+// Red flags are the first tile, in the reserved look (owner decision 2026-12-31); the full banners, with
 // all three actions, are on the Live queue (H17-C2). A flag leaves the "waiting" count only when the
-// server has recorded an action, and leaves the box only when a clinician has resolved it.
+// server has recorded an action, and leaves the tile only when a clinician has resolved it.
 export function DeskHomePage() {
   const { t, lang } = useI18n();
   const token = useStaffToken();
@@ -69,7 +73,9 @@ export function DeskHomePage() {
   const sms = useLoad(useCallback(() => getOutbox(token), [token]), 60_000);
 
   const flags = homeRedFlags(queue.data ?? []);
+  const toDo = flags.filter((g) => g.pendingIds.length > 0).length;
   const waiting = chatsNeedingStaff(chats.data ?? []);
+  const taken = (chats.data ?? []).filter((c) => !c.ended && c.mode === "human");
   const next = nextBooked(schedule.data ?? []);
   const offers = (waitlist.data ?? []).filter((w) => w.offer);
   const time = (iso: string) => <bdi className="tnum">{fmtTime(iso, lang)}</bdi>;
@@ -82,29 +88,56 @@ export function DeskHomePage() {
           {t("fd.refresh")}
         </Button>
       </div>
-      <RedFlagWidget
-        state={queue.state}
-        waiting={flags.filter((g) => g.pendingIds.length > 0).length}
-        to={`${FRONT}/queue`}
-        seeAll="home.flags.seeQueue"
-        testId="w-flags"
-        flags={flags.map((g) => ({
-          key: g.key,
-          severity: g.severity,
-          codes: g.reasons,
-          patient: g.patient,
-          at: g.latestAt,
-          note: g.pendingIds.length ? undefined : t("home.flags.recorded"),
-          action: <TakeOver ids={g.pendingIds.length ? g.pendingIds : g.ids} conversationId={g.conversationId} patient={g.patient ?? t("fd.redflag.unverified")} onDone={queue.reload} />,
-        }))}
+      <QuickLinks
+        items={[
+          { to: `${FRONT}/schedule`, icon: "addDay", label: t("quick.book") },
+          { to: `${FRONT}/waitlist?add=1`, icon: "addPerson", label: t("quick.waitlist") },
+          { to: `${FRONT}/patients`, icon: "person", label: t("quick.find") },
+          { to: `${FRONT}/outbox`, icon: "sms", label: t("quick.sms") },
+        ]}
       />
       <div className="bento">
-        <Widget to={`${FRONT}/conversations`} icon="chats" title={t("home.desk.chats")} count={waiting.length} state={chats.state} empty={waiting.length === 0 ? t("home.desk.chats.none") : undefined} testId="w-chats">
+        <RedFlagWidget
+          state={queue.state}
+          waiting={toDo}
+          summary={t("home.flags.waiting", { open: flags.length, n: toDo })}
+          to={`${FRONT}/queue`}
+          goTo="home.flags.openQueue"
+          testId="w-flags"
+          flags={flags.map((g) => {
+            const who = g.patient ?? t("fd.redflag.unverified");
+            return {
+              key: g.key,
+              severity: g.severity,
+              codes: g.reasons,
+              patient: g.patient,
+              at: g.latestAt,
+              state: t(g.pendingIds.length ? "home.flags.notActioned" : "home.flags.actioned"),
+              action: (
+                <>
+                  <TakeOver ids={g.pendingIds.length ? g.pendingIds : g.ids} conversationId={g.conversationId} patient={who} onDone={queue.reload} />
+                  {g.conversationId && <Link className="btn btn--secondary btn--sm" aria-label={t("home.flags.view", { patient: who })} to={`${FRONT}/conversations?c=${encodeURIComponent(g.conversationId)}`}>{t("esc.view")}</Link>}
+                </>
+              ),
+            };
+          })}
+        />
+        <Widget to={`${FRONT}/conversations?show=needs`} icon="chats" title={t("home.desk.chats")} count={waiting.length} state={chats.state} empty={waiting.length === 0 ? t("home.desk.chats.none") : undefined} testId="w-chats">
           <Rows>
             {waiting.slice(0, 3).map((c) => (
               <li key={c.id}>
                 <span dir="auto">{c.patient_name ?? t("fd.redflag.unverified")}</span>
-                <UrgencyBadge level={c.urgency} />
+                <SeverityPill level={c.urgency} escalation={c.escalated} />
+              </li>
+            ))}
+          </Rows>
+        </Widget>
+        <Widget to={`${FRONT}/conversations?show=human`} icon="taken" title={t("home.desk.taken")} count={taken.length} state={chats.state} empty={taken.length === 0 ? t("home.desk.taken.none") : undefined} testId="w-taken">
+          <Rows>
+            {taken.slice(0, 3).map((c) => (
+              <li key={c.id}>
+                <span dir="auto">{c.patient_name ?? t("fd.redflag.unverified")}</span>
+                {time(c.last_activity)}
               </li>
             ))}
           </Rows>
@@ -119,9 +152,9 @@ export function DeskHomePage() {
             ))}
           </Rows>
         </Widget>
-        <Widget to={`${FRONT}/schedule`} icon="calendar" title={t("home.desk.schedule")} count={next.length} state={schedule.state} empty={next.length === 0 ? t("home.desk.schedule.none") : undefined} wide testId="w-schedule">
+        <Widget to={`${FRONT}/schedule`} icon="calendar" title={t("home.desk.schedule")} count={next.length} state={schedule.state} empty={next.length === 0 ? t("home.desk.schedule.none") : undefined} testId="w-schedule">
           <Rows>
-            {next.slice(0, 5).map((s) => (
+            {next.slice(0, 3).map((s) => (
               <li key={s.slot_id}>
                 <strong>{time(s.starts_at)}</strong>
                 <span className="grow" dir="auto">{s.appointment!.patient_name}</span>
@@ -130,7 +163,7 @@ export function DeskHomePage() {
             ))}
           </Rows>
         </Widget>
-        <Widget to={`${FRONT}/waitlist`} icon="hourglass" title={t("home.desk.offers")} count={offers.length} state={waitlist.state} empty={offers.length === 0 ? t("home.desk.offers.none") : undefined} testId="w-offers">
+        <Widget to={`${FRONT}/waitlist?show=offers`} icon="hourglass" title={t("home.desk.offers")} count={offers.length} state={waitlist.state} empty={offers.length === 0 ? t("home.desk.offers.none") : undefined} testId="w-offers">
           <Rows>
             {offers.slice(0, 3).map((w) => (
               <li key={w.id}>

@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
+import { Icon } from "./Icon";
 import { mergeReasons, reasonText, type Reason } from "../reasons";
 
-// Plain words for a code; the raw code is a small tooltip on hover, keyboard focus or tap, for
+// Plain words for a code, with a small "i" after them; the raw code is a small tooltip on hover, keyboard focus or tap, for
 // staff who need it. Escape hides the tooltip, never the reason. It is placed in the window
 // (position: fixed), so a panel cannot cut it off, and follows its text when the page scrolls (Tab
 // to a code further down scrolls the page).
@@ -30,6 +31,7 @@ export function CodeTip({ text, codes }: Reason) {
   return (
     <span ref={ref} className="reason" tabIndex={0} aria-describedby={id} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
       {text}
+      <span className="reason__i" aria-hidden="true"><Icon name="info" size={14} /></span>
       <code id={id} role="tooltip" dir="ltr" className="reason__code" hidden={!open} style={at ?? undefined}>{codes.join(", ")}</code>
     </span>
   );

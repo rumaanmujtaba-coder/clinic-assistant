@@ -1,6 +1,7 @@
 # UI guidelines
 
-- **Status:** v4 (2026-12-31, "stage 3"): list pages as cards with a toolbar, details and a "⋯" menu (section 8a). v3 (2026-12-31, "UI refresh 2"): three colour themes, home pages, app shell, Lucide icons, Plus
+- **Status:** v5 (2026-12-31, "UI refresh 4"): fourth theme Plum with one pop accent, tactile controls, summary figures on top of every
+  page, one severity pill and a stripe per card, compact red-flag tile on home pages. v4 (2026-12-31, "stage 3"): list pages as cards with a toolbar, details and a "⋯" menu (section 8a). v3 (2026-12-31, "UI refresh 2"): three colour themes, home pages, app shell, Lucide icons, Plus
   Jakarta Sans (owner decisions of 2026-12-31). v2 (2026-12-30): the voice orb and `/call`. v1: Phase 1 (2026-12-01).
 - **Source of truth:** `apps/web/src/theme/tokens.css` (and `palettes.css` for the optional themes). The gallery (`/staff/components`) shows the
   components in both themes and both languages.
@@ -31,9 +32,9 @@ stored server-side; patients' in a try/catch-guarded `localStorage`.
 
 ### Colour themes
 
-**Ocean is the default; Lagoon and Lilac are optional** (theme menu, on every page). Each has light and dark. Only
-colours differ: layout, components and every other token are shared, and in light mode so are the canvas, cards and
-text. The choice is kept per browser (`clinic.palette.v1`); without storage it lasts until the page is closed, and
+**Ocean is the default; Lagoon, Lilac and Plum are optional** (theme menu, on every page). Each has light and dark. Only
+colours and shadow strength differ: layout, components and every other token are shared. In light mode Ocean, Lagoon
+and Lilac also share the canvas, cards and text; Plum has its own canvas, text and borders. The choice is kept per browser (`clinic.palette.v1`); without storage it lasts until the page is closed, and
 the fallback is Ocean. Themes never change the status or red-flag colours.
 
 | Token | Ocean light / dark | Lagoon light / dark | Lilac light / dark |
@@ -42,6 +43,28 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 | `--color-accent-soft` | `#DFEBFB` / `#17365A` | `#D6EEEE` / `#11403F` | `#EBE6F6` / `#3A3158` |
 | `--color-fresh` | `#12B5C6` / `#4FD3DF` | `#6C72F1` / `#9BA0FF` | `#4FA0A8` / `#7CC4C8` |
 | dark `--color-bg` / `-surface` | `#0B1420` / `#132132` | `#0A1618` / `#122427` | `#16131F` / `#211D2E` |
+
+**Plum** (high contrast, calm, one pop accent):
+
+| Share | Token | Light | Dark |
+|---|---|---|---|
+| 60% canvas | `--color-bg` / `--color-surface` | `#F5F3F5` / `#FFFFFF` | `#15121B` / `#211C2B` |
+| 30% structure | `--color-text` / `--color-text-muted` | `#1E1B24` / `#4B4557` | `#F4F1F8` / `#C8BFD6` |
+| | `--color-accent`: navigation, links, focus ring | `#6D28D9` | `#C4A7FF` |
+| | `--color-divider` / `--color-border-control` | `#C9C3D1` / `#6E667C` | `#50465F` / `#9C91B1` |
+| under 5% pop | `--color-cta` / `--color-on-cta` | `#B81CCB` / `#FFFEFF` | `#EE82FA` / `#2B0633` |
+| | `--color-cta-soft`: selected card or figure | `#F9E6FC` | `#471A52` |
+
+### The accent rule
+
+- **The call-to-action tokens (`--color-cta*`, `--color-count-*`) are for controls only:** the main button, a pressed
+  chip or segment, a selected row or figure, a count next to a menu entry. **Never on a status badge, an alert, a severity
+  stripe or a chart.** `tests/refresh4.test.tsx` checks the stylesheets for this.
+- In Ocean, Lagoon and Lilac they are the theme's own accent, so those themes look as before. Only Plum sets them apart.
+- **Orchid, not tangerine** (owner's fallback rule). Tangerine `#F97316` lies between amber and red; next to the dark
+  red flag `#FF6F61` the difference is 16 (CIEDE2000), and 8 with deuteranopia, and white text on it is only 2.8:1.
+  Orchid keeps 30 or more from the main red, amber and green in both modes, also with protanopia and deuteranopia.
+  `tests/contrast.test.ts` computes it.
 
 ### Colour (Ocean; the light neutrals are shared by all themes)
 
@@ -77,10 +100,25 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 | Font families | `--font-sans`: **Plus Jakarta Sans** (400, 500, 600, 700), then `system-ui, sans-serif`. `--font-urdu`: **Noto Nastaliq Urdu**, then Plus Jakarta Sans, `serif` |
 | Font sizes | `--text-sm` 14 · `--text-md` 16 · `--text-lg` 18 · `--text-xl` 22 · `--text-2xl` 28 · `--text-3xl` 34 px (one per page: the live status). Patient surfaces use 18 px as the base size |
 | Line height | Latin 1.5. **Urdu (Nastaliq) 2.0**, because its tall glyphs clip at Latin line heights. Urdu uses one size step larger than English (`--text-sm` is 16 px in Urdu). `--line-tight` (1.25, headings and large labels) becomes 2.0 in Urdu |
+| Tactile | `--shadow-ctl` / `--shadow-ctl-hover` (controls), `--lift` -2 px (cards), `--lift-ctl` -1 px, `--press` 0.97 |
 | Elevation | `--shadow-1` cards, `--shadow-2` the main panel, `--shadow-3` drawers and dialogs. In dark mode 1 and 2 are mostly a light top edge (depth comes from the surfaces) |
-| Motion | `--motion-fast` 120 ms, `--motion-base` 200 ms, `--ease` `cubic-bezier(.2,0,0,1)`, `--motion-calm` 2400 ms (one breath of the voice orb, nothing else). All 0 ms under reduced motion |
+| Motion | `--motion-fast` 150 ms, `--motion-base` 200 ms, `--ease` `cubic-bezier(.2,0,0,1)`, `--motion-calm` 2400 ms (one breath of the voice orb, nothing else). All 0 ms under reduced motion |
 | Touch | `--touch-min` 44 px (every button, input, select and chip, staff pages too), `--tabbar` 72 px, `--touch-key` 64 px (phone keypad keys) |
-| Focus | 2 px `--color-accent` outline, 2 px offset, always visible on keyboard focus |
+| Focus | `--focus-width` 3 px `--color-accent` outline, 2 px offset, always visible on keyboard focus |
+
+### States of everything that can be clicked
+
+| State | Look |
+|---|---|
+| Rest | 1 px border (`--color-border-control`), soft shadow, pointer cursor |
+| Hover | 1 to 2 px up, stronger shadow, accent border |
+| Pressed | scale 0.97 |
+| Selected | filled with `--color-cta` (chip, segment) or `--color-cta-soft` with a `--color-cta` edge (row, figure), plus `aria-pressed` |
+| Focus | 3 px ring, 2 px away from the control |
+| Disabled, or a figure of 0 | flat, no lift, no pointer |
+
+About 150 ms. Under reduced motion nothing moves. **Red-flag tiles and banners never move**, hover included.
+Rows and widgets lift with `inset-block-start`, not `transform`: a transform would trap the fixed tooltips and menus.
 
 ## 3. Safety colours and status (hazard H17)
 
@@ -92,11 +130,18 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 - **Red-flag alerts:**
   - A full-width banner on a `--color-redflag-bg` fill with a 4 px `--color-redflag` start
     border, an icon and plain-language text: what, which patient, when.
+  - On the Live queue, which can hold many: a card with an 8 px red stripe, a red edge and a solid red button
+    instead of the filled box.
   - `role="alert"`.
   - Identical in both modes and unmistakable in both.
   - **Cannot be dismissed without an action**: *Take over*, *Assign to clinician* or *Call
     patient*. Each action is audited. No close button, no auto-hide.
   - Never shown as a toast. Toasts are for non-critical confirmations only.
+- **One severity pill per card** (`SeverityPill`): Emergency, Urgent, Review or Info. "Red flag" is not said a second time.
+  An emergency, and an urgent escalation, use the reserved red; any other urgent item is amber.
+- **A stripe instead of a box:** the start edge of a card has the severity colour, always together with the pill.
+- **Home pages:** the red flag is the first tile, as large as the others, and the only filled one with a thick red edge
+  and a solid button. It says "20 open · 0 not yet actioned" and the newest reason, and opens a slide-over with the items.
 - **Patient in an emergency (`/call`):** `PatientEmergencyNotice`, in the same reserved red with icon
   and text, `role="alert"` and no controls. While it shows, the call panel loses its tint and the
   orb shrinks and stops, so nothing competes with it.
@@ -173,6 +218,10 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 | Replying indicator | "The assistant is replying…", only while the assistant (not staff) has the chat |
 | Emergency message in chat | the approved advice in the reserved red with icon and "Emergency"; the text is never changed |
 | Offer countdown | time left, rounded down; display only, the server decides |
+| Summary figures (`StatRow`) | the row a page leads with: icon, figure, name. Pressing one filters the list; pressing it again clears that. Only from data already loaded; a list that cannot be read shows **no figures**; a 0 cannot be pressed |
+| Quick actions (`QuickLinks`) | pills at the top of the front-desk home for things to start |
+| Segmented control (`Segmented`) | two or three views of the same data (day / week, by urgency / list) |
+| Waiting time (`Waiting`) | "waiting 5 min / 2 days" beside the time; the exact time stays in the details |
 | Count tiles (`stats`) | admin counts: number, then its name |
 | Saved note | "✓" and text as a toast (7 s, takes no clicks, `role="status"`); with reduced motion it stays in the page. Never for anything critical |
 | Loading | the word "Loading…" with still grey bars |
@@ -185,7 +234,8 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 | Patient banner | name, DOB, record id, verification status; sticky in staff views |
 | AI disclosure bar | persistent on patient surfaces |
 | Toggles | language (اردو / English) and light / dark (system / light / dark) in view in the header; colour themes in a menu that says "Theme" |
-| Red-flag box (home pages) | ONE compact box: waiting flags first, then newest, three shown; the full banners stay on the Live queue. In the menu: a small red count |
+| Red-flag tile (home pages) | first in the grid (section 3). Slide-over: up to 10 items, not yet actioned first, then newest; Take over (front desk) and View. The full banners stay on the Live queue. In the menu: a small red count |
+| Home grid (`bento`) | 1 column on phones, then 2, 3 and 4 by width; equal heights per row; 2 while a slide-over is open |
 | Dialog | confirm (approve, takeover); focus-trapped |
 | Empty state, citation chip | |
 
@@ -204,6 +254,11 @@ compared by column (admin counts, memory, limiter).
 - **Toolbar (`useList`)**: search, filters (chips up to five choices, a drop-down above that), sort, and always the
   count ("3 of 12 shown"), so a filter never hides rows unnoticed. It works on the rows already loaded and asks the
   server for nothing. A chosen filter stays visible even when no row has that value any more.
+- **Alert lists** (Live queue, Escalations, Callbacks, Triage, Review queue): the reason in plain words is the title, then
+  one pill; patient or "Not verified yet", channel and time are one quiet line; one compact button, the rest in "⋯".
+  Live chats keep the patient as the title, because that list has no reason.
+- **"New today" and "Older"**: the server's order is kept inside each group. Both are always open, and the heading of
+  "Older" shows how many red flags are in it.
 - **Safety**: the Live queue, Live chats and Escalations keep the server's order and offer no sorting (H17-C3). Search
   and filters never touch the red-flag banners. Callback groups always run from emergency down.
 - **Triage**: a draft opens only when it is chosen; after a level is saved the next patient's draft does not open by
@@ -211,7 +266,7 @@ compared by column (admin counts, memory, limiter).
 - **Review queue**: a draft that was opened stays loaded when hidden or filtered out, so an unsaved edit is not lost.
 - **Details (`SlideOver`)**: section 8. It takes the focus and gives it back. Escape closes it, except while typing.
 - **Codes in words**: reasons (`reasons.ts`), templates (`templates.ts`, `tpl.*`), services and states (`svc.*`,
-  `code.*`). The raw code is a small tooltip (hover, focus or tap). An unknown code keeps its own words.
+  `code.*`). The raw code is behind a small "i" (hover, focus or tap); no dotted underlines. An unknown code keeps its own words.
 
 ## 9. The voice orb and the call page
 

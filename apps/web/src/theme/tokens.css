@@ -1,8 +1,8 @@
 /* Design tokens: docs/design/ui-guidelines.md §2 (values copied exactly; contrast is
  * re-checked by tests/contrast.test.ts and by axe in e2e/a11y.spec.ts).
  * Components use tokens only, never raw colour values.
- * Colour themes: Ocean is the default and lives here; Lagoon and Lilac are in palettes.css and
- * change colours only.
+ * Colour themes: Ocean is the default and lives here; Lagoon, Lilac and Plum are in palettes.css
+ * and change colours only (Plum: elevation too).
  * Mode: follows prefers-color-scheme; data-theme="light|dark" on <html> overrides it
  * (also on any element: the component gallery shows both themes side by side).
  *
@@ -35,9 +35,22 @@
   --color-redflag-fg: #8C1D18;
   --color-redflag-bg: #FDECEA;
 
+  /* Controls (buttons, pressed chips, selected rows, counts). The same as the brand colours, except
+   * in Plum, which gives them its own pop accent (palettes.css). Never for a status or an alert. */
+  --color-cta: var(--color-accent);
+  --color-on-cta: var(--color-on-accent);
+  --color-cta-soft: var(--color-accent-soft);
+  --color-on-cta-soft: var(--color-on-accent-soft);
+  --color-count-bg: var(--color-fresh-soft);
+  --color-count-fg: var(--color-fresh-fg);
+  --color-nav-bg: var(--color-accent-soft);
+  --color-nav-fg: var(--color-on-accent-soft);
+
   --shadow-1: 0 1px 2px rgb(16 28 44 / .04), 0 4px 16px rgb(16 28 44 / .05);
   --shadow-2: 0 2px 4px rgb(16 28 44 / .05), 0 14px 36px rgb(16 28 44 / .10);
   --shadow-3: 0 16px 48px rgb(16 28 44 / .20); /* drawers, menus and dialogs only */
+  --shadow-ctl: 0 1px 2px rgb(16 28 44 / .12); /* anything you can press */
+  --shadow-ctl-hover: 0 4px 12px rgb(16 28 44 / .18);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -68,13 +81,16 @@
   --line-urdu: 2.0;
   --line-tight: 1.25; /* headings and large labels; becomes --line-urdu in Urdu (below) */
 
-  --motion-fast: 120ms;
+  --motion-fast: 150ms;
   --motion-base: 200ms;
   --motion-calm: 2400ms; /* one breath of the voice orb; nothing else may use it */
   --ease: cubic-bezier(.2, 0, 0, 1);
 
-  --focus-width: 2px; /* the colour is always --color-accent of the nearest theme (base.css) */
+  --focus-width: 3px; /* the colour is always --color-accent of the nearest theme (base.css) */
   --focus-offset: 2px;
+  --lift: -2px; /* hover: cards and tiles; controls move half of it */
+  --lift-ctl: -1px;
+  --press: .97; /* pressed */
   --touch-min: 44px;
   --tabbar: 72px; /* bottom navigation on phones */
   --touch-key: 64px; /* phone keypad keys */
@@ -111,9 +127,19 @@
     --color-on-redflag: #2B0905;
     --color-redflag-fg: #FFB4AB;
     --color-redflag-bg: #3B1411;
+    --color-cta: var(--color-accent);
+    --color-on-cta: var(--color-on-accent);
+    --color-cta-soft: var(--color-accent-soft);
+    --color-on-cta-soft: var(--color-on-accent-soft);
+    --color-count-bg: var(--color-fresh-soft);
+    --color-count-fg: var(--color-fresh-fg);
+    --color-nav-bg: var(--color-accent-soft);
+    --color-nav-fg: var(--color-on-accent-soft);
     --shadow-1: inset 0 1px 0 rgb(255 255 255 / .05);
     --shadow-2: inset 0 1px 0 rgb(255 255 255 / .07), 0 14px 36px rgb(0 0 0 / .35);
     --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
+    --shadow-ctl: 0 1px 2px rgb(0 0 0 / .45);
+    --shadow-ctl-hover: 0 4px 12px rgb(0 0 0 / .55);
   }
 }
 
@@ -141,9 +167,19 @@
   --color-on-redflag: #2B0905;
   --color-redflag-fg: #FFB4AB;
   --color-redflag-bg: #3B1411;
+  --color-cta: var(--color-accent);
+  --color-on-cta: var(--color-on-accent);
+  --color-cta-soft: var(--color-accent-soft);
+  --color-on-cta-soft: var(--color-on-accent-soft);
+  --color-count-bg: var(--color-fresh-soft);
+  --color-count-fg: var(--color-fresh-fg);
+  --color-nav-bg: var(--color-accent-soft);
+  --color-nav-fg: var(--color-on-accent-soft);
   --shadow-1: inset 0 1px 0 rgb(255 255 255 / .05);
   --shadow-2: inset 0 1px 0 rgb(255 255 255 / .07), 0 14px 36px rgb(0 0 0 / .35);
   --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
+  --shadow-ctl: 0 1px 2px rgb(0 0 0 / .45);
+  --shadow-ctl-hover: 0 4px 12px rgb(0 0 0 / .55);
 }
 
 /* WCAG 2.3.1 and the guidelines: all motion is 0 under reduced motion. */

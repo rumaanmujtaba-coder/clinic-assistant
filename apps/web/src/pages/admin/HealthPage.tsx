@@ -1,6 +1,7 @@
 import { getHealth, type EndpointRow } from "../../api/admin";
 import { useI18n } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
+import { StatRow } from "../../components/StatRow";
 import { Table } from "../../components/Table";
 import { HealthBadge, serviceKind, type HealthKind } from "../../components/HealthBadge";
 import { RecordList } from "../../components/RecordList";
@@ -32,6 +33,15 @@ export function HealthPage() {
               </AlertBanner>
             </div>
           ))}
+          <StatRow
+            label={t("stats.label")}
+            items={[
+              { key: "services", icon: "health", label: t("stats.servicesUp"), n: <bdi>{data.services.filter((s) => s.status === "up").length} / {data.services.length}</bdi> },
+              { key: "models", icon: "components", label: t("stats.modelsMatch"), n: <bdi>{data.endpoints.filter((e) => pinKind(e) === "up").length} / {data.endpoints.length}</bdi> },
+              { key: "memory", icon: "chart", label: t("admin.h.memAvailable"), sub: <HealthBadge kind={mem.status} />, n: mem.host ? t("admin.unit.gib", { n: num(mem.host.mem_available_gib, 0) }) : "—" },
+              { key: "chain", icon: "audit", label: t("admin.h.auditChain"), n: <HealthBadge kind={chain.state} />, sub: chain.result ? <HealthBadge kind={chain.result.intact ? "intact" : "broken"} /> : null },
+            ]}
+          />
           <Section id="h-services" title={t("admin.h.services")}>
             <RecordList
               caption={t("admin.h.services")}

@@ -10,6 +10,7 @@ import { TextArea } from "../../components/Field";
 import { StatusBadge } from "../../components/StatusBadge";
 import { CodeTip } from "../../components/Reasons";
 import { RecordList } from "../../components/RecordList";
+import { StatRow } from "../../components/StatRow";
 import { useList } from "../../components/useList";
 import { When } from "../../components/When";
 import { ErrorText, PatientSearch, staffErrorKey, useStaffToken } from "./shared";
@@ -76,7 +77,8 @@ export function MessagesPage() {
     const text = t(m.block_kind === "clinical" ? "fd.messages.notSentClinical" : m.block_kind === "unavailable" ? "fd.messages.notSentUnavailable" : "fd.messages.notSentShort");
     return m.reason_code ? <CodeTip text={text} codes={[m.reason_code]} /> : <span>{text}</span>;
   };
-  const { shown, toolbar, nothing } = useList(history, {
+  const { shown, toolbar, nothing, pick } = useList(history, {
+    quick: { sent: (m) => m.status === "sent", blocked: (m) => m.status === "blocked" },
     text: (m) => `${m.author} ${m.body}`,
     searchLabel: t("fd.messages.search"),
     filters: [{ key: "status", label: t("fd.col.status"), get: (m) => m.status, name: (v) => t(v === "blocked" ? "fd.messages.notSentShort" : "fd.messages.statusSent") }],
@@ -131,6 +133,13 @@ export function MessagesPage() {
             <p className="empty-state">{t("fd.messages.none")}</p>
           ) : (
             <>
+              <StatRow
+                label={t("stats.label")}
+                items={[
+                  { key: "sent", icon: "send", label: t("fd.messages.statusSent"), n: history.filter((m) => m.status === "sent").length, ...pick("sent") },
+                  { key: "blocked", icon: "blocked", label: t("fd.messages.notSentShort"), n: history.filter((m) => m.status === "blocked").length, ...pick("blocked") },
+                ]}
+              />
               {toolbar}
               {shown.length === 0 ? (
                 nothing

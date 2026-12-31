@@ -21,10 +21,13 @@ import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { Select, TextArea, TextInput } from "../../components/Field";
 import { Reasons } from "../../components/Reasons";
-import { StatusBadge } from "../../components/StatusBadge";
+import { SeverityPill, StatusBadge, severityTone } from "../../components/StatusBadge";
 import { MoreMenu } from "../../components/MoreMenu";
 import { RecordList } from "../../components/RecordList";
-import { useList } from "../../components/useList";
+import { Segmented } from "../../components/Segmented";
+import { StatRow } from "../../components/StatRow";
+import { Waiting, oldest, useAge } from "../../components/Waiting";
+import { Group, byAge, useList } from "../../components/useList";
 import { When } from "../../components/When";
 import { reasonText } from "../../reasons";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
@@ -62,13 +65,9 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
 }
 
 function Severity({ e }: { e: Pick<ClinicianEscalation, "severity"> }) {
-  return (
-    <span className="row">
-      {e.severity === "emergency" && <StatusBadge kind="redFlag" />}
-      <UrgencyBadge level={e.severity} />
-    </span>
-  );
+  return <SeverityPill level={e.severity} escalation />;
 }
+const isFlag = (e: ClinicianEscalation) => e.severity !== "review";
 
 function Assignee({ e }: { e: Pick<ClinicianEscalation, "assignee" | "assigned_to_me" | "any_clinician"> }) {
   const { t } = useI18n();
@@ -365,9 +364,11 @@ export function EscalationsPage() {
   const token = useStaffToken();
   const [items, setItems] = useState<ClinicianEscalation[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [filter, setFilter] = useState<Filter>(new URLSearchParams(useLocation().search).get("assigned") === "me" ? "mine" : "all");
+  const params = new URLSearchParams(useLocation().search);
+  const age = useAge();
+  const [filter, setFilter] = useState<Filter>(params.get("assigned") === "me" ? "mine" : "all");
   const [filters, setFilters] = useState<EscFilters>(NO_FILTERS);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(params.get("open")); // ?open=<id>: from the home page
   const [detailRev, setDetailRev] = useState(0);
   const [clinicians, setClinicians] = useState<ClinicianOption[]>([]);
   const [loading, setLoading] = useState(false);
@@ -415,13 +416,19 @@ export function EscalationsPage() {
   const mine = items?.filter((i) => i.assigned_to_me) ?? [];
   const rows = filter === "mine" ? mine : (items ?? []);
   // The server's order stays (emergencies first): no sorting here.
-  const { shown, toolbar, nothing } = useList(rows, {
+  const review = (i: ClinicianEscalation) => i.severity === "review";
+  const unassigned = (i: ClinicianEscalation) => !i.assignee;
+  const longest = oldest(rows, (i) => i.raised_at);
+  const count = (f: (i: ClinicianEscalation) => boolean) => rows.filter(f).length;
+  const { shown, toolbar, nothing, pick } = useList(rows, {
+    quick: { flags: isFlag, review, unassigned, longest: (i) => i.id === longest?.id },
+    startQuick: params.get("show"),
     text: (i) => `${i.patient?.name ?? t("esc.unverified")} ${i.reason_codes.map((c) => reasonText(c, t)).join(" ")}`,
     searchLabel: t("esc.search"),
     filters: [{ key: "level", label: t("esc.col.severity"), get: (i) => i.severity, name: (v) => t(`urgency.${v}` as MessageKey) }],
   });
   const opener = useRef<HTMLElement | null>(null);
-  const fresh = useRef(false);
+  const fresh = useRef(selected !== null);
   function view(id: string) {
     opener.current = document.activeElement as HTMLElement | null;
     fresh.current = true;
@@ -438,15 +445,28 @@ export function EscalationsPage() {
       </div>
       <p className="muted">{t("page.clinician.escalations.body")}</p>
       {!isClinician && <p className="muted" data-testid="esc-nurse-intro">{t("esc.nurseNote")}</p>}
-      <div className="row" role="group" aria-label={t("esc.filter")}>
-        <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-          {t("esc.filter.all", { n: items?.length ?? 0 })}
-        </button>
-        {isClinician && (
-          <button type="button" className="chip" aria-pressed={filter === "mine"} onClick={() => setFilter("mine")} data-testid="esc-filter-mine">
-            {t("esc.filter.mine", { n: mine.length })}
-          </button>
-        )}
+      {items && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "flags", icon: "flag", label: t("home.desk.redFlags"), n: count(isFlag), flag: count(isFlag) > 0, ...pick("flags") },
+            { key: "unassigned", icon: "addPerson", label: t("stats.unassigned"), n: count(unassigned), ...pick("unassigned") },
+            ...(isClinician ? [{ key: "mine", icon: "person" as const, label: t("home.clinical.mine"), n: mine.length, pressed: filter === "mine", onClick: () => setFilter(filter === "mine" ? "all" : "mine") }] : []),
+            { key: "review", icon: "review", label: t("fd.review.label"), n: count(review), ...pick("review") },
+            { key: "longest", icon: "clock", label: t("stats.longest"), n: (longest && age(longest.raised_at)) ?? 0, ...pick("longest") },
+          ]}
+        />
+      )}
+      <div>
+        <Segmented
+          label={t("esc.filter")}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: t("esc.filter.all", { n: items?.length ?? 0 }) },
+            ...(isClinician ? [{ value: "mine" as const, label: t("esc.filter.mine", { n: mine.length }), testId: "esc-filter-mine" }] : []),
+          ]}
+        />
       </div>
       <fieldset className="esc-filters toolbar" data-testid="esc-filters">
         <legend>{t("esc.filters")}</legend>
@@ -526,55 +546,64 @@ export function EscalationsPage() {
       ) : shown.length === 0 ? (
         nothing
       ) : (
-        <RecordList
-          caption={t(filter === "mine" ? "esc.captionMine" : "esc.caption")}
-          rows={shown}
-          rowKey={(i) => i.id}
-          onOpen={(i) => view(i.id)}
-          selected={selected}
-          columns={[
-            { key: "severity", line: 1, header: t("esc.col.severity"), render: (i) => <Severity e={i} /> },
-            { key: "patient", line: 1, header: t("esc.col.patient"), render: (i) => (i.patient?.name ? <span dir="auto">{i.patient.name}</span> : <StatusBadge kind="unverified" />) },
-            { key: "reasons", line: 2, header: t("esc.col.reasons"), render: (i) => <Reasons codes={i.reason_codes} /> },
-            { key: "raised", line: 2, header: t("esc.col.raised"), render: (i) => <When at={i.raised_at} /> },
-            { key: "channel", line: 2, header: t("esc.col.channel"), render: (i) => t(i.conversation_channel === "voice" ? "esc.channel.voice" : "esc.channel.chat") },
-            {
-              key: "triage",
-              line: 2,
-              header: t("esc.col.triage"),
-              render: (i) =>
-                i.triage ? (
-                  <>
-                    {t("esc.col.triage")}: <UrgencyBadge level={i.triage.urgency} /> ({t(i.triage.state === "approved" ? "esc.triage.confirmed" : "esc.triage.draft")})
-                  </>
-                ) : null,
-            },
-            { key: "assignee", line: 2, header: t("esc.col.assignee"), render: (i) => <>{t("esc.col.assignee")}: <Assignee e={i} /></> },
-            {
-              key: "actions",
-              line: "end",
-              header: t("esc.col.actions"),
-              render: (i) => (
-                <EscActions
-                  e={i}
-                  clinicians={clinicians}
-                  where="row"
-                  isClinician={isClinician}
-                  name={i.patient?.name ?? t("esc.unverified")}
-                  lead={
-                    <Button variant="secondary" aria-pressed={selected === i.id} onClick={() => view(i.id)} data-testid="esc-view">
-                      {t("esc.view")}
-                    </Button>
-                  }
-                  onChanged={() => {
-                    void load();
-                    setDetailRev((r) => r + 1);
-                  }}
-                />
-              ),
-            },
-          ]}
-        />
+        byAge(shown, (i) => i.raised_at).map(([part, list]) => {
+          const name = t(part === "new" ? "group.newToday" : "group.older");
+          return (
+            <Group key={part} title={name} n={list.length} flags={list.filter(isFlag).length}>
+              <RecordList
+                caption={`${t(filter === "mine" ? "esc.captionMine" : "esc.caption")}: ${name}`}
+                rows={list}
+                rowKey={(i) => i.id}
+                onOpen={(i) => view(i.id)}
+                selected={selected}
+                tone={(i) => severityTone(i.severity, true)}
+                columns={[
+                  { key: "reasons", line: 1, header: t("esc.col.reasons"), render: (i) => (i.reason_codes.length ? <Reasons codes={i.reason_codes} /> : t("fd.redflag.noReason")) },
+                  { key: "severity", line: 1, header: t("esc.col.severity"), render: (i) => <Severity e={i} /> },
+                  { key: "patient", line: 2, header: t("esc.col.patient"), render: (i) => (i.patient?.name ? <span dir="auto">{i.patient.name}</span> : <StatusBadge kind="unverified" />) },
+                  { key: "channel", line: 2, header: t("esc.col.channel"), render: (i) => t(i.conversation_channel === "voice" ? "esc.channel.voice" : "esc.channel.chat") },
+                  { key: "raised", line: 2, header: t("esc.col.raised"), render: (i) => <When at={i.raised_at} /> },
+                  { key: "age", line: 2, header: t("age.label"), render: (i) => <Waiting since={i.raised_at} /> },
+                  {
+                    key: "triage",
+                    line: 2,
+                    header: t("esc.col.triage"),
+                    render: (i) =>
+                      i.triage ? (
+                        <>
+                          {t("esc.col.triage")}: {t(`urgency.${i.triage.urgency}` as MessageKey)} ({t(i.triage.state === "approved" ? "esc.triage.confirmed" : "esc.triage.draft")})
+                        </>
+                      ) : null,
+                  },
+                  { key: "assignee", line: 2, header: t("esc.col.assignee"), render: (i) => <>{t("esc.col.assignee")}: <Assignee e={i} /></> },
+                  {
+                    key: "actions",
+                    line: "end",
+                    header: t("esc.col.actions"),
+                    render: (i) => (
+                      <EscActions
+                        e={i}
+                        clinicians={clinicians}
+                        where="row"
+                        isClinician={isClinician}
+                        name={i.patient?.name ?? t("esc.unverified")}
+                        lead={
+                          <Button variant="secondary" className="btn--sm" aria-pressed={selected === i.id} onClick={() => view(i.id)} data-testid="esc-view">
+                            {t("esc.view")}
+                          </Button>
+                        }
+                        onChanged={() => {
+                          void load();
+                          setDetailRev((r) => r + 1);
+                        }}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </Group>
+          );
+        })
       )}
     </div>
   );

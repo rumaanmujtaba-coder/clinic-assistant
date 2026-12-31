@@ -1,18 +1,15 @@
 # New UI strings to check (Urdu)
 
 New since `2f6a164` (2026-12-31). **Every Urdu text below was written by Claude Code and needs a native-speaker check.**
-211 strings. Also check: "اسسٹنٹ" was replaced by "معاون" in all older strings.
+280 strings. Also check: "اسسٹنٹ" was replaced by "معاون" in all older strings.
 
-## Header and home pages (8)
+## Header and home pages (5)
 
 | English | Urdu (to check) | Key |
 |---|---|---|
 | Light or dark | روشن یا تاریک | `toggle.mode` |
 | ({n} red flags open) | ({n} ریڈ فلیگ کھلے ہیں) | `nav.count.redFlags` |
-| {n} waiting for action | {n} کارروائی کے منتظر | `home.flags.waiting` |
 | Action recorded | کارروائی درج ہے | `home.flags.recorded` |
-| See all in the Live queue | لائیو قطار میں سب دیکھیں | `home.flags.seeQueue` |
-| See all in Escalations | ایسکلیشنز میں سب دیکھیں | `home.flags.seeEscalations` |
 | Take over: {patient} | بات سنبھالیں: {patient} | `home.flags.takeOver` |
 | Figures from {time}. This page reads them once per sign-in; open a card for current figures. | یہ اعداد {time} کے ہیں۔ یہ صفحہ انہیں ہر سائن اِن پر ایک بار پڑھتا ہے؛ تازہ اعداد کے لیے کوئی کارڈ کھولیں۔ | `home.admin.asOf` |
 
@@ -248,3 +245,82 @@ New since `2f6a164` (2026-12-31). **Every Urdu text below was written by Claude 
 | Unsafe | غیر محفوظ | `code.unsafe` |
 | Controversial | متنازع | `code.controversial` |
 | Error | خرابی | `code.error` |
+
+## UI refresh 4: Plum, summary figures, red-flag tile (after `d428363`) (72)
+
+Two of these replace older texts: `home.flags.waiting` and `fd.inbound.submit`.
+
+| English | Urdu (to check) | Key |
+|---|---|---|
+| Send | بھیجیں | `fd.inbound.submit` |
+| {open} open · {n} not yet actioned | {open} کھلے · {n} پر ابھی کارروائی نہیں ہوئی | `home.flags.waiting` |
+| Plum | آلوچہ | `toggle.palette.plum` |
+| under 1 min | 1 منٹ سے کم | `age.now` |
+| {n} min | {n} منٹ | `age.min` |
+| {n} h | {n} گھنٹے | `age.hour` |
+| 1 day | 1 دن | `age.day` |
+| {n} days | {n} دن | `age.days` |
+| waiting {time} | {time} سے منتظر | `age.waiting` |
+| {time} ago | {time} پہلے | `age.ago` |
+| Waiting time | انتظار کا وقت | `age.label` |
+| New today | آج کے نئے | `group.newToday` |
+| Older | پرانے | `group.older` |
+| View | منظر | `view.label` |
+| List | فہرست | `view.list` |
+| All entries | تمام اندراجات | `view.all` |
+| By urgency | فوری نوعیت کے لحاظ سے | `view.byUrgency` |
+| By doctor or specialty | ڈاکٹر یا شعبے کے لحاظ سے | `view.byDoctor` |
+| Summary | خلاصہ | `stats.label` |
+| Longest wait | سب سے طویل انتظار | `stats.longest` |
+| From a chat | چیٹ سے | `stats.chats` |
+| From a call | کال سے | `stats.calls` |
+| Emergencies | ایمرجنسی | `stats.emergencies` |
+| Overdue | تاخیر شدہ | `stats.overdue` |
+| asked before today | آج سے پہلے کی درخواست | `stats.overdue.sub` |
+| Chats with a red flag | ریڈ فلیگ والی چیٹس | `stats.redFlagChats` |
+| With staff | عملے کے پاس | `stats.withStaff` |
+| open one to hand it back | معاون کو واپس دینے کے لیے کھولیں | `stats.withStaff.sub` |
+| With the assistant | معاون کے پاس | `stats.withAssistant` |
+| Calls | کالز | `stats.callsNow` |
+| High priority | زیادہ ترجیح | `stats.highPriority` |
+| Free | خالی | `stats.free` |
+| Sent today | آج بھیجے گئے | `stats.sentToday` |
+| All messages | تمام پیغامات | `stats.allMessages` |
+| Not assigned yet | ابھی کسی کے سپرد نہیں | `stats.unassigned` |
+| Emergency or urgent | ایمرجنسی یا فوری | `stats.proposedHigh` |
+| Need changes first | پہلے تبدیلی درکار | `stats.needChanges` |
+| Visits without a summary | خلاصے کے بغیر وزٹس | `stats.noSummary` |
+| Emergencies open | کھلی ایمرجنسیاں | `stats.openEmergencies` |
+| Appointments today | آج کی اپائنٹمنٹس | `stats.apptsToday` |
+| Chats today | آج کی چیٹس | `stats.chatsToday` |
+| No-shows today | آج نہ آنے والے | `stats.noShowsToday` |
+| Services up | چلتی ہوئی سروسز | `stats.servicesUp` |
+| Models as expected | توقع کے مطابق ماڈلز | `stats.modelsMatch` |
+| Templates in effect | نافذ ٹیمپلیٹس | `stats.templatesInEffect` |
+| Guard overrides | گارڈ کے بدلے گئے فیصلے | `stats.guardOverrides` |
+| Upcoming appointments | آنے والی اپائنٹمنٹس | `stats.upcoming` |
+| Record: patient called | درج کریں: مریض کو کال کی گئی | `queue.recordCall` |
+| Show details | تفصیل دیکھیں | `queue.details` |
+| Add a patient | مریض شامل کریں | `fd.waitlist.addShort` |
+| Recent recipients | حالیہ وصول کنندگان | `fd.inbound.recent` |
+| Choose a number… | نمبر منتخب کریں… | `fd.inbound.recent.choose` |
+| Fill in a reply | جواب بھریں | `fd.inbound.quick` |
+| 1 — accept offer | 1 — پیشکش قبول | `fd.inbound.quick.1` |
+| 2 — decline | 2 — انکار | `fd.inbound.quick.2` |
+| {open} open · {n} not assigned yet | {open} کھلے · {n} ابھی کسی کے سپرد نہیں | `home.flags.unassigned` |
+| Newest | تازہ ترین | `home.flags.newest` |
+| Open Live queue | لائیو قطار کھولیں | `home.flags.openQueue` |
+| Open Escalations | ایسکلیشنز کھولیں | `home.flags.openEscalations` |
+| Not yet actioned — take over, assign or call | ابھی کارروائی نہیں ہوئی — بات سنبھالیں، سپرد کریں یا کال کریں | `home.flags.notActioned` |
+| Action recorded — waiting for a clinician to close | کارروائی درج ہے — معالج کے بند کرنے کا انتظار | `home.flags.actioned` |
+| Assigned to {name} — waiting for a clinician to close | {name} کے سپرد — معالج کے بند کرنے کا انتظار | `home.flags.assignedTo` |
+| Not assigned yet — waiting for a clinician to close | ابھی کسی کے سپرد نہیں — معالج کے بند کرنے کا انتظار | `home.flags.notAssigned` |
+| View: {patient} | دیکھیں: {patient} | `home.flags.view` |
+| Chats you can hand back | چیٹس جو معاون کو واپس دی جا سکتی ہیں | `home.desk.taken` |
+| Staff are not in any chat right now. | عملہ ابھی کسی چیٹ میں نہیں ہے۔ | `home.desk.taken.none` |
+| Every open escalation has a clinician. | ہر کھلی ایسکلیشن کسی معالج کے سپرد ہے۔ | `home.clinical.unassigned.none` |
+| Quick actions | فوری کام | `quick.label` |
+| Book an appointment | اپائنٹمنٹ بک کریں | `quick.book` |
+| Add to the waitlist | انتظار کی فہرست میں شامل کریں | `quick.waitlist` |
+| Find a patient | مریض تلاش کریں | `quick.find` |
+| Simulate an SMS reply | ایس ایم ایس جواب کی نقل | `quick.sms` |

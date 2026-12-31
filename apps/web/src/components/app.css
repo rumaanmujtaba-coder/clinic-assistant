@@ -6,17 +6,22 @@
 
 /* ---- Hover and press: the same for everything that can be clicked ------------------------ */
 @media (prefers-reduced-motion: no-preference) {
-  .tile:hover, .card--interactive:hover { transform: translateY(-2px); }
-  :is(.btn, .chip, .icon-btn, .search-btn, .menu-btn, .tile, .doctor, .hit, .conv-item, .card--interactive):active:not(:disabled) { transform: scale(.98); }
+  :is(.tile, .stat--on, .card--interactive, .quick-link):hover { transform: translateY(var(--lift)); }
+  :is(.btn, .chip, .icon-btn, .search-btn, .menu-btn, .doctor, .hit, .conv-item, button.slot-tile, .citation-chip):hover:not(:disabled) { transform: translateY(var(--lift-ctl)); }
+  :is(.btn, .chip, .icon-btn, .search-btn, .menu-btn, .tile, .stat--on, .quick-link, .doctor, .hit, .conv-item, button.slot-tile, .citation-chip, .segmented button, .card--interactive):active:not(:disabled) { transform: scale(var(--press)); }
+  /* Moved with an offset, not a transform: a transform would trap the menus and tooltips inside. */
+  .rec--open:hover, .widget:has(.widget__open):hover { inset-block-start: var(--lift-ctl); }
 }
 
 /* ---- Round icon button, "Go to" button ---------------------------------------------------- */
 .icon-btn {
   display: inline-grid; place-items: center; inline-size: var(--touch-min); block-size: var(--touch-min); padding: 0; cursor: pointer;
   background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
-  transition: background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
+.icon-btn, .search-btn, .menu-btn { box-shadow: var(--shadow-ctl); transition: background-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease); }
 .icon-btn:hover, .search-btn:hover, .menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--color-surface-2); }
+:is(.icon-btn, .search-btn, .menu-btn):hover:not(:disabled) { box-shadow: var(--shadow-ctl-hover); }
+.icon-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .search-btn {
   display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--touch-min); padding: 0 var(--space-3); cursor: pointer;
   background: var(--color-surface); color: var(--color-text-muted); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
@@ -43,24 +48,27 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip {
   display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--touch-min); padding: var(--space-1) var(--space-4); cursor: pointer; text-align: start; font-weight: 500;
-  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: var(--radius-pill);
-  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: var(--radius-pill); box-shadow: var(--shadow-ctl);
+  transition: background-color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
-.chip:hover { background: var(--color-surface-2); }
-.chip[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); border-color: var(--color-accent); font-weight: 700; }
+.chip:hover { background: var(--color-surface-2); box-shadow: var(--shadow-ctl-hover); }
+.chip[aria-pressed="true"] { background: var(--color-cta); color: var(--color-on-cta); border-color: var(--color-cta); font-weight: 700; }
 .chip .icon { color: var(--color-accent); }
 .chip[aria-pressed="true"] .icon { color: inherit; }
 
 /* ---- Bento grid of cards ---------------------------------------------------------------------- */
 .bento { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: stretch; }
-@media (min-width: 640px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } .widget--wide { grid-column: span 2; } }
+@media (min-width: 640px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .bento:not(.bento--patient) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); } }
+@media (min-width: 1500px) { .bento:not(.bento--patient) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* The panel takes a third of the page: two columns, so names and pills are not broken up. */
+@media (min-width: 1100px) { main:has(.slide-over) .bento:not(.bento--patient) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bento--patient > :is(.next-card, .offer-card, .launcher) { grid-column: 1 / -1; }
 
 .widget {
   position: relative; display: flex; flex-direction: column; gap: var(--space-3); min-inline-size: 0; padding: var(--space-5);
   background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
-  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-base) var(--ease);
+  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), inset-block-start var(--motion-fast) var(--ease);
 }
 .widget:has(.widget__open):hover { border-color: var(--color-accent); box-shadow: var(--shadow-2); }
 .widget h2 { margin: 0; font-size: var(--text-md); line-height: var(--line-tight); }
@@ -70,12 +78,14 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 .widget__icon, .tile__icon { flex: none; display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-on-accent-soft); }
 /* The heading is the link; its hit area is the whole card. */
 .widget__open { color: inherit; text-decoration: none; }
+button.widget__open { padding: 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
 .widget__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .widget__open:focus-visible { outline: none; }
 .widget:has(.widget__open:focus-visible) { outline: var(--focus-width) solid var(--color-accent); outline-offset: var(--focus-offset); }
 .widget__count { font-size: var(--text-3xl); font-weight: 700; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
 .widget__rows { list-style: none; margin: 0; padding: 0; }
 .widget__rows li { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: center; justify-content: space-between; padding-block: var(--space-2); overflow-wrap: anywhere; }
+.widget__rows .grow { flex: 1 1 8em; overflow-wrap: break-word; } /* a narrow tile puts the pill on the next line, not the name in pieces */
 .widget__rows li + li { border-block-start: 1px solid var(--color-divider); }
 .widget__error { color: var(--color-warning-fg); font-weight: 600; }
 .skeleton--rows span { block-size: 28px; }
@@ -109,12 +119,12 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 .doctor-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .doctor {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); inline-size: 100%; padding: var(--space-2); text-align: start; cursor: pointer;
-  background: transparent; color: var(--color-text); border: 1px solid transparent; border-radius: var(--radius-md); font-size: var(--text-md);
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-divider); border-radius: var(--radius-md); font-size: var(--text-md); box-shadow: var(--shadow-ctl);
 }
 .doctor .grow { flex-basis: 9em; }
 .doctor strong, .doctor .grow .muted { display: block; }
 .doctor:hover { background: var(--color-surface-2); }
-.doctor[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.doctor[aria-pressed="true"] { border-color: var(--color-cta); background: var(--color-cta-soft); }
 .doctor__time { padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--color-fresh-soft); color: var(--color-fresh-fg); font-weight: 600; }
 
 /* ---- Small bars: one colour, one bar a day ---------------------------------------------------------- */
@@ -148,6 +158,7 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 
 /* ---- Details beside the list: a slide-over on wide screens, a card in the page below that ------------------ */
 .slide-over { position: relative; }
+.bento > .slide-over { grid-column: 1 / -1; }
 .slide-over__close { position: absolute; inset-block-start: var(--space-4); inset-inline-end: var(--space-4); }
 .slide-over > h2 { padding-inline-end: calc(var(--touch-min) + var(--space-3)); }
 /* No fade: it can hold a red flag, and animation never delays one. */
@@ -159,11 +170,14 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 
 /* ---- "Saved" as a toast. It never takes clicks, and with reduced motion it stays in the page. --------------- */
 @media (prefers-reduced-motion: no-preference) {
-  .saved-note {
+  :is(.saved-note, .toast) {
     position: fixed; inset-inline: 0; inset-block-end: calc(var(--tabbar) + var(--space-5)); z-index: 9; margin-inline: auto; inline-size: fit-content; max-inline-size: calc(100vw - 2 * var(--space-4));
     box-shadow: var(--shadow-3); pointer-events: none; animation: toast 7s var(--ease) both;
   }
 }
+/* A result that is also written in the page: with reduced motion the toast itself is left out. */
+.toast { margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-text); color: var(--color-bg); border-radius: var(--radius-md); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .toast { display: none; } }
 @keyframes toast { 0% { opacity: 0; transform: translateY(12px); } 4%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; visibility: hidden; } }
 
 /* ---- Text with an icon in front; rows that open something ------------------------------------------------------- */
@@ -205,12 +219,21 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 .records > [role="table"] { display: flex; flex-direction: column; gap: var(--space-2); }
 .rec {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); min-inline-size: 0;
-  background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
-  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease);
+  position: relative; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+  transition: border-color var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), inset-block-start var(--motion-fast) var(--ease);
 }
 .rec--open { cursor: pointer; }
 .rec--open:hover { border-color: var(--color-accent); box-shadow: var(--shadow-2); }
-.rec[aria-current] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.rec[aria-current] { border-color: var(--color-cta); background: var(--color-cta-soft); }
+/* Severity: a stripe at the start, never a filled box. The red one is in alerts/redflag.css. */
+.rec[data-tone] { padding-inline-start: calc(var(--space-4) + 5px); }
+.rec[data-tone]::before { content: ""; position: absolute; inset-block: -1px; inset-inline-start: -1px; inline-size: 6px; border-start-start-radius: var(--radius-md); border-end-start-radius: var(--radius-md); background: var(--color-border-control); }
+.rec[data-tone="warning"]::before { background: var(--color-warning-fg); }
+.rec[data-tone="review"]::before { background: var(--color-accent); }
+@media (forced-colors: active) { .rec[data-tone]::before { background: CanvasText; } }
+/* In the quiet line the triage level is plain words: one severity pill per card. */
+.rec__meta .triage-badge, .conv-item__meta .triage-badge { padding: 0; border: 0; background: none; color: inherit; font-weight: 500; }
+.rec__meta .badge[data-kind="unverified"] { padding: 0; background: none; color: inherit; font-weight: 500; }
 .rec[aria-current] .muted, .rec[aria-current] .rec__meta { color: var(--color-text); }
 .rec__body { flex: 1 1 280px; min-inline-size: 0; display: flex; flex-direction: column; gap: 2px; }
 .rec__main, .rec__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-inline-size: 0; }
@@ -230,3 +253,39 @@ kbd { font-family: var(--font-sans); font-size: 12px; font-weight: 600; line-hei
 .rec-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .rec p { margin: 0; }
 .rec__figure { font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---- Summary figures at the top of a page: one row of small cards -------------------------------------------------- */
+.stat-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: var(--space-3); }
+.stat-row > li { display: grid; min-inline-size: 0; }
+.stat {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 0 var(--space-3); padding: var(--space-3) var(--space-4); text-align: start; text-decoration: none; overflow-wrap: anywhere;
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-divider); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
+.stat .widget__icon { inline-size: 36px; block-size: 36px; }
+.stat__n { font-size: var(--text-xl); font-weight: 700; line-height: 1.3; font-variant-numeric: lining-nums tabular-nums; }
+.stat__n--text { font-size: var(--text-lg); }
+.stat__label { grid-column: 1 / -1; margin-block-start: var(--space-1); font-size: var(--text-sm); font-weight: 600; }
+.stat__sub { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-text-muted); }
+.stat--on { cursor: pointer; border-color: var(--color-border-control); transition: transform var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease); }
+.stat--on:hover { border-color: var(--color-accent); box-shadow: var(--shadow-2); }
+.stat--on[aria-pressed="true"] { border-color: var(--color-cta); outline: 2px solid var(--color-cta); outline-offset: -2px; background: var(--color-cta-soft); }
+.stat--on[aria-pressed="true"] .stat__sub { color: var(--color-text); }
+.stat--on[aria-pressed="true"] .widget__icon { background: var(--color-cta); color: var(--color-on-cta); }
+.stat--on:focus-visible { outline: var(--focus-width) solid var(--color-accent); outline-offset: var(--focus-offset); }
+@media (max-width: 480px) { .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); } .stat-row > li:has(time) { grid-column: 1 / -1; } .stat { padding: var(--space-3); } .stat .widget__icon { inline-size: 32px; block-size: 32px; } }
+
+/* ---- Quick actions: things to start, next to what is waiting --------------------------------------------------------- */
+.quick-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.quick-link {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--touch-min); padding: var(--space-2) var(--space-4); text-decoration: none; font-weight: 600;
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: var(--radius-pill); box-shadow: var(--shadow-ctl);
+  transition: transform var(--motion-fast) var(--ease), box-shadow var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+.quick-link:hover { border-color: var(--color-accent); box-shadow: var(--shadow-ctl-hover); }
+.quick-link .icon { color: var(--color-accent); }
+
+/* ---- "Pretend a patient replied" --------------------------------------------------------------------------------------- */
+.sim__head { display: flex; align-items: center; gap: var(--space-3); }
+.sim__head h2 { margin: 0; }
+.sim__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-3) var(--space-4); align-items: start; }
+.sim__send { justify-content: space-between; }

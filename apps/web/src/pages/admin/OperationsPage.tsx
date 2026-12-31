@@ -1,5 +1,6 @@
 import { getOperations, type OpsPeriod } from "../../api/admin";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { StatRow } from "../../components/StatRow";
 import { Table } from "../../components/Table";
 import { UrgencyBadge } from "../frontdesk/shared";
 import { AdminPage, Kv, Section, useAdminView, useDuration } from "./shared";
@@ -34,6 +35,15 @@ export function OperationsPage() {
       {data && (
         <>
           <p className="muted">{t("admin.ops.timezone", { tz: data.timezone })}</p>
+          <StatRow
+            label={t("stats.label")}
+            items={[
+              { key: "emergency", icon: "flag", label: t("stats.openEmergencies"), n: data.open_escalations.emergency ?? 0, flag: (data.open_escalations.emergency ?? 0) > 0 },
+              { key: "appointments", icon: "calendar", label: t("stats.apptsToday"), n: data.today.appointments.total },
+              { key: "chats", icon: "chats", label: t("stats.chatsToday"), n: data.today.chat.conversations },
+              { key: "noShows", icon: "person", label: t("stats.noShowsToday"), n: data.today.no_shows },
+            ]}
+          />
           <Section id="ops-open" title={t("admin.ops.openEscalations")}>
             <dl className="kv stats">
               {ROUTES.map((r) => (

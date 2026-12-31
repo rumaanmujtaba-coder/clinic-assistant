@@ -10,6 +10,9 @@ import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { RecordList } from "../../components/RecordList";
 import { SlideOver } from "../../components/SlideOver";
+import { StatRow } from "../../components/StatRow";
+import { SeverityPill, severityTone } from "../../components/StatusBadge";
+import { Waiting, oldest, useAge } from "../../components/Waiting";
 import { useList } from "../../components/useList";
 import { When } from "../../components/When";
 import { Select, TextArea } from "../../components/Field";
@@ -159,7 +162,11 @@ export function TriagePage() {
 
   const open = items?.find((d) => d.id === openId) ?? null;
   const name = (d: TriageDraft) => d.patient?.name ?? t("triage.unverified");
-  const { shown, toolbar, nothing } = useList(items, {
+  const age = useAge();
+  const high = (d: TriageDraft) => d.proposed === "emergency" || d.proposed === "urgent";
+  const longest = oldest(items ?? [], (d) => d.created_at);
+  const { shown, toolbar, nothing, pick } = useList(items, {
+    quick: { high, unverified: (d) => !d.patient, longest: (d) => d.id === longest?.id },
     text: (d) => `${name(d)} ${d.patient?.mrn ?? ""} ${d.complaint ?? ""}`,
     searchLabel: t("triage.search"),
     filters: [
@@ -190,6 +197,17 @@ export function TriagePage() {
       <ErrorText k={error} />
       {items === null && <Loading />}
       {items !== null && items.length === 0 && !error && <p className="empty-state">{t("triage.empty")}</p>}
+      {items && !(error && items.length === 0) && (
+        <StatRow
+          label={t("stats.label")}
+          items={[
+            { key: "all", icon: "triage", label: t("home.clinical.triage"), n: items.length },
+            { key: "high", icon: "flag", label: t("stats.proposedHigh"), n: items.filter(high).length, ...pick("high") },
+            { key: "unverified", icon: "person", label: t("esc.unverified"), n: items.filter((d) => !d.patient).length, ...pick("unverified") },
+            { key: "longest", icon: "clock", label: t("stats.longest"), n: (longest && age(longest.created_at)) ?? 0, ...pick("longest") },
+          ]}
+        />
+      )}
       {toolbar}
       {/* One draft at a time, opened by the nurse. After saving it closes and the next one is NOT
           opened by itself: a second click must never confirm another patient's level. */}
@@ -213,20 +231,22 @@ export function TriagePage() {
           rowKey={(d) => d.id}
           onOpen={(d) => setOpenId(d.id)}
           selected={openId}
+          tone={(d) => severityTone(d.proposed)}
           columns={[
-            { key: "patient", line: 1, header: t("esc.col.patient"), render: (d) => <span dir="auto">{name(d)}</span> },
+            // The complaint in the patient's own words; without one, the reasons for the proposal.
+            { key: "complaint", line: 1, header: t("triage.complaint"), render: (d) => (d.complaint ? <span dir="auto">{d.complaint}</span> : d.rationale.length ? <Reasons codes={d.rationale} /> : t("triage.proposed")) },
             {
               key: "level",
               line: 1,
               header: t("triage.proposed"),
               render: (d) => (
                 <>
-                  <UrgencyBadge level={d.proposed} /> <span className="muted">({t("triage.draft")})</span>
+                  <SeverityPill level={d.proposed} /> <span className="muted">({t("triage.draft")})</span>
                 </>
               ),
             },
+            { key: "patient", line: 2, header: t("esc.col.patient"), render: (d) => <span dir="auto">{name(d)}</span> },
             { key: "mrn", line: 2, header: t("fd.col.mrn"), render: (d) => (d.patient ? <bdi className="nowrap">{d.patient.mrn}</bdi> : null) },
-            { key: "complaint", line: 2, header: t("triage.complaint"), render: (d) => (d.complaint ? <span dir="auto">{d.complaint}</span> : null) },
             {
               key: "floor",
               line: 2,
@@ -234,12 +254,13 @@ export function TriagePage() {
               render: (d) => (d.open_escalations.length ? `${t("triage.openEscalations")}: ${d.open_escalations.map((e) => tOr(`urgency.${e}`, e)).join(lang === "ur" ? "، " : ", ")}` : null),
             },
             { key: "time", line: 2, header: t("fd.col.time"), render: (d) => <When at={d.created_at} /> },
+            { key: "age", line: 2, header: t("age.label"), render: (d) => <Waiting since={d.created_at} /> },
             {
               key: "open",
               line: "end",
               header: t("fd.col.actions"),
               render: (d) => (
-                <Button aria-label={t("triage.openLabel", { name: name(d) })} onClick={() => setOpenId(d.id)} data-testid="triage-open">
+                <Button className="btn--sm" aria-label={t("triage.openLabel", { name: name(d) })} onClick={() => setOpenId(d.id)} data-testid="triage-open">
                   {t("triage.open")}
                 </Button>
               ),

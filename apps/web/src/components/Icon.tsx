@@ -1,8 +1,8 @@
 import {
   Activity, ArrowRight, Baby, Blocks, BookOpenText, Bone, Brain, CalendarCheck2, CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck,
-  ClipboardList, Ear, Ellipsis, Eye, FileText, Flag, Hand, HeartPulse, Hourglass, House, ListChecks, ListTodo, LogOut, Mail,
+  ClipboardList, Ear, Ellipsis, Eye, FileText, Flag, Hand, HeartPulse, Hourglass, House, Info, ListChecks, ListTodo, LogOut, Mail,
   MessageCircle, MessagesSquare, Palette, PanelLeftClose, PanelLeftOpen, Phone, PhoneIncoming, RefreshCw, ScrollText, Search, Send,
-  Smartphone, Stethoscope, UserRound, UserRoundSearch, Venus, X, Droplets, type LucideIcon,
+  Bot, CalendarPlus, CircleCheck, Clock, MailWarning, Smartphone, UserRoundCheck, UserRoundPlus, Stethoscope, UserRound, UserRoundSearch, Venus, X, Droplets, type LucideIcon,
 } from "lucide-react";
 
 // Lucide line icons (ISC, docs/licences.md), bundled: nothing is fetched. Always decorative: the text
@@ -15,6 +15,7 @@ const ICONS = {
   chart: ChartColumn, operations: ListChecks, audit: ScrollText, templates: FileText, components: Blocks, theme: Palette,
   collapse: PanelLeftClose, expand: PanelLeftOpen, more: Ellipsis, close: X, help: CircleHelp, signOut: LogOut, send: Send,
   arrow: ArrowRight, refresh: RefreshCw, prev: ChevronLeft, next: ChevronRight,
+  info: Info, clock: Clock, bot: Bot, taken: UserRoundCheck, addPerson: UserRoundPlus, addDay: CalendarPlus, done: CircleCheck, blocked: MailWarning,
 } satisfies Record<string, LucideIcon>;
 
 const SPECIALTY: Record<string, LucideIcon> = {
