@@ -442,12 +442,17 @@ libraries:
   notes: 'UI font for Urdu text (docs/design/ui-guidelines.md). Bundled into the web build at build time
     (Arabic-script subset, weights 400/700); served from the gateway only, no Google Fonts or CDN requests
     (ADR 0019). OFL-1.1 confirmed from the package LICENSE file (2026-12-04).'
-- name: Inter (font) 5.3.0
+- name: Plus Jakarta Sans (font) 6.0.2
   licence: ofl-1.1
-  source: npm `@fontsource/inter@5.3.0` (The Inter Project Authors, rsms/inter), pinned by apps/web/package-lock.json
-  notes: 'UI font for English text (docs/design/ui-guidelines.md). Bundled into the web build at build time
-    (Latin subset, weights 400/600); served from the gateway only, no Google Fonts or CDN requests (ADR 0019).
-    OFL-1.1 confirmed from the package LICENSE file (2026-12-04).'
+  source: npm `@fontsource/plus-jakarta-sans@6.0.2` (The Plus Jakarta Sans Project Authors, tokotype/PlusJakartaSans), pinned by apps/web/package-lock.json
+  notes: 'UI font for English text (docs/design/ui-guidelines.md); replaced Inter on 2026-12-31. Bundled into the
+    web build at build time (Latin subset, weights 400/500/600/700); served from the gateway only, no Google Fonts
+    or CDN requests (ADR 0019). OFL-1.1 confirmed from the package LICENSE file (2026-12-31).'
+- name: Lucide icons (lucide-react) 1.98.0
+  licence: isc
+  source: npm `lucide-react@1.98.0`, pinned by apps/web/package-lock.json
+  notes: 'Line icons of the web app (ADR 0019). Only the icons in use are bundled into the web build; no CDN.
+    ISC confirmed from the package LICENSE file (2026-12-31).'
 - name: React 19.3 / React DOM / React Router 8.5 (web app runtime)
   licence: mit
   source: npm, pinned by apps/web/package-lock.json

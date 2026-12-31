@@ -31,6 +31,8 @@
   /* The end of the page can always be scrolled clear of the drawer. */
   .call:has(.call-heard) { padding-block-end: 48vh; }
 }
+/* On phones the drawer sits on top of the bottom menu, never over it. */
+@media (max-width: 640px) { .call-heard { inset-block-end: var(--tabbar); } }
 @media (min-width: 1200px) {
   .patient-shell:has(.call-heard) { max-inline-size: 1180px; }
   .call:has(.call-heard) { display: grid; grid-template-columns: minmax(0, 1fr) 420px; align-items: start; }

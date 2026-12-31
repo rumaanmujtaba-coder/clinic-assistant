@@ -4,6 +4,8 @@ import { allowedLevels, confirmTriage, getTriageDrafts, type TriageDraft, type T
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
+import { Loading } from "../../components/Loading";
 import { Select, TextArea } from "../../components/Field";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
 
@@ -127,7 +129,7 @@ export function TriagePage() {
   const [items, setItems] = useState<TriageDraft[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(0); // how many this visit: a new key shows the confirmation again
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -150,24 +152,25 @@ export function TriagePage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.clinician.triage.title")}</h1>
-        <Button variant="secondary" loading={busy} onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={busy} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>
       <p className="muted">{t("page.clinician.triage.body")}</p>
-      {done && (
-        <p className="saved-note" role="status">
+      {done > 0 && (
+        <p key={done} className="saved-note" role="status">
           {t("triage.saved")}
         </p>
       )}
       <ErrorText k={error} />
+      {items === null && <Loading />}
       {items !== null && items.length === 0 && !error && <p className="empty-state">{t("triage.empty")}</p>}
       {items?.map((d) => (
         <DraftCard
           key={d.id}
           d={d}
           onDone={() => {
-            setDone(true);
+            setDone((n) => n + 1);
             void load();
           }}
         />

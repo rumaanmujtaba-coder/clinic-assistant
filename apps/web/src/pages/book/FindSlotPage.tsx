@@ -10,6 +10,7 @@ import { BookingResultView } from "../../patient/BookingResultView";
 import { isSessionEnded, patientErrorKey } from "../../patient/errors";
 import { usePatientSession } from "../../patient/PatientSession";
 import { SlotFinder, useSpecialtyLabel } from "../../patient/SlotFinder";
+import { PatientHome, type FinderStart } from "./PatientHome";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
 
 // /book: find an open slot (public), then verify identity, then confirm the booking.
@@ -22,6 +23,8 @@ export function FindSlotPage() {
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [start, setStart] = useState<FinderStart>({ specialty: "", provider: "" });
+  const findRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLHeadingElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -108,9 +111,22 @@ export function FindSlotPage() {
         </section>
       )}
 
+      <PatientHome
+        start={start}
+        refreshKey={refreshKey}
+        onStart={(s) => {
+          setStart(s);
+          findRef.current?.focus();
+          findRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+        }}
+      />
+
       <section className="stack" aria-labelledby="find-h">
-        <h2 id="find-h">{t("book.find.title")}</h2>
+        <h2 id="find-h" ref={findRef} tabIndex={-1}>{t("book.find.title")}</h2>
         <SlotFinder
+          key={`${start.specialty}|${start.provider}`} // a chip or a doctor starts the search again
+          initialSpecialty={start.specialty}
+          initialProvider={start.provider}
           refreshKey={refreshKey}
           chooseLabel={(s) => t("book.find.chooseLabel", { when: fmtDateTime(s.starts_at, lang), provider: s.provider_name })}
           onChoose={(s) => {

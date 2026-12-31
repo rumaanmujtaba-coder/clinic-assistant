@@ -80,7 +80,7 @@ describe("shared", () => {
   });
 
   it("stylesheets use logical properties and token colours only", () => {
-    for (const f of ["components/components.css", "pages/pages.css", "pages/patient/call.css", "patient/call/heard.css", "patient/call/voiceorb.css", "theme/base.css"]) {
+    for (const f of ["components/components.css", "components/app.css", "pages/pages.css", "pages/patient/call.css", "patient/call/heard.css", "patient/call/voiceorb.css", "theme/base.css"]) {
       const css = readFileSync(join(__dirname, "..", "src", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
       expect(css, f).not.toMatch(/#[0-9a-f]{3,8}\b/i);
       expect(css, f).not.toMatch(/(margin|padding|border)-(left|right)|[\s;{](left|right):/);

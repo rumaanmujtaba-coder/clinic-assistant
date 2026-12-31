@@ -20,6 +20,7 @@ import { CliniciansOnly } from "../CliniciansOnly";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { TextArea } from "../../components/Field";
 import { StatusBadge, type BadgeKind } from "../../components/StatusBadge";
 import { staffErrorKey, useStaffToken } from "../frontdesk/shared";
@@ -450,7 +451,7 @@ function ReviewQueue() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.clinician.reviews.title")}</h1>
-        <Button variant="secondary" loading={busy} onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={busy} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>

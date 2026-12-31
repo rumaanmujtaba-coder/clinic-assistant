@@ -8,6 +8,7 @@ import { useI18n, type MessageKey } from "../i18n/I18nProvider";
 import { AlertBanner } from "../components/AlertBanner";
 import { EmergencyMessage } from "../components/alerts/RedFlagBanner";
 import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { ChatBubble, ChatLog } from "../components/ChatBubble";
 import { TextInput } from "../components/Field";
 import { ClinicPhone } from "./ClinicPhone";
@@ -357,7 +358,7 @@ export function ChatPanel() {
         <div ref={inputRef} className="chat-form__input">
           <TextInput label={t("page.patient.chat.input")} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} patient autoComplete="off" />
         </div>
-        <Button type="submit" patient loading={busy} disabled={!chatToken}>
+        <Button icon={<Icon name="send" mirror />} type="submit" patient loading={busy} disabled={!chatToken}>
           {t("page.patient.chat.send")}
         </Button>
         <Button variant="secondary" patient disabled={busy || !chatToken} onClick={() => void say(STAFF_WORD)}>

@@ -25,4 +25,4 @@ npm run verify                              # build + red-flag colour/CSP/bundle
   reserved for `src/components/alerts/` (H17-C1, enforced by a safety test).
 - All UI strings: `src/i18n/en.json` and `src/i18n/ur.json` (same keys; a test fails on
   hard-coded JSX text). Urdu strings need a native-speaker check.
-- Fonts: Inter and Noto Nastaliq Urdu from `@fontsource` (OFL-1.1), bundled at build time.
+- Fonts: Plus Jakarta Sans and Noto Nastaliq Urdu from `@fontsource` (OFL-1.1), bundled at build time.

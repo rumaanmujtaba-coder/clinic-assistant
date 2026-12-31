@@ -5,6 +5,7 @@ import type { QueueItem } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { Table } from "../../components/Table";
 import { EscalationBanner } from "./EscalationBanner";
@@ -55,7 +56,7 @@ export function QueuePage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.frontdesk.queue.title")}</h1>
-        <Button variant="secondary" loading={busy} onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={busy} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>

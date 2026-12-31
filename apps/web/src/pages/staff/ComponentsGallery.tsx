@@ -12,7 +12,10 @@ import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { ApprovalPanel } from "../../components/ApprovalPanel";
 import { AiDisclosureBar } from "../../components/AiDisclosureBar";
 import { ORB_STATES, VoiceOrb, type OrbState } from "../../patient/call/VoiceOrb";
-import { LanguageToggle, ThemeToggle } from "../../components/Toggles";
+import { usePalette } from "../../theme/palette";
+import { Icon, SpecialtyIcon } from "../../components/Icon";
+import { ApptBadge, WaitBadge } from "../../components/StateBadges";
+import { LanguageToggle, PaletteToggle, ThemeToggle } from "../../components/Toggles";
 
 // Staff-only gallery (ADR 0019 §6). Every component, in both themes and both languages, each
 // frame scoped with data-theme / lang / dir. Synthetic content only (CLAUDE.md rule 6).
@@ -37,17 +40,18 @@ const ROWS: DemoRow[] = [
 
 function Frame({ theme, lang, idx }: { theme: "light" | "dark"; lang: Lang; idx: number }) {
   const { t } = useI18n();
+  const palette = usePalette();
   const [selected, setSelected] = useState(false);
   const [lastAction, setLastAction] = useState<string | null>(null);
   const themeName = t(theme === "light" ? "toggle.theme.light" : "toggle.theme.dark");
   const sec = (key: Parameters<typeof t>[0]) => <h3>{t(key)}</h3>;
   return (
-    <section className="gallery-frame stack" data-theme={theme} lang={lang} dir={lang === "ur" ? "rtl" : "ltr"} aria-labelledby={`frame-${idx}`} data-testid={`frame-${theme}-${lang}`}>
+    <section className="gallery-frame stack" data-theme={theme} data-palette={palette} lang={lang} dir={lang === "ur" ? "rtl" : "ltr"} aria-labelledby={`frame-${idx}`} data-testid={`frame-${theme}-${lang}`}>
       <h2 id={`frame-${idx}`}>{t("gallery.frame", { theme: themeName, language: t(lang === "en" ? "lang.en" : "lang.ur") })}</h2>
 
       <div className="gallery-section">
         {sec("gallery.toggles")}
-        <div className="row"><LanguageToggle /><ThemeToggle /></div>
+        <div className="row"><LanguageToggle /><ThemeToggle /><PaletteToggle /></div>
       </div>
 
       <div className="gallery-section">
@@ -58,7 +62,7 @@ function Frame({ theme, lang, idx }: { theme: "light" | "dark"; lang: Lang; idx:
           <Button variant="ghost">{t("demo.ghost")}</Button>
           <Button loading>{t("demo.loading")}</Button>
           <Button variant="secondary" disabled>{t("demo.disabled")}</Button>
-          <Button patient icon={<span className="icon-mirror">➤</span>}>{t("page.patient.chat.send")}</Button>
+          <Button patient icon={<Icon name="send" mirror />}>{t("page.patient.chat.send")}</Button>
         </div>
       </div>
 
@@ -109,6 +113,16 @@ function Frame({ theme, lang, idx }: { theme: "light" | "dark"; lang: Lang; idx:
         <div className="row">
           {(Object.keys(HEALTH_BADGES) as HealthKind[]).map((k) => <HealthBadge key={k} kind={k} />)}
         </div>
+      </div>
+
+      <div className="gallery-section">
+        {sec("gallery.chips")}
+        <ul className="chips">
+          {["ophthalmology", "cardiology", "paediatrics"].map((s, i) => (
+            <li key={s}><button type="button" className="chip" aria-pressed={i === 0}><SpecialtyIcon code={s} />{t(`specialty.${s}` as MessageKey)}</button></li>
+          ))}
+        </ul>
+        <div className="row"><ApptBadge status="booked" /><ApptBadge status="no_show" /><WaitBadge status="waiting" /><WaitBadge status="offered" /></div>
       </div>
 
       <div className="gallery-section stack">

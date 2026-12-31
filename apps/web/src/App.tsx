@@ -20,6 +20,9 @@ import { PublicPatientLayout } from "./layouts/PublicPatientLayout";
 import { FindSlotPage } from "./pages/book/FindSlotPage";
 import { AppointmentsPage } from "./pages/book/AppointmentsPage";
 import { WaitlistPage } from "./pages/book/WaitlistPage";
+import { DeskHomePage } from "./pages/frontdesk/DeskHomePage";
+import { ClinicalHomePage } from "./pages/clinician/ClinicalHomePage";
+import { AdminHomePage } from "./pages/admin/AdminHomePage";
 import { QueuePage } from "./pages/frontdesk/QueuePage";
 import { ConversationsPage } from "./pages/frontdesk/ConversationsPage";
 import { SchedulePage } from "./pages/frontdesk/SchedulePage";
@@ -72,6 +75,7 @@ export function AppRoutes() {
       <Route element={<RequireArea area="frontdesk" />}>
         <Route path="/staff/frontdesk" element={<StaffLayout area="frontdesk" />}>
           <Route index element={<Navigate to="queue" replace />} />
+          <Route path="home" element={<DeskHomePage />} />
           <Route path="queue" element={<QueuePage />} />
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="schedule" element={<SchedulePage />} />
@@ -86,6 +90,7 @@ export function AppRoutes() {
       <Route element={<RequireArea area="clinician" />}>
         <Route path="/staff/clinician" element={<StaffLayout area="clinician" />}>
           <Route index element={<ClinicianIndex />} />
+          <Route path="home" element={<ClinicalHomePage />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="triage" element={<TriagePage />} />
           <Route path="qa" element={<QaPage />} />
@@ -98,6 +103,7 @@ export function AppRoutes() {
       <Route element={<RequireArea area="admin" />}>
         <Route path="/staff/admin" element={<StaffLayout area="admin" />}>
           <Route index element={<Navigate to="health" replace />} />
+          <Route path="home" element={<AdminHomePage />} />
           <Route path="operations" element={<OperationsPage />} />
           <Route path="health" element={<HealthPage />} />
           <Route path="quality" element={<QualityPage />} />

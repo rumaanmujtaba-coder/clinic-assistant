@@ -31,5 +31,5 @@
 .btn--emergency:hover:not(:disabled) { filter: brightness(1.06); }
 .btn--emergency-secondary { background: transparent; color: var(--color-redflag-fg); border-color: var(--color-redflag-fg); }
 
-/* "Red flag" status badge. */
-.badge--redflag { background: var(--color-redflag-bg); color: var(--color-redflag-fg); border-color: var(--color-redflag); }
+/* "Red flag" status badge: the only SOLID badge, so it stands out from the soft ones in every theme. */
+.badge--redflag { background: var(--color-redflag); color: var(--color-on-redflag); border-color: var(--color-redflag); }

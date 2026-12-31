@@ -1,6 +1,8 @@
 /* Design tokens: docs/design/ui-guidelines.md §2 (values copied exactly; contrast is
  * re-checked by tests/contrast.test.ts and by axe in e2e/a11y.spec.ts).
  * Components use tokens only, never raw colour values.
+ * Colour themes: Ocean is the default and lives here; Lagoon and Lilac are in palettes.css and
+ * change colours only.
  * Mode: follows prefers-color-scheme; data-theme="light|dark" on <html> overrides it
  * (also on any element: the component gallery shows both themes side by side).
  *
@@ -10,17 +12,20 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg: #F2F6F7;
+  --color-bg: #F6F8FA;
   --color-surface: #FFFFFF;
-  --color-surface-2: #E8EFF1;
-  --color-divider: #D0DCE0;
-  --color-border-control: #6B7E86;
-  --color-text: #0E1B20;
-  --color-text-muted: #465860;
-  --color-accent: #0B6478;
+  --color-surface-2: #ECF0F5;
+  --color-divider: #DCE3EB;
+  --color-border-control: #66768A;
+  --color-text: #101C2C;
+  --color-text-muted: #475569;
+  --color-accent: #0B5FBF;
   --color-on-accent: #FFFFFF;
-  --color-accent-soft: #DCEEF2;
-  --color-on-accent-soft: #084B5A;
+  --color-accent-soft: #DFEBFB;
+  --color-on-accent-soft: #084A96;
+  --color-fresh: #12B5C6;
+  --color-fresh-soft: #D8F4F6;
+  --color-fresh-fg: #0A6070;
   --color-warning-fg: #7A4E00;
   --color-warning-bg: #FFF4DB;
   --color-ok-fg: #1B6B3E;
@@ -30,9 +35,9 @@
   --color-redflag-fg: #8C1D18;
   --color-redflag-bg: #FDECEA;
 
-  --shadow-1: 0 1px 2px rgb(14 27 32 / .06);
-  --shadow-2: 0 6px 20px rgb(14 27 32 / .08);
-  --shadow-3: 0 12px 36px rgb(14 27 32 / .16); /* drawers and dialogs only */
+  --shadow-1: 0 1px 2px rgb(16 28 44 / .04), 0 4px 16px rgb(16 28 44 / .05);
+  --shadow-2: 0 2px 4px rgb(16 28 44 / .05), 0 14px 36px rgb(16 28 44 / .10);
+  --shadow-3: 0 16px 48px rgb(16 28 44 / .20); /* drawers, menus and dialogs only */
 
   --space-1: 4px;
   --space-2: 8px;
@@ -43,15 +48,15 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+  --radius-sm: 10px; /* every control: button, input, select, menu item */
+  --radius-md: 14px; /* rows, notes, alerts */
+  --radius-lg: 22px; /* cards, dialogs */
   --radius-pill: 999px;
 
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   /* Nastaliq covers Arabic script only (its Latin subset is not bundled); Latin drug names,
-   * numbers and times inside Urdu text fall through to Inter (ADR 0019 §3). */
-  --font-urdu: "Noto Nastaliq Urdu", "Inter", serif;
+   * numbers and times inside Urdu text fall through to the Latin font (ADR 0019 §3). */
+  --font-urdu: "Noto Nastaliq Urdu", "Plus Jakarta Sans", serif;
 
   --text-sm: 14px;
   --text-md: 16px;
@@ -68,9 +73,10 @@
   --motion-calm: 2400ms; /* one breath of the voice orb; nothing else may use it */
   --ease: cubic-bezier(.2, 0, 0, 1);
 
-  --focus-ring: 2px solid var(--color-accent);
+  --focus-width: 2px; /* the colour is always --color-accent of the nearest theme (base.css) */
   --focus-offset: 2px;
   --touch-min: 44px;
+  --tabbar: 72px; /* bottom navigation on phones */
   --touch-key: 64px; /* phone keypad keys */
 }
 
@@ -83,17 +89,20 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #0A1215;
-    --color-surface: #111C20;
-    --color-surface-2: #1A282E;
-    --color-divider: #293B42;
-    --color-border-control: #6F858E;
-    --color-text: #E4EEF1;
-    --color-text-muted: #A1B4BB;
-    --color-accent: #62C4D6;
-    --color-on-accent: #04222A;
-    --color-accent-soft: #12323A;
-    --color-on-accent-soft: #A9E3EE;
+    --color-bg: #0B1420;
+    --color-surface: #132132;
+    --color-surface-2: #1C2E43;
+    --color-divider: #2B4058;
+    --color-border-control: #7088A3;
+    --color-text: #E6EFF9;
+    --color-text-muted: #A6B9CE;
+    --color-accent: #7DB8FF;
+    --color-on-accent: #06213F;
+    --color-accent-soft: #17365A;
+    --color-on-accent-soft: #C9E1FF;
+    --color-fresh: #4FD3DF;
+    --color-fresh-soft: #113E48;
+    --color-fresh-fg: #8DE6EE;
     --color-warning-fg: #F2C14E;
     --color-warning-bg: #33260A;
     --color-ok-fg: #6FD39B;
@@ -102,25 +111,28 @@
     --color-on-redflag: #2B0905;
     --color-redflag-fg: #FFB4AB;
     --color-redflag-bg: #3B1411;
-    --shadow-1: none;
-    --shadow-2: none;
+    --shadow-1: inset 0 1px 0 rgb(255 255 255 / .05);
+    --shadow-2: inset 0 1px 0 rgb(255 255 255 / .07), 0 14px 36px rgb(0 0 0 / .35);
     --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
   }
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0A1215;
-  --color-surface: #111C20;
-  --color-surface-2: #1A282E;
-  --color-divider: #293B42;
-  --color-border-control: #6F858E;
-  --color-text: #E4EEF1;
-  --color-text-muted: #A1B4BB;
-  --color-accent: #62C4D6;
-  --color-on-accent: #04222A;
-  --color-accent-soft: #12323A;
-  --color-on-accent-soft: #A9E3EE;
+  --color-bg: #0B1420;
+  --color-surface: #132132;
+  --color-surface-2: #1C2E43;
+  --color-divider: #2B4058;
+  --color-border-control: #7088A3;
+  --color-text: #E6EFF9;
+  --color-text-muted: #A6B9CE;
+  --color-accent: #7DB8FF;
+  --color-on-accent: #06213F;
+  --color-accent-soft: #17365A;
+  --color-on-accent-soft: #C9E1FF;
+  --color-fresh: #4FD3DF;
+  --color-fresh-soft: #113E48;
+  --color-fresh-fg: #8DE6EE;
   --color-warning-fg: #F2C14E;
   --color-warning-bg: #33260A;
   --color-ok-fg: #6FD39B;
@@ -129,8 +141,8 @@
   --color-on-redflag: #2B0905;
   --color-redflag-fg: #FFB4AB;
   --color-redflag-bg: #3B1411;
-  --shadow-1: none;
-  --shadow-2: none;
+  --shadow-1: inset 0 1px 0 rgb(255 255 255 / .05);
+  --shadow-2: inset 0 1px 0 rgb(255 255 255 / .07), 0 14px 36px rgb(0 0 0 / .35);
   --shadow-3: 0 12px 36px rgb(0 0 0 / .5);
 }
 

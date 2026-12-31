@@ -1,6 +1,33 @@
 # Progress
 
-## Session handoff (2026-12-30, UI refresh stages 1 and 2; READ THIS FIRST, then the entry below)
+## Session handoff (2026-12-31, UI refresh 2, all pages; READ THIS FIRST)
+
+**Done (web code, docs, one test and the licence manifest; NOT live):** `docs/design/ui-guidelines.md` v3, ADR 0019
+amendment.
+- Three colour themes: Ocean (default), Lagoon, Lilac, each light and dark; kept per browser. The first pair of
+  directions (cultural motifs) was rejected by the owner and removed.
+- Plus Jakarta Sans replaces Inter; Lucide icons; one set of control sizes and corners; soft badges, with the red
+  flag as the only solid one.
+- Home pages: front desk, clinician / nurse, admin (`/staff/<area>/home`), and a patient home on `/book`.
+- Folding sidebar, bottom bar on phones, menu counts (front desk), "Go to" (Ctrl K), shortcut help, slide-over for
+  escalation details, "saved" toasts.
+
+**Checked:** 550 web unit tests, `tsc`, H17-C1, and axe in Chromium (three themes x light / dark x EN / UR on every
+page listed in `e2e/a11y.spec.ts`, plus phone width), on the build in `apps/web/dist-preview`.
+
+**Until it is deployed**, `tests/web/test_gateway_web.py::test_built_bundle_has_no_external_urls` fails: it reads
+`apps/web/dist`, which is still the old live build with Inter. The same check passes on the new build.
+
+**Not checked:** nobody has looked at the pages by eye; the full Python test suite was not run (web-only session).
+
+**Waiting for the owner:** visual check; deploy (`npm run build` in `apps/web`, after a backup of `dist`);
+native-speaker check of the 73 new Urdu strings; whether staff should land on the new home page after sign-in (they
+still land on the same pages as before, because existing tests fix that).
+
+**Limits (each would need a new endpoint or a backend change):** no read / unread state for patient messages (a plain
+count is shown); the patient home gives no visit-summary count, because reading them is recorded as "shown".
+
+## Session handoff (2026-12-30, UI refresh stages 1 and 2)
 
 **Done (web code and docs only; `docs/design/ui-guidelines.md` v2):**
 - Stage 1: tokens and `/call`. Direction approved by the owner, with changes: "What the assistant

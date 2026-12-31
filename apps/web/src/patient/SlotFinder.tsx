@@ -3,6 +3,7 @@ import { getProviders, getSlots, getSpecialties } from "../api/patient";
 import type { Provider, Slot } from "../api/types";
 import { fmtDateTime, todayLocal } from "../format";
 import { useI18n } from "../i18n/I18nProvider";
+import { SpecialtyIcon } from "../components/Icon";
 import { Button } from "../components/Button";
 import { Loading } from "../components/Loading";
 import { Select, TextInput } from "../components/Field";
@@ -115,7 +116,7 @@ export function SlotFinder({ onChoose, chooseLabel, initialSpecialty = "", initi
                       <bdi>{fmtDateTime(s.starts_at, lang)}</bdi>
                     </span>
                     <span dir="auto">{s.provider_name}</span>
-                    <span className="muted">{specialtyLabel(s.specialty)}</span>
+                    <span className="muted with-icon"><SpecialtyIcon code={s.specialty} size={18} />{specialtyLabel(s.specialty)}</span>
                   </div>
                   <Button patient aria-label={chooseLabel(s)} onClick={() => onChoose(s)}>
                     {t("book.find.choose")}

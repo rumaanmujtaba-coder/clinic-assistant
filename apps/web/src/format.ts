@@ -40,7 +40,10 @@ export function addDays(day: string, n: number): string {
 }
 
 /** The language to mark free text with, so Urdu script gets Nastaliq and its line height inside
- * the English UI (and Latin script gets Inter inside the Urdu UI). */
+ * the English UI (and Latin script gets the Latin font inside the Urdu UI). */
 export function textLang(text: string): Lang {
   return /[\u0600-\u06FF]/.test(text) ? "ur" : "en";
 }
+
+/** A time or number placed inside a translated sentence keeps its own direction (like <bdi>). */
+export const isolate = (s: string): string => `\u2068${s}\u2069`;

@@ -129,3 +129,18 @@ fixes the tokens, the reserved red-flag colour (H17), RTL and the component inve
 - Live gateway, 2026-12-04: `curl -I http://127.0.0.1:28000/` → 200 with the CSP above;
   `/api/health` → `{"status":"ok"}`; `/api/auth/login` with an unknown user → 401.
 - Build: JS 299 kB (93 kB gzip), CSS 16 kB; fonts Inter 2 × 24 kB, Nastaliq 2 × 158 kB (woff2).
+
+## Amendment (2026-12-31, UI refresh 2; owner decisions)
+
+- **Font:** Plus Jakarta Sans 6.0.2 (`@fontsource`, OFL-1.1, Latin 400/500/600/700, woff2 only) replaces Inter,
+  which is no longer in the bundle. Noto Nastaliq Urdu is unchanged.
+- **Icons:** `lucide-react` 1.98.0 (ISC), only the icons in use, bundled. The alternative, our own hand-drawn set,
+  was dropped: too few pictures and uneven quality.
+- **Colour themes:** Ocean (default), Lagoon, Lilac; colours only, kept per browser. Status and red-flag colours are
+  the same in all three (H17-C1).
+- **New screens, no new API:** `/staff/frontdesk/home`, `/staff/clinician/home`, `/staff/admin/home`, and a home
+  section on `/book`. Sign-in still lands on the same pages as before. The admin home reads the three audited admin
+  views once per visit and never polls. The patient home does not read visit summaries, because the server records
+  each reading as shown to the patient.
+- **Checks:** axe runs in the three themes, light / dark, English / Urdu, and at phone width.
+  `E2E_OUT_DIR=dist-preview` checks a build without touching the live `dist/`.

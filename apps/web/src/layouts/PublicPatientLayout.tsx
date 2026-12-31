@@ -4,6 +4,7 @@ import { useI18n } from "../i18n/I18nProvider";
 import { AiDisclosureBar } from "../components/AiDisclosureBar";
 import { AlertBanner } from "../components/AlertBanner";
 import { Button } from "../components/Button";
+import { Icon } from "../components/Icon";
 import { StatusBadge } from "../components/StatusBadge";
 import { ClinicPhone } from "../patient/ClinicPhone";
 import { DegradedBanner } from "../patient/DegradedBanner";
@@ -33,11 +34,11 @@ function PublicShell() {
       <div className="patient-shell">
         <nav className="patient-nav" aria-label={t("nav.main")}>
           <ul>
-            <li><NavLink to="/book" end>{t("nav.book.find")}</NavLink></li>
-            <li><NavLink to="/book/appointments">{t("nav.book.appointments")}</NavLink></li>
-            <li><NavLink to="/book/waitlist">{t("nav.book.waitlist")}</NavLink></li>
-            <li><NavLink to="/book/chat">{t("nav.book.chat")}</NavLink></li>
-            <li><NavLink to="/call">{t("nav.book.call")}</NavLink></li>
+            <li><NavLink to="/book" end><Icon name="calendar" />{t("nav.book.find")}</NavLink></li>
+            <li><NavLink to="/book/appointments"><Icon name="appointments" />{t("nav.book.appointments")}</NavLink></li>
+            <li><NavLink to="/book/waitlist"><Icon name="hourglass" />{t("nav.book.waitlist")}</NavLink></li>
+            <li><NavLink to="/book/chat"><Icon name="chat" />{t("nav.book.chat")}</NavLink></li>
+            <li><NavLink to="/call"><Icon name="phone" />{t("nav.book.call")}</NavLink></li>
           </ul>
         </nav>
         <main id="main" tabIndex={-1} className="stack">

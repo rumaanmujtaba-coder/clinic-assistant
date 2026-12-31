@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { useI18n } from "../i18n/I18nProvider";
+import { Icon } from "../components/Icon";
 import { AiDisclosureBar } from "../components/AiDisclosureBar";
 import { Header, SkipLink } from "./Header";
 
@@ -14,8 +15,8 @@ export function PatientLayout() {
       <div className="patient-shell">
         <nav className="patient-nav" aria-label={t("nav.main")}>
           <ul>
-            <li><NavLink to="/patient/chat">{t("nav.patient.chat")}</NavLink></li>
-            <li><NavLink to="/book">{t("nav.patient.booking")}</NavLink></li>
+            <li><NavLink to="/patient/chat"><Icon name="chat" />{t("nav.patient.chat")}</NavLink></li>
+            <li><NavLink to="/book"><Icon name="calendar" />{t("nav.patient.booking")}</NavLink></li>
           </ul>
         </nav>
         <main id="main" tabIndex={-1}>

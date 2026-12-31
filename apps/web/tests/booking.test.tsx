@@ -160,7 +160,7 @@ describe("booking", () => {
     expect(within(result).getByTestId("confirmation-text").textContent).toBe("Your appointment is confirmed (template).");
     expect(within(result).getByTestId("confirmation-text").getAttribute("dir")).toBe("auto");
     expect(result.textContent).toContain("A confirmation SMS was sent");
-    expect(calls.find((c) => c.path === "/api/patient/appointments")!.body).toEqual({ slot_id: SLOT.id });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/api/patient/appointments").map((c) => c.body)).toEqual([{ slot_id: SLOT.id }]);
   });
 
   it("falls back to our own text when the gate blocked the confirmation", async () => {

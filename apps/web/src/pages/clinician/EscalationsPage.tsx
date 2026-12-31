@@ -1,3 +1,4 @@
+import { useLocation } from "react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   assignEscalation,
@@ -14,6 +15,7 @@ import { ApiError } from "../../api/http";
 import { useAuth } from "../../auth/AuthProvider";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { Icon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
@@ -206,7 +208,7 @@ function EscActions({ e, clinicians, where, closeOpen = false, isClinician = tru
   );
 }
 
-function Detail({ id, clinicians, isClinician, onChanged }: { id: string; clinicians: ClinicianOption[]; isClinician: boolean; onChanged: (closed: boolean) => void }) {
+function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: () => void; id: string; clinicians: ClinicianOption[]; isClinician: boolean; onChanged: (closed: boolean) => void }) {
   const { t, lang } = useI18n();
   const token = useStaffToken();
   const [v, setV] = useState<EscalationView | null>(null);
@@ -237,7 +239,10 @@ function Detail({ id, clinicians, isClinician, onChanged }: { id: string; clinic
   }
   const hid = `esc-${v.id}-h`;
   return (
-    <section className="card stack" aria-labelledby={hid} data-testid="esc-detail" ref={ref}>
+    <section className="card stack slide-over" aria-labelledby={hid} data-testid="esc-detail" ref={ref}>
+      <button type="button" className="icon-btn slide-over__close" aria-label={t("esc.panel.hide")} title={t("esc.panel.hide")} onClick={onClose}>
+        <Icon name="close" />
+      </button>
       <h2 id={hid}>
         {v.patient?.name ? <span dir="auto">{v.patient.name} · <bdi>{v.patient.mrn}</bdi></span> : t("esc.unverified")}
       </h2>
@@ -332,7 +337,7 @@ export function EscalationsPage() {
   const token = useStaffToken();
   const [items, setItems] = useState<ClinicianEscalation[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(new URLSearchParams(useLocation().search).get("assigned") === "me" ? "mine" : "all");
   const [filters, setFilters] = useState<EscFilters>(NO_FILTERS);
   const [selected, setSelected] = useState<string | null>(null);
   const [detailRev, setDetailRev] = useState(0);
@@ -386,20 +391,20 @@ export function EscalationsPage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.clinician.escalations.title")}</h1>
-        <Button variant="secondary" loading={loading} onClick={refresh} data-testid="esc-refresh">
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={loading} onClick={refresh} data-testid="esc-refresh">
           {t("fd.refresh")}
         </Button>
       </div>
       <p className="muted">{t("page.clinician.escalations.body")}</p>
       {!isClinician && <p className="muted" data-testid="esc-nurse-intro">{t("esc.nurseNote")}</p>}
       <div className="row" role="group" aria-label={t("esc.filter")}>
-        <Button variant={filter === "all" ? "primary" : "secondary"} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+        <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
           {t("esc.filter.all", { n: items?.length ?? 0 })}
-        </Button>
+        </button>
         {isClinician && (
-          <Button variant={filter === "mine" ? "primary" : "secondary"} aria-pressed={filter === "mine"} onClick={() => setFilter("mine")} data-testid="esc-filter-mine">
+          <button type="button" className="chip" aria-pressed={filter === "mine"} onClick={() => setFilter("mine")} data-testid="esc-filter-mine">
             {t("esc.filter.mine", { n: mine.length })}
-          </Button>
+          </button>
         )}
       </div>
       <fieldset className="esc-filters" data-testid="esc-filters">
@@ -525,7 +530,7 @@ export function EscalationsPage() {
           />
         </div>
       )}
-      {selected && <Detail key={`${selected}:${detailRev}`} id={selected} clinicians={clinicians} isClinician={isClinician} onChanged={() => void load()} />}
+      {selected && <Detail key={`${selected}:${detailRev}`} id={selected} clinicians={clinicians} isClinician={isClinician} onChanged={() => void load()} onClose={() => setSelected(null)} />}
     </div>
   );
 }

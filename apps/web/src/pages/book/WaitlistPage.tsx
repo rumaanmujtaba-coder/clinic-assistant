@@ -3,6 +3,7 @@ import { acceptOffer, declineOffer, getProviders, getSpecialties, joinWaitlist, 
 import type { PatientBookingResult, Provider, WaitlistEntry } from "../../api/types";
 import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { WaitBadge } from "../../components/StateBadges";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
@@ -15,15 +16,6 @@ import { leaveWaitlist } from "../../api/chat";
 import { usePatientSession } from "../../patient/PatientSession";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
-
-export const WAITLIST_STATUS_KEY: Record<WaitlistEntry["status"], MessageKey> = {
-  waiting: "waitlist.status.waiting",
-  offered: "waitlist.status.offered",
-  accepted: "waitlist.status.accepted",
-  declined: "waitlist.status.declined",
-  expired: "waitlist.status.expired",
-  cancelled: "waitlist.status.cancelled",
-};
 
 // /book/waitlist: join (specialty or provider, date window), own entries, and live offers with
 // Accept / Decline buttons (accepting is a button in a verified session only).
@@ -245,7 +237,7 @@ export function WaitlistPage() {
                     header: t("waitlist.col.window"),
                     render: (e) => <bdi>{t("waitlist.window", { from: fmtDay(e.earliest, lang), to: fmtDay(e.latest, lang) })}</bdi>,
                   },
-                  { key: "status", header: t("waitlist.col.status"), render: (e) => t(WAITLIST_STATUS_KEY[e.status] ?? "waitlist.status.waiting") },
+                  { key: "status", header: t("waitlist.col.status"), render: (e) => <WaitBadge status={e.status} /> },
                   {
                     key: "leave",
                     header: t("waitlist.col.actions"),

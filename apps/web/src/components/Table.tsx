@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 
 export interface Column<Row> {
@@ -30,6 +30,12 @@ export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
     const out = [...rows].sort((a, b) => (sv(a) < sv(b) ? -1 : sv(a) > sv(b) ? 1 : 0));
     return sort.dir === "ascending" ? out : out.reverse();
   }, [rows, columns, sort]);
+
+  // A click on the row does what Enter does; its own links and buttons, and selecting text, stay as they are.
+  function onClick(e: MouseEvent<HTMLTableRowElement>, row: Row) {
+    if (!onRowActivate || (e.target as HTMLElement).closest("a, button, input, select, textarea, label") || window.getSelection()?.toString()) return;
+    onRowActivate(row);
+  }
 
   function onKey(e: KeyboardEvent<HTMLTableRowElement>, row: Row) {
     const tr = e.currentTarget;
@@ -73,7 +79,7 @@ export function Table<Row>({ caption, columns, rows, rowKey, onRowActivate }: {
         </thead>
         <tbody ref={bodyRef} role="rowgroup">
           {sorted.map((row) => (
-            <tr key={rowKey(row)} role="row" tabIndex={-1} onKeyDown={(e) => onKey(e, row)} onFocus={(e) => e.currentTarget.setAttribute("tabindex", "0")} onBlur={(e) => e.currentTarget.setAttribute("tabindex", "-1")}>
+            <tr key={rowKey(row)} role="row" className={onRowActivate && "table__row--open"} onClick={(e) => onClick(e, row)} tabIndex={-1} onKeyDown={(e) => onKey(e, row)} onFocus={(e) => e.currentTarget.setAttribute("tabindex", "0")} onBlur={(e) => e.currentTarget.setAttribute("tabindex", "-1")}>
               {columns.map((c) => (
                 <td key={c.key} role="cell" data-label={c.header}>
                   {c.render(row)}

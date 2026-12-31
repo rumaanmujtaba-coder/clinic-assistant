@@ -5,12 +5,12 @@ import type { PatientHit, Provider, StaffWaitlistEntry, WaitlistRemoveResult } f
 import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
+import { WaitBadge } from "../../components/StateBadges";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
-import { WAITLIST_STATUS_KEY } from "../book/WaitlistPage";
 import { ErrorText, PatientSearch, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Front-desk waitlist (GET /frontdesk/waitlist, in offer order), "add a patient" and "remove"
@@ -160,7 +160,7 @@ export function FdWaitlistPage() {
             { key: "priority", header: t("fd.col.priority"), render: (r) => <UrgencyBadge level={r.priority} /> },
             { key: "what", header: t("waitlist.col.what"), render: (r) => <span dir="auto">{r.provider_name ?? specialtyLabel(r.specialty)}</span> },
             { key: "window", header: t("waitlist.col.window"), render: (r) => <bdi>{t("waitlist.window", { from: fmtDay(r.earliest, lang), to: fmtDay(r.latest, lang) })}</bdi> },
-            { key: "status", header: t("waitlist.col.status"), render: (r) => t(WAITLIST_STATUS_KEY[r.status] ?? "waitlist.status.waiting") },
+            { key: "status", header: t("waitlist.col.status"), render: (r) => <WaitBadge status={r.status} /> },
             { key: "expiry", header: t("fd.col.offerExpiry"), render: (r) => (r.offer ? <bdi>{fmtDateTime(r.offer.expires_at, lang)}</bdi> : <span className="muted">{t("fd.none")}</span>) },
             {
               key: "remove",

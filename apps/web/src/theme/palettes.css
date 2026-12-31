@@ -1,0 +1,91 @@
+/* Optional colour themes (UI refresh 2). Ocean, the default, is in tokens.css. Only colours differ:
+ * in light mode the canvas, cards and text are the same in every theme. data-palette sits on <html>
+ * (or on a gallery frame, together with data-theme). Dark values appear twice, as in tokens.css.
+ * Status and red-flag colours are NOT redefined here: they mean the same in every theme (H17-C1).
+ * Contrast of every theme is checked by tests/contrast.test.ts. */
+
+[data-palette="lagoon"] {
+  --color-accent: #07696E;
+  --color-accent-soft: #D6EEEE;
+  --color-on-accent-soft: #06484C;
+  --color-fresh: #6C72F1;
+  --color-fresh-soft: #E8E9FE;
+  --color-fresh-fg: #4348C4;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="lagoon"]:not([data-theme="light"]) {
+    --color-bg: #0A1618;
+    --color-surface: #122427;
+    --color-surface-2: #1B3236;
+    --color-divider: #2B464B;
+    --color-border-control: #6E8C91;
+    --color-text: #E5F2F2;
+    --color-text-muted: #A3BCBF;
+    --color-accent: #5FD0CF;
+    --color-on-accent: #03282A;
+    --color-accent-soft: #11403F;
+    --color-on-accent-soft: #B5ECEA;
+    --color-fresh: #9BA0FF;
+    --color-fresh-soft: #2A2D63;
+    --color-fresh-fg: #C9CCFF;
+  }
+}
+[data-palette="lagoon"][data-theme="dark"] {
+  --color-bg: #0A1618;
+  --color-surface: #122427;
+  --color-surface-2: #1B3236;
+  --color-divider: #2B464B;
+  --color-border-control: #6E8C91;
+  --color-text: #E5F2F2;
+  --color-text-muted: #A3BCBF;
+  --color-accent: #5FD0CF;
+  --color-on-accent: #03282A;
+  --color-accent-soft: #11403F;
+  --color-on-accent-soft: #B5ECEA;
+  --color-fresh: #9BA0FF;
+  --color-fresh-soft: #2A2D63;
+  --color-fresh-fg: #C9CCFF;
+}
+
+[data-palette="lilac"] {
+  --color-accent: #6A5A9C;
+  --color-accent-soft: #EBE6F6;
+  --color-on-accent-soft: #4A3C78;
+  --color-fresh: #4FA0A8;
+  --color-fresh-soft: #DDF0F1;
+  --color-fresh-fg: #245F65;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="lilac"]:not([data-theme="light"]) {
+    --color-bg: #16131F;
+    --color-surface: #211D2E;
+    --color-surface-2: #2C273C;
+    --color-divider: #3F3854;
+    --color-border-control: #8D84A9;
+    --color-text: #F0EDF7;
+    --color-text-muted: #BAB2CD;
+    --color-accent: #BFAEEA;
+    --color-on-accent: #221A3D;
+    --color-accent-soft: #3A3158;
+    --color-on-accent-soft: #DDD3F7;
+    --color-fresh: #7CC4C8;
+    --color-fresh-soft: #1F4247;
+    --color-fresh-fg: #A8DFE2;
+  }
+}
+[data-palette="lilac"][data-theme="dark"] {
+  --color-bg: #16131F;
+  --color-surface: #211D2E;
+  --color-surface-2: #2C273C;
+  --color-divider: #3F3854;
+  --color-border-control: #8D84A9;
+  --color-text: #F0EDF7;
+  --color-text-muted: #BAB2CD;
+  --color-accent: #BFAEEA;
+  --color-on-accent: #221A3D;
+  --color-accent-soft: #3A3158;
+  --color-on-accent-soft: #DDD3F7;
+  --color-fresh: #7CC4C8;
+  --color-fresh-soft: #1F4247;
+  --color-fresh-fg: #A8DFE2;
+}

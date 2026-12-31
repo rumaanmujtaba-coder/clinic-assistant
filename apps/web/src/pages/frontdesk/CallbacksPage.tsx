@@ -5,6 +5,7 @@ import type { CallbackItem, CallbackStatus } from "../../api/types";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { Table } from "../../components/Table";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
@@ -57,7 +58,7 @@ export function CallbacksPage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.frontdesk.callbacks.title")}</h1>
-        <Button variant="secondary" onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>

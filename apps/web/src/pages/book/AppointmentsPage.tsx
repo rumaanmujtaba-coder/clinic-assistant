@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { cancel, listAppointments, listMyMessages, listVisitSummaries, reschedule } from "../../api/patient";
 import type {
-  AppointmentStatus,
   PatientAppointment,
   PatientBookingResult,
   PatientMessage,
@@ -10,6 +10,7 @@ import type {
 } from "../../api/types";
 import { fmtDateTime, fmtDay, textLang, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
+import { ApptBadge } from "../../components/StateBadges";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
@@ -20,13 +21,6 @@ import { SlotFinder } from "../../patient/SlotFinder";
 import { VerifyIdentity } from "../../patient/VerifyIdentity";
 
 type SummaryLang = "en" | "ur";
-
-export const APPT_STATUS_KEY: Record<AppointmentStatus, MessageKey> = {
-  booked: "appt.status.booked",
-  cancelled: "appt.status.cancelled",
-  completed: "appt.status.completed",
-  no_show: "appt.status.no_show",
-};
 
 // One approved after-visit summary (ADR 0007, ADR 0034): only languages a clinician approved are
 // ever returned; the patient's preferred language is shown first, the other one on request.
@@ -86,12 +80,21 @@ function ClinicMessages({ token }: { token: string }) {
       cancelled = true;
     };
   }, [token]);
+  // Opened from the home page's "Messages" card (#messages): go there once the list is in.
+  const { hash } = useLocation();
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const loaded = items !== null;
+  useEffect(() => {
+    if (!loaded || hash !== "#messages") return;
+    headRef.current?.focus();
+    headRef.current?.scrollIntoView?.({ block: "start" });
+  }, [loaded, hash]);
   const visits = (summaries?.summaries ?? []).filter((s) => s.texts && (s.texts.en || s.texts.ur));
   const hasMsgs = Boolean(items && items.length > 0);
   if (!hasMsgs && visits.length === 0) return null;
   return (
     <section className="stack" aria-labelledby="clinic-msgs-h" data-testid="clinic-messages">
-      <h2 id="clinic-msgs-h">{t("book.msgs.title")}</h2>
+      <h2 id="clinic-msgs-h" ref={headRef} tabIndex={-1}>{t("book.msgs.title")}</h2>
       <p className="muted">{t("book.msgs.intro")}</p>
       {visits.length > 0 && (
         <ul className="appt-list" aria-label={t("book.summary.list")} data-testid="visit-summaries">
@@ -216,7 +219,7 @@ export function AppointmentsPage() {
                   <span dir="auto">{a.provider_name}</span> · <span dir="auto">{lang === "ur" ? a.location.ur : a.location.en}</span>
                 </p>
                 <p>
-                  {t("book.appts.status")} <strong className={`badge${a.status === "booked" ? " badge--accent" : ""}`}>{t(APPT_STATUS_KEY[a.status] ?? "appt.status.booked")}</strong>
+                  {t("book.appts.status")} <strong><ApptBadge status={a.status} /></strong>
                 </p>
                 {active && (
                   <div className="row">

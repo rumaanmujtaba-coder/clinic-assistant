@@ -26,7 +26,7 @@ select.input--patient { min-block-size: var(--touch-min); }
 .choice {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-block-size: var(--touch-min); padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
   background: var(--color-surface); cursor: pointer;
 }
 .choice input { inline-size: 20px; block-size: 20px; accent-color: var(--color-accent); margin: 0; }
@@ -59,7 +59,7 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 
 /* ---- Patient chat + front-desk live chats (ADR 0023) ------------------------------------- */
 .chat-form { align-items: flex-end; flex-wrap: wrap; gap: var(--space-3); }
-.chat-form__input { flex: 1 1 18rem; }
+.chat-form__input { flex: 1 1 min(18rem, 100%); min-inline-size: 0; }
 .slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .fd-split { display: grid; grid-template-columns: minmax(16rem, 1fr) 2fr; gap: var(--space-4); align-items: start; }
 @media (max-width: 60rem) { .fd-split { grid-template-columns: 1fr; } }
@@ -152,7 +152,6 @@ code { font-family: ui-monospace, monospace; font-size: var(--text-sm); }
 
 /* Clinician Escalations (E-y / E-z): compact lists and the "assigned to me" nav count. */
 .plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1, 0.25rem); }
-.nav-count { margin-inline-start: var(--space-2, 0.5rem); }
 
 /* Patient visit summaries on /book (approved languages only; ADR 0034). */
 .visit-summary__body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }

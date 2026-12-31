@@ -21,15 +21,21 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "book: waitlist + offer", path: "/book/waitlist", role: null, heading: /Waitlist|انتظار کی فہرست/, patientSession: true },
   { name: "book: assistant chat", path: "/book/chat", role: null, heading: /Chat with the clinic|کلینک سے چیٹ/ },
   { name: "call: browser phone", path: "/call", role: null, heading: /Call the clinic|کلینک کو کال کریں/ },
+  { name: "front desk home", path: "/staff/frontdesk/home", role: "front_desk", heading: /Front desk today|آج کا فرنٹ ڈیسک/ },
+  { name: "front desk callbacks", path: "/staff/frontdesk/callbacks", role: "front_desk", heading: /Callback queue|واپسی کال کی قطار/ },
+  { name: "book: home, signed in", path: "/book", role: null, heading: /Book an appointment|اپائنٹمنٹ بک/, patientSession: true },
   { name: "front desk live chats", path: "/staff/frontdesk/conversations", role: "front_desk", heading: /Live chats|جاری چیٹس/ },
   { name: "front desk queue", path: "/staff/frontdesk/queue", role: "front_desk", heading: /Live queue|لائیو قطار/ },
   { name: "front desk schedule", path: "/staff/frontdesk/schedule", role: "front_desk", heading: /Schedule|شیڈول/ },
   { name: "front desk waitlist", path: "/staff/frontdesk/waitlist", role: "front_desk", heading: /Waitlist|انتظار کی فہرست/ },
   { name: "front desk outbox", path: "/staff/frontdesk/outbox", role: "front_desk", heading: /SMS outbox|SMS آؤٹ باکس/ },
   { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
+  { name: "clinician home", path: "/staff/clinician/home", role: "clinician", heading: /Your work now|آپ کا موجودہ کام/ },
+  { name: "escalations", path: "/staff/clinician/escalations", role: "clinician", heading: /Escalations|ایسکلیشن/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
   { name: "nurse triage", path: "/staff/clinician/triage", role: "clinician", heading: /Triage proposals|ٹرائج کی تجاویز/ },
   { name: "clinician Q&A", path: "/staff/clinician/qa", role: "clinician", heading: /Ask the patient record|مریض کے ریکارڈ سے پوچھیں/ },
+  { name: "admin home", path: "/staff/admin/home", role: "admin", heading: /Clinic at a glance|کلینک ایک نظر میں/ },
   { name: "admin operations", path: "/staff/admin/operations", role: "admin", heading: /Operations|آپریشنز/ },
   { name: "admin health", path: "/staff/admin/health", role: "admin", heading: /Service health|سروس کی صحت/ },
   { name: "admin AI quality", path: "/staff/admin/quality", role: "admin", heading: /AI quality|AI معیار/ },
@@ -123,6 +129,24 @@ const API: Record<string, unknown> = {
   "GET /api/patient/appointments": [APPT, { ...APPT, id: "a2", status: "cancelled" }],
   "GET /api/patient/messages": [{ id: "sm1", body: "Synthetic staff note: please bring your old reports.", created_at: AT("02:00") }],
   "GET /api/patient/waitlist": [WL, { ...WL, id: "w2", status: "waiting", offer: null }],
+  "GET /api/frontdesk/callbacks": [
+    { id: "k1", created_at: AT("01:20"), urgency: "urgent", reason: "staff_unavailable", language: "ur", phone: "+920000000003", conversation_id: "c1", patient_id: null, status: "open", status_at: null },
+  ],
+  "GET /api/escalations/assigned/count": { count: 2 },
+  "GET /api/escalations/clinicians": [{ id: "00000000-0000-4000-8000-000000000004", name: "Clinician" }],
+  "GET /api/escalations/clinician": [
+    { id: "e1", severity: "emergency", reason_codes: ["rf.synthetic"], source: "rules", channel: "chat", raised_at: AT("01:00"), patient: { id: "x1", name: "Synthetic Patient A", mrn: "SYN-000001" },
+      conversation_ref: null, conversation_id: "c1", conversation_channel: "chat", assignee: { id: "00000000-0000-4000-8000-000000000004", name: "Clinician" }, assigned_to_me: true, triage: null, floor: "emergency" },
+    { id: "e2", severity: "review", reason_codes: ["guard.synthetic"], source: "guard", channel: "voice", raised_at: AT("01:10"), patient: null,
+      conversation_ref: null, conversation_id: "c2", conversation_channel: "voice", assignee: null, assigned_to_me: false, triage: null, floor: "routine" },
+  ],
+  "GET /api/escalations/e1/view": {
+    id: "e1", severity: "emergency", reason_codes: ["rf.synthetic"], source: "rules", channel: "chat", raised_at: AT("01:00"), patient: { id: "x1", name: "Synthetic Patient A", mrn: "SYN-000001" },
+    conversation_ref: null, conversation_id: "c1", conversation_channel: "chat", assignee: null, assigned_to_me: false, triage: null, floor: "emergency", is_open: true, resolved_at: null, resolution_reason: null, resolved_by: null,
+    language: "en", conversation_escalations: [], triage_results: [], messages: CHAT_MSGS,
+  },
+  "GET /api/reviews/queue": { items: [] },
+  "GET /api/reviews/visit-summaries/candidates": { items: [] },
   "GET /api/triage/drafts": [
     { id: "t1", proposed: "urgent", rationale: ["escalation_floor.urgent"], created_at: AT("04:00"), patient: null, conversation_id: "c1",
       open_escalations: ["urgent"], floor: "urgent", answers: { onset: "today", severity: "severe", history: "none" }, complaint: "Synthetic sore throat" },
@@ -176,7 +200,9 @@ async function guard(page: Page) {
   return { external, csp };
 }
 
-async function prepare(page: Page, role: Role | null, lang: "en" | "ur", patientSession = false) {
+const PALETTES = ["ocean", "lagoon", "lilac"] as const;
+
+async function prepare(page: Page, role: Role | null, lang: "en" | "ur", patientSession = false, palette: string = "ocean") {
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const body = API[`${route.request().method()} ${url.pathname}`];
@@ -187,22 +213,23 @@ async function prepare(page: Page, role: Role | null, lang: "en" | "ur", patient
     return tok && USERS[tok] ? route.fulfill({ json: USERS[tok] }) : route.fulfill({ status: 401, json: {} });
   });
   await page.addInitScript(
-    ([r, l, ps]) => {
+    ([r, l, ps, pal]) => {
       if (r) window.sessionStorage.setItem("clinic.session.v1", `tok-${r}`);
       if (ps) window.sessionStorage.setItem("clinic.patient.session.v1", "pt-synthetic");
       window.localStorage.setItem("clinic.lang.v1", l as string);
+      window.localStorage.setItem("clinic.palette.v1", pal as string);
     },
-    [role, lang, patientSession] as const,
+    [role, lang, patientSession, palette] as const,
   );
 }
 
 for (const theme of ["light", "dark"] as const) {
   for (const lang of ["en", "ur"] as const) {
-    for (const p of PAGES) {
-      test(`axe: ${p.name} (${theme}, ${lang})`, async ({ page }) => {
+    for (const palette of PALETTES) for (const p of PAGES) {
+      test(`axe: ${p.name} (${palette}, ${theme}, ${lang})`, async ({ page }) => {
         const seen = await guard(page);
         await page.emulateMedia({ colorScheme: theme });
-        await prepare(page, p.role, lang, p.patientSession);
+        await prepare(page, p.role, lang, p.patientSession, palette);
         await page.goto(p.path);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.heading);
         await expect(page.getByText(/Loading|لوڈ ہو رہا ہے/)).toHaveCount(0);
@@ -218,14 +245,75 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+// Phones: the bottom menu is there, nothing is wider than the screen, and the axe rules hold.
+for (const lang of ["en", "ur"] as const) {
+  for (const p of PAGES) {
+    test(`phone: ${p.name} (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await prepare(page, p.role, lang, p.patientSession);
+      await page.goto(p.path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.heading);
+      await expect(page.getByText(/Loading|لوڈ ہو رہا ہے/)).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      const wide = await page.evaluate(() => {
+        const d = document.documentElement;
+        if (d.scrollWidth <= d.clientWidth) return [];
+        return [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > d.clientWidth + 1 || e.getBoundingClientRect().left < -1).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().left)}..${Math.round(e.getBoundingClientRect().right)}`);
+      });
+      expect(wide).toEqual([]);
+      const nav = page.locator(".patient-nav ul, .staff-nav");
+      if (await nav.count()) {
+        const box = (await nav.first().boundingBox())!;
+        expect(Math.round(box.y + box.height)).toBe(844);
+      }
+      expect(await axeSummary(page)).toEqual([]);
+    });
+  }
+}
+
+for (const palette of PALETTES) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`menus: theme, Go to, shortcuts and the detail panel pass axe (${palette}, ${theme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await prepare(page, "clinician", "en", false, palette);
+      await page.goto("/staff/clinician/escalations");
+      await page.getByRole("button", { name: "Theme" }).click();
+      await expect(page.getByRole("button", { name: "Lilac" })).toBeVisible();
+      expect(await axeSummary(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Control+k");
+      await expect(page.getByRole("combobox", { name: "Type a page name" })).toBeFocused();
+      expect(await axeSummary(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.keyboard.press("?");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect(await axeSummary(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.getByTestId("esc-view").first().click();
+      const panel = page.getByTestId("esc-detail");
+      await expect(panel).toBeVisible();
+      expect(await axeSummary(page)).toEqual([]);
+      const [p, list] = [(await panel.boundingBox())!, (await page.locator(".esc-list").boundingBox())!];
+      expect(list.x + list.width).toBeLessThanOrEqual(p.x); // the panel never covers the list
+      await panel.getByRole("button", { name: "Hide details" }).click();
+      await expect(panel).toHaveCount(0);
+      await page.getByRole("button", { name: "Hide menu names" }).click();
+      expect(await axeSummary(page)).toEqual([]);
+    });
+  }
+}
+
 test("manual theme toggle overrides the system preference and is remembered", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await prepare(page, "admin", "en");
   await page.goto("/staff/admin/health");
+  await page.getByRole("button", { name: "Theme" }).click();
   await page.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(10, 18, 21)"); // --color-bg dark #0A1215
+  expect(bg).toBe("rgb(11, 20, 32)"); // --color-bg dark #0B1420 (Ocean)
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });

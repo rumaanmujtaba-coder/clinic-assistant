@@ -168,6 +168,7 @@ def test_built_bundle_has_no_external_urls() -> None:
     assert bundle_external_urls(files) == []
     # Fonts are bundled as files, not data: URIs, and both families are present.
     fonts = [p.name for p in DIST.rglob("*.woff2")]
-    assert any(n.startswith("inter-") for n in fonts)
+    assert any(n.startswith("plus-jakarta-sans-") for n in fonts)
+    assert not any(n.startswith("inter-") for n in fonts)  # replaced 2026-12-31
     assert any(n.startswith("noto-nastaliq-urdu-") for n in fonts)
     assert not list(DIST.rglob("*.map")), "source maps must not ship"

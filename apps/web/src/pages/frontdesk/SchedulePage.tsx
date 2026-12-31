@@ -4,12 +4,13 @@ import type { BookingResult, PatientHit, ProviderSchedule, ScheduleSlot } from "
 import { fmtDateTime, fmtTime, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
+import { SpecialtyIcon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
-import { APPT_STATUS_KEY } from "../book/AppointmentsPage";
+import { ApptBadge } from "../../components/StateBadges";
 import { ErrorText, PatientSearch, staffErrorKey, useStaffToken } from "./shared";
 
 const SLOT_STATUS_KEY: Record<ScheduleSlot["status"], MessageKey> = {
@@ -180,7 +181,8 @@ export function SchedulePage() {
           const rows: Row[] = p.slots.map((s) => ({ ...s, provider_name: p.provider_name }));
           return (
             <section key={p.provider_id} className="stack" aria-labelledby={`prov-${p.provider_id}`}>
-              <h2 id={`prov-${p.provider_id}`}>
+              <h2 id={`prov-${p.provider_id}`} className="with-icon">
+                <SpecialtyIcon code={p.specialty} />
                 <span dir="auto">{p.provider_name}</span> <span className="muted">· {specialtyLabel(p.specialty)}</span>
               </h2>
               <Table
@@ -202,7 +204,7 @@ export function SchedulePage() {
                         <span className="muted">{t("fd.none")}</span>
                       ),
                   },
-                  { key: "appt", header: t("fd.col.status"), render: (r) => (r.appointment ? t(APPT_STATUS_KEY[r.appointment.status] ?? "appt.status.booked") : "") },
+                  { key: "appt", header: t("fd.col.status"), render: (r) => (r.appointment ? <ApptBadge status={r.appointment.status} /> : "") },
                   {
                     key: "actions",
                     header: t("fd.col.actions"),

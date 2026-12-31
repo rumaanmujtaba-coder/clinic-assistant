@@ -5,6 +5,7 @@ import { fmtDateTime, textLang } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { TextArea, TextInput } from "../../components/Field";
 import { Table } from "../../components/Table";
@@ -72,7 +73,7 @@ export function OutboxPage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.frontdesk.outbox.title")}</h1>
-        <Button variant="secondary" loading={busy} onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={busy} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>

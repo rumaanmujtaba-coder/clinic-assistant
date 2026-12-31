@@ -7,6 +7,7 @@ import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
@@ -163,7 +164,7 @@ export function ConversationsPage() {
     <div className="stack fd-page">
       <div className="row page-head">
         <h1>{t("page.frontdesk.conversations.title")}</h1>
-        <Button variant="secondary" onClick={() => void load()}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} onClick={() => void load()}>
           {t("fd.refresh")}
         </Button>
       </div>

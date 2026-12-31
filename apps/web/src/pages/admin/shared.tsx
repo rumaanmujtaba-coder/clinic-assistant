@@ -3,6 +3,7 @@ import type { SnapshotInfo } from "../../api/admin";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { HealthBadge } from "../../components/HealthBadge";
 import { ErrorText, staffErrorKey, useStaffToken } from "../frontdesk/shared";
 
@@ -45,7 +46,7 @@ export function AdminPage({ title, body, busy, onRefresh, error, generatedAt, ch
     <div className="stack fd-page admin-page">
       <div className="row page-head">
         <h1>{t(title)}</h1>
-        <Button variant="secondary" loading={busy} onClick={onRefresh}>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={busy} onClick={onRefresh}>
           {t("fd.refresh")}
         </Button>
       </div>
