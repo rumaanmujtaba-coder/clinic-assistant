@@ -2,15 +2,17 @@ import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { mergeReasons, reasonText, type Reason } from "../reasons";
 
-// A reason in plain words; the raw code is a small tooltip on hover, keyboard focus or tap, for
-// staff who need it. Escape or scrolling hides the tooltip, never the reason. It is placed in the
-// window (position: fixed), so a table or panel cannot cut it off.
-function ReasonTip({ r }: { r: Reason }) {
+// Plain words for a code; the raw code is a small tooltip on hover, keyboard focus or tap, for
+// staff who need it. Escape hides the tooltip, never the reason. It is placed in the window
+// (position: fixed), so a panel cannot cut it off, and follows its text when the page scrolls (Tab
+// to a code further down scrolls the page).
+export function CodeTip({ text, codes }: Reason) {
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const show = () => {
     const b = ref.current!.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > window.innerHeight) return setAt(null);
     setAt({ left: Math.max(8, Math.min(b.left, window.innerWidth - 296)), top: b.bottom });
   };
   const hide = () => setAt(null);
@@ -19,16 +21,16 @@ function ReasonTip({ r }: { r: Reason }) {
     if (!open) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setAt(null);
     document.addEventListener("keydown", key);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", show, true);
     return () => {
       document.removeEventListener("keydown", key);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", show, true);
     };
   }, [open]);
   return (
     <span ref={ref} className="reason" tabIndex={0} aria-describedby={id} onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
-      {r.text}
-      <code id={id} role="tooltip" dir="ltr" className="reason__code" hidden={!open} style={at ?? undefined}>{r.codes.join(", ")}</code>
+      {text}
+      <code id={id} role="tooltip" dir="ltr" className="reason__code" hidden={!open} style={at ?? undefined}>{codes.join(", ")}</code>
     </span>
   );
 }
@@ -38,7 +40,7 @@ function List({ items }: { items: Reason[] }) {
   return items.map((r, i) => (
     <Fragment key={r.text}>
       {i > 0 && (lang === "ur" ? "، " : ", ")}
-      <ReasonTip r={r} />
+      <CodeTip {...r} />
     </Fragment>
   ));
 }

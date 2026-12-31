@@ -56,10 +56,11 @@ describe("A-8: assign and close from the list row", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     for (const r of rows) {
+      // One main button and a menu with the rest; the menu names whose row it is.
+      await userEvent.click(within(r).getByRole("button", { name: "More actions: Unverified patient" }));
       const names = within(r).getAllByRole("button").map((b) => b.textContent);
-      expect(names).toEqual(["View", "Assign to me", "Assign to…", "Close with reason"]);
-      // reflow labels for the narrow (card) layout
-      expect(r.querySelector('td[data-label="Actions"]')).toBeTruthy();
+      expect(names).toEqual(["View", "", "Assign to me", "Assign to…", "Close with reason"]);
+      expect(r.querySelector('[role="cell"][data-label="Actions"]')).toBeTruthy();
     }
     expect(rows[1].textContent).toContain("Any clinician");
     expect(rows[0].textContent).toContain("Not assigned");
@@ -69,7 +70,9 @@ describe("A-8: assign and close from the list row", () => {
     signInAs("clinician");
     const { calls } = mockApi(routes());
     renderApp("/staff/clinician/escalations");
-    await userEvent.click(within(await firstRow()).getByRole("button", { name: "Assign to me" }));
+    const row = await firstRow();
+    await userEvent.click(within(row).getByRole("button", { name: /^More actions/ }));
+    await userEvent.click(within(row).getByRole("button", { name: "Assign to me" }));
     await waitFor(() => expect(posts(calls, "/escalations/e1/assign")).toHaveLength(1));
     expect(posts(calls, "/escalations/e1/assign")[0].body).toEqual({});
   });
@@ -79,6 +82,7 @@ describe("A-8: assign and close from the list row", () => {
     const { calls } = mockApi(routes());
     renderApp("/staff/clinician/escalations");
     const row = await firstRow();
+    await userEvent.click(within(row).getByRole("button", { name: /^More actions/ }));
     await userEvent.click(within(row).getByRole("button", { name: "Assign to…" }));
     const form = within(row).getByTestId("esc-row-assign-form");
     await userEvent.click(within(form).getByRole("button", { name: "Assign" }));
@@ -96,6 +100,7 @@ describe("A-8: assign and close from the list row", () => {
     const { calls } = mockApi(routes());
     renderApp("/staff/clinician/escalations");
     const row = await firstRow();
+    await userEvent.click(within(row).getByRole("button", { name: /^More actions/ }));
     await userEvent.click(within(row).getByRole("button", { name: "Close with reason" }));
     const form = within(row).getByTestId("esc-row-close-form");
     await userEvent.type(within(form).getByLabelText(/Reason for closing/), "   ");

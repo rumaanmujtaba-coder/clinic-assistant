@@ -22,7 +22,11 @@ import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { Select, TextArea, TextInput } from "../../components/Field";
 import { Reasons } from "../../components/Reasons";
 import { StatusBadge } from "../../components/StatusBadge";
-import { Table } from "../../components/Table";
+import { MoreMenu } from "../../components/MoreMenu";
+import { RecordList } from "../../components/RecordList";
+import { useList } from "../../components/useList";
+import { When } from "../../components/When";
+import { reasonText } from "../../reasons";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
 import "./escalations.css";
 
@@ -32,8 +36,8 @@ import "./escalations.css";
 // verified, assigned to). A clinician views the transcript and triage, and - from the list row
 // AND from the View panel (A-8) - assigns it ("Assign to me", "Assign to…" an active clinician)
 // and closes it with a written reason. Closing writes a NEW resolution row and an audit entry on
-// the server; the escalation row never changes. The table reflows into cards when narrow so the
-// actions are never clipped. Red-flag styling only as icon + text (StatusBadge "redFlag",
+// the server; the escalation row never changes. Each row is a card with
+// one main button and a menu for the rest, so nothing is ever clipped. Red-flag styling only as icon + text (StatusBadge "redFlag",
 // H17-C1).
 //
 // A-9 (owner 2026-12-23): the filters apply as soon as they change and Refresh reloads the list,
@@ -74,12 +78,15 @@ function Assignee({ e }: { e: Pick<ClinicianEscalation, "assignee" | "assigned_t
 
 // A-8: the clinician's actions on one OPEN escalation, used in each list row and in the View
 // panel. "Close with reason" needs a written reason; the server re-checks the clinician role.
-function EscActions({ e, clinicians, where, closeOpen = false, isClinician = true, onChanged }: {
+function EscActions({ e, clinicians, where, closeOpen = false, isClinician = true, lead, name = "", onChanged }: {
   e: Pick<ClinicianEscalation, "id" | "assigned_to_me" | "assignee">;
   clinicians: ClinicianOption[];
   where: "row" | "detail";
   closeOpen?: boolean;
   isClinician?: boolean;
+  /** Row only: the main button, before the "⋯" menu, and whose row it is. */
+  lead?: ReactNode;
+  name?: string;
   onChanged: (closed: boolean) => void;
 }) {
   const { t } = useI18n();
@@ -146,6 +153,21 @@ function EscActions({ e, clinicians, where, closeOpen = false, isClinician = tru
     // navigation (Table rows move focus on ArrowUp/ArrowDown and open on Enter).
     <div className="stack esc-actions" data-testid={tid("actions")} onKeyDown={(ev) => ev.stopPropagation()}>
       <div className="esc-actions__buttons" role="group" aria-label={t("esc.actionsFor")}>
+        {where === "row" ? (
+          <>
+            {lead}
+            <MoreMenu
+              name={name}
+              testId={tid("more")}
+              items={[
+                ...(isClinician && !e.assigned_to_me ? [{ key: "me", label: t("esc.assignMe"), disabled: busy !== null, testId: tid("assign-me"), onSelect: () => void assign() }] : []),
+                { key: "to", label: t("esc.assignTo"), disabled: busy !== null, testId: tid("assign-to"), onSelect: () => setPicking(true) },
+                ...(isClinician ? [{ key: "close", label: t("esc.closeWithReason"), disabled: busy !== null, testId: tid("close-open"), onSelect: () => setClosing(true) }] : []),
+              ]}
+            />
+          </>
+        ) : (
+          <>
         {isClinician && !e.assigned_to_me && (
           <Button variant="secondary" loading={busy === "assign" && !picking} disabled={busy !== null} onClick={() => void assign()} data-testid={tid("assign-me")}>
             {t("esc.assignMe")}
@@ -158,6 +180,8 @@ function EscActions({ e, clinicians, where, closeOpen = false, isClinician = tru
           <Button variant="secondary" aria-expanded={closing} disabled={busy !== null} onClick={() => setClosing((c) => !c)} data-testid={tid("close-open")}>
             {t("esc.closeWithReason")}
           </Button>
+        )}
+          </>
         )}
       </div>
       {!isClinician && where === "detail" && (
@@ -209,7 +233,7 @@ function EscActions({ e, clinicians, where, closeOpen = false, isClinician = tru
   );
 }
 
-function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: () => void; id: string; clinicians: ClinicianOption[]; isClinician: boolean; onChanged: (closed: boolean) => void }) {
+function Detail({ id, clinicians, isClinician, onChanged, onClose, takeFocus }: { onClose: () => void; /** True once, when a row was just opened (not when the panel reloads). */ takeFocus: () => boolean; id: string; clinicians: ClinicianOption[]; isClinician: boolean; onChanged: (closed: boolean) => void }) {
   const { t, lang } = useI18n();
   const token = useStaffToken();
   const [v, setV] = useState<EscalationView | null>(null);
@@ -232,7 +256,10 @@ function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: 
 
   const loaded = v !== null;
   useEffect(() => {
-    if (loaded) ref.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    if (!loaded || !takeFocus()) return;
+    ref.current?.querySelector("h2")?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
 
   if (!v) {
@@ -240,11 +267,11 @@ function Detail({ id, clinicians, isClinician, onChanged, onClose }: { onClose: 
   }
   const hid = `esc-${v.id}-h`;
   return (
-    <section className="card stack slide-over" aria-labelledby={hid} data-testid="esc-detail" ref={ref}>
+    <section className="card stack slide-over" aria-labelledby={hid} data-testid="esc-detail" ref={ref} onKeyDown={(ev) => ev.key === "Escape" && onClose()}>
       <button type="button" className="icon-btn slide-over__close" aria-label={t("esc.panel.hide")} title={t("esc.panel.hide")} onClick={onClose}>
         <Icon name="close" />
       </button>
-      <h2 id={hid}>
+      <h2 id={hid} tabIndex={-1}>
         {v.patient?.name ? <span dir="auto">{v.patient.name} · <bdi>{v.patient.mrn}</bdi></span> : t("esc.unverified")}
       </h2>
       <dl className="kv">
@@ -387,6 +414,19 @@ export function EscalationsPage() {
   const setF = (k: keyof EscFilters) => (e: { target: { value: string } }) => setFilters((f) => ({ ...f, [k]: e.target.value }));
   const mine = items?.filter((i) => i.assigned_to_me) ?? [];
   const rows = filter === "mine" ? mine : (items ?? []);
+  // The server's order stays (emergencies first): no sorting here.
+  const { shown, toolbar, nothing } = useList(rows, {
+    text: (i) => `${i.patient?.name ?? t("esc.unverified")} ${i.reason_codes.map((c) => reasonText(c, t)).join(" ")}`,
+    searchLabel: t("esc.search"),
+    filters: [{ key: "level", label: t("esc.col.severity"), get: (i) => i.severity, name: (v) => t(`urgency.${v}` as MessageKey) }],
+  });
+  const opener = useRef<HTMLElement | null>(null);
+  const fresh = useRef(false);
+  function view(id: string) {
+    opener.current = document.activeElement as HTMLElement | null;
+    fresh.current = true;
+    setSelected(id);
+  }
 
   return (
     <div className="stack fd-page">
@@ -408,7 +448,7 @@ export function EscalationsPage() {
           </button>
         )}
       </div>
-      <fieldset className="esc-filters" data-testid="esc-filters">
+      <fieldset className="esc-filters toolbar" data-testid="esc-filters">
         <legend>{t("esc.filters")}</legend>
         <TextInput kind="date" label={t("esc.filter.from")} value={filters.date_from} onChange={setF("date_from")} data-testid="esc-f-from" />
         <TextInput kind="date" label={t("esc.filter.to")} value={filters.date_to} onChange={setF("date_to")} data-testid="esc-f-to" />
@@ -458,80 +498,84 @@ export function EscalationsPage() {
         </p>
       )}
       <ErrorText k={error} />
+      {rows.length > 0 && toolbar}
+      {selected && (
+        <Detail
+          key={`${selected}:${detailRev}`}
+          id={selected}
+          clinicians={clinicians}
+          isClinician={isClinician}
+          onChanged={() => void load()}
+          onClose={() => {
+            setSelected(null);
+            opener.current?.focus();
+          }}
+          takeFocus={() => {
+            const yes = fresh.current;
+            fresh.current = false;
+            return yes;
+          }}
+        />
+      )}
       {items === null ? (
         !error && (
           <Loading />
         )
       ) : rows.length === 0 ? (
         <p className="empty-state">{t(filter === "mine" ? "esc.emptyMine" : "esc.empty")}</p>
+      ) : shown.length === 0 ? (
+        nothing
       ) : (
-        <div className="esc-list">
-          <Table
-            caption={t(filter === "mine" ? "esc.captionMine" : "esc.caption")}
-            rows={rows}
-            rowKey={(i) => i.id}
-            onRowActivate={(i) => setSelected(i.id)}
-            columns={[
-              {
-                key: "severity",
-                header: t("esc.col.severity"),
-                render: (i) => (
-                  <span className="stack esc-cell">
-                    <Severity e={i} />
-                    <Reasons codes={i.reason_codes} />
-                  </span>
-                ),
-              },
-              { key: "raised", header: t("esc.col.raised"), render: (i) => <bdi>{fmtDateTime(i.raised_at, lang)}</bdi> },
-              {
-                key: "patient",
-                header: t("esc.col.patient"),
-                render: (i) => (
-                  <span className="stack esc-cell">
-                    {i.patient?.name ? <span dir="auto">{i.patient.name}</span> : <StatusBadge kind="unverified" />}
-                    <span className="muted">{t(i.conversation_channel === "voice" ? "esc.channel.voice" : "esc.channel.chat")}</span>
-                  </span>
-                ),
-              },
-              {
-                key: "triage",
-                header: t("esc.col.triage"),
-                render: (i) =>
-                  i.triage ? (
-                    <span>
-                      <UrgencyBadge level={i.triage.urgency} /> <span className="muted">({t(i.triage.state === "approved" ? "esc.triage.confirmed" : "esc.triage.draft")})</span>
-                    </span>
-                  ) : (
-                    <span className="muted">{t("fd.none")}</span>
-                  ),
-              },
-              { key: "assignee", header: t("esc.col.assignee"), render: (i) => <Assignee e={i} /> },
-              {
-                key: "open",
-                header: t("esc.col.actions"),
-                render: (i) => (
-                  <div className="stack esc-row-actions">
-                    <Button variant="secondary" aria-pressed={selected === i.id} onClick={() => setSelected(i.id)} data-testid="esc-view">
+        <RecordList
+          caption={t(filter === "mine" ? "esc.captionMine" : "esc.caption")}
+          rows={shown}
+          rowKey={(i) => i.id}
+          onOpen={(i) => view(i.id)}
+          selected={selected}
+          columns={[
+            { key: "severity", line: 1, header: t("esc.col.severity"), render: (i) => <Severity e={i} /> },
+            { key: "patient", line: 1, header: t("esc.col.patient"), render: (i) => (i.patient?.name ? <span dir="auto">{i.patient.name}</span> : <StatusBadge kind="unverified" />) },
+            { key: "reasons", line: 2, header: t("esc.col.reasons"), render: (i) => <Reasons codes={i.reason_codes} /> },
+            { key: "raised", line: 2, header: t("esc.col.raised"), render: (i) => <When at={i.raised_at} /> },
+            { key: "channel", line: 2, header: t("esc.col.channel"), render: (i) => t(i.conversation_channel === "voice" ? "esc.channel.voice" : "esc.channel.chat") },
+            {
+              key: "triage",
+              line: 2,
+              header: t("esc.col.triage"),
+              render: (i) =>
+                i.triage ? (
+                  <>
+                    {t("esc.col.triage")}: <UrgencyBadge level={i.triage.urgency} /> ({t(i.triage.state === "approved" ? "esc.triage.confirmed" : "esc.triage.draft")})
+                  </>
+                ) : null,
+            },
+            { key: "assignee", line: 2, header: t("esc.col.assignee"), render: (i) => <>{t("esc.col.assignee")}: <Assignee e={i} /></> },
+            {
+              key: "actions",
+              line: "end",
+              header: t("esc.col.actions"),
+              render: (i) => (
+                <EscActions
+                  e={i}
+                  clinicians={clinicians}
+                  where="row"
+                  isClinician={isClinician}
+                  name={i.patient?.name ?? t("esc.unverified")}
+                  lead={
+                    <Button variant="secondary" aria-pressed={selected === i.id} onClick={() => view(i.id)} data-testid="esc-view">
                       {t("esc.view")}
                     </Button>
-                    <EscActions
-                      e={i}
-                      clinicians={clinicians}
-                      where="row"
-                      isClinician={isClinician}
-                      onChanged={() => {
-                        void load();
-                        setDetailRev((r) => r + 1);
-                      }}
-                    />
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </div>
+                  }
+                  onChanged={() => {
+                    void load();
+                    setDetailRev((r) => r + 1);
+                  }}
+                />
+              ),
+            },
+          ]}
+        />
       )}
-      {selected && <Detail key={`${selected}:${detailRev}`} id={selected} clinicians={clinicians} isClinician={isClinician} onChanged={() => void load()} onClose={() => setSelected(null)} />}
     </div>
   );
 }

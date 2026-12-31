@@ -30,6 +30,7 @@ describe("nurse triage console", () => {
       "POST /api/triage/t1/confirm": { id: "t1", urgency: "urgent", changed: false },
     });
     renderApp("/staff/clinician/triage");
+    await userEvent.click(await screen.findByTestId("triage-open"));
     const card = await screen.findByTestId("triage-draft");
     const select = within(card).getByLabelText("Level") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["urgent", "emergency"]);
@@ -48,6 +49,7 @@ describe("nurse triage console", () => {
       "POST /api/triage/t1/confirm": () => json({ detail: "below_escalation_floor" }, 409),
     });
     renderApp("/staff/clinician/triage");
+    await userEvent.click(await screen.findByTestId("triage-open"));
     const card = await screen.findByTestId("triage-draft");
     await userEvent.selectOptions(within(card).getByLabelText("Level"), "routine");
     await userEvent.click(within(card).getByRole("button", { name: "Change level" }));
@@ -64,12 +66,20 @@ describe("nurse triage console", () => {
     const linked = { ...DRAFT, id: "t2", patient: { id: "p1", name: "Synthetic Patient", mrn: "MRN-SYN-1", linked_via: "conversation" } };
     mockApi({ "GET /api/triage/drafts": [DRAFT, linked] });
     renderApp("/staff/clinician/triage");
-    const cards = await screen.findAllByTestId("triage-draft");
-    expect(within(cards[0]).getByTestId("triage-unverified").textContent).toBe("Unverified");
-    expect(within(cards[0]).queryByTestId("triage-linked")).toBeNull();
-    expect(within(cards[1]).queryByTestId("triage-unverified")).toBeNull();
-    expect(within(cards[1]).getByText(/Synthetic Patient/)).toBeTruthy();
-    expect(within(cards[1]).getByTestId("triage-linked")).toBeTruthy();
+    const open = await screen.findAllByTestId("triage-open");
+    expect(screen.queryByTestId("triage-draft")).toBeNull(); // nothing opens by itself
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows[0].textContent).toContain("Unverified");
+    expect(rows[1].textContent).toContain("Synthetic Patient");
+    await userEvent.click(open[0]);
+    const first = screen.getByTestId("triage-draft");
+    expect(within(first).getByTestId("triage-unverified").textContent).toBe("Unverified");
+    expect(within(first).queryByTestId("triage-linked")).toBeNull();
+    await userEvent.click(open[1]);
+    const second = screen.getByTestId("triage-draft");
+    expect(within(second).queryByTestId("triage-unverified")).toBeNull();
+    expect(within(second).getByText(/Synthetic Patient/)).toBeTruthy();
+    expect(within(second).getByTestId("triage-linked")).toBeTruthy();
   });
 
   it("is not open to the front desk", async () => {

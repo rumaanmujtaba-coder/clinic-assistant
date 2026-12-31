@@ -6,7 +6,9 @@ import { fmtDateTime, fmtDay } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { TextInput } from "../../components/Field";
-import { Table } from "../../components/Table";
+import { RecordList } from "../../components/RecordList";
+import { Facts, SlideOver } from "../../components/SlideOver";
+import { useList } from "../../components/useList";
 import { ErrorText, TriageBadge, staffErrorKey, useStaffToken } from "./shared";
 
 // Patient lookup (ADR 0030 §8): small and read-only. Search by MRN, phone or name; contact
@@ -71,6 +73,15 @@ export function PatientLookupPage() {
 
   const langLabel = (l: string) => t(l === "ur" ? "fd.cb.lang.ur" : "fd.cb.lang.en");
 
+  const { shown, toolbar, nothing } = useList(hits, {
+    text: (h) => `${h.name} ${h.mrn} ${h.phone ?? ""}`,
+    searchLabel: t("fd.lookup.narrow"),
+    sorts: [
+      { key: "server", label: t("sort.found") },
+      { key: "name", label: t("sort.name"), cmp: (a, b) => a.name.localeCompare(b.name) },
+    ],
+  });
+
   return (
     <div className="stack fd-page">
       <h1>{t("page.frontdesk.lookup.title")}</h1>
@@ -83,52 +94,28 @@ export function PatientLookupPage() {
       </form>
       <ErrorText k={error} />
       {hits !== null && hits.length === 0 && <p className="empty-state">{t("fd.lookup.none")}</p>}
-      {hits !== null && hits.length > 1 && (
-        <Table
-          caption={t("fd.lookup.results")}
-          rows={hits}
-          rowKey={(h) => h.id}
-          columns={[
-            {
-              key: "name",
-              header: t("fd.col.patient"),
-              render: (h) => (
-                <Button variant="secondary" onClick={() => void open(h.id)}>
-                  <span dir="auto">{h.name}</span>
-                </Button>
-              ),
-            },
-            { key: "mrn", header: t("fd.lookup.mrn"), render: (h) => <bdi dir="ltr">{h.mrn}</bdi> },
-            { key: "phone", header: t("fd.cb.phone"), render: (h) => (h.phone ? <bdi dir="ltr">{h.phone}</bdi> : t("fd.none")) },
-          ]}
-        />
-      )}
       {view && (
-        <section className="card stack" aria-labelledby="lookup-view-h" data-testid="lookup-view">
-          <h2 id="lookup-view-h" dir="auto">
-            {view.name}
-          </h2>
-          <dl className="facts">
-            <dt>{t("fd.lookup.mrn")}</dt>
-            <dd>
-              <bdi dir="ltr">{view.mrn}</bdi>
-            </dd>
-            <dt>{t("fd.cb.phone")}</dt>
-            <dd>{view.phone ? <bdi dir="ltr">{view.phone}</bdi> : t("fd.none")}</dd>
-            <dt>{t("fd.lookup.language")}</dt>
-            <dd>{langLabel(view.preferred_language)}</dd>
-            {/* ADR 0037 (amends ADR 0030 §8): only a NURSE-CONFIRMED level is ever shown here */}
-            <dt>{t("fd.lookup.triage")}</dt>
-            <dd data-testid="lookup-triage">
-              {view.triage ? (
-                <>
-                  <TriageBadge level={view.triage.level} confirmed /> <bdi>{fmtDateTime(view.triage.confirmed_at, lang)}</bdi>
-                </>
-              ) : (
-                t("fd.lookup.noTriage")
-              )}
-            </dd>
-          </dl>
+        <SlideOver key={view.id} title={<span dir="auto">{view.name}</span>} onClose={() => setView(null)} testId="lookup-view">
+          {/* ADR 0037 (amends ADR 0030 §8): only a NURSE-CONFIRMED triage level is ever shown here */}
+          <Facts
+            rows={[
+              [t("fd.lookup.mrn"), <bdi dir="ltr" className="nowrap">{view.mrn}</bdi>],
+              [t("fd.cb.phone"), view.phone ? <bdi dir="ltr" className="nowrap">{view.phone}</bdi> : t("fd.none")],
+              [t("fd.lookup.language"), langLabel(view.preferred_language)],
+              [
+                t("fd.lookup.triage"),
+                <span data-testid="lookup-triage">
+                  {view.triage ? (
+                    <>
+                      <TriageBadge level={view.triage.level} confirmed /> <bdi>{fmtDateTime(view.triage.confirmed_at, lang)}</bdi>
+                    </>
+                  ) : (
+                    t("fd.lookup.noTriage")
+                  )}
+                </span>,
+              ],
+            ]}
+          />
           <h3>{t("fd.lookup.appointments")}</h3>
           {view.appointments.length === 0 ? (
             <p className="muted">{t("fd.lookup.noAppointments")}</p>
@@ -153,7 +140,38 @@ export function PatientLookupPage() {
               ))}
             </ul>
           )}
-        </section>
+        </SlideOver>
+      )}
+      {hits !== null && hits.length > 1 && (
+        <>
+          {toolbar}
+          {shown.length === 0 ? (
+            nothing
+          ) : (
+            <RecordList
+              caption={t("fd.lookup.results")}
+              rows={shown}
+              rowKey={(h) => h.id}
+              onOpen={(h) => void open(h.id)}
+              selected={view?.id}
+              columns={[
+                { key: "name", line: 1, header: t("fd.col.patient"), render: (h) => <span dir="auto">{h.name}</span> },
+                { key: "mrn", line: 2, header: t("fd.lookup.mrn"), render: (h) => <bdi dir="ltr" className="nowrap">{h.mrn}</bdi> },
+                { key: "phone", line: 2, header: t("fd.cb.phone"), render: (h) => (h.phone ? <bdi dir="ltr" className="nowrap">{h.phone}</bdi> : t("fd.cb.noPhone")) },
+                {
+                  key: "open",
+                  line: "end",
+                  header: t("fd.col.actions"),
+                  render: (h) => (
+                    <Button variant="secondary" aria-label={t("fd.lookup.openLabel", { name: h.name })} onClick={() => void open(h.id)}>
+                      {t("esc.view")}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </>
       )}
     </div>
   );

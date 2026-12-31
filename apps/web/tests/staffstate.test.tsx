@@ -37,6 +37,7 @@ describe("E-x: triage proposal raised to the escalation floor", () => {
       "POST /api/triage/t1/confirm": { id: "t2", urgency: "emergency", changed: true, raised_to_floor: true },
     });
     renderApp("/staff/clinician/triage");
+    await userEvent.click(await screen.findByTestId("triage-open"));
     const card = await screen.findByTestId("triage-draft");
     const select = within(card).getByLabelText("Level") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["emergency"]);

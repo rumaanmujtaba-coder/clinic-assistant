@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { addWaitlist, getWaitlist, removeFromWaitlist } from "../../api/frontdesk";
 import { getProviders, getSpecialties } from "../../api/patient";
 import type { PatientHit, Provider, StaffWaitlistEntry, WaitlistRemoveResult } from "../../api/types";
-import { addDays, fmtDateTime, fmtDay, todayLocal } from "../../format";
+import { addDays, fmtDateTime, fmtDay, fmtDayShort, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { WaitBadge } from "../../components/StateBadges";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
-import { Table } from "../../components/Table";
+import { Icon } from "../../components/Icon";
+import { RecordList } from "../../components/RecordList";
+import { Facts, SlideOver } from "../../components/SlideOver";
+import { Group, groupBy, useList } from "../../components/useList";
+import { When } from "../../components/When";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { ErrorText, PatientSearch, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
 
@@ -32,17 +36,49 @@ export function FdWaitlistPage() {
   const [formErr, setFormErr] = useState<{ patient?: string; what?: string; latest?: string }>({});
   const [added, setAdded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState<StaffWaitlistEntry | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
   const [reasonErr, setReasonErr] = useState<string | undefined>();
   const [removed, setRemoved] = useState<WaitlistRemoveResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const open = rows?.find((r) => r.id === openId) ?? null;
+  const what = (r: StaffWaitlistEntry) => r.provider_name ?? specialtyLabel(r.specialty);
+
+  /** Opens one entry's details (with the removal form), or closes them. */
+  function show(r: StaffWaitlistEntry | null, remove = false) {
+    setOpenId(r?.id ?? null);
+    setRemoving(remove);
+    setReason("");
+    setReasonErr(undefined);
+    if (r) setRemoved(null);
+  }
+
+  const { shown, toolbar, nothing } = useList(rows, {
+    text: (r) => `${r.patient_name} ${r.mrn} ${what(r)}`,
+    searchLabel: t("fd.waitlist.search"),
+    filters: [
+      { key: "status", label: t("waitlist.col.status"), get: (r) => r.status, name: (v) => t(`waitlist.status.${v}` as MessageKey) },
+      { key: "priority", label: t("fd.col.priority"), get: (r) => r.priority, name: (v) => t(`urgency.${v}` as MessageKey) },
+      { key: "what", label: t("waitlist.col.what"), get: what, name: (v) => v },
+    ],
+    sorts: [
+      { key: "offer", label: t("sort.offerOrder") },
+      { key: "earliest", label: t("sort.earliestDay"), cmp: (a, b) => a.earliest.localeCompare(b.earliest) },
+      { key: "name", label: t("sort.name"), cmp: (a, b) => a.patient_name.localeCompare(b.patient_name) },
+    ],
+  });
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       setRows(await getWaitlist(token));
+      setError(null);
     } catch (err) {
       setRows([]);
       setError(staffErrorKey(err));
+    } finally {
+      setLoading(false);
     }
   }, [token]);
 
@@ -80,7 +116,7 @@ export function FdWaitlistPage() {
 
   async function remove(e: FormEvent) {
     e.preventDefault();
-    if (!removing) return;
+    if (!open) return;
     if (reason.trim().length < 3) {
       setReasonErr(t("fd.waitlist.removeReasonError"));
       return;
@@ -89,10 +125,8 @@ export function FdWaitlistPage() {
     setError(null);
     setRemoved(null);
     try {
-      setRemoved(await removeFromWaitlist(token, removing.id, reason.trim()));
-      setRemoving(null);
-      setReason("");
-      setReasonErr(undefined);
+      setRemoved(await removeFromWaitlist(token, open.id, reason.trim()));
+      show(null);
       await load();
     } catch (err) {
       setError(staffErrorKey(err));
@@ -103,7 +137,12 @@ export function FdWaitlistPage() {
 
   return (
     <div className="stack fd-page">
-      <h1>{t("fd.waitlist.title")}</h1>
+      <div className="row page-head">
+        <h1>{t("fd.waitlist.title")}</h1>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={loading} onClick={() => void load()}>
+          {t("fd.refresh")}
+        </Button>
+      </div>
       <p className="muted">{t("fd.waitlist.intro")}</p>
       <ErrorText k={error} />
       {removed && (
@@ -119,70 +158,91 @@ export function FdWaitlistPage() {
           )}
         </div>
       )}
-      {removing && (
-        <section className="card stack" aria-labelledby="fd-wl-remove-h" data-testid="wl-remove-form">
-          <h2 id="fd-wl-remove-h" dir="auto">
-            {t("fd.waitlist.removeTitle", { name: removing.patient_name })}
-          </h2>
-          <form className="stack" onSubmit={remove} noValidate>
-            <TextInput label={t("fd.waitlist.removeReason")} value={reason} maxLength={500} error={reasonErr} required onChange={(e) => setReason(e.target.value)} />
+      {toolbar}
+      {open && (
+        <SlideOver key={open.id} title={<span dir="auto">{open.patient_name}</span>} onClose={() => show(null)} testId="wl-detail">
+          <Facts
+            rows={[
+              [t("fd.col.mrn"), <bdi className="nowrap">{open.mrn}</bdi>],
+              [t("fd.col.priority"), <UrgencyBadge level={open.priority} />],
+              [t("waitlist.col.status"), <WaitBadge status={open.status} />],
+              [t("waitlist.col.what"), <span dir="auto">{what(open)}</span>],
+              [t("waitlist.col.window"), <bdi>{t("waitlist.window", { from: fmtDay(open.earliest, lang), to: fmtDay(open.latest, lang) })}</bdi>],
+              [t("waitlist.detail.added"), <bdi>{fmtDateTime(open.created_at, lang)}</bdi>],
+              ...(open.offer
+                ? ([
+                    [t("waitlist.detail.offered"), <><bdi>{fmtDateTime(open.offer.starts_at, lang)}</bdi> · <span dir="auto">{open.offer.provider_name}</span></>],
+                    [t("fd.col.offerExpiry"), <bdi>{fmtDateTime(open.offer.expires_at, lang)}</bdi>],
+                  ] as [string, ReactNode][])
+                : []),
+            ]}
+          />
+          {removing ? (
+            <form className="stack" onSubmit={remove} noValidate data-testid="wl-remove-form" aria-label={t("fd.waitlist.removeTitle", { name: open.patient_name })}>
+              <TextInput label={t("fd.waitlist.removeReason")} value={reason} maxLength={500} error={reasonErr} required onChange={(e) => setReason(e.target.value)} />
+              <div className="row">
+                <Button type="submit" loading={busy}>
+                  {t("fd.waitlist.removeConfirm")}
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => show(open)}>
+                  {t("fd.waitlist.removeCancel")}
+                </Button>
+              </div>
+            </form>
+          ) : (
             <div className="row">
-              <Button type="submit" loading={busy}>
+              <Button variant="secondary" onClick={() => show(open, true)}>
                 {t("fd.waitlist.removeConfirm")}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setRemoving(null);
-                  setReason("");
-                  setReasonErr(undefined);
-                }}
-              >
-                {t("fd.waitlist.removeCancel")}
-              </Button>
             </div>
-          </form>
-        </section>
+          )}
+        </SlideOver>
       )}
       {rows === null ? (
         <Loading />
       ) : rows.length === 0 ? (
         <p className="empty-state">{t("waitlist.none")}</p>
+      ) : shown.length === 0 ? (
+        nothing
       ) : (
-        <Table
-          caption={t("fd.waitlist.title")}
-          rows={rows}
-          rowKey={(r) => r.id}
-          columns={[
-            { key: "patient", header: t("fd.col.patient"), render: (r) => <span dir="auto">{r.patient_name}</span> },
-            { key: "mrn", header: t("fd.col.mrn"), render: (r) => <bdi>{r.mrn}</bdi> },
-            { key: "priority", header: t("fd.col.priority"), render: (r) => <UrgencyBadge level={r.priority} /> },
-            { key: "what", header: t("waitlist.col.what"), render: (r) => <span dir="auto">{r.provider_name ?? specialtyLabel(r.specialty)}</span> },
-            { key: "window", header: t("waitlist.col.window"), render: (r) => <bdi>{t("waitlist.window", { from: fmtDay(r.earliest, lang), to: fmtDay(r.latest, lang) })}</bdi> },
-            { key: "status", header: t("waitlist.col.status"), render: (r) => <WaitBadge status={r.status} /> },
-            { key: "expiry", header: t("fd.col.offerExpiry"), render: (r) => (r.offer ? <bdi>{fmtDateTime(r.offer.expires_at, lang)}</bdi> : <span className="muted">{t("fd.none")}</span>) },
-            {
-              key: "remove",
-              header: t("fd.waitlist.remove"),
-              render: (r) => (
-                <Button
-                  variant="secondary"
-                  data-testid={`wl-remove-${r.id}`}
-                  aria-label={t("fd.waitlist.removeTitle", { name: r.patient_name })}
-                  onClick={() => {
-                    setRemoving(r);
-                    setRemoved(null);
-                    setReason("");
-                    setReasonErr(undefined);
-                  }}
-                >
-                  {t("fd.waitlist.remove")}
-                </Button>
-              ),
-            },
-          ]}
-        />
+        groupBy(shown, what).map(([name, list]) => (
+          <Group key={name} title={<span dir="auto">{name}</span>} n={list.length}>
+            <RecordList
+              caption={`${t("fd.waitlist.title")}: ${name}`}
+              rows={list}
+              rowKey={(r) => r.id}
+              onOpen={(r) => show(r)}
+              selected={openId}
+              columns={[
+                { key: "patient", line: 1, header: t("fd.col.patient"), render: (r) => <span dir="auto">{r.patient_name}</span> },
+                { key: "priority", line: 1, header: t("fd.col.priority"), render: (r) => <UrgencyBadge level={r.priority} /> },
+                { key: "status", line: 1, header: t("waitlist.col.status"), render: (r) => <WaitBadge status={r.status} /> },
+                { key: "mrn", line: 2, header: t("fd.col.mrn"), render: (r) => <bdi className="nowrap">{r.mrn}</bdi> },
+                {
+                  key: "window",
+                  line: 2,
+                  header: t("waitlist.col.window"),
+                  render: (r) => (
+                    <>
+                      <bdi className="nowrap">{fmtDayShort(r.earliest, lang)}</bdi> – <bdi className="nowrap">{fmtDayShort(r.latest, lang)}</bdi>
+                    </>
+                  ),
+                },
+                { key: "expiry", line: 2, header: t("fd.col.offerExpiry"), render: (r) => (r.offer ? <>{t("fd.col.offerExpiry")}: <When at={r.offer.expires_at} /></> : null) },
+                {
+                  key: "remove",
+                  line: "end",
+                  header: t("fd.waitlist.remove"),
+                  render: (r) => (
+                    <Button variant="secondary" data-testid={`wl-remove-${r.id}`} aria-label={t("fd.waitlist.removeTitle", { name: r.patient_name })} onClick={() => show(r, true)}>
+                      {t("fd.waitlist.remove")}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </Group>
+        ))
       )}
 
       <section className="card stack" aria-labelledby="fd-wl-add-h">

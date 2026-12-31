@@ -30,6 +30,7 @@ const PAGES: { name: string; path: string; role: Role | null; heading: RegExp; p
   { name: "front desk waitlist", path: "/staff/frontdesk/waitlist", role: "front_desk", heading: /Waitlist|انتظار کی فہرست/ },
   { name: "front desk outbox", path: "/staff/frontdesk/outbox", role: "front_desk", heading: /SMS outbox|SMS آؤٹ باکس/ },
   { name: "front desk messages", path: "/staff/frontdesk/messages", role: "front_desk", heading: /Messages to patients|مریضوں کو پیغامات/ },
+  { name: "front desk lookup", path: "/staff/frontdesk/patients?q=Synthetic", role: "front_desk", heading: /Patient lookup|مریض تلاش/ },
   { name: "clinician home", path: "/staff/clinician/home", role: "clinician", heading: /Your work now|آپ کا موجودہ کام/ },
   { name: "escalations", path: "/staff/clinician/escalations", role: "clinician", heading: /Escalations|ایسکلیشن/ },
   { name: "clinician", path: "/staff/clinician/reviews", role: "clinician", heading: /Review queue|جائزے کی قطار/ },
@@ -53,6 +54,16 @@ const WL = {
   id: "w1", specialty: "general_practice", provider_id: null, provider_name: null, earliest: DAY, latest: DAY, status: "offered", created_at: AT("01:00"),
   offer: { id: "o1", slot_id: "s2", starts_at: AT("06:00"), provider_name: SLOT.provider_name, expires_at: AT("04:00") },
 };
+const REVIEW = (id: string, patient_name: string) => ({
+  kind: "after_visit_summary", summary_id: id, encounter_id: `en-${id}`, patient_id: "x1", patient_name, mrn: "SYN-0000514", preferred_language: "en", visit_date: DAY,
+  clinician_name: "Dr Synthetic Ahmed", created_at: AT("01:00"), model_id: "synthetic-model", prompt_version: "v0", dropped_steps: 0,
+  source_note: { note_version_id: "n1", body: "Synthetic approved note." }, facts: { tests: [], referrals: [] },
+  texts: (["en", "ur"] as const).map((language) => ({
+    id: `${id}-${language}`, language, body: "Synthetic summary.", draft_body: "Synthetic summary.", edited: false, state: "draft", approved_by_name: null, approved_at: null, rejection_reason: null,
+    check: { result: language === "en" ? "pass" : "block", reason_code: null, codes: [], block_kind: language === "en" ? null : "clinical" },
+  })),
+});
+const HIT = (id: string, name: string) => ({ id, name, mrn: `SYN-000000${id.slice(1)}`, phone: "+920000000001", preferred_language: "en" });
 const CHAT_MSGS = [
   { id: 1, role: "assistant", text: "Hello. I am the clinic's automated assistant.", template_key: "chat.welcome", created_at: AT("01:00"), author: null },
   { id: 2, role: "patient", text: "I want to book an appointment", template_key: null, created_at: AT("01:01"), author: null },
@@ -145,8 +156,8 @@ const API: Record<string, unknown> = {
     conversation_ref: null, conversation_id: "c1", conversation_channel: "chat", assignee: null, assigned_to_me: false, triage: null, floor: "emergency", is_open: true, resolved_at: null, resolution_reason: null, resolved_by: null,
     language: "en", conversation_escalations: [], triage_results: [], messages: CHAT_MSGS,
   },
-  "GET /api/reviews/queue": { items: [] },
-  "GET /api/reviews/visit-summaries/candidates": { items: [] },
+  "GET /api/reviews/queue": { items: [REVIEW("r1", "Synthetic Patient A"), REVIEW("r2", "Synthetic Patient B")] },
+  "GET /api/reviews/visit-summaries/candidates": [{ encounter_id: "en-9", patient_id: "x2", patient_name: "Synthetic Patient C", mrn: "SYN-0000515", visit_date: DAY, clinician_name: "Dr Synthetic Ahmed", redraft: false }],
   "GET /api/triage/drafts": [
     { id: "t1", proposed: "urgent", rationale: ["escalation_floor.urgent"], created_at: AT("04:00"), patient: null, conversation_id: "c1",
       open_escalations: ["urgent"], floor: "urgent", answers: { onset: "today", severity: "severe", history: "none" }, complaint: "Synthetic sore throat" },
@@ -168,6 +179,9 @@ const API: Record<string, unknown> = {
     { id: "q3", kind: "staff_message_blocked", urgency: "review", reason_codes: ["guard.unavailable_non_template_text"], patient_id: "x2", patient_name: "Synthetic Patient B", created_at: AT("01:10") },
     { id: "q4", kind: "waitlist_reply", urgency: "info", reason_codes: [], patient_id: null, patient_name: null, created_at: AT("01:15") },
   ],
+  "GET /api/frontdesk/lookup": [HIT("x1", "Synthetic Patient A"), HIT("x2", "Synthetic Patient B")],
+  "GET /api/frontdesk/lookup/x1": { ...HIT("x1", "Synthetic Patient A"), appointments: [{ id: "a1", starts_at: AT("05:00"), provider_name: "Dr Synthetic Ahmed", status: "booked" }], waitlist: [], triage: null },
+  "GET /api/frontdesk/messages": [],
   "GET /api/frontdesk/schedule": [
     {
       provider_id: "p1", provider_name: SLOT.provider_name, specialty: "general_practice",
@@ -271,6 +285,47 @@ for (const lang of ["en", "ur"] as const) {
   }
 }
 
+// Lists: the "⋯" menu, the details of a row and the week view, open, on a phone and on a laptop.
+type Step = { name: string; path: string; role: Role; open: (page: Page) => Promise<void> };
+const row = (page: Page) => page.locator(".rec").first();
+const more = (page: Page) => page.getByRole("button", { name: /^(More actions|مزید کارروائیاں)/ }).first();
+const LISTS: Step[] = [
+  { name: "waitlist details", path: "/staff/frontdesk/waitlist", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("wl-detail")).toBeVisible(); } },
+  { name: "callback menu", path: "/staff/frontdesk/callbacks", role: "front_desk", open: async (p) => { await more(p).click(); await expect(p.locator(".menu__item").first()).toBeVisible(); } },
+  { name: "callback details", path: "/staff/frontdesk/callbacks", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("cb-detail")).toBeVisible(); } },
+  { name: "SMS details", path: "/staff/frontdesk/outbox", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("sms-detail")).toBeVisible(); } },
+  { name: "queue details", path: "/staff/frontdesk/queue", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("queue-detail")).toBeVisible(); } },
+  { name: "appointment details", path: "/staff/frontdesk/schedule", role: "front_desk", open: async (p) => { await p.locator("button.slot-tile--booked").first().click(); await expect(p.getByTestId("appt-detail")).toBeVisible(); } },
+  { name: "week", path: "/staff/frontdesk/schedule", role: "front_desk", open: async (p) => { await p.getByRole("button", { name: /^(Week|ہفتہ)$/ }).click(); await expect(p.getByTestId("week-day")).toHaveCount(7); } },
+  { name: "patient details", path: "/staff/frontdesk/patients?q=Synthetic", role: "front_desk", open: async (p) => { await row(p).focus(); await p.keyboard.press("Enter"); await expect(p.getByTestId("lookup-view")).toBeVisible(); } },
+  { name: "escalation menu", path: "/staff/clinician/escalations", role: "clinician", open: async (p) => { await more(p).click(); await expect(p.locator(".menu__item").first()).toBeVisible(); } },
+  { name: "escalation close form", path: "/staff/clinician/escalations", role: "clinician", open: async (p) => { await more(p).click(); await p.getByTestId("esc-row-close-open").click(); await expect(p.getByTestId("esc-row-close-form")).toBeVisible(); } },
+  { name: "triage draft", path: "/staff/clinician/triage", role: "clinician", open: async (p) => { await p.getByTestId("triage-open").first().click(); await expect(p.getByTestId("triage-draft")).toBeVisible(); } },
+  { name: "health code tooltip", path: "/staff/admin/health", role: "admin", open: async (p) => { await p.locator(".rec .reason").first().focus(); await expect(p.getByRole("tooltip").first()).toBeVisible(); } },
+  { name: "quality code tooltip", path: "/staff/admin/quality", role: "admin", open: async (p) => { await p.locator(".rec .reason").first().focus(); await expect(p.getByRole("tooltip").first()).toBeVisible(); } },
+  { name: "chat search", path: "/staff/frontdesk/conversations", role: "front_desk", open: async (p) => { await p.getByTestId("list-search").fill("Synthetic"); await expect(p.getByTestId("conv-list").getByRole("button")).toHaveCount(1); } },
+  { name: "review draft", path: "/staff/clinician/reviews", role: "clinician", open: async (p) => { await p.getByTestId("review-open").first().click(); await expect(p.getByTestId("review-item")).toBeVisible(); } },
+];
+for (const width of [390, 1280]) for (const lang of ["en", "ur"] as const) for (const [i, s] of LISTS.entries()) {
+  const palette = PALETTES[i % 3];
+  const theme = (i + (width === 390 ? 0 : 1)) % 2 ? "dark" : "light";
+  test(`list open: ${s.name} (${width}px, ${palette}, ${theme}, ${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: theme });
+    await prepare(page, s.role, lang, false, palette);
+    await page.goto(s.path);
+    await s.open(page);
+    await page.evaluate(() => document.fonts.ready);
+    const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(scroll).toBeLessThanOrEqual(client);
+    // an MRN, phone number, date or time is never split over two lines
+    const split = await page.evaluate(() => [...document.querySelectorAll(".nowrap, .slot-tile__time")].filter((e) => { const b = [...e.getClientRects()]; return b.length > 1 && Math.max(...b.map((r) => r.top)) >= Math.min(...b.map((r) => r.bottom)); }).map((e) => e.textContent));
+    expect(split).toEqual([]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${width}-${lang}-${s.name.replace(/ /g, "-")}.png`, fullPage: true });
+    expect(await axeSummary(page)).toEqual([]);
+  });
+}
+
 for (const palette of PALETTES) {
   for (const theme of ["light", "dark"] as const) {
     test(`menus: theme, Go to, shortcuts and the detail panel pass axe (${palette}, ${theme})`, async ({ page }) => {
@@ -295,7 +350,7 @@ for (const palette of PALETTES) {
       const panel = page.getByTestId("esc-detail");
       await expect(panel).toBeVisible();
       expect(await axeSummary(page)).toEqual([]);
-      const [p, list] = [(await panel.boundingBox())!, (await page.locator(".esc-list").boundingBox())!];
+      const [p, list] = [(await panel.boundingBox())!, (await page.locator(".records").boundingBox())!];
       expect(list.x + list.width).toBeLessThanOrEqual(p.x); // the panel never covers the list
       await panel.getByRole("button", { name: "Hide details" }).click();
       await expect(panel).toHaveCount(0);

@@ -224,8 +224,13 @@ describe("A-12: nurses on the Escalations page", () => {
     });
     renderApp("/staff/clinician/escalations");
     await screen.findByRole("table");
-    expect(screen.getAllByTestId("esc-row-assign-me")).toHaveLength(2);
-    expect(screen.getAllByTestId("esc-row-close-open")).toHaveLength(2);
+    const more = screen.getAllByTestId("esc-row-more");
+    expect(more).toHaveLength(2);
+    for (const b of more) {
+      await userEvent.click(b);
+      expect(screen.getAllByTestId("esc-row-assign-me")).toHaveLength(1);
+      expect(screen.getAllByTestId("esc-row-close-open")).toHaveLength(1);
+    }
     expect(screen.queryByTestId("esc-nurse-intro")).toBeNull();
   });
 });

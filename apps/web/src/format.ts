@@ -14,6 +14,26 @@ export function fmtDateTime(iso: string, lang: Lang): string {
   return new Intl.DateTimeFormat(LOCALE[lang], { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
 }
 
+/** Short and on one line: today / yesterday / tomorrow as `day` with only the time in `text`;
+ * else "Thu 24 Dec, 17:01", with the year only when it is another year. */
+export function fmtShort(iso: string, lang: Lang, now: Date = new Date()): { day: "today" | "yesterday" | "tomorrow" | null; text: string } {
+  const d = new Date(iso);
+  if (!valid(d)) return { day: null, text: iso };
+  const time = fmtTime(iso, lang);
+  const at = (n: number) => todayLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+  const day = todayLocal(d) === at(0) ? "today" : todayLocal(d) === at(-1) ? "yesterday" : todayLocal(d) === at(1) ? "tomorrow" : null;
+  return { day, text: day ? time : `${fmtDayShort(todayLocal(d), lang, now)}${lang === "ur" ? "، " : ", "}${time}` };
+}
+
+/** A plain `YYYY-MM-DD` date: "Thu 24 Dec", with the year only when it is another year. */
+export function fmtDayShort(day: string, lang: Lang, now: Date = new Date()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return day;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const year = Number(m[1]) === now.getFullYear() ? undefined : "numeric";
+  return new Intl.DateTimeFormat(LOCALE[lang], { weekday: "short", day: "numeric", month: "short", year, timeZone: "UTC" }).format(d).replace(/^(\w+), /, "$1 ");
+}
+
 export function fmtTime(iso: string, lang: Lang): string {
   const d = new Date(iso);
   if (!valid(d)) return iso;

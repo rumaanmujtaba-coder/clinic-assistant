@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { getQueue } from "../../api/frontdesk";
 import type { QueueItem } from "../../api/types";
@@ -8,7 +8,11 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { Reasons } from "../../components/Reasons";
-import { Table } from "../../components/Table";
+import { RecordList } from "../../components/RecordList";
+import { Facts, SlideOver } from "../../components/SlideOver";
+import { useList } from "../../components/useList";
+import { When } from "../../components/When";
+import { reasonText } from "../../reasons";
 import { EscalationBanner } from "./EscalationBanner";
 import { groupEscalations, isRedFlag } from "./escalationGroups";
 import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
@@ -33,6 +37,7 @@ export function QueuePage() {
   const [items, setItems] = useState<QueueItem[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -53,6 +58,38 @@ export function QueuePage() {
     return () => window.clearInterval(id);
   }, [load]);
 
+  const rows = useMemo(() => (items === null ? null : queueRows(items)), [items]);
+  const open = rows?.find((i) => i.id === openId) ?? null;
+  const kind = (i: QueueItem) => (i.kind === "escalation" ? t(isRedFlag(i.urgency) ? "redflag.label" : "fd.review.label") : tOr(`fd.kind.${i.kind}`, i.kind));
+  const urgency = (i: QueueItem) => (
+    <span className="pills">
+      <UrgencyBadge level={i.urgency} />
+      {i.triage_level && <TriageBadge level={i.triage_level} confirmed={Boolean(i.triage_confirmed)} />}
+    </span>
+  );
+  const patient = (i: QueueItem) =>
+    i.patient_name && i.patient_id ? (
+      <Link to={`/staff/frontdesk/patients?id=${encodeURIComponent(i.patient_id)}`}>
+        <span dir="auto">{i.patient_name}</span>
+      </Link>
+    ) : i.patient_name ? (
+      <span dir="auto">{i.patient_name}</span>
+    ) : null;
+  const chat = (i: QueueItem) =>
+    i.conversation_id ? (
+      <Link className="btn btn--secondary" to={`/staff/frontdesk/conversations?c=${encodeURIComponent(i.conversation_id)}`}>{t(i.channel === "voice" ? "fd.openCall" : "fd.openChat")}</Link>
+    ) : null;
+  // No sorting here: the server's order keeps escalations on top (H17-C3). Filters only narrow the
+  // list; the banners above it are never filtered.
+  const { shown, toolbar, nothing } = useList(rows, {
+    text: (i) => `${i.patient_name ?? ""} ${kind(i)} ${i.reason_codes.map((c) => reasonText(c, t)).join(" ")}`,
+    searchLabel: t("fd.queue.search"),
+    filters: [
+      { key: "urgency", label: t("fd.col.urgency"), get: (i) => i.urgency, name: (v) => t(`urgency.${v}` as MessageKey) },
+      { key: "kind", label: t("fd.col.kind"), get: kind, name: (v) => v },
+    ],
+  });
+
   return (
     <div className="stack fd-page">
       <div className="row page-head">
@@ -68,69 +105,43 @@ export function QueuePage() {
       {grouped((items ?? []).filter((i) => i.kind === "escalation" && i.acknowledged === false)).map((g) => (
         <EscalationBanner key={g.key} group={g} onDone={() => void load()} />
       ))}
+      {toolbar}
+      {open && (
+        <SlideOver key={open.id} title={open.patient_name ? <span dir="auto">{open.patient_name}</span> : kind(open)} onClose={() => setOpenId(null)} testId="queue-detail">
+          <Facts
+            rows={[
+              [t("fd.col.urgency"), urgency(open)],
+              [t("fd.col.kind"), kind(open)],
+              [t("fd.col.reason"), open.reason_codes.length ? <Reasons codes={open.reason_codes} /> : t("fd.none")],
+              [t("fd.col.patient"), patient(open) ?? t("fd.none")],
+              [t("fd.col.time"), <bdi>{fmtDateTime(open.created_at, lang)}</bdi>],
+              ...(open.actions?.length ? ([[t("fd.queue.recorded"), open.actions.map((a) => tOr(`fd.queue.action.${a}`, a)).join(lang === "ur" ? "، " : ", ")]] as [string, ReactNode][]) : []),
+            ]}
+          />
+          <div className="row">{chat(open)}</div>
+        </SlideOver>
+      )}
       {items === null ? (
-        <Loading />
+        !error && <Loading />
       ) : items.length === 0 ? (
         <p className="empty-state">{t("fd.queue.empty")}</p>
+      ) : shown.length === 0 ? (
+        nothing
       ) : (
-        <Table
+        <RecordList
           caption={t("page.frontdesk.queue.title")}
-          rows={queueRows(items)}
+          rows={shown}
           rowKey={(i) => i.id}
+          onOpen={(i) => setOpenId(i.id)}
+          selected={openId}
           columns={[
-            {
-              key: "urgency",
-              header: t("fd.col.urgency"),
-              render: (i) => (
-                <span className="stack-tight">
-                  <UrgencyBadge level={i.urgency} />
-                  {i.triage_level && <TriageBadge level={i.triage_level} confirmed={Boolean(i.triage_confirmed)} />}
-                </span>
-              ),
-            },
-            {
-              key: "kind",
-              header: t("fd.col.kind"),
-              render: (i) => (
-                <span>
-                  {i.kind === "escalation" ? t(isRedFlag(i.urgency) ? "redflag.label" : "fd.review.label") : tOr(`fd.kind.${i.kind}`, i.kind)}
-                  {i.waiting_staff && (
-                    <>
-                      {" · "}
-                      <strong data-testid="queue-waiting">{t("fd.waitingStaff")}</strong>
-                    </>
-                  )}
-                  {i.kind !== "escalation" && i.conversation_id && (
-                    <>
-                      {" · "}
-                      <Link to={`/staff/frontdesk/conversations?c=${encodeURIComponent(i.conversation_id)}`}>{t(i.channel === "voice" ? "fd.openCall" : "fd.openChat")}</Link>
-                    </>
-                  )}
-                </span>
-              ),
-            },
-            {
-              key: "reason",
-              header: t("fd.col.reason"),
-              render: (i) => <Reasons codes={i.reason_codes} />,
-            },
-            {
-              key: "patient",
-              header: t("fd.col.patient"),
-              render: (i) =>
-                i.patient_name ? (
-                  i.patient_id ? (
-                    <Link to={`/staff/frontdesk/patients?id=${encodeURIComponent(i.patient_id)}`}>
-                      <span dir="auto">{i.patient_name}</span>
-                    </Link>
-                  ) : (
-                    <span dir="auto">{i.patient_name}</span>
-                  )
-                ) : (
-                  <span className="muted">{t("fd.none")}</span>
-                ),
-            },
-            { key: "time", header: t("fd.col.time"), render: (i) => <bdi>{fmtDateTime(i.created_at, lang)}</bdi> },
+            { key: "urgency", line: 1, header: t("fd.col.urgency"), render: urgency },
+            { key: "kind", line: 1, header: t("fd.col.kind"), render: kind },
+            { key: "waiting", line: 1, header: t("fd.waitingStaff"), render: (i) => (i.waiting_staff ? <strong className="badge badge--accent" data-testid="queue-waiting">{t("fd.waitingStaff")}</strong> : null) },
+            { key: "patient", line: 2, header: t("fd.col.patient"), render: patient },
+            { key: "reason", line: 2, header: t("fd.col.reason"), render: (i) => (i.reason_codes.length ? <Reasons codes={i.reason_codes} /> : null) },
+            { key: "time", line: 2, header: t("fd.col.time"), render: (i) => <When at={i.created_at} /> },
+            { key: "chat", line: "end", header: t("fd.col.actions"), render: chat },
           ]}
         />
       )}

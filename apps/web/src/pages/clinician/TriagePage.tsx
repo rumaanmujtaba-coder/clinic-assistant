@@ -3,10 +3,15 @@ import { ApiError } from "../../api/http";
 import { allowedLevels, confirmTriage, getTriageDrafts, type TriageDraft, type TriageLevel } from "../../api/triage";
 import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
-import { Reasons } from "../../components/Reasons";
+import { CodeTip, Reasons } from "../../components/Reasons";
+import { words } from "../../templates";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
+import { RecordList } from "../../components/RecordList";
+import { SlideOver } from "../../components/SlideOver";
+import { useList } from "../../components/useList";
+import { When } from "../../components/When";
 import { Select, TextArea } from "../../components/Field";
 import { ErrorText, UrgencyBadge, staffErrorKey, useStaffToken } from "../frontdesk/shared";
 
@@ -31,7 +36,7 @@ function Row({ label, testId, children }: { label: string; testId?: string; chil
   );
 }
 
-function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
+function DraftCard({ d, onDone, onClose }: { d: TriageDraft; onDone: () => void; onClose: () => void }) {
   const { t, tOr, lang } = useI18n();
   const token = useStaffToken();
   // Only levels the server accepts; the served proposal is never below the floor (E-x), so the
@@ -62,16 +67,18 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
     }
   }
 
-  const hid = `triage-${d.id}-h`;
   return (
-    <section className="card stack" aria-labelledby={hid} data-testid="triage-draft">
-      <h2 id={hid}>
-        {d.patient ? (
-          <span dir="auto">{d.patient.name} · {d.patient.mrn}</span>
+    <SlideOver
+      testId="triage-draft"
+      onClose={onClose}
+      title={
+        d.patient ? (
+          <span dir="auto">{d.patient.name} · <bdi className="nowrap">{d.patient.mrn}</bdi></span>
         ) : (
           <span data-testid="triage-unverified">{t("triage.unverified")}</span>
-        )}
-      </h2>
+        )
+      }
+    >
       {d.patient?.linked_via === "conversation" && (
         <p className="note" data-testid="triage-linked">
           {t("triage.linkedLater")}
@@ -96,8 +103,8 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
           <span dir="auto">{d.complaint ?? "—"}</span>
         </Row>
         {Object.entries(d.answers).map(([q, a]) => (
-          <Row key={q} label={q}>
-            <code>{a}</code>
+          <Row key={q} label={tOr(`intake.q.${q}`, words(q))}>
+            <CodeTip text={tOr(`intake.a.${q}.${a}`, words(a))} codes={[`${q}: ${a}`]} />
           </Row>
         ))}
         <Row label={t("triage.rationale")}>
@@ -120,13 +127,14 @@ function DraftCard({ d, onDone }: { d: TriageDraft; onDone: () => void }) {
           {changing ? t("triage.change") : t("triage.confirm")}
         </Button>
       </div>
-    </section>
+    </SlideOver>
   );
 }
 
 export function TriagePage() {
-  const { t } = useI18n();
+  const { t, tOr, lang } = useI18n();
   const token = useStaffToken();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [items, setItems] = useState<TriageDraft[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,6 +157,22 @@ export function TriagePage() {
     void load();
   }, [load]);
 
+  const open = items?.find((d) => d.id === openId) ?? null;
+  const name = (d: TriageDraft) => d.patient?.name ?? t("triage.unverified");
+  const { shown, toolbar, nothing } = useList(items, {
+    text: (d) => `${name(d)} ${d.patient?.mrn ?? ""} ${d.complaint ?? ""}`,
+    searchLabel: t("triage.search"),
+    filters: [
+      { key: "level", label: t("triage.proposed"), get: (d) => d.proposed, name: (v) => t(`urgency.${v}` as MessageKey) },
+      { key: "patient", label: t("esc.filter.verified"), get: (d) => (d.patient ? "yes" : "no"), name: (v) => t(v === "yes" ? "esc.filter.verified.yes" : "esc.filter.verified.no") },
+    ],
+    sorts: [
+      { key: "server", label: t("sort.queueOrder") },
+      { key: "newest", label: t("sort.newest"), cmp: (a, b) => b.created_at.localeCompare(a.created_at) },
+      { key: "oldest", label: t("sort.oldest"), cmp: (a, b) => a.created_at.localeCompare(b.created_at) },
+    ],
+  });
+
   return (
     <div className="stack fd-page">
       <div className="row page-head">
@@ -166,16 +190,63 @@ export function TriagePage() {
       <ErrorText k={error} />
       {items === null && <Loading />}
       {items !== null && items.length === 0 && !error && <p className="empty-state">{t("triage.empty")}</p>}
-      {items?.map((d) => (
+      {toolbar}
+      {/* One draft at a time, opened by the nurse. After saving it closes and the next one is NOT
+          opened by itself: a second click must never confirm another patient's level. */}
+      {open && (
         <DraftCard
-          key={d.id}
-          d={d}
+          key={open.id}
+          d={open}
+          onClose={() => setOpenId(null)}
           onDone={() => {
             setDone((n) => n + 1);
+            setOpenId(null);
             void load();
           }}
         />
-      ))}
+      )}
+      {items !== null && items.length > 0 && shown.length === 0 && nothing}
+      {shown.length > 0 && (
+        <RecordList
+          caption={t("page.clinician.triage.title")}
+          rows={shown}
+          rowKey={(d) => d.id}
+          onOpen={(d) => setOpenId(d.id)}
+          selected={openId}
+          columns={[
+            { key: "patient", line: 1, header: t("esc.col.patient"), render: (d) => <span dir="auto">{name(d)}</span> },
+            {
+              key: "level",
+              line: 1,
+              header: t("triage.proposed"),
+              render: (d) => (
+                <>
+                  <UrgencyBadge level={d.proposed} /> <span className="muted">({t("triage.draft")})</span>
+                </>
+              ),
+            },
+            { key: "mrn", line: 2, header: t("fd.col.mrn"), render: (d) => (d.patient ? <bdi className="nowrap">{d.patient.mrn}</bdi> : null) },
+            { key: "complaint", line: 2, header: t("triage.complaint"), render: (d) => (d.complaint ? <span dir="auto">{d.complaint}</span> : null) },
+            {
+              key: "floor",
+              line: 2,
+              header: t("triage.openEscalations"),
+              render: (d) => (d.open_escalations.length ? `${t("triage.openEscalations")}: ${d.open_escalations.map((e) => tOr(`urgency.${e}`, e)).join(lang === "ur" ? "، " : ", ")}` : null),
+            },
+            { key: "time", line: 2, header: t("fd.col.time"), render: (d) => <When at={d.created_at} /> },
+            {
+              key: "open",
+              line: "end",
+              header: t("fd.col.actions"),
+              render: (d) => (
+                <Button aria-label={t("triage.openLabel", { name: name(d) })} onClick={() => setOpenId(d.id)} data-testid="triage-open">
+                  {t("triage.open")}
+                </Button>
+              ),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

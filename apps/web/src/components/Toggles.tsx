@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
 import { useI18n, type Lang } from "../i18n/I18nProvider";
 import { THEME_PREFS, useTheme, type ThemePref } from "../theme/ThemeProvider";
 import { PALETTES, setPalette, usePalette } from "../theme/palette";
 import { Icon } from "./Icon";
+import { Popover } from "./Popover";
 
 const THEME_LABEL = { system: "toggle.theme.system", light: "toggle.theme.light", dark: "toggle.theme.dark" } as const;
 
@@ -61,43 +61,22 @@ export function PaletteToggle() {
 // header). Escape or a click outside closes it.
 export function ThemeMenu() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("focusin", away);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("focusin", away);
-    };
-  }, [open]);
   return (
-    <div
-      className="menu"
-      ref={root}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          setOpen(false);
-          btn.current?.focus();
-        }
-      }}
+    <Popover
+      buttonClass="menu-btn"
+      button={
+        <>
+          <Icon name="theme" />
+          {t("toggle.theme")}
+        </>
+      }
     >
-      <button ref={btn} type="button" className="menu-btn" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((o) => !o)}>
-        <Icon name="theme" />
-        {t("toggle.theme")}
-      </button>
-      {open && (
-        <div className="menu__panel" id={id}>
+      {() => (
+        <>
           <p className="menu__label">{t("toggle.palette")}</p>
           <PaletteToggle />
-        </div>
+        </>
       )}
-    </div>
+    </Popover>
   );
 }

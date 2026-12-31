@@ -15,13 +15,14 @@ import {
   type SummaryCandidate,
 } from "../../api/reviews";
 import { useAuth } from "../../auth/AuthProvider";
-import { fmtDateTime, fmtDay, textLang } from "../../format";
+import { fmtDateTime, fmtDay, fmtDayShort, textLang } from "../../format";
 import { CliniciansOnly } from "../CliniciansOnly";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { TextArea } from "../../components/Field";
+import { useList } from "../../components/useList";
 import { StatusBadge, type BadgeKind } from "../../components/StatusBadge";
 import { staffErrorKey, useStaffToken } from "../frontdesk/shared";
 import "./reviews.css";
@@ -152,7 +153,13 @@ function LanguagePanel({ text, onItem }: { text: AvsText; onItem: (item: ReviewI
   const [confirmSame, setConfirmSame] = useState(false);
   const identical = Boolean(text.previous_rejected?.identical);
 
-  useEffect(() => setBody(text.body), [text.body]);
+  // The server's text replaces the box only when it CHANGES, never on first show: an effect here ran
+  // just after the panel appeared and could undo an edit already begun.
+  const [from, setFrom] = useState(text.body);
+  if (from !== text.body) {
+    setFrom(text.body);
+    setBody(text.body);
+  }
 
   const langName = t(LANG_LABEL[text.language]);
   const isDraft = text.state === "draft";
@@ -382,18 +389,19 @@ function CandidateRow({ c, onDrafted }: { c: SummaryCandidate; onDrafted: (item:
   }
 
   return (
-    <li className="card stack" data-testid="review-candidate">
-      <div className="row review-head">
-        <p>
-          <strong dir="auto">{c.patient_name}</strong> · <bdi>{c.mrn}</bdi> · <bdi>{fmtDay(c.visit_date, lang)}</bdi> ·{" "}
-          <span dir="auto">{c.clinician_name}</span>
-        </p>
+    <li className="rec" data-testid="review-candidate">
+        <div className="rec__body">
+          <p className="rec__main" dir="auto">{c.patient_name}</p>
+          <p className="rec__meta">
+            <bdi className="nowrap">{c.mrn}</bdi> <bdi className="nowrap" title={fmtDay(c.visit_date, lang)}>{fmtDayShort(c.visit_date, lang)}</bdi>{" "}
+            <span dir="auto">{c.clinician_name}</span>
+          </p>
+          {c.redraft && <p className="muted">{t("reviews.again.help")}</p>}
+          <Banner k={error} />
+        </div>
         <Button variant="secondary" loading={busy} aria-label={t(c.redraft ? "reviews.again.aria" : "reviews.draft.aria", { name: c.patient_name })} onClick={() => void draft()}>
           {c.redraft ? t("reviews.again") : t("reviews.draft")}
         </Button>
-      </div>
-      {c.redraft && <p className="muted">{t("reviews.again.help")}</p>}
-      <Banner k={error} />
     </li>
   );
 }
@@ -406,13 +414,17 @@ export function ReviewsPage() {
 }
 
 function ReviewQueue() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const token = useStaffToken();
   const [candidates, setCandidates] = useState<SummaryCandidate[] | null>(null);
   const [items, setItems] = useState<ReviewItem[] | null>(null);
   const [candErr, setCandErr] = useState<MessageKey | null>(null);
   const [queueErr, setQueueErr] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Opened drafts stay mounted when hidden, so an unsaved edit is never lost by closing or filtering.
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const toggle = (id: string, on: boolean) => setOpened((o) => ({ ...o, [id]: on }));
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -426,6 +438,7 @@ function ReviewQueue() {
     }
     if (q.status === "fulfilled") {
       setItems(q.value.items);
+      if (q.value.items.length === 1) toggle(q.value.items[0].summary_id, true); // nothing to choose from
       setQueueErr(null);
     } else {
       setItems([]);
@@ -447,6 +460,23 @@ function ReviewQueue() {
         : [item, ...list];
     });
 
+  const cand = useList(candidates, {
+    text: (c) => `${c.patient_name} ${c.mrn} ${c.clinician_name}`,
+    searchLabel: t("reviews.candidates.search"),
+    sorts: [
+      { key: "server", label: t("sort.queueOrder") },
+      { key: "newest", label: t("sort.newestVisit"), cmp: (a, b) => b.visit_date.localeCompare(a.visit_date) },
+    ],
+  });
+  const queue = useList(items, {
+    text: (i) => `${i.patient_name} ${i.mrn} ${i.clinician_name}`,
+    searchLabel: t("reviews.queue.search"),
+    filters: [
+      { key: "doctor", label: t("fd.schedule.doctor"), get: (i) => i.clinician_name, name: (v) => v },
+      { key: "check", label: t("reviews.filter.check"), get: (i) => (i.texts.some((x) => x.state === "draft" && x.check.result !== "pass") ? "blocked" : "passed"), name: (v) => t(v === "blocked" ? "reviews.filter.blocked" : "reviews.filter.passed") },
+    ],
+  });
+
   return (
     <div className="stack fd-page">
       <div className="row page-head">
@@ -462,18 +492,23 @@ function ReviewQueue() {
         <Banner k={candErr} />
         {candidates !== null && candidates.length === 0 && !candErr && <p className="empty-state">{t("reviews.candidates.empty")}</p>}
         {candidates && candidates.length > 0 && (
-          <ul className="appt-list">
-            {candidates.map((c) => (
+          <>
+          {candidates.length > 5 && cand.toolbar}
+          {cand.shown.length === 0 && cand.nothing}
+          <ul className="rec-list">
+            {cand.shown.map((c) => (
               <CandidateRow
                 key={c.encounter_id}
                 c={c}
                 onDrafted={(item) => {
                   setCandidates((prev) => (prev ?? []).filter((x) => x.encounter_id !== c.encounter_id));
                   replace(item);
+                  toggle(item.summary_id, true);
                 }}
               />
             ))}
           </ul>
+          </>
         )}
       </section>
 
@@ -481,9 +516,45 @@ function ReviewQueue() {
         <h2 id="reviews-queue-h">{t("reviews.queue.title")}</h2>
         <Banner k={queueErr} />
         {items !== null && items.length === 0 && !queueErr && <p className="empty-state">{t("reviews.queue.empty")}</p>}
-        {items?.map((it) => (
-          <ReviewCard key={it.summary_id} item={it} onItem={replace} />
-        ))}
+        {queue.toolbar}
+        {items !== null && items.length > 0 && queue.shown.length === 0 && queue.nothing}
+        <ul className="rec-list">
+          {items?.map((it) => {
+            const seen = it.summary_id in opened;
+            const isOpen = opened[it.summary_id] === true;
+            return (
+              <li key={it.summary_id} className="stack" hidden={!queue.shown.includes(it)}>
+                <div className="rec">
+                  <div className="rec__body">
+                    <p className="rec__main">
+                      <span dir="auto">{it.patient_name}</span>
+                      {it.texts.map((x) => (
+                        <span key={x.id} className="pills">
+                          <span className="muted">{t(LANG_LABEL[x.language])}</span>
+                          <StatusBadge kind={x.state === "draft" && x.check.result === "block" ? "blocked" : STATE_BADGE[x.state]} />
+                        </span>
+                      ))}
+                    </p>
+                    <p className="rec__meta">
+                      <bdi className="nowrap">{it.mrn}</bdi> <bdi className="nowrap" title={fmtDay(it.visit_date, lang)}>{fmtDayShort(it.visit_date, lang)}</bdi>{" "}
+                      <span dir="auto">{it.clinician_name}</span>
+                    </p>
+                  </div>
+                  <div className="rec__end">
+                    <Button variant={isOpen ? "secondary" : "primary"} aria-expanded={isOpen} aria-label={t(isOpen ? "reviews.hideLabel" : "reviews.openLabel", { name: it.patient_name })} onClick={() => toggle(it.summary_id, !isOpen)} data-testid="review-open">
+                      {t(isOpen ? "reviews.hide" : "triage.open")}
+                    </Button>
+                  </div>
+                </div>
+                {seen && (
+                  <div hidden={!isOpen}>
+                    <ReviewCard item={it} onItem={replace} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowRight, Baby, Blocks, BookOpenText, Bone, Brain, CalendarCheck2, CalendarDays, ChartColumn, CircleHelp, ClipboardCheck,
+  Activity, ArrowRight, Baby, Blocks, BookOpenText, Bone, Brain, CalendarCheck2, CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck,
   ClipboardList, Ear, Ellipsis, Eye, FileText, Flag, Hand, HeartPulse, Hourglass, House, ListChecks, ListTodo, LogOut, Mail,
   MessageCircle, MessagesSquare, Palette, PanelLeftClose, PanelLeftOpen, Phone, PhoneIncoming, RefreshCw, ScrollText, Search, Send,
   Smartphone, Stethoscope, UserRound, UserRoundSearch, Venus, X, Droplets, type LucideIcon,
@@ -14,7 +14,7 @@ const ICONS = {
   person: UserRoundSearch, review: ClipboardCheck, triage: ClipboardList, record: BookOpenText, health: Activity,
   chart: ChartColumn, operations: ListChecks, audit: ScrollText, templates: FileText, components: Blocks, theme: Palette,
   collapse: PanelLeftClose, expand: PanelLeftOpen, more: Ellipsis, close: X, help: CircleHelp, signOut: LogOut, send: Send,
-  arrow: ArrowRight, refresh: RefreshCw,
+  arrow: ArrowRight, refresh: RefreshCw, prev: ChevronLeft, next: ChevronRight,
 } satisfies Record<string, LucideIcon>;
 
 const SPECIALTY: Record<string, LucideIcon> = {

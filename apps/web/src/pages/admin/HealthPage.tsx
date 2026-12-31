@@ -1,10 +1,11 @@
 import { getHealth, type EndpointRow } from "../../api/admin";
-import { fmtDateTime } from "../../format";
 import { useI18n } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Table } from "../../components/Table";
 import { HealthBadge, serviceKind, type HealthKind } from "../../components/HealthBadge";
-import { AdminPage, Kv, Section, SnapshotNotice, num, useAdminView } from "./shared";
+import { RecordList } from "../../components/RecordList";
+import { When } from "../../components/When";
+import { AdminCode, AdminPage, Kv, Section, SnapshotNotice, num, useAdminView } from "./shared";
 
 // System health (Phase 13). Our services, the DGX-4 version pins (the backend's last 180 s check;
 // this page makes no call to DGX-4), the request limiter, memory against ADR 0002, the audit
@@ -14,7 +15,7 @@ export const pinKind = (e: EndpointRow): HealthKind =>
   e.stale || e.state === "stale" ? "stale" : e.pin_ok ? "up" : e.reason === "not_checked" || e.state === "unknown" ? "unknown" : "down";
 
 export function HealthPage() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { data, error, busy, load } = useAdminView(getHealth);
   const chain = data?.audit_chain;
   const mem = data?.memory;
@@ -32,14 +33,14 @@ export function HealthPage() {
             </div>
           ))}
           <Section id="h-services" title={t("admin.h.services")}>
-            <Table
+            <RecordList
               caption={t("admin.h.services")}
               rows={data.services}
               rowKey={(r) => r.name}
               columns={[
-                { key: "name", header: t("admin.col.service"), render: (r) => <code dir="ltr">{r.name}</code>, sortValue: (r) => r.name },
-                { key: "status", header: t("admin.col.status"), render: (r) => <HealthBadge kind={serviceKind(r.status)} />, sortValue: (r) => r.status },
-                { key: "detail", header: t("admin.col.detail"), render: (r) => <code dir="ltr">{r.detail}</code> },
+                { key: "name", line: 1, header: t("admin.col.service"), render: (r) => <AdminCode group="svc" code={r.name} /> },
+                { key: "status", line: "end", header: t("admin.col.status"), render: (r) => <HealthBadge kind={serviceKind(r.status)} /> },
+                { key: "detail", line: 2, header: t("admin.col.detail"), render: (r) => <AdminCode group="code" code={r.detail} /> },
               ]}
             />
             <p className="muted">{t("admin.h.notProbedNote")}</p>
@@ -47,17 +48,17 @@ export function HealthPage() {
 
           <Section id="h-models" title={t("admin.h.models")}>
             <p className="muted">{t("admin.h.modelsNote")}</p>
-            <Table
+            <RecordList
               caption={t("admin.h.models")}
               rows={data.endpoints}
               rowKey={(r) => r.name}
               columns={[
-                { key: "name", header: t("admin.col.endpoint"), render: (r) => <code dir="ltr">{r.name}</code> },
-                { key: "pin", header: t("admin.col.pin"), render: (r) => <HealthBadge kind={pinKind(r)} /> },
-                { key: "reason", header: t("admin.col.detail"), render: (r) => <code dir="ltr">{r.reason}</code> },
-                { key: "model", header: t("admin.col.model"), render: (r) => <code dir="ltr">{r.observed_served_id ?? "—"}</code> },
-                { key: "version", header: t("admin.col.version"), render: (r) => <code dir="ltr">{r.observed_version ?? "—"}</code> },
-                { key: "checked", header: t("admin.col.checked"), render: (r) => (r.checked_at ? fmtDateTime(r.checked_at, lang) : "—") },
+                { key: "name", line: 1, header: t("admin.col.endpoint"), render: (r) => <AdminCode group="svc" code={r.name} /> },
+                { key: "pin", line: "end", header: t("admin.col.pin"), render: (r) => <HealthBadge kind={pinKind(r)} /> },
+                { key: "reason", line: 2, header: t("admin.col.detail"), render: (r) => <AdminCode group="code" code={r.reason} /> },
+                { key: "model", line: 2, header: t("admin.col.model"), render: (r) => (r.observed_served_id ? <>{t("admin.col.model")}: <code dir="ltr">{r.observed_served_id}</code></> : null) },
+                { key: "version", line: 2, header: t("admin.col.version"), render: (r) => (r.observed_version ? <>{t("admin.col.version")}: <code dir="ltr">{r.observed_version}</code></> : null) },
+                { key: "checked", line: 2, header: t("admin.col.checked"), render: (r) => <>{t("admin.col.checked")}: {r.checked_at ? <When at={r.checked_at} /> : "—"}</> },
               ]}
             />
           </Section>
@@ -71,7 +72,7 @@ export function HealthPage() {
                 rows={data.limiter}
                 rowKey={(r) => r.endpoint}
                 columns={[
-                  { key: "ep", header: t("admin.col.endpoint"), render: (r) => <code dir="ltr">{r.endpoint}</code> },
+                  { key: "ep", header: t("admin.col.endpoint"), render: (r) => <AdminCode group="svc" code={r.endpoint} /> },
                   { key: "inflight", header: t("admin.col.inFlight"), render: (r) => <bdi>{r.in_flight} / {r.max_in_flight}</bdi> },
                   { key: "queued", header: t("admin.col.queued"), render: (r) => <bdi>{r.queued} / {r.max_queue}</bdi> },
                   { key: "peak", header: t("admin.col.peak"), render: (r) => r.peak_in_flight },
@@ -107,8 +108,8 @@ export function HealthPage() {
               rows={mem.lines}
               rowKey={(r) => r.line}
               columns={[
-                { key: "line", header: t("admin.col.line"), render: (r) => <code dir="ltr">{r.line}</code> },
-                { key: "services", header: t("admin.col.services"), render: (r) => <code dir="ltr">{r.services.join(", ")}</code> },
+                { key: "line", header: t("admin.col.line"), render: (r) => <code dir="ltr" className="nowrap">{r.line}</code> },
+                { key: "services", header: t("admin.col.services"), render: (r) => r.services.map((x, i) => <span key={x}>{i > 0 && ", "}<AdminCode group="svc" code={x} /></span>) },
                 { key: "cap", header: t("admin.col.cap"), render: (r) => <bdi>{t("admin.unit.gib", { n: num(r.cap_gib, 0) })}</bdi> },
                 { key: "resident", header: t("admin.col.resident"), render: (r) => t(r.resident ? "admin.h.resident" : "admin.h.offByDefault") },
                 { key: "used", header: t("admin.col.footprint"), render: (r) => <bdi>{r.footprint_gib === null ? "—" : t("admin.unit.gib", { n: num(r.footprint_gib, 2) })}</bdi> },
@@ -139,15 +140,15 @@ export function HealthPage() {
           </Section>
 
           <Section id="h-risks" title={t("admin.h.risks")}>
-            <Table
+            <RecordList
               caption={t("admin.h.risks")}
               rows={data.residual_risks}
               rowKey={(r) => r.id}
               columns={[
-                { key: "id", header: t("admin.col.id"), render: (r) => <code dir="ltr">{r.id}</code> },
-                { key: "hazard", header: t("admin.col.hazard"), render: (r) => <code dir="ltr">{r.hazard}</code> },
-                { key: "title", header: t("admin.col.risk"), render: (r) => <span dir="ltr">{r.title}</span> },
-                { key: "treatment", header: t("admin.col.treatment"), render: (r) => <span dir="ltr">{r.treatment}</span> },
+                { key: "id", line: 1, header: t("admin.col.id"), render: (r) => <code dir="ltr" className="nowrap">{r.id}</code> },
+                { key: "hazard", line: 2, header: t("admin.col.hazard"), render: (r) => <>{t("admin.col.hazard")}: <code dir="ltr" className="nowrap">{r.hazard}</code></> },
+                { key: "title", line: 1, header: t("admin.col.risk"), render: (r) => <span dir="ltr">{r.title}</span> },
+                { key: "treatment", line: 2, header: t("admin.col.treatment"), render: (r) => <>{t("admin.col.treatment")}: <span dir="ltr">{r.treatment}</span></> },
               ]}
             />
             <p className="muted">{t("admin.h.risksNote")}</p>

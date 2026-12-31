@@ -1,6 +1,6 @@
 # UI guidelines
 
-- **Status:** v3 (2026-12-31, "UI refresh 2"): three colour themes, home pages, app shell, Lucide icons, Plus
+- **Status:** v4 (2026-12-31, "stage 3"): list pages as cards with a toolbar, details and a "⋯" menu (section 8a). v3 (2026-12-31, "UI refresh 2"): three colour themes, home pages, app shell, Lucide icons, Plus
   Jakarta Sans (owner decisions of 2026-12-31). v2 (2026-12-30): the voice orb and `/call`. v1: Phase 1 (2026-12-01).
 - **Source of truth:** `apps/web/src/theme/tokens.css` (and `palettes.css` for the optional themes). The gallery (`/staff/components`) shows the
   components in both themes and both languages.
@@ -184,9 +184,34 @@ the fallback is Ocean. Themes never change the status or red-flag colours.
 | Approval panel | source pane ‖ draft pane, diff to previous version, citation chips, per-language approve (AVS), reject with reason, audit trail link |
 | Patient banner | name, DOB, record id, verification status; sticky in staff views |
 | AI disclosure bar | persistent on patient surfaces |
-| Toggles | language (اردو / English), theme (system / light / dark) |
+| Toggles | language (اردو / English) and light / dark (system / light / dark) in view in the header; colour themes in a menu that says "Theme" |
+| Red-flag box (home pages) | ONE compact box: waiting flags first, then newest, three shown; the full banners stay on the Live queue. In the menu: a small red count |
 | Dialog | confirm (approve, takeover); focus-trapped |
 | Empty state, citation chip | |
+
+## 8a. Lists
+
+Every page that shows a list uses the same parts (`apps/web/src/components/`). Tables stay only for figures that are
+compared by column (admin counts, memory, limiter).
+
+- **Row (`RecordList`)**: a card with a main line (name, phone or title, then pills), a quieter line of details, and
+  the actions at the end. For screen readers it is a table with named columns. A click, or Enter, opens the details;
+  up / down arrows move between rows.
+- **Never split** an MRN, phone number, date or time over two lines (`.nowrap`, tabular figures).
+- **Dates (`When`)**: "Today 15:59", "Yesterday 09:10", "Thu 24 Dec, 17:01"; the full date on hover and in the details.
+- **Actions**: one button per row; the rest in "⋯" (`MoreMenu`, named after the row) and in the details. No stacked
+  buttons.
+- **Toolbar (`useList`)**: search, filters (chips up to five choices, a drop-down above that), sort, and always the
+  count ("3 of 12 shown"), so a filter never hides rows unnoticed. It works on the rows already loaded and asks the
+  server for nothing. A chosen filter stays visible even when no row has that value any more.
+- **Safety**: the Live queue, Live chats and Escalations keep the server's order and offer no sorting (H17-C3). Search
+  and filters never touch the red-flag banners. Callback groups always run from emergency down.
+- **Triage**: a draft opens only when it is chosen; after a level is saved the next patient's draft does not open by
+  itself, so a second click cannot confirm the wrong patient.
+- **Review queue**: a draft that was opened stays loaded when hidden or filtered out, so an unsaved edit is not lost.
+- **Details (`SlideOver`)**: section 8. It takes the focus and gives it back. Escape closes it, except while typing.
+- **Codes in words**: reasons (`reasons.ts`), templates (`templates.ts`, `tpl.*`), services and states (`svc.*`,
+  `code.*`). The raw code is a small tooltip (hover, focus or tap). An unknown code keeps its own words.
 
 ## 9. The voice orb and the call page
 

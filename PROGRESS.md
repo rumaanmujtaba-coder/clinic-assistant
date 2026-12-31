@@ -1,5 +1,22 @@
 # Progress
 
+## Session handoff (2026-12-31, UI refresh stage 3: list pages; NOT live)
+
+**Done (web code and docs only; includes the review fixes below):** every list page uses one layout: cards, a toolbar
+(search, filters, count; sort where it is safe), one button per row plus "⋯", details beside the list, short dates,
+plain words for codes. Waitlist, Callback queue, SMS outbox, Schedule (day tiles and a week view), Live queue, Live
+chats, Messages, Patient lookup, Triage, Escalations, Review queue, Service health, AI quality. Rules:
+`docs/design/ui-guidelines.md` section 8a. Same data and actions, no API change.
+
+**Changed on purpose:** a triage draft is opened from the list, one at a time, and the next never opens by itself.
+Live queue, Live chats and Escalations cannot be sorted (the server's order keeps emergencies on top).
+
+**Limits:** Operations keeps its count tiles and figure tables. Audit log and Templates pages are still placeholders
+(no endpoint). The week view makes seven requests.
+
+**Waiting for the owner:** deploy (`apps/web`, after a backup of `dist`), a look at the pages, native-speaker check of
+the new Urdu strings (`docs/design/urdu-strings-to-check.md`). Until the deploy, `tests/web/test_gateway_web.py` reads the old live `dist`.
+
 ## Session handoff (2026-12-31, UI refresh 2: owner's review fixes; NOT live)
 
 UI refresh 2 (`2f6a164`) is **live** (deployed by the owner). On top of it, web code only:

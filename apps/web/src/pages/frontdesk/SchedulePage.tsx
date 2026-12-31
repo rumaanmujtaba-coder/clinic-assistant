@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bookFor, cancelFor, getSchedule, noShow, rescheduleFor } from "../../api/frontdesk";
-import type { BookingResult, PatientHit, ProviderSchedule, ScheduleSlot } from "../../api/types";
-import { fmtDateTime, fmtTime, todayLocal } from "../../format";
+import type { BookingResult, PatientHit, ScheduleSlot } from "../../api/types";
+import { addDays, fmtDateTime, fmtDayShort, fmtTime, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
-import { SpecialtyIcon } from "../../components/Icon";
+import { Icon, SpecialtyIcon } from "../../components/Icon";
 import { Button } from "../../components/Button";
 import { Loading } from "../../components/Loading";
 import { Select, TextInput } from "../../components/Field";
-import { Table } from "../../components/Table";
+import { Facts, SlideOver } from "../../components/SlideOver";
+import { groupBy, useList } from "../../components/useList";
 import { useSpecialtyLabel } from "../../patient/SlotFinder";
 import { ApptBadge } from "../../components/StateBadges";
 import { ErrorText, PatientSearch, staffErrorKey, useStaffToken } from "./shared";
@@ -20,7 +21,8 @@ const SLOT_STATUS_KEY: Record<ScheduleSlot["status"], MessageKey> = {
   blocked: "fd.slot.blocked",
 };
 
-type Row = ScheduleSlot & { provider_name: string };
+type Row = ScheduleSlot & { day: string; provider_id: string; provider_name: string; specialty: string };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A date + open-slot picker backed by GET /frontdesk/schedule (used for rescheduling). */
 function OpenSlotPicker({ initialDate, exclude, onPick, busy }: { initialDate: string; exclude: string; onPick: (slotId: string) => void; busy: boolean }) {
@@ -77,36 +79,63 @@ function OpenSlotPicker({ initialDate, exclude, onPick, busy }: { initialDate: s
   );
 }
 
-// Schedule for a day, per provider; cancel / no-show / reschedule booked appointments; book for
-// a patient (patient search → choose an open slot in the table → book).
+/** The seven days (Monday to Sunday) of the week `day` is in. */
+export function weekOf(day: string): string[] {
+  const back = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(day, i - back));
+}
+
+// Schedule: a day as time tiles per doctor, or a week as seven columns of booked appointments
+// (one read per day: the API serves one day at a time). An open time is chosen for "Book for a
+// patient"; a booked one opens its details, with cancel / no-show / reschedule.
 export function SchedulePage() {
   const { t, lang } = useI18n();
   const specialtyLabel = useSpecialtyLabel();
   const token = useStaffToken();
   const [date, setDate] = useState(todayLocal());
-  const [schedule, setSchedule] = useState<ProviderSchedule[] | null>(null);
+  const [mode, setMode] = useState<"day" | "week">("day");
+  const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<{ title: MessageKey; r: BookingResult } | null>(null);
-  const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
-  const [moving, setMoving] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [step, setStep] = useState<"cancel" | "move" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [patient, setPatient] = useState<PatientHit | null>(null);
   const [chosen, setChosen] = useState<Row | null>(null);
   const bookRef = useRef<HTMLHeadingElement>(null);
+  const latest = useRef(0); // a late answer for another day never replaces a newer one
+  const valid = DAY.test(date);
+  const days = !valid ? [] : mode === "day" ? [date] : weekOf(date);
+  const range = days.join();
 
   const load = useCallback(async () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    if (!range) return;
+    const mine = ++latest.current;
+    setLoading(true);
     try {
-      setSchedule(await getSchedule(token, date));
+      const got = await Promise.all(
+        range.split(",").map(async (day) =>
+          (await getSchedule(token, day)).flatMap((p): Row[] =>
+            p.slots.map((s) => ({ ...s, day, provider_id: p.provider_id, provider_name: p.provider_name, specialty: p.specialty })),
+          ),
+        ),
+      );
+      if (mine === latest.current) setRows(got.flat());
     } catch (err) {
-      setSchedule([]);
+      if (mine !== latest.current) return;
+      setRows([]);
       setError(staffErrorKey(err));
+    } finally {
+      if (mine === latest.current) setLoading(false);
     }
-  }, [token, date]);
+  }, [token, range]);
 
   useEffect(() => {
-    setSchedule(null);
+    setRows(null);
     setChosen(null);
+    setOpenId(null);
+    setError(null);
     void load();
   }, [load]);
 
@@ -117,8 +146,7 @@ export function SchedulePage() {
     try {
       const r = await fn();
       setNotice({ title, r });
-      setConfirmCancel(null);
-      setMoving(null);
+      show(null);
       setChosen(null);
     } catch (err) {
       setError(staffErrorKey(err));
@@ -132,12 +160,57 @@ export function SchedulePage() {
     setChosen(row);
     requestAnimationFrame(() => bookRef.current?.focus());
   }
+  function show(row: Row | null) {
+    setOpenId(row?.slot_id ?? null);
+    setStep(null);
+  }
+  function openDay(day: string) {
+    setDate(day);
+    setMode("day");
+  }
+
+  const { shown, toolbar, nothing } = useList(rows, {
+    text: (r) => `${r.provider_name} ${r.appointment ? `${r.appointment.patient_name} ${r.appointment.mrn}` : ""}`,
+    searchLabel: t("fd.schedule.search"),
+    filters: [
+      { key: "doctor", label: t("fd.schedule.doctor"), get: (r) => r.provider_name, name: (v) => v },
+      { key: "specialty", label: t("fd.schedule.specialty"), get: (r) => r.specialty, name: specialtyLabel },
+      { key: "status", label: t("fd.col.slot"), get: (r) => r.status, name: (v) => t(SLOT_STATUS_KEY[v as Row["status"]] ?? "fd.slot.blocked") },
+    ],
+  });
+  const open = rows?.find((r) => r.slot_id === openId && r.appointment) ?? null;
+  const appt = open?.appointment ?? null;
+  const stepDays = mode === "day" ? 1 : 7;
+  const times = (r: Row) => `${fmtTime(r.starts_at, lang)}–${fmtTime(r.ends_at, lang)}`;
 
   return (
     <div className="stack fd-page">
-      <h1>{t("fd.schedule.title")}</h1>
-      <div className="row">
+      <div className="row page-head">
+        <h1>{t("fd.schedule.title")}</h1>
+        <Button variant="secondary" icon={<Icon name="refresh" />} loading={loading} onClick={() => void load()}>
+          {t("fd.refresh")}
+        </Button>
+      </div>
+      <div className="row sched-nav">
+        <div className="row" role="group" aria-label={t("fd.schedule.viewLabel")}>
+          {(["day", "week"] as const).map((m) => (
+            <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {t(`fd.schedule.view.${m}`)}
+            </button>
+          ))}
+        </div>
         <TextInput label={t("fd.schedule.date")} kind="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <div className="row">
+          <button type="button" className="icon-btn" disabled={!valid} aria-label={t(`fd.schedule.prev.${mode}`)} title={t(`fd.schedule.prev.${mode}`)} onClick={() => setDate(addDays(date, -stepDays))}>
+            <Icon name="prev" mirror />
+          </button>
+          <Button variant="secondary" onClick={() => setDate(todayLocal())}>
+            {t("day.today")}
+          </Button>
+          <button type="button" className="icon-btn" disabled={!valid} aria-label={t(`fd.schedule.next.${mode}`)} title={t(`fd.schedule.next.${mode}`)} onClick={() => setDate(addDays(date, stepDays))}>
+            <Icon name="next" mirror />
+          </button>
+        </div>
       </div>
       {notice && (
         <div data-testid="fd-notice">
@@ -172,86 +245,120 @@ export function SchedulePage() {
         </div>
       </section>
 
-      {schedule === null ? (
+      {toolbar}
+      {open && appt && (
+        <SlideOver key={open.slot_id} title={<span dir="auto">{appt.patient_name}</span>} onClose={() => show(null)} testId="appt-detail">
+          <Facts
+            rows={[
+              [t("fd.col.mrn"), <bdi className="nowrap">{appt.mrn}</bdi>],
+              [t("fd.col.time"), <bdi>{fmtDateTime(open.starts_at, lang)}</bdi>],
+              [t("fd.schedule.doctor"), <><span dir="auto">{open.provider_name}</span> · {specialtyLabel(open.specialty)}</>],
+              [t("fd.col.status"), <ApptBadge status={appt.status} />],
+            ]}
+          />
+          {/* what went wrong with an action started here, next to its buttons too */}
+          {step !== null && <ErrorText k={error} />}
+          {appt.status === "booked" && (
+            <>
+              <div className="row">
+                {step === "cancel" ? (
+                  <>
+                    <Button loading={busy} onClick={() => act(() => cancelFor(token, appt.id), "fd.result.cancelled")}>
+                      {t("fd.schedule.cancelYes")}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setStep(null)}>
+                      {t("fd.schedule.cancelNo")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button aria-expanded={step === "move"} onClick={() => setStep(step === "move" ? null : "move")} aria-label={t("fd.schedule.rescheduleLabel", { name: appt.patient_name })}>
+                      {t("fd.schedule.reschedule")}
+                    </Button>
+                    <Button variant="secondary" loading={busy} onClick={() => act(() => noShow(token, appt.id), "fd.result.noShow")} aria-label={t("fd.schedule.noShowLabel", { name: appt.patient_name })}>
+                      {t("fd.schedule.noShow")}
+                    </Button>
+                    <Button variant="secondary" onClick={() => setStep("cancel")} aria-label={t("fd.schedule.cancelLabel", { name: appt.patient_name })}>
+                      {t("fd.schedule.cancel")}
+                    </Button>
+                  </>
+                )}
+              </div>
+              {step === "move" && <OpenSlotPicker initialDate={open.day} exclude={open.slot_id} busy={busy} onPick={(sid) => act(() => rescheduleFor(token, appt.id, sid), "fd.result.rescheduled")} />}
+            </>
+          )}
+        </SlideOver>
+      )}
+
+      {!valid ? null : rows === null ? (
         <Loading />
-      ) : schedule.length === 0 ? (
-        <p className="empty-state">{t("fd.schedule.empty")}</p>
+      ) : rows.length === 0 ? (
+        <p className="empty-state">{t(mode === "day" ? "fd.schedule.empty" : "fd.schedule.emptyWeek")}</p>
+      ) : shown.length === 0 ? (
+        nothing
+      ) : mode === "day" ? (
+        groupBy(shown, (r) => r.provider_id).map(([id, slots]) => (
+          <section key={id} className="card stack" aria-labelledby={`prov-${id}`}>
+            <h2 id={`prov-${id}`} className="with-icon">
+              <SpecialtyIcon code={slots[0].specialty} />
+              <span dir="auto">{slots[0].provider_name}</span> <span className="muted">· {specialtyLabel(slots[0].specialty)}</span>
+            </h2>
+            <ul className="slots" aria-label={t("fd.schedule.caption", { provider: slots[0].provider_name })}>
+              {slots.map((r) => (
+                <li key={r.slot_id}>
+                  {r.appointment ? (
+                    <button type="button" className="slot-tile slot-tile--booked" aria-expanded={openId === r.slot_id} onClick={() => show(r)}>
+                      <bdi className="slot-tile__time">{times(r)}</bdi>
+                      <span dir="auto" className="slot-tile__name">{r.appointment.patient_name}</span>
+                      <ApptBadge status={r.appointment.status} />
+                    </button>
+                  ) : r.status === "open" ? (
+                    <button type="button" className="slot-tile slot-tile--open" aria-pressed={chosen?.slot_id === r.slot_id} onClick={() => choose(r)} aria-label={t("fd.book.chooseLabel", { when: `${times(r)} ${t("fd.slot.open")}`, provider: r.provider_name })}>
+                      <bdi className="slot-tile__time">{times(r)}</bdi>{" "}
+                      <span>{t("fd.slot.open")}</span>
+                    </button>
+                  ) : (
+                    <div className="slot-tile">
+                      <bdi className="slot-tile__time">{times(r)}</bdi>
+                      <span>{t(SLOT_STATUS_KEY[r.status] ?? "fd.slot.blocked")}</span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       ) : (
-        schedule.map((p) => {
-          const rows: Row[] = p.slots.map((s) => ({ ...s, provider_name: p.provider_name }));
-          return (
-            <section key={p.provider_id} className="stack" aria-labelledby={`prov-${p.provider_id}`}>
-              <h2 id={`prov-${p.provider_id}`} className="with-icon">
-                <SpecialtyIcon code={p.specialty} />
-                <span dir="auto">{p.provider_name}</span> <span className="muted">· {specialtyLabel(p.specialty)}</span>
-              </h2>
-              <Table
-                caption={t("fd.schedule.caption", { provider: p.provider_name })}
-                rows={rows}
-                rowKey={(r) => r.slot_id}
-                columns={[
-                  { key: "time", header: t("fd.col.time"), render: (r) => <bdi>{`${fmtTime(r.starts_at, lang)}–${fmtTime(r.ends_at, lang)}`}</bdi> },
-                  { key: "slot", header: t("fd.col.slot"), render: (r) => t(SLOT_STATUS_KEY[r.status] ?? "fd.slot.blocked") },
-                  {
-                    key: "patient",
-                    header: t("fd.col.patient"),
-                    render: (r) =>
-                      r.appointment ? (
-                        <span>
-                          <span dir="auto">{r.appointment.patient_name}</span> · <bdi>{r.appointment.mrn}</bdi>
-                        </span>
-                      ) : (
-                        <span className="muted">{t("fd.none")}</span>
-                      ),
-                  },
-                  { key: "appt", header: t("fd.col.status"), render: (r) => (r.appointment ? <ApptBadge status={r.appointment.status} /> : "") },
-                  {
-                    key: "actions",
-                    header: t("fd.col.actions"),
-                    render: (r) => {
-                      const a = r.appointment;
-                      if (!a && r.status === "open") {
-                        return (
-                          <Button variant="secondary" aria-pressed={chosen?.slot_id === r.slot_id} onClick={() => choose(r)} aria-label={t("fd.book.chooseLabel", { when: fmtTime(r.starts_at, lang), provider: r.provider_name })}>
-                            {t("fd.book.choose")}
-                          </Button>
-                        );
-                      }
-                      if (!a || a.status !== "booked") return null;
-                      return (
-                        <div className="stack">
-                          <div className="row">
-                            {confirmCancel === a.id ? (
-                              <>
-                                <Button variant="secondary" loading={busy} onClick={() => act(() => cancelFor(token, a.id), "fd.result.cancelled")}>
-                                  {t("fd.schedule.cancelYes")}
-                                </Button>
-                                <Button variant="ghost" onClick={() => setConfirmCancel(null)}>
-                                  {t("fd.schedule.cancelNo")}
-                                </Button>
-                              </>
-                            ) : (
-                              <Button variant="secondary" onClick={() => setConfirmCancel(a.id)} aria-label={t("fd.schedule.cancelLabel", { name: a.patient_name })}>
-                                {t("fd.schedule.cancel")}
-                              </Button>
-                            )}
-                            <Button variant="secondary" loading={busy} onClick={() => act(() => noShow(token, a.id), "fd.result.noShow")} aria-label={t("fd.schedule.noShowLabel", { name: a.patient_name })}>
-                              {t("fd.schedule.noShow")}
-                            </Button>
-                            <Button variant="secondary" aria-expanded={moving === a.id} onClick={() => setMoving(moving === a.id ? null : a.id)} aria-label={t("fd.schedule.rescheduleLabel", { name: a.patient_name })}>
-                              {t("fd.schedule.reschedule")}
-                            </Button>
-                          </div>
-                          {moving === a.id && <OpenSlotPicker initialDate={date} exclude={r.slot_id} busy={busy} onPick={(sid) => act(() => rescheduleFor(token, a.id, sid), "fd.result.rescheduled")} />}
-                        </div>
-                      );
-                    },
-                  },
-                ]}
-              />
-            </section>
-          );
-        })
+        <div className="week">
+          {days.map((day) => {
+            const all = shown.filter((r) => r.day === day);
+            const booked = all.filter((r) => r.appointment).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+            return (
+              <section key={day} className="week__day" aria-labelledby={`wk-${day}`} data-testid="week-day">
+                <h2 id={`wk-${day}`}>
+                  <button type="button" className="week__open" aria-current={day === todayLocal() ? "date" : undefined} title={t("fd.schedule.openDay")} onClick={() => openDay(day)}>
+                    <bdi>{fmtDayShort(day, lang)}</bdi>
+                  </button>
+                </h2>
+                <p className="muted">{t("fd.schedule.dayCounts", { booked: booked.length, open: all.filter((r) => r.status === "open").length })}</p>
+                {booked.length > 0 && (
+                  <ul className="slots slots--week">
+                    {booked.map((r) => (
+                      <li key={r.slot_id}>
+                        <button type="button" className="slot-tile slot-tile--booked" aria-expanded={openId === r.slot_id} onClick={() => show(r)}>
+                          <bdi className="slot-tile__time">{fmtTime(r.starts_at, lang)}</bdi>
+                          <span dir="auto" className="slot-tile__name">{r.appointment!.patient_name}</span>
+                          <span dir="auto" className="slot-tile__sub">{r.provider_name}</span>
+                          {r.appointment!.status !== "booked" && <ApptBadge status={r.appointment!.status} />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );

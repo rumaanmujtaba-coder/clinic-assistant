@@ -11,6 +11,8 @@ import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { ChatBubble, ChatLog } from "../../components/ChatBubble";
 import { TextArea } from "../../components/Field";
+import { useList } from "../../components/useList";
+import { When } from "../../components/When";
 import { EscalationBanner } from "./EscalationBanner";
 import { groupEscalations } from "./escalationGroups";
 import { ErrorText, TriageBadge, UrgencyBadge, staffErrorKey, useStaffToken } from "./shared";
@@ -149,7 +151,6 @@ export function ConversationsPage() {
     }
   }
 
-  const who = (c: { patient_name: string | null; mrn?: string | null }) => (c.patient_name ? `${c.patient_name}${c.mrn ? ` (${c.mrn})` : ""}` : t("fd.redflag.unverified"));
   const pending = view?.escalations.filter((e) => e.open && e.actions.length === 0) ?? [];
   // A call or chat with an open emergency stays with staff (ADR 0026 §8; owner item D-b): the
   // server refuses the hand-back too (409 emergency_open, audited).
@@ -158,7 +159,18 @@ export function ConversationsPage() {
   // L-1: active first (the server's order); ended ones only with "Show ended", except the one
   // that is open now. Their open escalations stay on the Escalations page.
   const endedChats = (list ?? []).filter((c) => c.ended);
-  const shown = [...(list ?? []).filter((c) => !c.ended), ...endedChats.filter((c) => showEnded || c.id === sel)];
+  const listed = [...(list ?? []).filter((c) => !c.ended), ...endedChats.filter((c) => showEnded || c.id === sel)];
+  const answers = (c: ChatSummary) => (c.ended ? "ended" : c.mode);
+  // The server's order stays (escalated first): no sorting here.
+  const { shown, toolbar, nothing } = useList(list === null ? null : listed, {
+    text: (c) => `${c.patient_name ?? t("fd.redflag.unverified")} ${c.mrn ?? ""}`,
+    searchLabel: t("fd.chat.search"),
+    filters: [
+      { key: "urgency", label: t("fd.col.urgency"), get: (c) => (c.urgency === "routine" ? "info" : c.urgency), name: (v) => t(`urgency.${v}` as MessageKey) },
+      { key: "channel", label: t("esc.col.channel"), get: (c) => c.channel ?? "chat", name: (v) => t(v === "voice" ? "fd.call.badge" : "esc.channel.chat") },
+      { key: "mode", label: t("fd.chat.mode"), get: answers, name: (v) => t(v === "ended" ? "fd.chat.ended" : v === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi") },
+    ],
+  });
 
   return (
     <div className="stack fd-page">
@@ -186,8 +198,11 @@ export function ConversationsPage() {
                 </span>
               </label>
             )}
-            {shown.length === 0 ? (
+            {toolbar}
+            {listed.length === 0 ? (
             <p className="empty-state">{t(list.length === 0 ? "fd.chat.none" : "fd.chat.noneActive")}</p>
+            ) : shown.length === 0 ? (
+              nothing
             ) : (
             <ul className="conv-list" data-testid="conv-list">
               {shown.map((c) => (
@@ -208,20 +223,21 @@ export function ConversationsPage() {
                       void getStaffChat(token, c.id).then(setView, (err) => setError(staffErrorKey(err)));
                     }}
                   >
+                    <span className="conv-item__top">
+                      <span dir="auto" className="conv-item__name">{c.patient_name ?? t("fd.redflag.unverified")}</span>
+                      <When at={c.last_activity} />
+                    </span>{" "}
                     <UrgencyBadge level={c.urgency === "routine" ? "info" : c.urgency} />{" "}
                     {c.triage && (
                       <>
                         <TriageBadge level={c.triage} confirmed={Boolean(c.triage_confirmed)} />{" "}
                       </>
                     )}
-                    <span dir="auto" className="conv-item__name">{who(c)}</span>
                     <span className="muted conv-item__meta">
-                      {c.channel === "voice" ? ` · ${t("fd.call.badge")}` : ""}
-                      {" · "}
+                      {c.mrn && <><bdi className="nowrap">{c.mrn}</bdi>{" · "}</>}
+                      {c.channel === "voice" ? `${t("fd.call.badge")} · ` : ""}
                       <span data-testid={c.ended ? "conv-ended" : undefined}>{t(c.ended ? "fd.chat.ended" : c.mode === "human" ? "fd.chat.modeHuman" : "fd.chat.modeAi")}</span>
                       {c.waiting_staff ? ` · ${t("fd.waitingStaff")}` : c.needs_staff && !c.escalated ? ` · ${t("fd.chat.needsStaff")}` : ""}
-                      {" · "}
-                      <bdi>{fmtDateTime(c.last_activity, lang)}</bdi>
                     </span>
                   </button>
                 </li>

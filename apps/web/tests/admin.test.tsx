@@ -123,7 +123,7 @@ describe("admin dashboard", () => {
     const evalSec = await screen.findByTestId("q-eval");
     const kinds = [...evalSec.querySelectorAll("[data-testid^=eval-]")].map((e) => e.getAttribute("data-testid"));
     expect(kinds).toEqual(["eval-clean", "eval-posthoc"]);
-    expect(within(evalSec).getByText("Post-hoc")).toBeTruthy();
+    expect(within(evalSec).getByTestId("eval-posthoc").textContent).toContain("Post-hoc");
     const snap = screen.getByTestId("q-snapshot-notice");
     expect(snap.textContent).toContain("Not available");
     expect(snap.textContent).toContain("uv run python -m scripts.admin.snapshot");

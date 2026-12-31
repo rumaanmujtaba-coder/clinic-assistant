@@ -21,8 +21,11 @@ describe("callback queue", () => {
       "POST /api/frontdesk/callbacks/a2/outcome": { id: "a2", status: "done" },
     });
     renderApp("/staff/frontdesk/callbacks");
-    const table = await screen.findByRole("table");
-    const rows = within(table).getAllByRole("row").slice(1);
+    // One list per urgency, the most urgent first.
+    const tables = await screen.findAllByRole("table");
+    expect(tables.map((x) => x.getAttribute("aria-label"))).toEqual(["Callback queue: Emergency", "Callback queue: Review"]);
+    const rows = tables.flatMap((x) => within(x).getAllByRole("row").slice(1));
+    expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain("Emergency");
     expect(rows[0].textContent).toContain("Nobody took the call");
     expect(rows[0].textContent).toContain("Not known (browser call)");
@@ -31,6 +34,8 @@ describe("callback queue", () => {
     expect(rows[1].textContent).toContain("Urdu");
     expect(rows[1].textContent).toContain("No answer");
     expect(within(rows[1]).getByRole("link", { name: "Open the transcript" }).getAttribute("href")).toBe("/staff/frontdesk/conversations?c=c2");
+    expect(within(rows[1]).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Called back", "More actions: +923001234567"]);
+    await userEvent.click(within(rows[1]).getByRole("button", { name: /^More actions/ }));
     await userEvent.click(within(rows[1]).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ outcome: "done" });

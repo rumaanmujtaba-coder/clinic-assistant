@@ -1,24 +1,14 @@
-/* Clinician Escalations page (owner items A-6 / A-8, 2026-12-23).
- * The list never clips its Actions column: cells wrap, actions stack, and the shared table
- * becomes one card per row when it is narrow (components.css). */
+/* Clinician Escalations page (owner items A-6 / A-8, 2026-12-23): server filters and row actions. */
 
 .esc-filters {
   display: grid; gap: var(--space-2) var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   align-items: end;
-  margin: 0; padding: var(--space-3);
-  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+  margin: 0;
 }
 .esc-filters legend { padding-inline: var(--space-1); font-weight: 600; }
 
-.esc-list .table td { vertical-align: top; overflow-wrap: anywhere; }
-.esc-list .table td code { white-space: normal; }
-.esc-cell { gap: var(--space-1); }
-.esc-row-actions { gap: var(--space-2); min-inline-size: 11rem; }
-.esc-actions__buttons { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); }
-.esc-actions .btn { white-space: normal; }
-
-@container (max-width: 900px) {
-  .esc-row-actions { min-inline-size: 0; }
-  .esc-actions__buttons { flex-direction: row; flex-wrap: wrap; }
-}
+.esc-actions { gap: var(--space-2); }
+.esc-actions__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rec__end .esc-actions__buttons { justify-content: flex-end; }
+.rec__cell > .esc-actions:has(form) { inline-size: 100%; }

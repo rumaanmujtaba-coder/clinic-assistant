@@ -144,3 +144,12 @@ fixes the tokens, the reserved red-flag colour (H17), RTL and the component inve
   each reading as shown to the patient.
 - **Checks:** axe runs in the three themes, light / dark, English / Urdu, and at phone width.
   `E2E_OUT_DIR=dist-preview` checks a build without touching the live `dist/`.
+
+## Amendment (2026-12-31, owner's review and stage 3 lists)
+
+- Front desk, clinicians and nurses now land on their home page. The admin home reads its three audited views once per
+  sign-in (kept in `sessionStorage`, cleared at sign-out).
+- List pages share one set of parts (`docs/design/ui-guidelines.md` section 8a). Search, filters and sorting run in the
+  browser on rows already loaded: no new API and no extra audited reads.
+- The schedule's week view reads seven days with the existing one-day endpoint (seven requests, not audited reads).
+- No new dependency. The Audit log and Templates pages stay placeholders: no endpoint serves their data.

@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getOutbox, simulateInbound } from "../../api/frontdesk";
 import type { InboundOutcome, OutboxItem } from "../../api/types";
-import { fmtDateTime, textLang } from "../../format";
+import { addDays, fmtDateTime, fmtDay, textLang, todayLocal } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { AlertBanner } from "../../components/AlertBanner";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Loading } from "../../components/Loading";
 import { TextArea, TextInput } from "../../components/Field";
-import { Table } from "../../components/Table";
+import { CodeTip } from "../../components/Reasons";
+import { RecordList } from "../../components/RecordList";
+import { Facts, SlideOver } from "../../components/SlideOver";
+import { Group, groupBy, useList } from "../../components/useList";
+import { When } from "../../components/When";
+import { templateName } from "../../templates";
 import { ErrorText, staffErrorKey, useStaffToken } from "./shared";
 
 const OUTCOME_KEY: Record<InboundOutcome, MessageKey> = {
@@ -30,6 +35,7 @@ export function OutboxPage() {
   const [formErr, setFormErr] = useState<{ from?: string; body?: string }>({});
   const [outcome, setOutcome] = useState<InboundOutcome | null>(null);
   const [sending, setSending] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -69,6 +75,21 @@ export function OutboxPage() {
     }
   }
 
+  const open = items?.find((i) => i.id === openId) ?? null;
+  const language = (l: string) => t(l === "ur" ? "fd.cb.lang.ur" : "fd.cb.lang.en");
+  const { shown, toolbar, nothing } = useList(items, {
+    text: (i) => `${i.to_number} ${templateName(i.template_key, t)} ${i.rendered_text}`,
+    searchLabel: t("fd.outbox.search"),
+    filters: [
+      { key: "type", label: t("fd.outbox.type"), get: (i) => i.template_key, name: (v) => templateName(v, t) },
+      { key: "language", label: t("fd.cb.language"), get: (i) => textLang(i.rendered_text), name: language },
+    ],
+    sorts: [
+      { key: "newest", label: t("sort.newest"), cmp: (a, b) => b.created_at.localeCompare(a.created_at) },
+      { key: "oldest", label: t("sort.oldest"), cmp: (a, b) => a.created_at.localeCompare(b.created_at) },
+    ],
+  });
+
   return (
     <div className="stack fd-page">
       <div className="row page-head">
@@ -79,22 +100,47 @@ export function OutboxPage() {
       </div>
       <p className="muted">{t("page.frontdesk.outbox.body")}</p>
       <ErrorText k={error} />
+      {toolbar}
+      {open && (
+        <SlideOver key={open.id} title={templateName(open.template_key, t)} onClose={() => setOpenId(null)} testId="sms-detail">
+          <Facts
+            rows={[
+              [t("fd.col.to"), <bdi dir="ltr" className="nowrap">{open.to_number}</bdi>],
+              [t("fd.col.time"), <bdi>{fmtDateTime(open.created_at, lang)}</bdi>],
+              [t("fd.cb.language"), language(textLang(open.rendered_text))],
+              [t("fd.col.template"), <code dir="ltr">{open.template_key}</code>],
+              [t("fd.col.text"), <p className="outbox-text" dir="auto" lang={textLang(open.rendered_text)}>{open.rendered_text}</p>],
+            ]}
+          />
+        </SlideOver>
+      )}
       {items === null ? (
         <Loading />
       ) : items.length === 0 ? (
         <p className="empty-state">{t("fd.outbox.empty")}</p>
+      ) : shown.length === 0 ? (
+        nothing
       ) : (
-        <Table
-          caption={t("page.frontdesk.outbox.title")}
-          rows={items}
-          rowKey={(i) => i.id}
-          columns={[
-            { key: "to", header: t("fd.col.to"), render: (i) => <bdi dir="ltr">{i.to_number}</bdi> },
-            { key: "tpl", header: t("fd.col.template"), render: (i) => <code dir="ltr">{i.template_key}</code> },
-            { key: "text", header: t("fd.col.text"), render: (i) => <p className="outbox-text" dir="auto" lang={textLang(i.rendered_text)} data-testid="outbox-text">{i.rendered_text}</p> },
-            { key: "time", header: t("fd.col.time"), render: (i) => <bdi>{fmtDateTime(i.created_at, lang)}</bdi> },
-          ]}
-        />
+        groupBy(shown, (i) => todayLocal(new Date(i.created_at))).map(([day, list]) => {
+          const name = day === todayLocal() ? t("day.today") : day === addDays(todayLocal(), -1) ? t("day.yesterday") : fmtDay(day, lang);
+          return (
+            <Group key={day} title={name} n={list.length}>
+              <RecordList
+                caption={`${t("page.frontdesk.outbox.title")}: ${name}`}
+                rows={list}
+                rowKey={(i) => i.id}
+                onOpen={(i) => setOpenId(i.id)}
+                selected={openId}
+                columns={[
+                  { key: "tpl", line: 1, header: t("fd.col.template"), render: (i) => <CodeTip text={templateName(i.template_key, t)} codes={[i.template_key]} /> },
+                  { key: "to", line: 1, header: t("fd.col.to"), render: (i) => <bdi dir="ltr" className="nowrap sms-to">{i.to_number}</bdi> },
+                  { key: "text", line: 2, header: t("fd.col.text"), render: (i) => <p className="outbox-text" dir="auto" lang={textLang(i.rendered_text)} data-testid="outbox-text">{i.rendered_text}</p> },
+                  { key: "time", line: "end", header: t("fd.col.time"), render: (i) => <When at={i.created_at} /> },
+                ]}
+              />
+            </Group>
+          );
+        })
       )}
 
       <section className="card stack" aria-labelledby="fd-inbound-h">
@@ -108,8 +154,10 @@ export function OutboxPage() {
           </div>
         )}
         <form className="stack" onSubmit={simulate} noValidate>
+          <div className="inbound-fields">
           <TextInput label={t("fd.inbound.from")} kind="phone" value={from} onChange={(e) => setFrom(e.target.value)} error={formErr.from} dir="ltr" />
           <TextArea label={t("fd.inbound.body")} value={body} onChange={(e) => setBody(e.target.value)} error={formErr.body} rows={2} maxLength={1000} />
+          </div>
           <div className="row">
             <Button type="submit" loading={sending}>
               {t("fd.inbound.submit")}

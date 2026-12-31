@@ -4,6 +4,8 @@ import { fmtDateTime } from "../../format";
 import { useI18n, type MessageKey } from "../../i18n/I18nProvider";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
+import { CodeTip } from "../../components/Reasons";
+import { templateName, words } from "../../templates";
 import { HealthBadge } from "../../components/HealthBadge";
 import { ErrorText, staffErrorKey, useStaffToken } from "../frontdesk/shared";
 
@@ -78,6 +80,15 @@ export function Kv({ label, children, testId }: { label: string; children: React
       <dd>{children}</dd>
     </div>
   );
+}
+
+/** A code in plain words, the raw code in its tooltip. `group`: "svc" (services and endpoints),
+ * "tpl" (templates) or "code" (states, reasons, actions). An unknown code keeps its own words. */
+export function AdminCode({ group, code }: { group: "svc" | "tpl" | "code"; code: string }) {
+  const { t, tOr } = useI18n();
+  const http = /^http_(\d+)$/.exec(code);
+  const text = group === "tpl" ? templateName(code, t) : http ? t("code.http", { n: http[1] }) : tOr(`${group}.${code}`, words(code));
+  return <CodeTip text={text} codes={[code]} />;
 }
 
 /** A number, or an em dash for "not measured" (never 0 for a missing value). */
